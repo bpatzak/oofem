@@ -1,0 +1,50 @@
+ReactionKinetics_thm.out
+Phase 3 Validation: 0D Isothermal Batch Reactor (Reaction Kinetics)
+# THM benchmark T53_ReactionKinetics: THM elements, converted from the fixed CMT input file Task_5.3/NonlinearReactionKinetics/batchReactor_fixed.in by tools/symbolic2thm.py
+#
+mpmnonstationaryproblem nsteps 200 dtfunction 3 deltatfunction 3 finalt 20000.1 alpha 1.0 maxiter 2000 rtolv 3 1.e-4 1.e-4 1.e-4 atolv 3 0 0 1.0e-3 nmodules 1 manrmsteps 1 ptype "element" smtype 1 lstype 0 stype 1 lstol 1.e-8 lsprecond 2 lsiter 20000 debug 0 nccdg 3 ccdg1 1 1 ccdg2 2 11 55 ccdg3 1 10 eqscaledofs 2 11 55 eqscale 2 1000000000.0 1000000000.0
+errorcheck
+domain HeatTransfer
+outputmanager tstep_all dofman_all
+ndofman 3 nelem 1 nbc 3 ncrosssect 1 nic 3 nltf 4 nmat 1 nset 4
+Node 1 coords 3 0.0000 0.0 0.0
+Node 2 coords 3 0.0500 0.0 0.0
+node 3 coords 3 0.025 0.0 0.0
+thmcline3 1 nodes 3 1 2 3 mat 1 crosssect 1
+thmcs 1 area 1.0 gravity 1 9.81 nobodyweight nogravityflux resinsink
+pythonmaterial 1 d 1.0 module "Liakopoulos02Material" object "Task53ReactionMaterial01"
+# --- GLOBAL LOCKS (CLOSED BATCH REACTOR) ---
+# 1. Lock Displacement (u), Air (p2), and Temperature (T) everywhere
+boundarycondition 1 loadtimefunction 1 set 4 values 1 0.0 dofs 1 1
+boundarycondition 2 loadtimefunction 1 set 4 values 1 0.0 dofs 1 55
+boundarycondition 3 loadtimefunction 1 set 4 values 1 293.15 dofs 1 10
+# Note: p1, c1, and c2 are explicitly NOT constrained to allow accumulation/depletion.
+# --- INITIAL CONDITIONS ---
+initialcondition 1 dofs 3 1 11 55 set 4 f "0.0" dfdt "0.0"
+initialcondition 2 dofs 1 10 set 4 f "293.15" dfdt "0.0"
+initialcondition 3 dofs 2 14 56 set 4 f "0.0" dfdt "0.0"
+# --- LOAD TIME FUNCTIONS ---
+constantfunction 1 f(t) 1.0
+PiecewiseLinFunction 2 nPoints 4 t 4 -10. 10. 10.00000001 10000. f(t) 4 1. 1. 0.0 0.0
+# Step forward in constant 100.0 second intervals for 20,000 seconds
+PiecewiseLinFunction 3 nPoints 2 t 2 0.0 50000.0 f(t) 2 100.0 100.0
+PiecewiseLinFunction 4 nPoints 4 t 4 0 10 50 10000 f(t) 4 1. 1. 0.0 0.0
+# --- SETS ---
+set 1 elementranges {(1 1)}
+set 2 nodes 1 1
+set 3 nodes 1 2
+set 4 noderanges {(1 2)}
+#%BEGIN_CHECK%
+#NODE tStep 67 number 1 dof 11 unknown d value -1.49112797e+14 tolerance 1.5e+09
+#NODE tStep 67 number 1 dof 14 unknown d value 4.97042658e+01 tolerance 5.0e-04
+#NODE tStep 67 number 2 dof 11 unknown d value -1.49112797e+14 tolerance 1.5e+09
+#NODE tStep 67 number 2 dof 14 unknown d value 4.97042658e+01 tolerance 5.0e-04
+#NODE tStep 134 number 1 dof 11 unknown d value -1.49999637e+14 tolerance 1.5e+09
+#NODE tStep 134 number 1 dof 14 unknown d value 4.99998790e+01 tolerance 5.0e-04
+#NODE tStep 134 number 2 dof 11 unknown d value -1.49999637e+14 tolerance 1.5e+09
+#NODE tStep 134 number 2 dof 14 unknown d value 4.99998790e+01 tolerance 5.0e-04
+#NODE tStep 201 number 1 dof 11 unknown d value -1.50000000e+14 tolerance 1.5e+09
+#NODE tStep 201 number 1 dof 14 unknown d value 5.00000000e+01 tolerance 5.0e-04
+#NODE tStep 201 number 2 dof 11 unknown d value -1.50000000e+14 tolerance 1.5e+09
+#NODE tStep 201 number 2 dof 14 unknown d value 5.00000000e+01 tolerance 5.0e-04
+#%END_CHECK%

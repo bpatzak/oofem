@@ -1,0 +1,52 @@
+test02_thm.out
+Simple 1D Terzaghi consolidation example (nonsymetric)
+# THM benchmark T51_test02: THM elements, converted from the fixed CMT input file Task_5.1/test02_fixed.in by tools/symbolic2thm.py
+# 
+mpmnonstationaryproblem nsteps 500 deltat 1.0 alpha 0.5 nmodules 1 manrmsteps 0 keeptangent ptype "element" smtype 1
+errorcheck
+domain HeatTransfer
+outputmanager tstep_all dofman_all
+ndofman 5 nelem 4 nbc 3 ncrosssect 1 nic 0 nltf 2 nmat 1 nset 4
+Node 1 coords 3 0.00100000005 0.0 0.0
+Node 2 coords 3 0.000750000007 0.0 0.0
+Node 3 coords 3 0.000500000024 0.0 0.0
+Node 4 coords 3 0.000250000012 0.0 0.0
+Node 5 coords 3 0.0 0.0 0.0
+#
+hmline2 1 nodes 2 1 2 mat 1 crosssect 1
+hmline2 2 nodes 2 2 3 mat 1 crosssect 1
+hmline2 3 nodes 2 3 4 mat 1 crosssect 1
+hmline2 4 nodes 2 4 5 mat 1 crosssect 1
+thmcs 1 area 1.e-8
+thmlin 1 d 1.0 e 13461538.461538462 chi1 1.0 k1 1e-15 c11 3.33333333e-10
+# clamped-displacement
+boundarycondition 1 loadtimefunction 1 set 3 values 1 0 dofs 1 1
+# pressure top (bleeding=pressure set to zero?)
+boundarycondition 2 loadtimefunction 1 set 4 values 1 0.0 dofs 1 11
+# pressure load top
+nodalload 3 loadtimefunction 2 dofs 1 1 Components 1 1.0 set 4
+#
+#
+constantfunction 1 f(t) 1
+PiecewiseLinFunction 2 nPoints 4 t 4 -10. 0. 100. 500. f(t) 4 0. 0. 1000000.0 1000000.0 
+set 1 elementranges  {(1 4)}
+set 2 
+set 3 nodes 1 4
+set 4 nodes 1 1
+#%BEGIN_CHECK%
+#NODE tStep 166 number 1 dof 1 unknown d value 5.50126360e-05 tolerance 5.6e-10
+#NODE tStep 166 number 3 dof 1 unknown d value 1.82026843e-05 tolerance 5.6e-10
+#NODE tStep 166 number 3 dof 11 unknown d value -1.72165284e+04 tolerance 2.0e+00
+#NODE tStep 166 number 5 dof 1 unknown d value 4.34964524e-07 tolerance 5.6e-10
+#NODE tStep 166 number 5 dof 11 unknown d value -2.43478480e+04 tolerance 2.0e+00
+#NODE tStep 333 number 1 dof 1 unknown d value 5.57118631e-05 tolerance 5.6e-10
+#NODE tStep 333 number 3 dof 1 unknown d value 1.85701548e-05 tolerance 5.6e-10
+#NODE tStep 333 number 3 dof 11 unknown d value -5.95128734e+01 tolerance 2.0e+00
+#NODE tStep 333 number 5 dof 1 unknown d value 1.50355434e-09 tolerance 5.6e-10
+#NODE tStep 333 number 5 dof 11 unknown d value -8.41639126e+01 tolerance 2.0e+00
+#NODE tStep 500 number 1 dof 1 unknown d value 5.57142802e-05 tolerance 5.6e-10
+#NODE tStep 500 number 3 dof 1 unknown d value 1.85714251e-05 tolerance 5.6e-10
+#NODE tStep 500 number 3 dof 11 unknown d value -2.05719871e-01 tolerance 2.0e+00
+#NODE tStep 500 number 5 dof 1 unknown d value 5.19737936e-12 tolerance 5.6e-10
+#NODE tStep 500 number 5 dof 11 unknown d value -2.90931818e-01 tolerance 2.0e+00
+#%END_CHECK%
