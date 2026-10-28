@@ -68,7 +68,7 @@ CASES = {
                                ['Task_5.2/Non-isothermal-Liakopoulos/Phase3/Liakopoulos02Material.py'], (150, 161.43838), 'Liakopoulos_Phase3'),
     'T52_Liakopoulos_Phase4': ('Task_5.2/Non-isothermal-Liakopoulos/Phase4/Liakopoulos01_Phase1_Regression.in',
                                ['Task_5.2/Non-isothermal-Liakopoulos/Phase4/Liakopoulos02Material.py'], (150, 161.43838), 'Liakopoulos_Phase4'),
-    'T52_Aboustit': ('Task_5.2/Aboustit/Aboustit01_regression.in', ['Task_5.2/Aboustit/Liakopoulos02Material.py'], (150, 1315.1), 'Aboustit01'),
+    'T52_Aboustit': ('Task_5.2/Aboustit/Aboustit01_regression.in', ['Task_5.2/Aboustit/Liakopoulos02Material.py'], (150, 3151.1), 'Aboustit01'),
     'T53_PureDiffusion': ('Task_5.3/PureDiffusion/diffusion.in', ['Task_5.3/PureDiffusion/Liakopoulos02Material.py'], None, 'PureDiffusion'),
     'T53_OgataBanks': ('Task_5.3/OgataBanks/test.in.in', ['Task_5.3/OgataBanks/Liakopoulos02Material.py'], (40, 405.0), 'OgataBanks'),
     'T53_ReactionKinetics': ('Task_5.3/NonlinearReactionKinetics/batchReactor.in',

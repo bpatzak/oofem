@@ -1,9 +1,9 @@
 Aboustit01_thm.out
 Phase 1 Validation: Non-Isothermal architecture with NONLINEAR constitutive stress integration
 # THM benchmark T52_Aboustit: THM elements, converted from the fixed CMT input file Task_5.2/Aboustit/Aboustit01_regression_fixed.in by tools/symbolic2thm.py
-# truncated to 150 steps; full length: finalt 17100.1
+# truncated to 150 steps; full length: finalt 17100.0
 # 
-mpmnonstationaryproblem nsteps 5000 dtfunction 3 deltatfunction 3 finalt 1315.1 alpha 1.0 maxiter 2000 rtolv 3 1.e-4 1.e-4 1.e-4 atolv 3 0 0 1.0e-3 nmodules 1 manrmsteps 1 ptype "element" smtype 1 lstype 0 stype 1 lstol 1.e-8 lsprecond 2 lsiter 20000 debug 0 nccdg 3 ccdg1 1 1 ccdg2 2 11 55 ccdg3 1 10 eqscaledofs 2 11 55 eqscale 2 1000000000.0 1000000000.0
+mpmnonstationaryproblem nsteps 5000 dtfunction 3 deltatfunction 3 finalt 3151.1 alpha 1.0 maxiter 2000 rtolv 3 1.e-4 1.e-4 1.e-4 atolv 3 0 0 1.0e-3 nmodules 1 manrmsteps 1 ptype "element" smtype 1 lstype 0 stype 1 lstol 1.e-8 lsprecond 2 lsiter 20000 debug 0 nccdg 3 ccdg1 1 1 ccdg2 2 11 55 ccdg3 1 10 eqscaledofs 2 11 55 eqscale 2 1000000000.0 1000000000.0
 errorcheck
 domain HeatTransfer
 outputmanager tstep_all dofman_all
@@ -443,7 +443,8 @@ initialcondition 2 dofs 1 10 set 5 f "293.15" dfdt "0"
 constantfunction 1 f(t) 1
 PiecewiseLinFunction 2 nPoints 4 t 4 -10. 10. 10.00000001 10000. f(t) 4 1. 1. 0.0 0.0
 # PiecewiseLinFunction 3 nPoints 5 t 5 0 100 500 2000 10000 f(t) 5 1.0 10.0 100.0 1000.0 1000.0
-PiecewiseLinFunction 3 nPoints 10 t 10 0.0 1.099 1.1 21.099 21.1 1101.099 1101.1 16101.099 16101.1 20000.0 f(t) 10 0.1 0.1 1.0 1.0 10.0 10.0 100.0 100.0 9.0 9.0
+# time step, evaluated at the step number: 0.1 s, 20 x 1 s, 108 x 10 s, 159 x 100 s, 99 s -> outputs at 1.1, 21.1, 1101.1 and 17100.1 s (the benchmark times)
+PiecewiseLinFunction 3 nPoints 10 t 10 0 1 1.5 22 22.5 130 130.5 289 289.5 290 f(t) 10 0.1 0.1 1.0 1.0 10.0 10.0 100.0 100.0 99.0 99.0
 PiecewiseLinFunction 4 nPoints 4 t 4 0 10 50 10000 f(t) 4 1. 1. 0.0 0.0
 set 1 elementranges {(1 140)}
 set 2
@@ -451,22 +452,22 @@ set 3 nodes 1 141
 set 4 nodes 1 1
 set 5 noderanges {(1 141)}
 #%BEGIN_CHECK%
-#NODE tStep 50 number 1 dof 1 unknown d value 2.77376516e-04 tolerance 4.2e-09
-#NODE tStep 50 number 71 dof 1 unknown d value 1.17627786e-04 tolerance 4.2e-09
-#NODE tStep 50 number 71 dof 10 unknown d value 2.95531114e+02 tolerance 3.4e-03
-#NODE tStep 50 number 71 dof 11 unknown d value 4.46382612e+05 tolerance 1.0e+01
-#NODE tStep 50 number 141 dof 10 unknown d value 2.93163339e+02 tolerance 3.4e-03
-#NODE tStep 50 number 141 dof 11 unknown d value 6.23810461e+05 tolerance 1.0e+01
-#NODE tStep 100 number 1 dof 1 unknown d value 3.93183005e-04 tolerance 4.2e-09
-#NODE tStep 100 number 71 dof 1 unknown d value 2.11025296e-04 tolerance 4.2e-09
-#NODE tStep 100 number 71 dof 10 unknown d value 3.04053079e+02 tolerance 3.4e-03
-#NODE tStep 100 number 71 dof 11 unknown d value 1.47156696e+05 tolerance 1.0e+01
-#NODE tStep 100 number 141 dof 10 unknown d value 2.94584253e+02 tolerance 3.4e-03
-#NODE tStep 100 number 141 dof 11 unknown d value 2.06035423e+05 tolerance 1.0e+01
-#NODE tStep 151 number 1 dof 1 unknown d value 4.17876188e-04 tolerance 4.2e-09
-#NODE tStep 151 number 71 dof 1 unknown d value 2.31899004e-04 tolerance 4.2e-09
-#NODE tStep 151 number 71 dof 10 unknown d value 3.10074276e+02 tolerance 3.4e-03
-#NODE tStep 151 number 71 dof 11 unknown d value 5.15842676e+04 tolerance 1.0e+01
-#NODE tStep 151 number 141 dof 10 unknown d value 2.98568251e+02 tolerance 3.4e-03
-#NODE tStep 151 number 141 dof 11 unknown d value 7.22740182e+04 tolerance 1.0e+01
+#NODE tStep 50 number 1 dof 1 unknown d value 2.73597968e-04 tolerance 4.2e-09
+#NODE tStep 50 number 71 dof 1 unknown d value 1.14590355e-04 tolerance 4.2e-09
+#NODE tStep 50 number 71 dof 10 unknown d value 2.95376398e+02 tolerance 3.4e-03
+#NODE tStep 50 number 71 dof 11 unknown d value 4.55651526e+05 tolerance 1.0e+01
+#NODE tStep 50 number 141 dof 10 unknown d value 2.93160946e+02 tolerance 3.4e-03
+#NODE tStep 50 number 141 dof 11 unknown d value 6.36458367e+05 tolerance 1.0e+01
+#NODE tStep 100 number 1 dof 1 unknown d value 3.92215514e-04 tolerance 4.2e-09
+#NODE tStep 100 number 71 dof 1 unknown d value 2.10237071e-04 tolerance 4.2e-09
+#NODE tStep 100 number 71 dof 10 unknown d value 3.03923855e+02 tolerance 3.4e-03
+#NODE tStep 100 number 71 dof 11 unknown d value 1.50043632e+05 tolerance 1.0e+01
+#NODE tStep 100 number 141 dof 10 unknown d value 2.94531877e+02 tolerance 3.4e-03
+#NODE tStep 100 number 141 dof 11 unknown d value 2.10077909e+05 tolerance 1.0e+01
+#NODE tStep 151 number 1 dof 1 unknown d value 3.85318713e-04 tolerance 4.2e-09
+#NODE tStep 151 number 71 dof 1 unknown d value 2.10409450e-04 tolerance 4.2e-09
+#NODE tStep 151 number 71 dof 10 unknown d value 3.22886789e+02 tolerance 3.4e-03
+#NODE tStep 151 number 71 dof 11 unknown d value 7.07421688e+03 tolerance 1.0e+01
+#NODE tStep 151 number 141 dof 10 unknown d value 3.14542821e+02 tolerance 3.4e-03
+#NODE tStep 151 number 141 dof 11 unknown d value 9.98923126e+03 tolerance 1.0e+01
 #%END_CHECK%
