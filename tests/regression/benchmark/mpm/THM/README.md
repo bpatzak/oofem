@@ -60,18 +60,23 @@ constant coefficients.
 | Case | Source | Element | Steps |
 |---|---|---|---|
 | `T51_test01`, `02`, `03` | Task_5.1/test0x.in | hmline2, hmline3 (03); `thmlin` | all (500) |
-| `T51_Liakopoulos01` | Task_5.1/Liakopoulos01.in | hm2line3 | all (9) |
 | `T51_Liakopoulos01_benchmark` | Task_5.1/Liakopoulos01_benchmark.in | hm2line3 | 150 of 668 |
-| `T52_Liakopoulos_Validation`, `Phase1a`, `Phase1t`, `Phase2`, `Phase3`, `Phase4` | Task_5.2/Non-isothermal-Liakopoulos/*/ | thmline3 | 300 of 1510 (Validation), 150 of 668 or 1164 |
 | `T52_Aboustit` | Task_5.2/Aboustit/Aboustit01_regression.in | thmline3 | 150 of 290 |
 | `T53_PureDiffusion`, `OgataBanks`, `ReactionKinetics`, `AdvDiffReaction` | Task_5.3/*/ | thmcline3 | all, 40, all, 40 |
 | `T54_Swell`, `Autoclave`, `Transport` | Task_5.4/ | thmcline2 | all, all, 400 of 1563 |
 
-Not included:
+The cases are the benchmarks of the THM formulation report. Not included:
 - the `Aboustit01_regression_95/_97/_98.in` copies, earlier versions of
   `Aboustit01_regression.in` (before its time steps were set to reach the benchmark times 1.1,
-  21.1, 1101.1 and 17100.1 s), and `Phase5`, identical to `Phase3`;
-- `Phase1-u`, which fixes the displacement of all nodes to isolate the thermo-hydraulic response.
+  21.1, 1101.1 and 17100.1 s);
+- the Liakopoulos decks not used in the report, intermediate stages of the formulation:
+  Task_5.1/Liakopoulos01.in and Task_5.2/Non-isothermal-Liakopoulos (Validation, Phase1-a, -t,
+  -u, 2, 3, 4, 5; `Phase5` is identical to `Phase3`). The report's Liakopoulos benchmark is
+  `T51_Liakopoulos01_benchmark`. They remain symbolic CMT input files; `make_cases.py` keeps them
+  as pending cases (`T51_Liakopoulos01`, `T52_Liakopoulos_Validation`, `_Phase1a`, `_Phase1t`,
+  `_Phase1u`, `_Phase2`, `_Phase3`, `_Phase4`), fixes their input files with `--write-fixed` and
+  makes a case when it is named, e.g. `make_cases.py ... T52_Liakopoulos_Phase4`.
+- Among those, `Phase1-u` fixes the displacement of all nodes to isolate the thermo-hydraulic response.
   The Newton iterations do not converge from step 1 on (the fluid pressures oscillate between two
   states), with both formulations, also when the inner nodes of the quadratic displacement are
   given in the input and fixed as well (`make_cases.py` does so for this case; it makes it when
@@ -122,8 +127,7 @@ length, and compares their nodal unknowns at every step:
 
 By default it compares with the fixed input files; `--original` compares with the original ones,
 the differences due to the fixes being reported as expected. All runs go to a temporary directory
-(`--keep DIR` keeps them); nothing is written into the CMT tree. Liakopoulos01 is not comparable
-(see above).
+(`--keep DIR` keeps them); nothing is written into the CMT tree.
 
 ## Regenerating the cases
 

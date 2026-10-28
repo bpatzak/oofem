@@ -54,20 +54,7 @@ CASES = {
     'T51_test01': ('Task_5.1/test01.in', [], None, 'test01'),
     'T51_test02': ('Task_5.1/test02.in', [], None, 'test02'),
     'T51_test03': ('Task_5.1/test03.in', [], None, 'test03'),
-    'T51_Liakopoulos01': ('Task_5.1/Liakopoulos01.in', ['Task_5.1/Liakopoulos01Material.py'], None, 'Liakopoulos01'),
     'T51_Liakopoulos01_benchmark': ('Task_5.1/Liakopoulos01_benchmark.in', ['Task_5.1/Liakopoulos01Material.py'], (150, 673.6020245), 'Liakopoulos01_benchmark'),
-    'T52_Liakopoulos_Validation': ('Task_5.2/Non-isothermal-Liakopoulos/Validation/Liakopoulos01_Phase1_Regression.in',
-                                   ['Task_5.2/Non-isothermal-Liakopoulos/Validation/Liakopoulos02Material.py'], (300, 20.5), 'Liakopoulos_Validation'),
-    'T52_Liakopoulos_Phase1a': ('Task_5.2/Non-isothermal-Liakopoulos/Phase1-a/Liakopoulos01_Phase1_Regression.in',
-                                ['Task_5.2/Non-isothermal-Liakopoulos/Phase1-a/Liakopoulos02Material.py'], (150, 673.6020245), 'Liakopoulos_Phase1a'),
-    'T52_Liakopoulos_Phase1t': ('Task_5.2/Non-isothermal-Liakopoulos/Phase1-t/Liakopoulos01_Phase1_Regression.in',
-                                ['Task_5.2/Non-isothermal-Liakopoulos/Phase1-t/Liakopoulos02Material.py'], (150, 673.6020245), 'Liakopoulos_Phase1t'),
-    'T52_Liakopoulos_Phase2': ('Task_5.2/Non-isothermal-Liakopoulos/Phase2/Liakopoulos01_Phase1_Regression.in',
-                               ['Task_5.2/Non-isothermal-Liakopoulos/Phase2/Liakopoulos02Material.py'], (150, 673.6020245), 'Liakopoulos_Phase2'),
-    'T52_Liakopoulos_Phase3': ('Task_5.2/Non-isothermal-Liakopoulos/Phase3/Liakopoulos01_Phase1_Regression.in',
-                               ['Task_5.2/Non-isothermal-Liakopoulos/Phase3/Liakopoulos02Material.py'], (150, 161.43838), 'Liakopoulos_Phase3'),
-    'T52_Liakopoulos_Phase4': ('Task_5.2/Non-isothermal-Liakopoulos/Phase4/Liakopoulos01_Phase1_Regression.in',
-                               ['Task_5.2/Non-isothermal-Liakopoulos/Phase4/Liakopoulos02Material.py'], (150, 161.43838), 'Liakopoulos_Phase4'),
     'T52_Aboustit': ('Task_5.2/Aboustit/Aboustit01_regression.in', ['Task_5.2/Aboustit/Liakopoulos02Material.py'], (150, 3151.1), 'Aboustit01'),
     'T53_PureDiffusion': ('Task_5.3/PureDiffusion/diffusion.in', ['Task_5.3/PureDiffusion/Liakopoulos02Material.py'], None, 'PureDiffusion'),
     'T53_OgataBanks': ('Task_5.3/OgataBanks/test.in.in', ['Task_5.3/OgataBanks/Liakopoulos02Material.py'], (40, 405.0), 'OgataBanks'),
@@ -80,8 +67,24 @@ CASES = {
     'T54_Transport': ('Task_5.4/TransportTest/task5.4_transport_test.in', ['Task_5.4/TransportTest/Liakopoulos02Material.py'], (400, 400.5), 'Transport'),
 }
 
-# Cases left out of the benchmarks (see README.md), made only when named on the command line.
+# Cases left out of the benchmarks (see README.md), made only when named on the command line; their
+# CMT input files are still fixed by --write-fixed.
 PENDING = {
+    # Task 5.1 and 5.2 Liakopoulos decks not used in the THM formulation report (intermediate stages
+    # of the formulation); the report's Liakopoulos benchmark is T51_Liakopoulos01_benchmark
+    'T51_Liakopoulos01': ('Task_5.1/Liakopoulos01.in', ['Task_5.1/Liakopoulos01Material.py'], None, 'Liakopoulos01'),
+    'T52_Liakopoulos_Validation': ('Task_5.2/Non-isothermal-Liakopoulos/Validation/Liakopoulos01_Phase1_Regression.in',
+                                   ['Task_5.2/Non-isothermal-Liakopoulos/Validation/Liakopoulos02Material.py'], (300, 20.5), 'Liakopoulos_Validation'),
+    'T52_Liakopoulos_Phase1a': ('Task_5.2/Non-isothermal-Liakopoulos/Phase1-a/Liakopoulos01_Phase1_Regression.in',
+                                ['Task_5.2/Non-isothermal-Liakopoulos/Phase1-a/Liakopoulos02Material.py'], (150, 673.6020245), 'Liakopoulos_Phase1a'),
+    'T52_Liakopoulos_Phase1t': ('Task_5.2/Non-isothermal-Liakopoulos/Phase1-t/Liakopoulos01_Phase1_Regression.in',
+                                ['Task_5.2/Non-isothermal-Liakopoulos/Phase1-t/Liakopoulos02Material.py'], (150, 673.6020245), 'Liakopoulos_Phase1t'),
+    'T52_Liakopoulos_Phase2': ('Task_5.2/Non-isothermal-Liakopoulos/Phase2/Liakopoulos01_Phase1_Regression.in',
+                               ['Task_5.2/Non-isothermal-Liakopoulos/Phase2/Liakopoulos02Material.py'], (150, 673.6020245), 'Liakopoulos_Phase2'),
+    'T52_Liakopoulos_Phase3': ('Task_5.2/Non-isothermal-Liakopoulos/Phase3/Liakopoulos01_Phase1_Regression.in',
+                               ['Task_5.2/Non-isothermal-Liakopoulos/Phase3/Liakopoulos02Material.py'], (150, 161.43838), 'Liakopoulos_Phase3'),
+    'T52_Liakopoulos_Phase4': ('Task_5.2/Non-isothermal-Liakopoulos/Phase4/Liakopoulos01_Phase1_Regression.in',
+                               ['Task_5.2/Non-isothermal-Liakopoulos/Phase4/Liakopoulos02Material.py'], (150, 161.43838), 'Liakopoulos_Phase4'),
     # the Newton iterations do not converge from step 1 on (pressures oscillate between two states)
     'T52_Liakopoulos_Phase1u': ('Task_5.2/Non-isothermal-Liakopoulos/Phase1-u/Liakopoulos01_Phase1_Regression.in',
                                 ['Task_5.2/Non-isothermal-Liakopoulos/Phase1-u/Liakopoulos02Material.py'], (150, 673.6020245), 'Liakopoulos_Phase1u'),
