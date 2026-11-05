@@ -1,0 +1,64 @@
+Autoclave_thm.out
+Task 5.4 Benchmark: Dynamic Autoclave Consolidation
+# THM benchmark T54_Autoclave: THM elements, converted from the fixed CMT input file Task_5.4/AutoclaveTest/Task5.4_autoclave_test_fixed.in by tools/symbolic2thm.py
+#
+mpmnonstationaryproblem nsteps 200 dtfunction 1 deltatfunction 1 finalt 20000.1 alpha 1.0 maxiter 2000 rtolv 3 1.e-4 1.e-4 1.e-4 atolv 3 0 0 1.0e-3 nmodules 1 manrmsteps 1 ptype "element" smtype 1 lstype 0 stype 1 lstol 1.e-8 lsprecond 2 lsiter 20000 nccdg 3 ccdg1 1 1 ccdg2 2 11 55 ccdg3 1 10 debug 0 eqscaledofs 2 11 55 eqscale 2 1000000000.0 1000000000.0
+errorcheck
+domain HeatTransfer
+outputmanager tstep_all dofman_all
+ndofman 2 nelem 1 nbc 4 ncrosssect 1 nic 3 nltf 3 nmat 1 nset 4
+# --- GEOMETRY ---
+node 1 coords 3 0.0 0.0 0.0
+node 2 coords 3 0.1 0.0 0.0
+thmcline2 1 nodes 2 1 2 crossSect 1 mat 1
+thmcs 1 area 1.0 noheatadvection nosolventadvection vaporization gasregularization 1e-11
+pythonmaterial 1 d 1.0 module "Liakopoulos02Material" object "Task54MultiphaseMaterial01"
+# --- GLOBAL LOCKS ---
+# Fixed bottom (u=0)
+boundarycondition 1 loadtimefunction 3 set 2 values 1 0.0 dofs 1 1
+# 120 degC global (T)
+boundarycondition 2 loadtimefunction 3 set 4 values 1 393.15 dofs 1 10
+# Pin liquid pressure (p1=0)
+boundarycondition 4 loadtimefunction 3 set 4 values 1 0.0 dofs 1 11
+# --- EXTERNAL LOADING (DYNAMIC AUTOCLAVE RAMP) ---
+# Controlled by LTF 2
+nodalload 3 loadtimefunction 2 set 3 components 1 -10000.0 dofs 1 1
+# --- INITIAL CONDITIONS ---
+initialcondition 1 dofs 1 11 set 4 f "-10000.0" dfdt "0.0"
+initialcondition 2 dofs 1 10 set 4 f "393.15" dfdt "0.0"
+initialcondition 3 dofs 2 14 56 set 4 f "0.0" dfdt "0.0"
+# --- LOAD TIME FUNCTIONS ---
+# LTF 1: Aggressive adaptive time-stepping
+piecewiselinfunction 1 npoints 3 t 3 0.0 500.0 25000.1 f(t) 3 1.0 50.0 50.0
+# LTF 2: Autoclave pressure ramp (1.0 = -10 kPa, 60.0 = -600 kPa)
+piecewiselinfunction 2 npoints 4 t 4 0.0 1000.0 1500.0 25000.1 f(t) 4 1.0 1.0 60.0 60.0
+# LTF 3: Constant BC scaling
+piecewiselinfunction 3 npoints 2 t 2 0.0 25000.1 f(t) 2 1.0 1.0
+# --- SETS ---
+set 1 elementranges {(1 1)}
+set 2 nodes 1 1          
+set 3 nodes 1 2          
+set 4 nodes 2 1 2
+#%BEGIN_CHECK%
+#NODE tStep 215 number 1 dof 14 unknown d value 2.77607920e+01 tolerance 4.9e-04
+#NODE tStep 215 number 1 dof 55 unknown d value 4.71631692e+05 tolerance 4.7e+00
+#NODE tStep 215 number 1 dof 56 unknown d value 6.42730480e+01 tolerance 1.2e-03
+#NODE tStep 215 number 2 dof 1 unknown d value -1.50931539e-02 tolerance 3.3e-07
+#NODE tStep 215 number 2 dof 14 unknown d value 2.77607920e+01 tolerance 4.9e-04
+#NODE tStep 215 number 2 dof 55 unknown d value 4.71631692e+05 tolerance 4.7e+00
+#NODE tStep 215 number 2 dof 56 unknown d value 6.42730480e+01 tolerance 1.2e-03
+#NODE tStep 430 number 1 dof 14 unknown d value 4.94151905e+01 tolerance 4.9e-04
+#NODE tStep 430 number 1 dof 55 unknown d value 4.63770184e+05 tolerance 4.7e+00
+#NODE tStep 430 number 1 dof 56 unknown d value 1.16243604e+02 tolerance 1.2e-03
+#NODE tStep 430 number 2 dof 1 unknown d value -1.60180372e-02 tolerance 3.3e-07
+#NODE tStep 430 number 2 dof 14 unknown d value 4.94151905e+01 tolerance 4.9e-04
+#NODE tStep 430 number 2 dof 55 unknown d value 4.63770184e+05 tolerance 4.7e+00
+#NODE tStep 430 number 2 dof 56 unknown d value 1.16243604e+02 tolerance 1.2e-03
+#NODE tStep 645 number 1 dof 14 unknown d value 4.94290495e+01 tolerance 4.9e-04
+#NODE tStep 645 number 1 dof 55 unknown d value 4.52242188e+05 tolerance 4.7e+00
+#NODE tStep 645 number 1 dof 56 unknown d value 1.16276866e+02 tolerance 1.2e-03
+#NODE tStep 645 number 2 dof 1 unknown d value -1.73742721e-02 tolerance 3.3e-07
+#NODE tStep 645 number 2 dof 14 unknown d value 4.94290495e+01 tolerance 4.9e-04
+#NODE tStep 645 number 2 dof 55 unknown d value 4.52242188e+05 tolerance 4.7e+00
+#NODE tStep 645 number 2 dof 56 unknown d value 1.16276866e+02 tolerance 1.2e-03
+#%END_CHECK%
