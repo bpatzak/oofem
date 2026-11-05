@@ -1,0 +1,473 @@
+Aboustit01_thm.out
+Phase 1 Validation: Non-Isothermal architecture with NONLINEAR constitutive stress integration
+# THM benchmark T52_Aboustit: THM elements, converted from the fixed CMT input file Task_5.2/Aboustit/Aboustit01_regression_fixed.in by tools/symbolic2thm.py
+# truncated to 150 steps; full length: finalt 17100.0
+# 
+mpmnonstationaryproblem nsteps 5000 dtfunction 3 deltatfunction 3 finalt 3151.1 alpha 1.0 maxiter 2000 rtolv 3 1.e-4 1.e-4 1.e-4 atolv 3 0 0 1.0e-3 nmodules 1 manrmsteps 1 ptype "element" smtype 1 lstype 0 stype 1 lstol 1.e-8 lsprecond 2 lsiter 20000 debug 0 nccdg 3 ccdg1 1 1 ccdg2 2 11 55 ccdg3 1 10 eqscaledofs 2 11 55 eqscale 2 1000000000.0 1000000000.0
+errorcheck
+domain HeatTransfer
+outputmanager tstep_all dofman_all
+ndofman 281 nelem 140 nbc 5 ncrosssect 1 nic 2 nltf 4 nmat 1 nset 5
+Node 1 coords 3 0.0000 0.0 0.0
+Node 2 coords 3 0.0500 0.0 0.0
+Node 3 coords 3 0.1000 0.0 0.0
+Node 4 coords 3 0.1500 0.0 0.0
+Node 5 coords 3 0.2000 0.0 0.0
+Node 6 coords 3 0.2500 0.0 0.0
+Node 7 coords 3 0.3000 0.0 0.0
+Node 8 coords 3 0.3500 0.0 0.0
+Node 9 coords 3 0.4000 0.0 0.0
+Node 10 coords 3 0.4500 0.0 0.0
+Node 11 coords 3 0.5000 0.0 0.0
+Node 12 coords 3 0.5500 0.0 0.0
+Node 13 coords 3 0.6000 0.0 0.0
+Node 14 coords 3 0.6500 0.0 0.0
+Node 15 coords 3 0.7000 0.0 0.0
+Node 16 coords 3 0.7500 0.0 0.0
+Node 17 coords 3 0.8000 0.0 0.0
+Node 18 coords 3 0.8500 0.0 0.0
+Node 19 coords 3 0.9000 0.0 0.0
+Node 20 coords 3 0.9500 0.0 0.0
+Node 21 coords 3 1.0000 0.0 0.0
+Node 22 coords 3 1.0500 0.0 0.0
+Node 23 coords 3 1.1000 0.0 0.0
+Node 24 coords 3 1.1500 0.0 0.0
+Node 25 coords 3 1.2000 0.0 0.0
+Node 26 coords 3 1.2500 0.0 0.0
+Node 27 coords 3 1.3000 0.0 0.0
+Node 28 coords 3 1.3500 0.0 0.0
+Node 29 coords 3 1.4000 0.0 0.0
+Node 30 coords 3 1.4500 0.0 0.0
+Node 31 coords 3 1.5000 0.0 0.0
+Node 32 coords 3 1.5500 0.0 0.0
+Node 33 coords 3 1.6000 0.0 0.0
+Node 34 coords 3 1.6500 0.0 0.0
+Node 35 coords 3 1.7000 0.0 0.0
+Node 36 coords 3 1.7500 0.0 0.0
+Node 37 coords 3 1.8000 0.0 0.0
+Node 38 coords 3 1.8500 0.0 0.0
+Node 39 coords 3 1.9000 0.0 0.0
+Node 40 coords 3 1.9500 0.0 0.0
+Node 41 coords 3 2.0000 0.0 0.0
+Node 42 coords 3 2.0500 0.0 0.0
+Node 43 coords 3 2.1000 0.0 0.0
+Node 44 coords 3 2.1500 0.0 0.0
+Node 45 coords 3 2.2000 0.0 0.0
+Node 46 coords 3 2.2500 0.0 0.0
+Node 47 coords 3 2.3000 0.0 0.0
+Node 48 coords 3 2.3500 0.0 0.0
+Node 49 coords 3 2.4000 0.0 0.0
+Node 50 coords 3 2.4500 0.0 0.0
+Node 51 coords 3 2.5000 0.0 0.0
+Node 52 coords 3 2.5500 0.0 0.0
+Node 53 coords 3 2.6000 0.0 0.0
+Node 54 coords 3 2.6500 0.0 0.0
+Node 55 coords 3 2.7000 0.0 0.0
+Node 56 coords 3 2.7500 0.0 0.0
+Node 57 coords 3 2.8000 0.0 0.0
+Node 58 coords 3 2.8500 0.0 0.0
+Node 59 coords 3 2.9000 0.0 0.0
+Node 60 coords 3 2.9500 0.0 0.0
+Node 61 coords 3 3.0000 0.0 0.0
+Node 62 coords 3 3.0500 0.0 0.0
+Node 63 coords 3 3.1000 0.0 0.0
+Node 64 coords 3 3.1500 0.0 0.0
+Node 65 coords 3 3.2000 0.0 0.0
+Node 66 coords 3 3.2500 0.0 0.0
+Node 67 coords 3 3.3000 0.0 0.0
+Node 68 coords 3 3.3500 0.0 0.0
+Node 69 coords 3 3.4000 0.0 0.0
+Node 70 coords 3 3.4500 0.0 0.0
+Node 71 coords 3 3.5000 0.0 0.0
+Node 72 coords 3 3.5500 0.0 0.0
+Node 73 coords 3 3.6000 0.0 0.0
+Node 74 coords 3 3.6500 0.0 0.0
+Node 75 coords 3 3.7000 0.0 0.0
+Node 76 coords 3 3.7500 0.0 0.0
+Node 77 coords 3 3.8000 0.0 0.0
+Node 78 coords 3 3.8500 0.0 0.0
+Node 79 coords 3 3.9000 0.0 0.0
+Node 80 coords 3 3.9500 0.0 0.0
+Node 81 coords 3 4.0000 0.0 0.0
+Node 82 coords 3 4.0500 0.0 0.0
+Node 83 coords 3 4.1000 0.0 0.0
+Node 84 coords 3 4.1500 0.0 0.0
+Node 85 coords 3 4.2000 0.0 0.0
+Node 86 coords 3 4.2500 0.0 0.0
+Node 87 coords 3 4.3000 0.0 0.0
+Node 88 coords 3 4.3500 0.0 0.0
+Node 89 coords 3 4.4000 0.0 0.0
+Node 90 coords 3 4.4500 0.0 0.0
+Node 91 coords 3 4.5000 0.0 0.0
+Node 92 coords 3 4.5500 0.0 0.0
+Node 93 coords 3 4.6000 0.0 0.0
+Node 94 coords 3 4.6500 0.0 0.0
+Node 95 coords 3 4.7000 0.0 0.0
+Node 96 coords 3 4.7500 0.0 0.0
+Node 97 coords 3 4.8000 0.0 0.0
+Node 98 coords 3 4.8500 0.0 0.0
+Node 99 coords 3 4.9000 0.0 0.0
+Node 100 coords 3 4.9500 0.0 0.0
+Node 101 coords 3 5.0000 0.0 0.0
+Node 102 coords 3 5.0500 0.0 0.0
+Node 103 coords 3 5.1000 0.0 0.0
+Node 104 coords 3 5.1500 0.0 0.0
+Node 105 coords 3 5.2000 0.0 0.0
+Node 106 coords 3 5.2500 0.0 0.0
+Node 107 coords 3 5.3000 0.0 0.0
+Node 108 coords 3 5.3500 0.0 0.0
+Node 109 coords 3 5.4000 0.0 0.0
+Node 110 coords 3 5.4500 0.0 0.0
+Node 111 coords 3 5.5000 0.0 0.0
+Node 112 coords 3 5.5500 0.0 0.0
+Node 113 coords 3 5.6000 0.0 0.0
+Node 114 coords 3 5.6500 0.0 0.0
+Node 115 coords 3 5.7000 0.0 0.0
+Node 116 coords 3 5.7500 0.0 0.0
+Node 117 coords 3 5.8000 0.0 0.0
+Node 118 coords 3 5.8500 0.0 0.0
+Node 119 coords 3 5.9000 0.0 0.0
+Node 120 coords 3 5.9500 0.0 0.0
+Node 121 coords 3 6.0000 0.0 0.0
+Node 122 coords 3 6.0500 0.0 0.0
+Node 123 coords 3 6.1000 0.0 0.0
+Node 124 coords 3 6.1500 0.0 0.0
+Node 125 coords 3 6.2000 0.0 0.0
+Node 126 coords 3 6.2500 0.0 0.0
+Node 127 coords 3 6.3000 0.0 0.0
+Node 128 coords 3 6.3500 0.0 0.0
+Node 129 coords 3 6.4000 0.0 0.0
+Node 130 coords 3 6.4500 0.0 0.0
+Node 131 coords 3 6.5000 0.0 0.0
+Node 132 coords 3 6.5500 0.0 0.0
+Node 133 coords 3 6.6000 0.0 0.0
+Node 134 coords 3 6.6500 0.0 0.0
+Node 135 coords 3 6.7000 0.0 0.0
+Node 136 coords 3 6.7500 0.0 0.0
+Node 137 coords 3 6.8000 0.0 0.0
+Node 138 coords 3 6.8500 0.0 0.0
+Node 139 coords 3 6.9000 0.0 0.0
+Node 140 coords 3 6.9500 0.0 0.0
+Node 141 coords 3 7.0000 0.0 0.0
+node 142 coords 3 0.025 0.0 0.0
+node 143 coords 3 0.07500000000000001 0.0 0.0
+node 144 coords 3 0.125 0.0 0.0
+node 145 coords 3 0.175 0.0 0.0
+node 146 coords 3 0.225 0.0 0.0
+node 147 coords 3 0.275 0.0 0.0
+node 148 coords 3 0.32499999999999996 0.0 0.0
+node 149 coords 3 0.375 0.0 0.0
+node 150 coords 3 0.42500000000000004 0.0 0.0
+node 151 coords 3 0.475 0.0 0.0
+node 152 coords 3 0.525 0.0 0.0
+node 153 coords 3 0.575 0.0 0.0
+node 154 coords 3 0.625 0.0 0.0
+node 155 coords 3 0.675 0.0 0.0
+node 156 coords 3 0.725 0.0 0.0
+node 157 coords 3 0.775 0.0 0.0
+node 158 coords 3 0.825 0.0 0.0
+node 159 coords 3 0.875 0.0 0.0
+node 160 coords 3 0.925 0.0 0.0
+node 161 coords 3 0.975 0.0 0.0
+node 162 coords 3 1.025 0.0 0.0
+node 163 coords 3 1.0750000000000002 0.0 0.0
+node 164 coords 3 1.125 0.0 0.0
+node 165 coords 3 1.1749999999999998 0.0 0.0
+node 166 coords 3 1.225 0.0 0.0
+node 167 coords 3 1.275 0.0 0.0
+node 168 coords 3 1.3250000000000002 0.0 0.0
+node 169 coords 3 1.375 0.0 0.0
+node 170 coords 3 1.4249999999999998 0.0 0.0
+node 171 coords 3 1.475 0.0 0.0
+node 172 coords 3 1.525 0.0 0.0
+node 173 coords 3 1.5750000000000002 0.0 0.0
+node 174 coords 3 1.625 0.0 0.0
+node 175 coords 3 1.6749999999999998 0.0 0.0
+node 176 coords 3 1.725 0.0 0.0
+node 177 coords 3 1.775 0.0 0.0
+node 178 coords 3 1.8250000000000002 0.0 0.0
+node 179 coords 3 1.875 0.0 0.0
+node 180 coords 3 1.9249999999999998 0.0 0.0
+node 181 coords 3 1.975 0.0 0.0
+node 182 coords 3 2.025 0.0 0.0
+node 183 coords 3 2.075 0.0 0.0
+node 184 coords 3 2.125 0.0 0.0
+node 185 coords 3 2.175 0.0 0.0
+node 186 coords 3 2.225 0.0 0.0
+node 187 coords 3 2.275 0.0 0.0
+node 188 coords 3 2.325 0.0 0.0
+node 189 coords 3 2.375 0.0 0.0
+node 190 coords 3 2.425 0.0 0.0
+node 191 coords 3 2.475 0.0 0.0
+node 192 coords 3 2.525 0.0 0.0
+node 193 coords 3 2.575 0.0 0.0
+node 194 coords 3 2.625 0.0 0.0
+node 195 coords 3 2.675 0.0 0.0
+node 196 coords 3 2.725 0.0 0.0
+node 197 coords 3 2.775 0.0 0.0
+node 198 coords 3 2.825 0.0 0.0
+node 199 coords 3 2.875 0.0 0.0
+node 200 coords 3 2.925 0.0 0.0
+node 201 coords 3 2.975 0.0 0.0
+node 202 coords 3 3.025 0.0 0.0
+node 203 coords 3 3.075 0.0 0.0
+node 204 coords 3 3.125 0.0 0.0
+node 205 coords 3 3.175 0.0 0.0
+node 206 coords 3 3.225 0.0 0.0
+node 207 coords 3 3.275 0.0 0.0
+node 208 coords 3 3.325 0.0 0.0
+node 209 coords 3 3.375 0.0 0.0
+node 210 coords 3 3.425 0.0 0.0
+node 211 coords 3 3.475 0.0 0.0
+node 212 coords 3 3.525 0.0 0.0
+node 213 coords 3 3.575 0.0 0.0
+node 214 coords 3 3.625 0.0 0.0
+node 215 coords 3 3.675 0.0 0.0
+node 216 coords 3 3.725 0.0 0.0
+node 217 coords 3 3.775 0.0 0.0
+node 218 coords 3 3.825 0.0 0.0
+node 219 coords 3 3.875 0.0 0.0
+node 220 coords 3 3.925 0.0 0.0
+node 221 coords 3 3.975 0.0 0.0
+node 222 coords 3 4.025 0.0 0.0
+node 223 coords 3 4.074999999999999 0.0 0.0
+node 224 coords 3 4.125 0.0 0.0
+node 225 coords 3 4.175000000000001 0.0 0.0
+node 226 coords 3 4.225 0.0 0.0
+node 227 coords 3 4.275 0.0 0.0
+node 228 coords 3 4.324999999999999 0.0 0.0
+node 229 coords 3 4.375 0.0 0.0
+node 230 coords 3 4.425000000000001 0.0 0.0
+node 231 coords 3 4.475 0.0 0.0
+node 232 coords 3 4.525 0.0 0.0
+node 233 coords 3 4.574999999999999 0.0 0.0
+node 234 coords 3 4.625 0.0 0.0
+node 235 coords 3 4.675000000000001 0.0 0.0
+node 236 coords 3 4.725 0.0 0.0
+node 237 coords 3 4.775 0.0 0.0
+node 238 coords 3 4.824999999999999 0.0 0.0
+node 239 coords 3 4.875 0.0 0.0
+node 240 coords 3 4.925000000000001 0.0 0.0
+node 241 coords 3 4.975 0.0 0.0
+node 242 coords 3 5.025 0.0 0.0
+node 243 coords 3 5.074999999999999 0.0 0.0
+node 244 coords 3 5.125 0.0 0.0
+node 245 coords 3 5.175000000000001 0.0 0.0
+node 246 coords 3 5.225 0.0 0.0
+node 247 coords 3 5.275 0.0 0.0
+node 248 coords 3 5.324999999999999 0.0 0.0
+node 249 coords 3 5.375 0.0 0.0
+node 250 coords 3 5.425000000000001 0.0 0.0
+node 251 coords 3 5.475 0.0 0.0
+node 252 coords 3 5.525 0.0 0.0
+node 253 coords 3 5.574999999999999 0.0 0.0
+node 254 coords 3 5.625 0.0 0.0
+node 255 coords 3 5.675000000000001 0.0 0.0
+node 256 coords 3 5.725 0.0 0.0
+node 257 coords 3 5.775 0.0 0.0
+node 258 coords 3 5.824999999999999 0.0 0.0
+node 259 coords 3 5.875 0.0 0.0
+node 260 coords 3 5.925000000000001 0.0 0.0
+node 261 coords 3 5.975 0.0 0.0
+node 262 coords 3 6.025 0.0 0.0
+node 263 coords 3 6.074999999999999 0.0 0.0
+node 264 coords 3 6.125 0.0 0.0
+node 265 coords 3 6.175000000000001 0.0 0.0
+node 266 coords 3 6.225 0.0 0.0
+node 267 coords 3 6.275 0.0 0.0
+node 268 coords 3 6.324999999999999 0.0 0.0
+node 269 coords 3 6.375 0.0 0.0
+node 270 coords 3 6.425000000000001 0.0 0.0
+node 271 coords 3 6.475 0.0 0.0
+node 272 coords 3 6.525 0.0 0.0
+node 273 coords 3 6.574999999999999 0.0 0.0
+node 274 coords 3 6.625 0.0 0.0
+node 275 coords 3 6.675000000000001 0.0 0.0
+node 276 coords 3 6.725 0.0 0.0
+node 277 coords 3 6.775 0.0 0.0
+node 278 coords 3 6.824999999999999 0.0 0.0
+node 279 coords 3 6.875 0.0 0.0
+node 280 coords 3 6.925000000000001 0.0 0.0
+node 281 coords 3 6.975 0.0 0.0
+thmline3 1 nodes 3 1 2 142 mat 1 crosssect 1
+thmline3 2 nodes 3 2 3 143 mat 1 crosssect 1
+thmline3 3 nodes 3 3 4 144 mat 1 crosssect 1
+thmline3 4 nodes 3 4 5 145 mat 1 crosssect 1
+thmline3 5 nodes 3 5 6 146 mat 1 crosssect 1
+thmline3 6 nodes 3 6 7 147 mat 1 crosssect 1
+thmline3 7 nodes 3 7 8 148 mat 1 crosssect 1
+thmline3 8 nodes 3 8 9 149 mat 1 crosssect 1
+thmline3 9 nodes 3 9 10 150 mat 1 crosssect 1
+thmline3 10 nodes 3 10 11 151 mat 1 crosssect 1
+thmline3 11 nodes 3 11 12 152 mat 1 crosssect 1
+thmline3 12 nodes 3 12 13 153 mat 1 crosssect 1
+thmline3 13 nodes 3 13 14 154 mat 1 crosssect 1
+thmline3 14 nodes 3 14 15 155 mat 1 crosssect 1
+thmline3 15 nodes 3 15 16 156 mat 1 crosssect 1
+thmline3 16 nodes 3 16 17 157 mat 1 crosssect 1
+thmline3 17 nodes 3 17 18 158 mat 1 crosssect 1
+thmline3 18 nodes 3 18 19 159 mat 1 crosssect 1
+thmline3 19 nodes 3 19 20 160 mat 1 crosssect 1
+thmline3 20 nodes 3 20 21 161 mat 1 crosssect 1
+thmline3 21 nodes 3 21 22 162 mat 1 crosssect 1
+thmline3 22 nodes 3 22 23 163 mat 1 crosssect 1
+thmline3 23 nodes 3 23 24 164 mat 1 crosssect 1
+thmline3 24 nodes 3 24 25 165 mat 1 crosssect 1
+thmline3 25 nodes 3 25 26 166 mat 1 crosssect 1
+thmline3 26 nodes 3 26 27 167 mat 1 crosssect 1
+thmline3 27 nodes 3 27 28 168 mat 1 crosssect 1
+thmline3 28 nodes 3 28 29 169 mat 1 crosssect 1
+thmline3 29 nodes 3 29 30 170 mat 1 crosssect 1
+thmline3 30 nodes 3 30 31 171 mat 1 crosssect 1
+thmline3 31 nodes 3 31 32 172 mat 1 crosssect 1
+thmline3 32 nodes 3 32 33 173 mat 1 crosssect 1
+thmline3 33 nodes 3 33 34 174 mat 1 crosssect 1
+thmline3 34 nodes 3 34 35 175 mat 1 crosssect 1
+thmline3 35 nodes 3 35 36 176 mat 1 crosssect 1
+thmline3 36 nodes 3 36 37 177 mat 1 crosssect 1
+thmline3 37 nodes 3 37 38 178 mat 1 crosssect 1
+thmline3 38 nodes 3 38 39 179 mat 1 crosssect 1
+thmline3 39 nodes 3 39 40 180 mat 1 crosssect 1
+thmline3 40 nodes 3 40 41 181 mat 1 crosssect 1
+thmline3 41 nodes 3 41 42 182 mat 1 crosssect 1
+thmline3 42 nodes 3 42 43 183 mat 1 crosssect 1
+thmline3 43 nodes 3 43 44 184 mat 1 crosssect 1
+thmline3 44 nodes 3 44 45 185 mat 1 crosssect 1
+thmline3 45 nodes 3 45 46 186 mat 1 crosssect 1
+thmline3 46 nodes 3 46 47 187 mat 1 crosssect 1
+thmline3 47 nodes 3 47 48 188 mat 1 crosssect 1
+thmline3 48 nodes 3 48 49 189 mat 1 crosssect 1
+thmline3 49 nodes 3 49 50 190 mat 1 crosssect 1
+thmline3 50 nodes 3 50 51 191 mat 1 crosssect 1
+thmline3 51 nodes 3 51 52 192 mat 1 crosssect 1
+thmline3 52 nodes 3 52 53 193 mat 1 crosssect 1
+thmline3 53 nodes 3 53 54 194 mat 1 crosssect 1
+thmline3 54 nodes 3 54 55 195 mat 1 crosssect 1
+thmline3 55 nodes 3 55 56 196 mat 1 crosssect 1
+thmline3 56 nodes 3 56 57 197 mat 1 crosssect 1
+thmline3 57 nodes 3 57 58 198 mat 1 crosssect 1
+thmline3 58 nodes 3 58 59 199 mat 1 crosssect 1
+thmline3 59 nodes 3 59 60 200 mat 1 crosssect 1
+thmline3 60 nodes 3 60 61 201 mat 1 crosssect 1
+thmline3 61 nodes 3 61 62 202 mat 1 crosssect 1
+thmline3 62 nodes 3 62 63 203 mat 1 crosssect 1
+thmline3 63 nodes 3 63 64 204 mat 1 crosssect 1
+thmline3 64 nodes 3 64 65 205 mat 1 crosssect 1
+thmline3 65 nodes 3 65 66 206 mat 1 crosssect 1
+thmline3 66 nodes 3 66 67 207 mat 1 crosssect 1
+thmline3 67 nodes 3 67 68 208 mat 1 crosssect 1
+thmline3 68 nodes 3 68 69 209 mat 1 crosssect 1
+thmline3 69 nodes 3 69 70 210 mat 1 crosssect 1
+thmline3 70 nodes 3 70 71 211 mat 1 crosssect 1
+thmline3 71 nodes 3 71 72 212 mat 1 crosssect 1
+thmline3 72 nodes 3 72 73 213 mat 1 crosssect 1
+thmline3 73 nodes 3 73 74 214 mat 1 crosssect 1
+thmline3 74 nodes 3 74 75 215 mat 1 crosssect 1
+thmline3 75 nodes 3 75 76 216 mat 1 crosssect 1
+thmline3 76 nodes 3 76 77 217 mat 1 crosssect 1
+thmline3 77 nodes 3 77 78 218 mat 1 crosssect 1
+thmline3 78 nodes 3 78 79 219 mat 1 crosssect 1
+thmline3 79 nodes 3 79 80 220 mat 1 crosssect 1
+thmline3 80 nodes 3 80 81 221 mat 1 crosssect 1
+thmline3 81 nodes 3 81 82 222 mat 1 crosssect 1
+thmline3 82 nodes 3 82 83 223 mat 1 crosssect 1
+thmline3 83 nodes 3 83 84 224 mat 1 crosssect 1
+thmline3 84 nodes 3 84 85 225 mat 1 crosssect 1
+thmline3 85 nodes 3 85 86 226 mat 1 crosssect 1
+thmline3 86 nodes 3 86 87 227 mat 1 crosssect 1
+thmline3 87 nodes 3 87 88 228 mat 1 crosssect 1
+thmline3 88 nodes 3 88 89 229 mat 1 crosssect 1
+thmline3 89 nodes 3 89 90 230 mat 1 crosssect 1
+thmline3 90 nodes 3 90 91 231 mat 1 crosssect 1
+thmline3 91 nodes 3 91 92 232 mat 1 crosssect 1
+thmline3 92 nodes 3 92 93 233 mat 1 crosssect 1
+thmline3 93 nodes 3 93 94 234 mat 1 crosssect 1
+thmline3 94 nodes 3 94 95 235 mat 1 crosssect 1
+thmline3 95 nodes 3 95 96 236 mat 1 crosssect 1
+thmline3 96 nodes 3 96 97 237 mat 1 crosssect 1
+thmline3 97 nodes 3 97 98 238 mat 1 crosssect 1
+thmline3 98 nodes 3 98 99 239 mat 1 crosssect 1
+thmline3 99 nodes 3 99 100 240 mat 1 crosssect 1
+thmline3 100 nodes 3 100 101 241 mat 1 crosssect 1
+thmline3 101 nodes 3 101 102 242 mat 1 crosssect 1
+thmline3 102 nodes 3 102 103 243 mat 1 crosssect 1
+thmline3 103 nodes 3 103 104 244 mat 1 crosssect 1
+thmline3 104 nodes 3 104 105 245 mat 1 crosssect 1
+thmline3 105 nodes 3 105 106 246 mat 1 crosssect 1
+thmline3 106 nodes 3 106 107 247 mat 1 crosssect 1
+thmline3 107 nodes 3 107 108 248 mat 1 crosssect 1
+thmline3 108 nodes 3 108 109 249 mat 1 crosssect 1
+thmline3 109 nodes 3 109 110 250 mat 1 crosssect 1
+thmline3 110 nodes 3 110 111 251 mat 1 crosssect 1
+thmline3 111 nodes 3 111 112 252 mat 1 crosssect 1
+thmline3 112 nodes 3 112 113 253 mat 1 crosssect 1
+thmline3 113 nodes 3 113 114 254 mat 1 crosssect 1
+thmline3 114 nodes 3 114 115 255 mat 1 crosssect 1
+thmline3 115 nodes 3 115 116 256 mat 1 crosssect 1
+thmline3 116 nodes 3 116 117 257 mat 1 crosssect 1
+thmline3 117 nodes 3 117 118 258 mat 1 crosssect 1
+thmline3 118 nodes 3 118 119 259 mat 1 crosssect 1
+thmline3 119 nodes 3 119 120 260 mat 1 crosssect 1
+thmline3 120 nodes 3 120 121 261 mat 1 crosssect 1
+thmline3 121 nodes 3 121 122 262 mat 1 crosssect 1
+thmline3 122 nodes 3 122 123 263 mat 1 crosssect 1
+thmline3 123 nodes 3 123 124 264 mat 1 crosssect 1
+thmline3 124 nodes 3 124 125 265 mat 1 crosssect 1
+thmline3 125 nodes 3 125 126 266 mat 1 crosssect 1
+thmline3 126 nodes 3 126 127 267 mat 1 crosssect 1
+thmline3 127 nodes 3 127 128 268 mat 1 crosssect 1
+thmline3 128 nodes 3 128 129 269 mat 1 crosssect 1
+thmline3 129 nodes 3 129 130 270 mat 1 crosssect 1
+thmline3 130 nodes 3 130 131 271 mat 1 crosssect 1
+thmline3 131 nodes 3 131 132 272 mat 1 crosssect 1
+thmline3 132 nodes 3 132 133 273 mat 1 crosssect 1
+thmline3 133 nodes 3 133 134 274 mat 1 crosssect 1
+thmline3 134 nodes 3 134 135 275 mat 1 crosssect 1
+thmline3 135 nodes 3 135 136 276 mat 1 crosssect 1
+thmline3 136 nodes 3 136 137 277 mat 1 crosssect 1
+thmline3 137 nodes 3 137 138 278 mat 1 crosssect 1
+thmline3 138 nodes 3 138 139 279 mat 1 crosssect 1
+thmline3 139 nodes 3 139 140 280 mat 1 crosssect 1
+thmline3 140 nodes 3 140 141 281 mat 1 crosssect 1
+thmcs 1 area 1.0 gravity 1 9.81 nobodyweight nogravityflux
+pythonmaterial 1 d 1.0 module "Liakopoulos02Material" object "AboustitMaterial01"
+boundarycondition 1 loadtimefunction 1 set 3 values 1 0.0 dofs 1 1
+boundarycondition 2 loadtimefunction 1 set 4 values 1 0.0 dofs 1 11
+#boundarycondition 3 loadtimefunction 1 set 5 values 1 0.0 dofs 1 55
+# THE FIX: Apply pa=0 ONLY at the top boundary (set 4), not the whole column (set 5)!
+boundarycondition 3 loadtimefunction 1 set 4 values 1 0.0 dofs 1 55
+boundarycondition 4 loadtimefunction 1 set 4 values 1 343.15 dofs 1 10
+nodalload 5 loadtimefunction 1 set 4 components 1 1000000.0 dofs 1 1
+initialcondition 1 dofs 2 11 55 set 5 f "0" dfdt "0"
+initialcondition 2 dofs 1 10 set 5 f "293.15" dfdt "0"
+constantfunction 1 f(t) 1
+PiecewiseLinFunction 2 nPoints 4 t 4 -10. 10. 10.00000001 10000. f(t) 4 1. 1. 0.0 0.0
+# PiecewiseLinFunction 3 nPoints 5 t 5 0 100 500 2000 10000 f(t) 5 1.0 10.0 100.0 1000.0 1000.0
+# time step, evaluated at the step number: 0.1 s, 20 x 1 s, 108 x 10 s, 159 x 100 s, 99 s -> outputs at 1.1, 21.1, 1101.1 and 17100.1 s (the benchmark times)
+PiecewiseLinFunction 3 nPoints 10 t 10 0 1 1.5 22 22.5 130 130.5 289 289.5 290 f(t) 10 0.1 0.1 1.0 1.0 10.0 10.0 100.0 100.0 99.0 99.0
+PiecewiseLinFunction 4 nPoints 4 t 4 0 10 50 10000 f(t) 4 1. 1. 0.0 0.0
+set 1 elementranges {(1 140)}
+set 2
+set 3 nodes 1 141
+set 4 nodes 1 1
+set 5 noderanges {(1 141)}
+#%BEGIN_CHECK%
+#NODE tStep 50 number 1 dof 1 unknown d value 2.73597968e-04 tolerance 4.2e-09
+#NODE tStep 50 number 71 dof 1 unknown d value 1.14590355e-04 tolerance 4.2e-09
+#NODE tStep 50 number 71 dof 10 unknown d value 2.95376398e+02 tolerance 3.4e-03
+#NODE tStep 50 number 71 dof 11 unknown d value 4.55651526e+05 tolerance 1.0e+01
+#NODE tStep 50 number 141 dof 10 unknown d value 2.93160946e+02 tolerance 3.4e-03
+#NODE tStep 50 number 141 dof 11 unknown d value 6.36458367e+05 tolerance 1.0e+01
+#NODE tStep 100 number 1 dof 1 unknown d value 3.92215514e-04 tolerance 4.2e-09
+#NODE tStep 100 number 71 dof 1 unknown d value 2.10237071e-04 tolerance 4.2e-09
+#NODE tStep 100 number 71 dof 10 unknown d value 3.03923855e+02 tolerance 3.4e-03
+#NODE tStep 100 number 71 dof 11 unknown d value 1.50043632e+05 tolerance 1.0e+01
+#NODE tStep 100 number 141 dof 10 unknown d value 2.94531877e+02 tolerance 3.4e-03
+#NODE tStep 100 number 141 dof 11 unknown d value 2.10077909e+05 tolerance 1.0e+01
+#NODE tStep 151 number 1 dof 1 unknown d value 3.85318713e-04 tolerance 4.2e-09
+#NODE tStep 151 number 71 dof 1 unknown d value 2.10409450e-04 tolerance 4.2e-09
+#NODE tStep 151 number 71 dof 10 unknown d value 3.22886789e+02 tolerance 3.4e-03
+#NODE tStep 151 number 71 dof 11 unknown d value 7.07421688e+03 tolerance 1.0e+01
+#NODE tStep 151 number 141 dof 10 unknown d value 3.14542821e+02 tolerance 3.4e-03
+#NODE tStep 151 number 141 dof 11 unknown d value 9.98923126e+03 tolerance 1.0e+01
+#%END_CHECK%

@@ -184,6 +184,29 @@ if (USE_MPM)
                  COMMAND bash -c "$<TARGET_FILE:oofem> -f mpms_warn_dofquantity.in 2>&1 | tee /dev/stderr | grep -q 'conventionally carries'")
         set_tests_properties("tests/regression/mpm/mpms_warn_dofquantity.in" PROPERTIES LABELS mpm)
     endif()
+
+    # THM(C) elements, validated against the symbolic formulation (benchmark/mpm/THM). Every case
+    # is a directory with the input file written with the elements and the symbolic original,
+    # both checking the same results. A case carrying a python material needs the python bindings;
+    # its directory is put on the python path, so the material module is found.
+    set (thm_dir "${oofem_BENCHMARK_DIR}/mpm/THM")
+    file (GLOB thm_cases RELATIVE "${thm_dir}" "${thm_dir}/*")
+    foreach (case ${thm_cases})
+        if (IS_DIRECTORY "${thm_dir}/${case}" AND NOT case MATCHES "^_")
+            file (GLOB thm_python "${thm_dir}/${case}/*.py")
+            if (thm_python AND NOT USE_PYBIND_BINDINGS)
+                continue()
+            endif()
+            oofem_regression_ctest(mpm/THM/${case} "mpm;thm")
+            if (thm_python)
+                file (GLOB thm_decks RELATIVE "${thm_dir}/${case}" "${thm_dir}/${case}/*.in")
+                foreach (deck ${thm_decks})
+                    set_tests_properties("tests/regression/benchmark/mpm/THM/${case}/${deck}" PROPERTIES
+                                         ENVIRONMENT "PYTHONPATH=${thm_dir}/${case}:${CMAKE_BINARY_DIR}")
+                endforeach()
+            endif()
+        endif()
+    endforeach()
 endif()
 
 if (USE_TM AND USE_SM AND USE_DSS AND USE_IML)

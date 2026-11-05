@@ -12,6 +12,9 @@ set (mpm_element
     prototype.C
     prototype2.C
     up.C
+    thm.C
+    thmlinearmaterial.C
+    termlibrarythm.C
     tm.C
     sadg.C
     termlibrary4.C
