@@ -30,6 +30,8 @@ Other options:
     (constitutive evaluation) dominate.
   - `fullnr` rebuilds the tangent in every iteration, so assembly and the linear solve dominate.
 - `--profileopt` renumbers equations with Sloan's algorithm.
+- `--lsopts 'KEYWORDS'` adds keywords of the linear solver to the problem record, e.g.
+  `--lsopts 'lsiter 50 lsprecond 1'` with `--solver iml`. They are stored in the records (`lsopts`).
 
 ## Build
 

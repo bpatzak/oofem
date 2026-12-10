@@ -129,6 +129,8 @@ def generate(args):
     opts = ' lstype %d smtype %d' % (lstype, smtype)
     if args.profileopt:
         opts += ' profileopt 1'
+    if args.lsopts:
+        opts += ' ' + args.lsopts
     nmodules = 0 if args.no_json else 1
     if structural:
         nr = ' manrmsteps 1' if args.regime == 'fullnr' else ''
@@ -217,6 +219,8 @@ def main(argv=None):
     p.add_argument('--maxiter', type=int, default=1000)
     p.add_argument('--size', type=float, default=100., help='edge length of the cube (default 100 mm)')
     p.add_argument('--profileopt', action='store_true', help="renumber equations with Sloan's algorithm")
+    p.add_argument('--lsopts', default='', metavar='KEYWORDS',
+                   help="extra keywords of the linear solver on the problem record, e.g. 'lsiter 50 lsprecond 1'")
     p.add_argument('--shuffle', type=int, default=None, metavar='SEED',
                    help='number the elements in a random order (seeded); nodes keep their order')
     p.add_argument('--no-json', action='store_true', help='do not export the results in json format')

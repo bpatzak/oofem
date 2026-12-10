@@ -181,6 +181,8 @@ def main(argv=None):
     p.add_argument('--regime', default='mnr', choices=['mnr', 'fullnr'])
     p.add_argument('--steps', type=int, default=None)
     p.add_argument('--profileopt', action='store_true')
+    p.add_argument('--lsopts', default='', metavar='KEYWORDS',
+                   help="extra keywords of the linear solver (gen_cube.py --lsopts), e.g. 'lsiter 50 lsprecond 1'")
     p.add_argument('--shuffle', type=int, default=None, metavar='SEED',
                    help='number the elements of the cubes in a random order (gen_cube.py --shuffle)')
     p.add_argument('--repeat', type=int, default=3)
@@ -211,6 +213,8 @@ def main(argv=None):
                 gen_args.append('--profileopt')
             if args.shuffle is not None:
                 gen_args += ['--shuffle', str(args.shuffle)]
+            if args.lsopts:
+                gen_args += ['--lsopts', args.lsopts]
             gen_cube.main(gen_args)
             nelem = ELEMENTS_PER_CELL[elem] * n ** 3
             for threads in args.threads:
@@ -221,7 +225,7 @@ def main(argv=None):
                 median = sorted(runs, key=lambda r: r['wall'])[len(runs) // 2]
                 record = {
                     'case': name, 'elem': elem, 'n': n, 'solver': args.solver, 'regime': args.regime,
-                    'profileopt': args.profileopt, 'shuffle': args.shuffle, 'threads': threads,
+                    'profileopt': args.profileopt, 'shuffle': args.shuffle, 'lsopts': args.lsopts, 'threads': threads,
                     'nodes': (n + 1) ** 3, 'elements': nelem, 'ips': nelem * IPS_PER_ELEMENT[elem],
                     'wall_median': statistics.median(walls), 'walls': walls,
                     'steps': median['steps'], 'nr_iterations': median['nr_iterations'],
