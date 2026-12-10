@@ -75,6 +75,10 @@
 #define _IFT_NRSolver_forceScale "forcescale"
 #define _IFT_NRSolver_forceScaleDofs "forcescaledofs"
 #define _IFT_NRSolver_solutionDependentExternalForces "soldepextforces"
+#define _IFT_NRSolver_ewForcing "ewforcing"
+#define _IFT_NRSolver_ewEtaMax "ewetamax"
+#define _IFT_NRSolver_ewGamma "ewgamma"
+#define _IFT_NRSolver_ewAlpha "ewalpha"
 //@}
 
 namespace oofem {
@@ -173,6 +177,21 @@ protected:
     std :: map< int, double >dg_forceScale;
 
     double maxIncAllowed;
+
+    /**
+     * Inexact Newton with the forcing terms of Eisenstat and Walker (SIAM J. Sci. Comput. 17, 1996, choice 2):
+     * the linear system of iteration k is solved to the relative residual
+     * @f$ \eta_k = \min(\eta_{max}, \gamma (\Vert r_k \Vert / \Vert r_{k-1} \Vert)^\alpha) @f$, by iterative
+     * solvers that support it (SparseLinearSystemNM::setRelativeTolerance); their own tolerance stays the lower
+     * bound. The first iteration of a step uses @f$ \eta_{max} @f$.
+     */
+    bool ewForcing = false;
+    /// Largest forcing term.
+    double ewEtaMax = 1.e-2;
+    /// Factor of the forcing term.
+    double ewGamma = 0.9;
+    /// Exponent of the residual ratio in the forcing term.
+    double ewAlpha = 2.0;
 
     /// Data of the last iteration, filled by checkConvergence and passed to export modules.
     SolverIterationInfo iterInfo;

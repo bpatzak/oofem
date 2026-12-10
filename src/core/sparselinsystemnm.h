@@ -90,6 +90,16 @@ public:
      */
     virtual ConvergedReason solve(SparseMtrx &A, FloatMatrix &B, FloatMatrix &X);
     /**
+     * Sets the relative tolerance of the following solves, for iterative solvers: they may stop when the residual
+     * drops to tol times the right-hand side, @f$ \Vert b - A x \Vert \le tol \Vert b \Vert @f$ (as the solver
+     * measures it). Inexact Newton methods adapt it in every iteration (see NRSolver, forcing terms). The solver's
+     * own tolerance stays the lower bound, so the tolerance can only be loosened. A value <= 0 restores the solver's
+     * own tolerance.
+     * @param tol Relative tolerance.
+     * @return Whether the solver uses it (direct solvers ignore it and return false).
+     */
+    virtual bool setRelativeTolerance(double tol) { ( void ) tol; return false; }
+    /**
      * Returns the recommended sparse matrix type for this solver.
      */
     virtual SparseMtrxType giveRecommendedMatrix(bool symmetric) const = 0;

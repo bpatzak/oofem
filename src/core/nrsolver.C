@@ -56,6 +56,8 @@
  #include "petscsparsemtrx.h"
 #endif
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <limits>
 
@@ -196,6 +198,24 @@ NRSolver :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
 
     IR_GIVE_OPTIONAL_FIELD(ir, this->maxIncAllowed, _IFT_NRSolver_maxinc);
 
+    int ew = 0;
+    IR_GIVE_OPTIONAL_FIELD(ir, ew, _IFT_NRSolver_ewForcing);
+    this->ewForcing = ew != 0;
+    IR_GIVE_OPTIONAL_FIELD(ir, this->ewEtaMax, _IFT_NRSolver_ewEtaMax);
+    IR_GIVE_OPTIONAL_FIELD(ir, this->ewGamma, _IFT_NRSolver_ewGamma);
+    IR_GIVE_OPTIONAL_FIELD(ir, this->ewAlpha, _IFT_NRSolver_ewAlpha);
+    if ( this->ewForcing ) {
+        if ( this->ewEtaMax <= 0.0 || this->ewEtaMax >= 1.0 || this->ewGamma <= 0.0 || this->ewGamma > 1.0 ||
+             this->ewAlpha <= 1.0 || this->ewAlpha > 2.0 ) {
+            throw ValueInputException(ir, _IFT_NRSolver_ewForcing,
+                                      "forcing terms need 0 < ewetamax < 1, 0 < ewgamma <= 1, 1 < ewalpha <= 2");
+        }
+        if ( !this->giveLinearSolver()->setRelativeTolerance(0.0) ) {
+            OOFEM_WARNING("ewforcing: the tolerance of the linear solver %s cannot be set, solves stay exact",
+                          this->giveLinearSolver()->giveClassName() );
+        }
+    }
+
     dg_forceScale.clear();
     if ( ir->hasField(_IFT_NRSolver_forceScale) ) {
         IntArray dofs;
@@ -282,6 +302,15 @@ NRSolver :: solve(SparseMtrx &k, FloatArray &R, FloatArray *R0,
         applyConstraintsToStiffness(k);
     }
 
+    // forcing terms (ewForcing): residual norm and forcing term of the previous iteration of this step; the
+    // solver's own tolerance is restored when the step ends, also by an exception
+    double ewPrevNorm = 0.0, ewPrevEta = 0.0;
+    struct RelativeToleranceReset {
+        SparseLinearSystemNM *solver;
+        bool active;
+        ~RelativeToleranceReset() { if ( active ) { solver->setRelativeTolerance(0.0); } }
+    } relativeToleranceReset { linSolver.get(), this->ewForcing };
+
     nite = 0;
     for ( nite = 0; ; ++nite ) {
         // Compute the residual
@@ -342,6 +371,23 @@ NRSolver :: solve(SparseMtrx &k, FloatArray &R, FloatArray *R0,
             //              k.writeToFile("k.txt");
             //            }
 
+            if ( this->ewForcing ) {
+                const double rNorm = parallel_context->localNorm(rhs);
+                double eta = this->ewEtaMax;
+                if ( ewPrevNorm > 0.0 ) {
+                    eta = this->ewGamma * std::pow(rNorm / ewPrevNorm, this->ewAlpha);
+                    // safeguard against tightening too fast after a loose solve
+                    const double etaPrev = this->ewGamma * std::pow(ewPrevEta, this->ewAlpha);
+                    if ( etaPrev > 0.1 ) {
+                        eta = std::max(eta, etaPrev);
+                    }
+                    eta = std::min(eta, this->ewEtaMax);
+                }
+                ewPrevNorm = rNorm;
+                ewPrevEta = eta;
+                linSolver->setRelativeTolerance(eta);
+                OOFEM_LOG_DEBUG("NRSolver: forcing term %e\n", eta);
+            }
             OOFEM_PERF_SCOPE("nr.linsolve");
             linSolver->solve(k, rhs, ddX);
         }

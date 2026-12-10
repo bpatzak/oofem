@@ -45,6 +45,7 @@
 #include "iluprecond.h"
 #include "icprecond.h"
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 #ifdef _OPENMP
@@ -230,7 +231,7 @@ IMLSolver :: solve(SparseMtrx &A, FloatArray &b, FloatArray &x)
 #endif
 
     int mi = this->maxite;
-    double t = this->tol;
+    double t = std::max(this->tol, this->relTol);
 #ifdef _OPENMP
     const int nt = omp_get_max_threads();
     const bool parallel = nt > 1 && b.giveSize() >= SparseMtrx :: giveParallelMinSize() && !omp_in_parallel();

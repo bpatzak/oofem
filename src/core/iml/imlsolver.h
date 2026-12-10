@@ -86,6 +86,8 @@ private:
 
     /// Tolerance of residual.
     double tol;
+    /// Relative tolerance set by setRelativeTolerance (0 if none): the solves use the larger of the two.
+    double relTol = 0.0;
     /// Max number of iterations.
     int maxite;
 
@@ -98,6 +100,7 @@ public:
     ConvergedReason solve(SparseMtrx &A, FloatArray &b, FloatArray &x) override;
 
     void initializeFrom(const std::shared_ptr<InputRecord> &ir) override;
+    bool setRelativeTolerance(double t) override { relTol = t > 0.0 ? t : 0.0; return true; }
     const char *giveClassName() const override { return "IMLSolver"; }
     LinSystSolverType giveLinSystSolverType() const override { return ST_IML; }
     SparseMtrxType giveRecommendedMatrix(bool symmetric) const override { return symmetric ? SMT_SymCompCol : SMT_CompCol; }

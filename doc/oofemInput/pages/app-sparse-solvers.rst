@@ -184,7 +184,10 @@ equations from which they do.
     conjugate gradient solver, ``1`` GMRES.
 
 :param:`lstol{rn}`
-    Maximum value of the residual after the final iteration.
+    Maximum value of the residual after the final iteration, relative to the
+    right-hand side.  The inexact Newton method of the nonlinear solver
+    (:param:`ewforcing`) loosens it in every iteration; :param:`lstol` then
+    remains the lower bound.
 
 :param:`lsiter{in}`
     Maximum number of iterations.

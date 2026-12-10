@@ -505,6 +505,8 @@ represents the time at which equilibrium was found.
    :optelemparam:`nccdg{in}` :optelemparam:`ccdg1{ia}` ``...``
    :optelemparam:`ccdgN{ia}` :optelemparam:`rtolf{rn}`
    :optelemparam:`rtold{rn}` :optelemparam:`initialGuess{in}`
+   :optelemparam:`ewforcing{in}` :optelemparam:`ewetamax{rn}`
+   :optelemparam:`ewgamma{rn}` :optelemparam:`ewalpha{rn}`
 
 **Parameters**
 
@@ -588,6 +590,32 @@ represents the time at which equilibrium was found.
     to equilibrium.  If the step is in fact elastic, equilibrium is then fully
     restored after the second iteration, whereas the default method may need
     more iterations.
+
+:optparam:`ewforcing{in}`
+    A nonzero value makes the Newton method inexact, with the forcing terms of
+    Eisenstat and Walker (SIAM J. Sci. Comput. 17, 1996, choice 2): the linear
+    system of iteration *k* is solved only to the relative residual
+    :math:`\eta_k = \min(\eta_{max}, \gamma (\Vert r_k \Vert / \Vert r_{k-1}
+    \Vert)^\alpha)`, where :math:`r_k` is the residual of the iteration; the
+    first iteration of a step uses :math:`\eta_{max}`.  While the iterations
+    converge slowly (e.g. with a secant stiffness), the linear solves are loose
+    and cheap; when they converge fast, the solves are accurate, so that the
+    convergence is kept.  It applies to iterative linear solvers that support it
+    (IML, :param:`lstype` ``1``), whose own tolerance :param:`lstol` remains the
+    lower bound; direct solvers solve exactly as before.
+
+:optparam:`ewetamax{rn}`
+    Largest forcing term :math:`\eta_{max}`, default ``1.e-2``.  The textbook
+    value ``0.9`` is too loose for slowly converging problems, whose residual
+    hardly decreases from one iteration to the next, so that the forcing term
+    stays at :math:`\eta_{max}`: on damage problems (secant stiffness) ``0.1``
+    already changed the results beyond the convergence tolerance and needed
+    more iterations, while ``1.e-2`` and ``1.e-3`` gave the results of an
+    exact solver.
+
+:optparam:`ewgamma{rn}`, :optparam:`ewalpha{rn}`
+    Factor :math:`\gamma` (default ``0.9``) and exponent :math:`\alpha`
+    (default ``2``, :math:`1 < \alpha \le 2`) of the forcing terms.
 
 .. _calm-params:
 
