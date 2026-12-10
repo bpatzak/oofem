@@ -31,6 +31,10 @@
 #include "diagpre.h"
 #include "sparsemtrx.h"
 
+#ifdef _OPENMP
+ #include <omp.h>
+#endif
+
 namespace oofem {
 DiagPreconditioner :: DiagPreconditioner(const SparseMtrx &C, const std::shared_ptr<InputRecord> &attributes) : Preconditioner(C, attributes),
     diag( C.giveNumberOfRows() )
@@ -60,8 +64,14 @@ DiagPreconditioner :: init(const SparseMtrx &C)
 void
 DiagPreconditioner :: solve(const FloatArray &x, FloatArray &y) const
 {
-    y.resize( x.giveSize() );
-    for ( int i = 0; i < x.giveSize(); i++ ) {
+    const int n = x.giveSize();
+    y.resize(n);
+#ifdef _OPENMP
+    // in parallel for large systems (the conjugate gradients of IMLSolver apply it in every iteration)
+    const bool par = omp_get_max_threads() > 1 && n >= SparseMtrx :: giveParallelMinSize() && !omp_in_parallel();
+ #pragma omp parallel for schedule(static) if(par)
+#endif
+    for ( int i = 0; i < n; i++ ) {
         y[i] = x[i] * diag[i];
     }
 }
