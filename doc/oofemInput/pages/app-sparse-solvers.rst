@@ -219,6 +219,16 @@ equations from which they do.
    | IML_ICPrec   | 4  | SMT_SymCompCol,    | Incomplete Cholesky with no fill-up.       |
    |              |    | SMT_CompCol        |                                            |
    +--------------+----+--------------------+--------------------------------------------+
+   | IML_Block-   | 5  | all                | Block diagonal (block Jacobi): the         |
+   | DiagPrec     |    |                    | inverted blocks of the unknowns of each    |
+   |              |    |                    | node, found in the sparsity pattern        |
+   |              |    |                    | (consecutive equations with the same       |
+   |              |    |                    | pattern, at most 6). Blocks are detected   |
+   |              |    |                    | for SMT_CompCol and SMT_SymCompCol, with   |
+   |              |    |                    | other storage it equals IML_DiagPrec.      |
+   |              |    |                    | Threaded for large systems, like the       |
+   |              |    |                    | diagonal preconditioner.                   |
+   +--------------+----+--------------------+--------------------------------------------+
 
 PETSc run-time options
 ----------------------

@@ -39,6 +39,7 @@
 #include "sparsemtrx.h"
 #include "floatarray.h"
 #include "diagpre.h"
+#include "blockdiagpre.h"
 #include "voidprecond.h"
 #include "compcol.h"
 #include "iluprecond.h"
@@ -191,6 +192,8 @@ IMLSolver :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
         M = std::make_unique<CompCol_ILUPreconditioner>();
     } else if ( precondType == IML_ICPrec ) {
         M = std::make_unique<CompCol_ICPreconditioner>();
+    } else if ( precondType == IML_BlockDiagPrec ) {
+        M = std::make_unique<BlockDiagPreconditioner>();
     } else {
         throw ValueInputException(ir, _IFT_IMLSolver_lsprecond, "unknown preconditioner type");
     }

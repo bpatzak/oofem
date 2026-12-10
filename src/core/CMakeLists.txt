@@ -61,7 +61,7 @@ endif ()
 if (USE_IML)
     list (APPEND core_unsorted
         iml/dyncomprow.C iml/dyncompcol.C
-        iml/precond.C iml/voidprecond.C iml/icprecond.C iml/iluprecond.C iml/ilucomprowprecond.C iml/diagpre.C
+        iml/precond.C iml/voidprecond.C iml/icprecond.C iml/iluprecond.C iml/ilucomprowprecond.C iml/diagpre.C iml/blockdiagpre.C
         iml/imlsolver.C
         )
 endif ()
