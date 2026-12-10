@@ -339,6 +339,14 @@ AMGCLSolver::solve(SparseMtrx &A, FloatArray &b, FloatArray &x)
     timer.stopTimer();
     double setupTime = timer.getWtime();
 
+    // the tolerance of this solve (setRelativeTolerance), set in the solver kept with the hierarchy
+    const double solveTol = std::max(this->tol, this->relTol);
+    if ( s.cg ) {
+        s.cg->solver().prm.tol = solveTol;
+    } else {
+        s.bicgstab->solver().prm.tol = solveTol;
+    }
+
     // x is the initial guess (as in IMLSolver)
     auto rhs = amgcl::make_iterator_range( b.givePointer(), b.givePointer() + b.giveSize() );
     auto sol = amgcl::make_iterator_range( x.givePointer(), x.givePointer() + x.giveSize() );
@@ -359,6 +367,6 @@ AMGCLSolver::solve(SparseMtrx &A, FloatArray &b, FloatArray &x)
     if ( !std::isfinite(error) ) {
         return CR_FAILED;
     }
-    return error <= this->tol ? CR_CONVERGED : CR_DIVERGED_ITS;
+    return error <= solveTol ? CR_CONVERGED : CR_DIVERGED_ITS;
 }
 } // end namespace oofem

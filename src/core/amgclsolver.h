@@ -83,6 +83,8 @@ protected:
     std::unique_ptr< Impl >impl;
     /// Relative residual tolerance.
     double tol = 1.e-6;
+    /// Relative tolerance set by setRelativeTolerance (0 if none): the solves use the larger of the two.
+    double relTol = 0.0;
     /// Maximum number of iterations.
     int maxIter = 1000;
     /// Krylov solver: 0 by the symmetry of the matrix, 1 CG, 2 BiCGStab.
@@ -96,6 +98,7 @@ public:
 
     ConvergedReason solve(SparseMtrx &A, FloatArray &b, FloatArray &x) override;
     void initializeFrom(const std::shared_ptr< InputRecord > &ir) override;
+    bool setRelativeTolerance(double t) override { relTol = t > 0.0 ? t : 0.0; return true; }
     const char *giveClassName() const override { return "AMGCLSolver"; }
     LinSystSolverType giveLinSystSolverType() const override { return ST_AMGCL; }
     SparseMtrxType giveRecommendedMatrix(bool symmetric) const override { return symmetric ? SMT_SymCompCol : SMT_CompCol; }

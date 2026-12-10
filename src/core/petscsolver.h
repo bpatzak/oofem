@@ -51,6 +51,10 @@ class FloatMatrix;
  */
 class OOFEM_EXPORT PetscSolver : public SparseLinearSystemNM
 {
+protected:
+    /// Relative tolerance set by setRelativeTolerance (0 if none): a solve uses it if it is larger than the KSP's.
+    double relTol = 0.0;
+
 public:
     /**
      * Constructor.
@@ -72,6 +76,7 @@ public:
      */
     ConvergedReason petsc_solve(PetscSparseMtrx &A, Vec b, Vec x);
 
+    bool setRelativeTolerance(double t) override { relTol = t > 0.0 ? t : 0.0; return true; }
     const char *giveClassName() const override { return "PetscSolver"; }
     LinSystSolverType giveLinSystSolverType() const override { return ST_Petsc; }
     SparseMtrxType giveRecommendedMatrix(bool symmetric) const override { return SMT_PetscMtrx; }

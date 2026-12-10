@@ -160,7 +160,19 @@ PetscSolver :: petsc_solve(PetscSparseMtrx &Lhs, Vec b, Vec x)
      *  Solve the linear system
      *  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
     //MatView(*Lhs->giveMtrx(),PETSC_VIEWER_STDOUT_SELF);
+    // the tolerance of this solve (setRelativeTolerance): loosens the relative tolerance of the KSP (its own, from
+    // the defaults or the run-time options, stays the lower bound) for this solve only
+    PetscReal kspRtol, kspAbstol, kspDtol;
+    PetscInt kspMaxits;
+    KSPGetTolerances(Lhs.ksp, & kspRtol, & kspAbstol, & kspDtol, & kspMaxits);
+    const bool loosened = this->relTol > kspRtol;
+    if ( loosened ) {
+        KSPSetTolerances(Lhs.ksp, this->relTol, kspAbstol, kspDtol, kspMaxits);
+    }
     err = KSPSolve(Lhs.ksp, b, x);
+    if ( loosened ) {
+        KSPSetTolerances(Lhs.ksp, kspRtol, kspAbstol, kspDtol, kspMaxits);
+    }
     if ( err != 0 ) {
         OOFEM_ERROR("Error when solving: %d\n", err);
     }

@@ -600,9 +600,10 @@ represents the time at which equilibrium was found.
     first iteration of a step uses :math:`\eta_{max}`.  While the iterations
     converge slowly (e.g. with a secant stiffness), the linear solves are loose
     and cheap; when they converge fast, the solves are accurate, so that the
-    convergence is kept.  It applies to iterative linear solvers that support it
-    (IML, :param:`lstype` ``1``), whose own tolerance :param:`lstol` remains the
-    lower bound; direct solvers solve exactly as before.
+    convergence is kept.  It applies to the iterative linear solvers IML
+    (:param:`lstype` ``1``), PETSc (``3``) and AMGCL (``10``), whose own
+    tolerance (:param:`lstol`, for PETSc ``-ksp_rtol``) remains the lower
+    bound; direct solvers solve exactly as before.
 
 :optparam:`ewetamax{rn}`
     Largest forcing term :math:`\eta_{max}`, default ``1.e-2``.  The textbook
