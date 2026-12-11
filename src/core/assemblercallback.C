@@ -43,6 +43,8 @@
 #include "bodyload.h"
 #include "boundaryload.h"
 
+#include <typeinfo>
+
 namespace oofem {
 
 void VectorAssembler :: vectorFromElement(FloatArray& vec, Element& element, TimeStep* tStep, ValueModeType mode) const { vec.clear(); }
@@ -126,6 +128,19 @@ void MatrixProductAssembler :: vectorFromEdgeLoad(FloatArray& vec, Element& elem
     FloatMatrix mat;
     this->mAssem.matrixFromEdgeLoad(mat, element, load, edge, tStep); // ??????
     //vec.beProductOf(mat, this->vec);
+}
+
+
+BatchOperation InternalForceAssembler :: giveBatchOperation() const
+{
+    return typeid( * this ) == typeid( InternalForceAssembler ) ? BO_InternalForces : BO_None;
+}
+
+
+BatchOperation TangentAssembler :: giveBatchOperation(MatResponseMode &m) const
+{
+    m = this->rmode;
+    return typeid( * this ) == typeid( TangentAssembler ) ? BO_Tangent : BO_None;
 }
 
 

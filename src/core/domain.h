@@ -88,6 +88,7 @@ class DofManager;
 class OutputManager;
 class EngngModel;
 class ConnectivityTable;
+class BatchManager;
 class ErrorEstimator;
 class SpatialLocalizer;
 class NodalRecoveryModel;
@@ -171,6 +172,8 @@ private:
      * Provides connectivity information of current domain.
      */
     std :: unique_ptr< ConnectivityTable > connectivityTable;
+    /// Batched element path (engineering model keyword batched), nullptr if not used.
+    std :: unique_ptr< BatchManager > batchManager;
     /**
      * Spatial Localizer. It is build upon request.
      * Provides the spatial localization services.
@@ -646,6 +649,10 @@ public:
      * Returns receiver's associated connectivity table.
      */
     ConnectivityTable *giveConnectivityTable();
+    /// Batched element path of the domain, nullptr if not used (see BatchManager).
+    BatchManager *giveBatchManager() { return batchManager.get(); }
+    /// Sets the batched element path of the domain (replacing the previous one).
+    void setBatchManager(std :: unique_ptr< BatchManager > bm);
     /**
      * Returns receiver's associated spatial localizer.
      */

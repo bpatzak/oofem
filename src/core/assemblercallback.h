@@ -57,6 +57,16 @@ class SparseMtrx;
 class ActiveBoundaryCondition;
 
 /**
+ * Element contributions an assembler collects that the batched element path (see BatchManager) can evaluate instead
+ * of the elements; BO_None for everything else, which the elements always evaluate.
+ */
+enum BatchOperation {
+    BO_None,
+    BO_InternalForces, ///< Internal forces (InternalForceAssembler)
+    BO_Tangent,        ///< Stiffness matrix (TangentAssembler), of the response mode given with it
+};
+
+/**
  * Callback class for assembling specific types of vectors.
  * Default implementations are that no contributions are considered (empty vectors on output).
  * @author Mikael Öhman
@@ -70,6 +80,9 @@ public:
     virtual void vectorFromEdgeLoad(FloatArray &vec, Element &element, BoundaryLoad *load, int edge, TimeStep *tStep, ValueModeType mode) const;
     virtual void vectorFromNodeLoad(FloatArray &vec, DofManager &dman, NodalLoad *load, TimeStep *tStep, ValueModeType mode) const;
     virtual void assembleFromActiveBC(FloatArray &answer, ActiveBoundaryCondition &bc, TimeStep* tStep, ValueModeType mode, const UnknownNumberingScheme &s, FloatArray *eNorms, void* lock=nullptr) const;
+
+    /// Element contributions that batches can evaluate (see BatchOperation), BO_None by default.
+    virtual BatchOperation giveBatchOperation() const { return BO_None; }
 
     /**
      * Default implementation takes all the DOF IDs.
@@ -93,6 +106,12 @@ public:
 class OOFEM_EXPORT MatrixAssembler
 {
 public:
+    /**
+     * Element contributions that batches can evaluate (see BatchOperation), BO_None by default.
+     * @param rmode Response mode of the matrix (for BO_Tangent).
+     */
+    virtual BatchOperation giveBatchOperation(MatResponseMode &rmode) const { return BO_None; }
+
     virtual void matrixFromElement(FloatMatrix &mat, Element &element, TimeStep *tStep) const;
     virtual void matrixFromLoad(FloatMatrix &mat, Element &element, BodyLoad *load, TimeStep *tStep) const;
     virtual void matrixFromSurfaceLoad(FloatMatrix &mat, Element &element, BoundaryLoad *load, int boundary, TimeStep *tStep) const;
@@ -119,6 +138,8 @@ public:
     void vectorFromSurfaceLoad(FloatArray &vec, Element &element, BoundaryLoad *load, int boundary, TimeStep *tStep, ValueModeType mode) const override;
     void vectorFromEdgeLoad(FloatArray &vec, Element &element, BoundaryLoad *load, int edge, TimeStep *tStep, ValueModeType mode) const override;
     void assembleFromActiveBC(FloatArray &answer, ActiveBoundaryCondition &bc, TimeStep* tStep, ValueModeType mode, const UnknownNumberingScheme &s, FloatArray *eNorms, void* lock=nullptr) const override;
+    /// BO_InternalForces for this class (not for derived classes, which may collect other contributions).
+    BatchOperation giveBatchOperation() const override;
 };
 
 /**
@@ -202,6 +223,9 @@ protected:
 
 public:
     TangentAssembler(MatResponseMode m = TangentStiffness): MatrixAssembler(), rmode(m) {}
+
+    /// BO_Tangent with the response mode, for this class (not for derived classes, which may collect other contributions).
+    BatchOperation giveBatchOperation(MatResponseMode &m) const override;
 
     void matrixFromElement(FloatMatrix &mat, Element &element, TimeStep *tStep) const override;
     void matrixFromLoad(FloatMatrix &mat, Element &element, BodyLoad *load, TimeStep *tStep) const override;

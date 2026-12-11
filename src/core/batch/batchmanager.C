@@ -1,0 +1,256 @@
+/*
+ *
+ *                 #####    #####   ######  ######  ###   ###
+ *               ##   ##  ##   ##  ##      ##      ## ### ##
+ *              ##   ##  ##   ##  ####    ####    ##  #  ##
+ *             ##   ##  ##   ##  ##      ##      ##     ##
+ *            ##   ##  ##   ##  ##      ##      ##     ##
+ *            #####    #####   ##      ######  ##     ##
+ *
+ *
+ *             OOFEM : Object Oriented Finite Element Code
+ *
+ *               Copyright (C) 1993 - 2025   Borek Patzak
+ *
+ *
+ *
+ *       Czech Technical University, Faculty of Civil Engineering,
+ *   Department of Structural Mechanics, 166 29 Prague, Czech Republic
+ *
+ *  This library is free software; you can redistribute it and/or
+ *  modify it under the terms of the GNU Lesser General Public
+ *  License as published by the Free Software Foundation; either
+ *  version 2.1 of the License, or (at your option) any later version.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ *  Lesser General Public License for more details.
+ *
+ *  You should have received a copy of the GNU Lesser General Public
+ *  License along with this library; if not, write to the Free Software
+ *  Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+ */
+
+#include "batch/batchmanager.h"
+#include "classfactory.h"
+#include "domain.h"
+#include "engngm.h"
+#include "element.h"
+#include "crosssection.h"
+#include "material.h"
+#include "integrationrule.h"
+#include "set.h"
+#include "logger.h"
+#include "error.h"
+
+#include <map>
+#include <tuple>
+
+namespace oofem {
+BatchManager :: BatchManager(Domain *d, int mode, const IntArray &sets, bool precomputedGeometry) :
+    domain(d), mode(mode), sets(sets), precomputedGeometry(precomputedGeometry)
+{ }
+
+
+BatchManager :: ~BatchManager() = default;
+
+
+void
+BatchManager :: build()
+{
+    this->batches.clear();
+    this->batched.clear();
+    this->disabled = false;
+    if ( this->mode == 0 ) {
+        return;
+    }
+    const int nelem = this->domain->giveNumberOfElements();
+    if ( this->domain->giveEngngModel()->isParallel() ) {
+        OOFEM_LOG_INFO("Batched elements: none (not supported in parallel analyses)\n");
+        return;
+    }
+
+    // candidates: all elements (mode 1) or those of the given sets (mode 2)
+    std::vector< char >candidate(nelem, this->mode == 1);
+    if ( this->mode == 2 ) {
+        for ( int id : this->sets ) {
+            for ( int num : this->domain->giveSet(id)->giveElementList() ) {
+                candidate [ num - 1 ] = 1;
+            }
+        }
+    }
+
+    // kernels used to check the elements (one per element class and per material)
+    std::map< std::string, std::unique_ptr< ElementKernel > >elementKernels;
+    std::map< Material *, std::unique_ptr< MaterialKernel > >materialKernels;
+    // elements of each batch: (element class, material, cross section, number of IPs)
+    typedef std::tuple< std::string, int, int, int >GroupKey;
+    std::map< GroupKey, std::pair< Material *, std::vector< Element * > > >groups;
+    // number of elements left on the object oriented path, by reason
+    std::map< std::string, int >refusals;
+
+    for ( int i = 1; i <= nelem; i++ ) {
+        if ( !candidate [ i - 1 ] ) {
+            continue;
+        }
+        Element *e = this->domain->giveElement(i);
+        std::string className = e->giveClassName(), reason;
+        if ( e->giveParallelMode() != Element_local ) {
+            refusals [ "not a local element" ]++;
+            continue;
+        }
+
+        auto ekIt = elementKernels.find(className);
+        if ( ekIt == elementKernels.end() ) {
+            ekIt = elementKernels.emplace(className, classFactory.createElementKernel( className.c_str() ) ).first;
+        }
+        ElementKernel *ek = ekIt->second.get();
+        if ( !ek ) {
+            refusals [ className + ": no element kernel" ]++;
+            continue;
+        }
+        if ( !ek->accepts(* e, reason) ) {
+            refusals [ className + ": " + reason ]++;
+            continue;
+        }
+
+        // one material at all integration points
+        IntegrationRule *ir = e->giveDefaultIntegrationRulePtr();
+        Material *mat = ir ? e->giveCrossSection()->giveMaterial( ir->getIntegrationPoint(0) ) : nullptr;
+        bool oneMaterial = mat != nullptr;
+        for ( int k = 1; oneMaterial && k < ir->giveNumberOfIntegrationPoints(); k++ ) {
+            oneMaterial = e->giveCrossSection()->giveMaterial( ir->getIntegrationPoint(k) ) == mat;
+        }
+        if ( !oneMaterial ) {
+            refusals [ className + ": not one material at all integration points" ]++;
+            continue;
+        }
+
+        auto mkIt = materialKernels.find(mat);
+        if ( mkIt == materialKernels.end() ) {
+            mkIt = materialKernels.emplace(mat, classFactory.createMaterialKernel( mat->giveClassName() ) ).first;
+            if ( mkIt->second ) {
+                mkIt->second->initialize(mat);
+            }
+        }
+        MaterialKernel *mk = mkIt->second.get();
+        if ( !mk ) {
+            refusals [ std::string( mat->giveClassName() ) + ": no material kernel" ]++;
+            continue;
+        }
+        if ( !mk->accepts(* e, reason) ) {
+            refusals [ std::string( mat->giveClassName() ) + ": " + reason ]++;
+            continue;
+        }
+        if ( ek->giveGradientMeasure() != mk->giveGradientMeasure() ) {
+            refusals [ className + " with " + mat->giveClassName() + ": different gradient measures" ]++;
+            continue;
+        }
+
+        auto &group = groups [ GroupKey(className, mat->giveNumber(), e->giveCrossSection()->giveNumber(),
+                                        ir->giveNumberOfIntegrationPoints() ) ];
+        group.first = mat;
+        group.second.push_back(e);
+    }
+
+    this->batched.assign(nelem, 0);
+    for ( auto &g : groups ) {
+        Material *mat = g.second.first;
+        auto &elems = g.second.second;
+        auto ek = classFactory.createElementKernel( std::get< 0 >(g.first).c_str() );
+        auto mk = classFactory.createMaterialKernel( mat->giveClassName() );
+        mk->initialize(mat);
+        ek->initialize(elems);
+        for ( Element *e : elems ) {
+            this->batched [ e->giveNumber() - 1 ] = 1;
+        }
+        this->batches.push_back( std::make_unique< ElementBatch >(this->domain, std::move(ek), std::move(mk), elems,
+                                                                  this->precomputedGeometry) );
+    }
+
+    int nbatched = 0;
+    for ( char b : this->batched ) {
+        nbatched += b;
+    }
+    OOFEM_LOG_INFO("Batched elements (domain %d): %d of %d\n", this->domain->giveNumber(), nbatched, nelem);
+    for ( auto &b : this->batches ) {
+        OOFEM_LOG_INFO("  batch %s\n", b->giveDescription().c_str() );
+    }
+    for ( auto &r : refusals ) {
+        OOFEM_LOG_INFO("  object oriented path: %d elements, %s\n", r.second, r.first.c_str() );
+    }
+}
+
+
+bool
+BatchManager :: isActive(TimeStep *tStep)
+{
+    if ( this->disabled || this->batches.empty() ) {
+        return false;
+    }
+    for ( auto &b : this->batches ) {
+        if ( !b->isApplicable(tStep) ) {
+            OOFEM_WARNING("batched elements switched off for the rest of the analysis: batch %s cannot be used",
+                          b->giveDescription().c_str() );
+            this->disabled = true;
+            return false;
+        }
+    }
+    return true;
+}
+
+
+void
+BatchManager :: assembleInternalForces(FloatArray &answer, FloatArray *eNorms, TimeStep *tStep, const VectorAssembler &va,
+                                       const UnknownNumberingScheme &s)
+{
+    for ( auto &b : this->batches ) {
+        b->assembleInternalForces(answer, eNorms, tStep, va, s);
+    }
+}
+
+
+void
+BatchManager :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeStep *tStep, const MatrixAssembler &ma,
+                                const UnknownNumberingScheme &s)
+{
+    for ( auto &b : this->batches ) {
+        b->assembleTangent(answer, rmode, tStep, ma, s);
+    }
+}
+
+
+void
+BatchManager :: updateInternalState(TimeStep *tStep)
+{
+    for ( auto &b : this->batches ) {
+        b->updateInternalState(tStep);
+    }
+}
+
+
+void
+BatchManager :: updateYourself(TimeStep *tStep)
+{
+    // switched off: the object oriented path computed the statuses since
+    if ( this->disabled ) {
+        return;
+    }
+    for ( auto &b : this->batches ) {
+        b->pushToStatuses();
+    }
+}
+
+
+void
+BatchManager :: initForNewStep()
+{
+    if ( this->disabled ) {
+        return;
+    }
+    for ( auto &b : this->batches ) {
+        b->pullFromStatuses();
+    }
+}
+} // end namespace oofem

@@ -80,6 +80,7 @@
 #include "feinterpol.h"
 #include "../mpm/mpm.h"
 #include "timestepreductionstrategy.h"
+#include "batch/batchkernels.h"
 
 
 namespace oofem {
@@ -533,6 +534,26 @@ bool ClassFactory :: registerTerm(const char *name, std::unique_ptr<Term> ( *cre
     return cf_store(termList, name, creator);
 }
 
+std::unique_ptr<ElementKernel> ClassFactory :: createElementKernel(const char *elementClassName)
+{
+    return cf_create<ElementKernel>(elementKernelList, elementClassName);
+}
+
+bool ClassFactory :: registerElementKernel(const char *elementClassName, std::unique_ptr<ElementKernel> ( *creator )() )
+{
+    return cf_store(elementKernelList, elementClassName, creator);
+}
+
+std::unique_ptr<MaterialKernel> ClassFactory :: createMaterialKernel(const char *materialClassName)
+{
+    return cf_create<MaterialKernel>(materialKernelList, materialClassName);
+}
+
+bool ClassFactory :: registerMaterialKernel(const char *materialClassName, std::unique_ptr<MaterialKernel> ( *creator )() )
+{
+    return cf_store(materialKernelList, materialClassName, creator);
+}
+
 std::unique_ptr<Field> ClassFactory :: createField(const char *name)
 {
     return cf_create<Field>(fieldList, name);
@@ -579,6 +600,8 @@ std::map<std::string,std::list<std::string>> ClassFactory :: getRegisteredNames 
        N(LoadBalancerMonitor,loadMonitorList);
        N(LoadBalancer,loadBalancerList);
        N(Term,termList);
+       N(ElementKernel,elementKernelList);
+       N(MaterialKernel,materialKernelList);
        N(Field,fieldList);
     #undef E
     #undef N

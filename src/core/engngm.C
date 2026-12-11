@@ -40,6 +40,7 @@
 #include "sparsemtrx.h"
 #include "engngm.h"
 #include "connectivitytable.h"
+#include "batch/batchmanager.h"
 #include "oofemcfg.h"
 #include "timestep.h"
 #include "metastep.h"
@@ -313,6 +314,19 @@ EngngModel :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
     IR_GIVE_OPTIONAL_FIELD(ir, renumberFlag, _IFT_EngngModel_renumberFlag);
     profileOpt = -1;
     IR_GIVE_OPTIONAL_FIELD(ir, profileOpt, _IFT_EngngModel_profileOpt);
+
+    batchedMode = 0;
+    IR_GIVE_OPTIONAL_FIELD(ir, batchedMode, _IFT_EngngModel_batched);
+    batchSets.clear();
+    IR_GIVE_OPTIONAL_FIELD(ir, batchSets, _IFT_EngngModel_batchSets);
+    batchGeometry = 0;
+    IR_GIVE_OPTIONAL_FIELD(ir, batchGeometry, _IFT_EngngModel_batchGeometry);
+    if ( batchedMode < 0 || batchedMode > 2 ) {
+        throw ValueInputException(ir, _IFT_EngngModel_batched, "must be 0, 1 or 2");
+    }
+    if ( batchedMode == 2 && batchSets.isEmpty() ) {
+        throw ValueInputException(ir, _IFT_EngngModel_batchSets, "batched 2 needs the sets of the batched elements");
+    }
 
     // get explicit nmsteps param (text), or size of the <Metasteps> sub-group (xml)
     nMetaSteps = ir->giveReader()->giveGroupRecords(ir,_IFT_EngngModel_nmsteps,DataReader::IR_mstepRec,/*optional*/true).size();
@@ -714,6 +728,11 @@ EngngModel :: updateYourself(TimeStep *tStep)
         VERBOSE_PRINT0( "Updating domain ", domain->giveNumber() )
 #  endif
 
+        // the state evaluated by the batches into the statuses, which the elements then commit
+        if ( BatchManager *bm = domain->giveBatchManager() ) {
+            bm->updateYourself(tStep);
+        }
+
         for ( auto &dman : domain->giveDofManagers() ) {
             dman->updateYourself(tStep);
         }
@@ -1016,10 +1035,23 @@ void EngngModel :: assemble(SparseMtrx &answer, TimeStep *tStep, const MatrixAss
     this->timer.resumeTimer(EngngModelTimer :: EMTT_NetComputationalStepTimer);
     int nelem = domain->giveNumberOfElements();
 
+    // batched elements (see BatchManager): their stiffness matrices come from the batches, the element
+    // loop below skips them; only for the numberings whose location arrays the elements keep
+    BatchManager *bm = domain->giveBatchManager();
+    MatResponseMode batchMode = TangentStiffness;
+    const bool batches = bm && ma.giveBatchOperation(batchMode) == BO_Tangent && s.giveLocationCacheSlot() >= 0 &&
+                         bm->isActive(tStep);
+    if ( batches ) {
+        bm->assembleTangent(answer, batchMode, tStep, ma, s);
+    }
+
     // computes the contribution mat of an element and returns its location array: the one kept by the
     // element when there is (MatrixAssembler::cachedLocationFromElement), loc otherwise; nullptr if the
     // element has no contribution
     auto elementContribution = [&] (int ielem, IntArray &loc, FloatMatrix &mat, FloatMatrix &R) -> const IntArray * {
+        if ( batches && bm->isBatched(ielem) ) {
+            return nullptr;
+        }
         auto element = domain->giveElement(ielem);
         // skip remote elements (these are used as mirrors of remote elements on other domains
         // when nonlocal constitutive models are used. They introduction is necessary to
@@ -1571,6 +1603,12 @@ void EngngModel :: assembleVectorFromElements(FloatArray &answer, TimeStep *tSte
     // load. OMP_SCHEDULE=static makes the assembled vector bitwise reproducible for a given number
     // of threads (the matrices are still assembled in a critical section, in a varying order).
     ThreadPrivateVector acc(answer, eNorms);
+
+    // batched elements (see BatchManager): their contributions come from the batches (evaluated by the
+    // threads of the region below, before the element loop), the element loop skips them
+    BatchManager *bm = domain->giveBatchManager();
+    const bool batches = bm && va.giveBatchOperation() == BO_InternalForces && mode == VM_Total &&
+                         s.giveLocationCacheSlot() >= 0 && bm->isActive(tStep);
 #ifdef _OPENMP
  #pragma omp parallel num_threads(acc.giveNumberOfThreads())
 #endif
@@ -1581,12 +1619,19 @@ void EngngModel :: assembleVectorFromElements(FloatArray &answer, TimeStep *tSte
         FloatArray &localAnswer = acc.local();
         FloatArray *localNorms = acc.localNorms();
 
+        if ( batches ) {
+            bm->assembleInternalForces(localAnswer, localNorms, tStep, va, s);
+        }
+
         // The three loops (element contributions, body loads, boundary loads) are kept separate,
         // so that the summation order of the serial run is the same as before.
 #ifdef _OPENMP
  #pragma omp for schedule(runtime) nowait
 #endif
         for ( int i = 1; i <= nelem; i++ ) {
+            if ( batches && bm->isBatched(i) ) {
+                continue;
+            }
             Element *element = domain->giveElement(i);
 
             // skip remote elements (these are used as mirrors of remote elements on other domains
@@ -1921,6 +1966,10 @@ EngngModel :: initStepIncrements()
             }
 
             elem->initForNewStep();
+        }
+        // the batches read the committed state again (e.g. after a restart)
+        if ( BatchManager *bm = domain->giveBatchManager() ) {
+            bm->initForNewStep();
         }
     }
 }
@@ -2287,6 +2336,17 @@ EngngModel :: postInitialize()
 
     for ( auto &domain: domainList ) {
         domain->postInitialize();
+    }
+
+    // batched element path: built once the elements are initialized (integration rules, sets)
+    for ( auto &domain: domainList ) {
+        if ( batchedMode ) {
+            auto bm = std::make_unique< BatchManager >(domain.get(), batchedMode, batchSets, batchGeometry != 0);
+            bm->build();
+            domain->setBatchManager(std::move(bm) );
+        } else {
+            domain->setBatchManager(nullptr);
+        }
     }
 }
 

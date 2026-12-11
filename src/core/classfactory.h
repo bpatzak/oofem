@@ -104,6 +104,8 @@ class TimeStepReductionStrategy;
 
   
 class Term;
+class ElementKernel;
+class MaterialKernel;
 
 #ifdef _GNUC
 #define OOFEM_ATTR_UNUSED __attribute__((unused))
@@ -170,6 +172,13 @@ template< typename T > Dof *dofCreator(DofIDItem dofid, DofManager *dman) { retu
 #define REGISTER_ContactSurface(class) static bool __dummy_ ## class OOFEM_ATTR_UNUSED = GiveClassFactory().registerContactSurface(_IFT_ ## class ## _Name, CTOR< ContactSurface, class, int, Domain * >);
 
 #define REGISTER_Field(class) static bool __dummy_ ## class OOFEM_ATTR_UNUSED = GiveClassFactory().registerField(_IFT_ ## class ## _Name, CTOR< Field, class > );
+/**
+ * Kernels of the batched element path (see BatchManager), registered for the class name of the element or material
+ * they evaluate (as given by giveClassName), e.g. REGISTER_ElementKernel(LSpaceKernel, "LSpace").
+ */
+#define REGISTER_ElementKernel(kernel, elementClassName) static bool __dummy_ ## kernel OOFEM_ATTR_UNUSED = GiveClassFactory().registerElementKernel(elementClassName, CTOR< ElementKernel, kernel > );
+#define REGISTER_MaterialKernel(kernel, materialClassName) static bool __dummy_ ## kernel OOFEM_ATTR_UNUSED = GiveClassFactory().registerMaterialKernel(materialClassName, CTOR< MaterialKernel, kernel > );
+
 // mpm stuff
 #define REGISTER_Term(class) static bool __dummy_ ## class OOFEM_ATTR_UNUSED = GiveClassFactory().registerTerm(_IFT_ ## class ## _Name, CTOR< Term, class > );
 
@@ -274,6 +283,10 @@ private:
 
     /// MPM stuff
     std :: map < std :: string, std::unique_ptr<Term> ( * )() > termList;
+
+    /// Kernels of the batched element path, by the class name of the element or material
+    std :: map < std :: string, std::unique_ptr<ElementKernel> ( * )() > elementKernelList;
+    std :: map < std :: string, std::unique_ptr<MaterialKernel> ( * )() > materialKernelList;
 
 public:
     /// Creates empty factory
@@ -551,6 +564,12 @@ public:
     // MPM stuff
     std::unique_ptr<Term> createTerm(const char *name);
     bool registerTerm( const char *name, std::unique_ptr<Term> ( *creator )( ) );
+
+    /// Kernels of the batched element path (nullptr if none is registered for the class name)
+    std::unique_ptr<ElementKernel> createElementKernel(const char *elementClassName);
+    bool registerElementKernel( const char *elementClassName, std::unique_ptr<ElementKernel> ( *creator )( ) );
+    std::unique_ptr<MaterialKernel> createMaterialKernel(const char *materialClassName);
+    bool registerMaterialKernel( const char *materialClassName, std::unique_ptr<MaterialKernel> ( *creator )( ) );
 
     // Failure module (in development!)
     std::unique_ptr<FailureCriteria> createFailureCriteria(const char *name, int num, FractureManager *fracManager);

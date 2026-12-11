@@ -4,6 +4,7 @@ set (core_unsorted
     femcmpnn.C domain.C timestep.C metastep.C gausspoint.C
     cltypes.C timer.C perfscope.C dictionary.C heap.C grid.C
     connectivitytable.C error.C mathfem.C logger.C util.C
+    batch/elementbatch.C batch/batchmanager.C
     materialmode.C
     initmodulemanager.C initmodule.C initialcondition.C
     assemblercallback.C

@@ -1,0 +1,129 @@
+/*
+ *
+ *                 #####    #####   ######  ######  ###   ###
+ *               ##   ##  ##   ##  ##      ##      ## ### ##
+ *              ##   ##  ##   ##  ####    ####    ##  #  ##
+ *             ##   ##  ##   ##  ##      ##      ##     ##
+ *            ##   ##  ##   ##  ##      ##      ##     ##
+ *            #####    #####   ##      ######  ##     ##
+ *
+ *
+ *             OOFEM : Object Oriented Finite Element Code
+ *
+ *               Copyright (C) 1993 - 2025   Borek Patzak
+ *
+ *
+ *
+ *       Czech Technical University, Faculty of Civil Engineering,
+ *   Department of Structural Mechanics, 166 29 Prague, Czech Republic
+ *
+ *  This library is free software; you can redistribute it and/or
+ *  modify it under the terms of the GNU Lesser General Public
+ *  License as published by the Free Software Foundation; either
+ *  version 2.1 of the License, or (at your option) any later version.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ *  Lesser General Public License for more details.
+ *
+ *  You should have received a copy of the GNU Lesser General Public
+ *  License along with this library; if not, write to the Free Software
+ *  Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+ */
+
+#ifndef elementbatch_h
+#define elementbatch_h
+
+#include "batch/batchkernels.h"
+#include "intarray.h"
+
+#include <atomic>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace oofem {
+class Domain;
+class Element;
+class FloatArray;
+class SparseMtrx;
+class TimeStep;
+class VectorAssembler;
+class MatrixAssembler;
+class UnknownNumberingScheme;
+
+/**
+ * A group of identical elements (one element kernel, one material kernel) evaluated by the batched path: the
+ * internal forces and the tangent of its elements replace those of the object oriented path in the assembly (see
+ * BatchManager and EngngModel::assemble, assembleVectorFromElements).
+ *
+ * The integration point state is kept in flat arrays (committed and temp, see MaterialKernel). The object oriented
+ * statuses remain the owner of the committed state: it is read at the start (pullFromStatuses) and after a restart,
+ * and the temp state is written into the statuses before they are committed (pushToStatuses), so that output,
+ * context files and everything that reads statuses see the results of the batch.
+ *
+ * Geometry data of the elements (e.g. shape function derivatives) are either computed in each evaluation from the
+ * element kernel's data (the default, less memory) or computed once and stored (precomputedGeometry).
+ */
+class OOFEM_EXPORT ElementBatch
+{
+protected:
+    Domain *domain;
+    std::unique_ptr< ElementKernel >ek;
+    std::unique_ptr< MaterialKernel >mk;
+    std::vector< Element * >elements;
+    int nip, ndofe, ngrad, ngeo, ncState, ntState;
+    bool precomputedGeometry;
+    std::vector< double >geometry;
+    std::vector< double >stateC, stateT;
+    /// Whether the temp state was evaluated since the last push to the statuses (set by the threads of a parallel region).
+    std::atomic< bool >evaluated { false };
+
+    /// Colours of the batch elements for the concurrent matrix assembly (indices into elements).
+    struct Colors {
+        std::vector< IntArray >colors;
+        long epoch = -1;
+        int slot = -2;
+    } colors;
+
+    /// Work arrays of a thread.
+    struct Work;
+    static Work &giveWork();
+    /// Geometry data of element e (stored or computed into the work arrays).
+    const double *giveGeometry(int e, Work &w) const;
+    /// Gradients of element e and the constitutive update of its IPs (stresses into the work arrays, temp state).
+    const double *evaluate(int e, TimeStep *tStep, Work &w);
+    const std::vector< IntArray > &giveColors(const MatrixAssembler &ma, const UnknownNumberingScheme &s);
+
+public:
+    ElementBatch(Domain *d, std::unique_ptr< ElementKernel >ek, std::unique_ptr< MaterialKernel >mk,
+                 std::vector< Element * >elements, bool precomputedGeometry);
+    ~ElementBatch();
+
+    /// Description for messages: kernels, number of elements and IPs.
+    std::string giveDescription() const;
+    const std::vector< Element * > &giveElements() const { return elements; }
+    /// Whether the batch can be used in this evaluation (see MaterialKernel::isApplicable).
+    bool isApplicable(TimeStep *tStep) const { return mk->isApplicable(tStep); }
+
+    /**
+     * Adds the internal forces of the batch elements to answer (and their squared norms by dof id to eNorms). Called
+     * inside a parallel region by all its threads, each with its own answer: the elements are distributed by an
+     * orphaned static loop (without a barrier at its end).
+     */
+    void assembleInternalForces(FloatArray &answer, FloatArray *eNorms, TimeStep *tStep, const VectorAssembler &va,
+                                const UnknownNumberingScheme &s);
+    /// Adds the stiffness matrices of the batch elements to answer (in parallel by element colours if the matrix allows it).
+    void assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeStep *tStep, const MatrixAssembler &ma,
+                         const UnknownNumberingScheme &s);
+    /// Evaluates the temp state of all IPs for the current unknowns (without assembling).
+    void updateInternalState(TimeStep *tStep);
+
+    /// Reads the committed state from the statuses.
+    void pullFromStatuses();
+    /// Writes the temp state into the statuses (if evaluated since the last push) and commits it in the batch.
+    void pushToStatuses();
+};
+} // end namespace oofem
+#endif // elementbatch_h

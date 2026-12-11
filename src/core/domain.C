@@ -33,6 +33,7 @@
  */
 
 #include "domain.h"
+#include "batch/batchmanager.h"
 #include "parametermanager.h"
 #include "paramkey.h"
 
@@ -142,6 +143,7 @@ Domain :: clear()
     setList.clear();
     contactSurfaceList.clear();
     xfemManager = nullptr;
+    batchManager.reset();
     if ( connectivityTable ) {
         connectivityTable->reset();
     }
@@ -1244,6 +1246,13 @@ Domain :: setTopology(TopologyDescription *topo, bool destroyOld)
     }
 
     this->topology.reset(topo);
+}
+
+
+void
+Domain :: setBatchManager(std :: unique_ptr< BatchManager > bm)
+{
+    batchManager = std :: move(bm);
 }
 
 

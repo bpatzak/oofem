@@ -33,6 +33,7 @@
  */
 
 #include "sm/EngineeringModels/structengngmodel.h"
+#include "batch/batchmanager.h"
 #include "sm/Elements/structuralelement.h"
 #include "sm/Elements/structuralelementevaluator.h"
 #include "sm/Elements/Interfaces/structuralinterfaceelement.h"
@@ -359,10 +360,19 @@ StructuralEngngModel :: updateInternalState(TimeStep *tStep)
         }
 
         if ( internalVarUpdateStamp != tStep->giveSolutionStateCounter() ) {
+            // batched elements (see BatchManager) are evaluated by their batches
+            BatchManager *bm = domain->giveBatchManager();
+            const bool batches = bm && bm->isActive(tStep);
+            if ( batches ) {
+                bm->updateInternalState(tStep);
+            }
 #ifdef _OPENMP
 #pragma omp parallel for 
 #endif
             for ( auto &elem : domain->giveElements() ) {
+                if ( batches && bm->isBatched( elem->giveNumber() ) ) {
+                    continue;
+                }
                 elem->updateInternalState(tStep);
             }
             internalVarUpdateStamp = tStep->giveSolutionStateCounter();

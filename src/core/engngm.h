@@ -93,6 +93,10 @@
 
 #define _IFT_EngngModel_suppressOutput "suppress_output" // Suppress writing to .out file
 
+#define _IFT_EngngModel_batched "batched" ///< Batched element path: 0 off, 1 all elements, 2 elements of batchsets
+#define _IFT_EngngModel_batchSets "batchsets" ///< Sets of the elements of the batched path (batched 2)
+#define _IFT_EngngModel_batchGeometry "batchgeometry" ///< Geometry data of the batches: 0 computed in each evaluation, 1 stored
+
 //@}
 
 namespace oofem {
@@ -232,6 +236,12 @@ protected:
     bool renumberFlag;
     /// Profile optimization (Sloan) of the equation numbering: 1 on, 0 off, -1 not given = on unless parallel.
     int profileOpt;
+    /// Batched element path (see BatchManager): 0 off, 1 all elements, 2 elements of batchSets.
+    int batchedMode = 0;
+    /// Sets of the elements of the batched path (batchedMode 2).
+    IntArray batchSets;
+    /// Geometry data of the batches stored (1) or computed in each evaluation (0).
+    int batchGeometry = 0;
     /// Equation numbering completed flag.
     int equationNumberingCompleted;
     /// Number of meta steps.
