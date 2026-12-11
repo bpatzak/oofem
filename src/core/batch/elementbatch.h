@@ -90,6 +90,8 @@ protected:
     /// Work arrays of a thread.
     struct Work;
     static Work &giveWork();
+    /// Whether the engineering model assembles the element (EngngModel::isElementActivated).
+    bool isElementActive(Element *el) const;
     /// Geometry data of element e (stored or computed into the work arrays).
     const double *giveGeometry(int e, Work &w) const;
     /// Gradients of element e and the constitutive update of its IPs (stresses into the work arrays, temp state).

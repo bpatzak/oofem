@@ -47,6 +47,7 @@
 #include "dof.h"
 #include "timestep.h"
 #include "error.h"
+#include "engngm.h"
 
 #include <cstdio>
 
@@ -95,6 +96,15 @@ ElementBatch :: ElementBatch(Domain *d, std::unique_ptr< ElementKernel >ek, std:
 
 
 ElementBatch :: ~ElementBatch() = default;
+
+
+bool
+ElementBatch :: isElementActive(Element *el) const
+{
+    // the condition of the object oriented path besides Element::isActivated (activity time functions are refused
+    // by the kernels): the engineering model may deactivate elements (e.g. QCLinearStatic)
+    return this->domain->giveEngngModel()->isElementActivated(el);
+}
 
 
 std::string
@@ -146,6 +156,9 @@ ElementBatch :: assembleInternalForces(FloatArray &answer, FloatArray *eNorms, T
     for ( int e = 0; e < n; e++ ) {
         Work &w = giveWork();
         Element *el = this->elements [ e ];
+        if ( !this->isElementActive(el) ) {
+            continue;
+        }
         const double *geo = this->evaluate(e, tStep, w);
         w.fe.resize(this->ndofe);
         this->ek->computeForces(geo, w.stress.data(), w.fe.givePointer() );
@@ -194,9 +207,12 @@ void
 ElementBatch :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeStep *tStep, const MatrixAssembler &ma,
                                 const UnknownNumberingScheme &s)
 {
-    // stiffness of element e into w.Ke, returns its location array
+    // stiffness of element e into w.Ke, returns its location array (nullptr for an element not assembled)
     auto contribution = [ & ] (int e, Work &w) -> const IntArray * {
         Element *el = this->elements [ e ];
+        if ( !this->isElementActive(el) ) {
+            return nullptr;
+        }
         const double *geo = this->giveGeometry(e, w);
         const std::size_t ip0 = ( std::size_t ) e * this->nip;
         w.D.resize( ( std::size_t ) this->nip * this->ngrad * this->ngrad );
@@ -211,31 +227,55 @@ ElementBatch :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeS
         return loc;
     };
 
+    // the scatter failed for some element (reported after the parallel regions)
+    std::atomic< bool >failed { false };
     const int n = ( int ) this->elements.size();
 #ifdef _OPENMP
-    if ( answer.supportsConcurrentAssembly() && omp_get_max_threads() > 1 && !omp_in_parallel() ) {
-        // elements of one colour share no equation: they are assembled concurrently without a lock
-        const auto &cols = this->giveColors(ma, s);
-        answer.beginConcurrentAssembly();
+    // the parallelization of the object oriented path (EngngModel::assemble): by element colours without a lock
+    // when the matrix allows it and enough threads are available, otherwise the element matrices in parallel and
+    // their scatter in a critical section
+    if ( !omp_in_parallel() ) {
+        if ( EngngModel :: useColoredAssembly(answer) ) {
+            const auto &cols = this->giveColors(ma, s);
+            answer.beginConcurrentAssembly();
  #pragma omp parallel
-        {
-            Work &w = giveWork();
-            for ( const IntArray &c : cols ) {
+            {
+                Work &w = giveWork();
+                for ( const IntArray &c : cols ) {
  #pragma omp for schedule(static)
-                for ( int k = 0; k < c.giveSize(); k++ ) {
-                    const IntArray *loc = contribution(c [ k ], w);
-                    answer.assemble(* loc, w.Ke);
+                    for ( int k = 0; k < c.giveSize(); k++ ) {
+                        const IntArray *loc = contribution(c [ k ], w);
+                        if ( loc && answer.assemble(* loc, w.Ke) == 0 ) {
+                            failed.store(true, std::memory_order_relaxed);
+                        }
+                    }
+                }
+            }
+            answer.endConcurrentAssembly();
+        } else {
+ #pragma omp parallel for schedule(static)
+            for ( int e = 0; e < n; e++ ) {
+                Work &w = giveWork();
+                if ( const IntArray *loc = contribution(e, w) ) {
+ #pragma omp critical (elementbatch_assemble)
+                    if ( answer.assemble(* loc, w.Ke) == 0 ) {
+                        failed.store(true, std::memory_order_relaxed);
+                    }
                 }
             }
         }
-        answer.endConcurrentAssembly();
+        if ( failed.load() ) {
+            OOFEM_ERROR("sparse matrix assemble error (batch %s)", this->giveDescription().c_str() );
+        }
         return;
     }
 #endif
     Work &w = giveWork();
     for ( int e = 0; e < n; e++ ) {
         const IntArray *loc = contribution(e, w);
-        answer.assemble(* loc, w.Ke);
+        if ( loc && answer.assemble(* loc, w.Ke) == 0 ) {
+            OOFEM_ERROR("sparse matrix assemble error (batch %s)", this->giveDescription().c_str() );
+        }
     }
 }
 
@@ -248,7 +288,9 @@ ElementBatch :: updateInternalState(TimeStep *tStep)
  #pragma omp parallel for schedule(static)
 #endif
     for ( int e = 0; e < n; e++ ) {
-        this->evaluate(e, tStep, giveWork() );
+        if ( this->isElementActive(this->elements [ e ]) ) {
+            this->evaluate(e, tStep, giveWork() );
+        }
     }
     this->evaluated.store(true, std::memory_order_relaxed);
 }
@@ -284,6 +326,10 @@ ElementBatch :: pushToStatuses()
  #pragma omp parallel for schedule(static)
 #endif
     for ( int e = 0; e < n; e++ ) {
+        // an element not assembled (see isElementActive) was not evaluated: its statuses stay as they are
+        if ( !this->isElementActive(this->elements [ e ]) ) {
+            continue;
+        }
         IntegrationRule *ir = this->elements [ e ]->giveDefaultIntegrationRulePtr();
         for ( int i = 0; i < this->nip; i++ ) {
             const std::size_t ip = ( std::size_t ) e * this->nip + i;
