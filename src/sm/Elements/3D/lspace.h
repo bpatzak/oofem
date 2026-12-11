@@ -64,6 +64,9 @@ class LSpace  : public Structural3DElement, public ZZNodalRecoveryModelInterface
     public SpatialLocalizerInterface,
     public HuertaErrorEstimatorInterface, public ZZErrorEstimatorInterface
 {
+    // the kernel of the batched path checks the conditions of the fixed size path (reducedShearIntegration, matRotation)
+    friend class LSpaceKernel;
+
 protected:
     static FEI3dHexaLin interpolation;
     bool reducedShearIntegration;
