@@ -14,7 +14,8 @@
 # Symmetry conditions on x=0, y=0, z=0, prescribed displacement on z=L. The middle layer
 # of cells has a slightly lower damage threshold (material 2), so that damage localizes there
 # in a deterministic way. Damage model: idm1, Mazars equivalent strain, exponential softening
-# with crack opening (cohesive crack, uses the element characteristic length).
+# with crack opening (cohesive crack, uses the element characteristic length). With --mat isole
+# the material is linear elastic (one material for all elements; the same loading).
 #
 # Thermo-mechanical problem (tmbrick11): same mechanical supports, prescribed temperature on
 # the top face, transient heat conduction with thermal expansion.
@@ -131,6 +132,8 @@ def generate(args):
         opts += ' profileopt 1'
     if args.lsopts:
         opts += ' ' + args.lsopts
+    if args.batched:
+        opts += ' batched %d' % args.batched
     nmodules = 0 if args.no_json else 1
     if structural:
         nr = ' manrmsteps 1' if args.regime == 'fullnr' else ''
@@ -148,7 +151,8 @@ def generate(args):
     w('domain %s' % ('3d' if structural else 'HeatTransfer'))
     # minimal text output; results are checked through the json export
     w('OutputManager tstep_all dofman_output {%d} element_output {1}' % nnodes)
-    nmat = 2 if structural else 1
+    elastic = structural and args.mat == 'isole'
+    nmat = 2 if structural and not elastic else 1
     nbc = 4
     nic = 0 if structural else 1
     w('ndofman %d nelem %d ncrosssect 1 nmat %d nbc %d nic %d nltf 2 nset 6'
@@ -164,12 +168,15 @@ def generate(args):
     name = {'lspace': 'LSpace', 'ltrspace': 'LTRSpace', 'tmbrick11': 'tmbrick11'}[args.elem]
     for e, (kc, nodes) in enumerate(conn, start=1):
         if structural:
-            mat = 2 if kc == weak else 1
+            mat = 2 if kc == weak and not elastic else 1
             w('%s %d nodes %d %s mat %d crossSect 1' % (name, e, len(nodes), ' '.join(map(str, nodes)), mat))
         else:
             w('%s %d nodes %d %s' % (name, e, len(nodes), ' '.join(map(str, nodes))))
 
-    if structural:
+    if elastic:
+        w('SimpleCS 1')
+        w('isole 1 d 0. e 30000. n 0.2 talpha 0.')
+    elif structural:
         w('SimpleCS 1')
         # concrete-like parameters in MPa and mm; e0 = ft/E with ft = 3 MPa
         e0 = 1.0e-4
@@ -219,6 +226,10 @@ def main(argv=None):
     p.add_argument('--maxiter', type=int, default=1000)
     p.add_argument('--size', type=float, default=100., help='edge length of the cube (default 100 mm)')
     p.add_argument('--profileopt', action='store_true', help="renumber equations with Sloan's algorithm")
+    p.add_argument('--mat', choices=['idm1', 'isole'], default='idm1',
+                   help='material of the structural problems: isotropic damage (default) or linear elastic')
+    p.add_argument('--batched', type=int, default=0,
+                   help='batched element path of the engineering model (keyword batched), 0 = off (default)')
     p.add_argument('--lsopts', default='', metavar='KEYWORDS',
                    help="extra keywords of the linear solver on the problem record, e.g. 'lsiter 50 lsprecond 1'")
     p.add_argument('--shuffle', type=int, default=None, metavar='SEED',

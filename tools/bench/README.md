@@ -30,6 +30,9 @@ Other options:
     (constitutive evaluation) dominate.
   - `fullnr` rebuilds the tangent in every iteration, so assembly and the linear solve dominate.
 - `--profileopt` renumbers equations with Sloan's algorithm.
+- `--mat {idm1,isole}` selects the material of lspace/ltrspace: isotropic damage (default) or linear
+  elastic.
+- `--batched N` sets the engineering model keyword `batched` (batched element path, 0 = off).
 - `--lsopts 'KEYWORDS'` adds keywords of the linear solver to the problem record, e.g.
   `--lsopts 'lsiter 50 lsprecond 1'` with `--solver iml`. They are stored in the records (`lsopts`).
 

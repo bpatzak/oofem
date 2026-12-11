@@ -181,6 +181,9 @@ def main(argv=None):
     p.add_argument('--regime', default='mnr', choices=['mnr', 'fullnr'])
     p.add_argument('--steps', type=int, default=None)
     p.add_argument('--profileopt', action='store_true')
+    p.add_argument('--mat', default='idm1', choices=['idm1', 'isole'],
+                   help='material of the structural problems (gen_cube.py --mat)')
+    p.add_argument('--batched', type=int, default=0, help='batched element path (gen_cube.py --batched)')
     p.add_argument('--lsopts', default='', metavar='KEYWORDS',
                    help="extra keywords of the linear solver (gen_cube.py --lsopts), e.g. 'lsiter 50 lsprecond 1'")
     p.add_argument('--shuffle', type=int, default=None, metavar='SEED',
@@ -199,8 +202,10 @@ def main(argv=None):
     for elem in args.elem:
         for n in args.n:
             # one directory per problem; all thread counts and repetitions run on the same deck
-            name = '%s_n%d_%s_%s%s%s' % (elem, n, args.solver, args.regime, '_po' if args.profileopt else '',
-                                         '' if args.shuffle is None else '_shuf%d' % args.shuffle)
+            name = '%s%s_n%d_%s_%s%s%s%s' % (elem, '_isole' if args.mat == 'isole' and elem != 'tmbrick11' else '',
+                                             n, args.solver, args.regime, '_po' if args.profileopt else '',
+                                             '' if args.shuffle is None else '_shuf%d' % args.shuffle,
+                                             '_b%d' % args.batched if args.batched else '')
             # absolute path: oofem runs inside this directory, but gets paths of files to write
             workdir = os.path.abspath(os.path.join(args.workdir, name))
             os.makedirs(workdir, exist_ok=True)
@@ -215,6 +220,7 @@ def main(argv=None):
                 gen_args += ['--shuffle', str(args.shuffle)]
             if args.lsopts:
                 gen_args += ['--lsopts', args.lsopts]
+            gen_args += ['--mat', args.mat, '--batched', str(args.batched)]
             gen_cube.main(gen_args)
             nelem = ELEMENTS_PER_CELL[elem] * n ** 3
             for threads in args.threads:
@@ -225,7 +231,8 @@ def main(argv=None):
                 median = sorted(runs, key=lambda r: r['wall'])[len(runs) // 2]
                 record = {
                     'case': name, 'elem': elem, 'n': n, 'solver': args.solver, 'regime': args.regime,
-                    'profileopt': args.profileopt, 'shuffle': args.shuffle, 'lsopts': args.lsopts, 'threads': threads,
+                    'profileopt': args.profileopt, 'shuffle': args.shuffle, 'lsopts': args.lsopts, 'mat': args.mat, 'batched': args.batched,
+                    'threads': threads,
                     'nodes': (n + 1) ** 3, 'elements': nelem, 'ips': nelem * IPS_PER_ELEMENT[elem],
                     'wall_median': statistics.median(walls), 'walls': walls,
                     'steps': median['steps'], 'nr_iterations': median['nr_iterations'],
