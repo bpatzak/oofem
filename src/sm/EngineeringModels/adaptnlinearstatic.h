@@ -110,6 +110,7 @@ public:
 
     void initializeFrom(const std::shared_ptr<InputRecord> &ir) override;
     double giveUnknownComponent(ValueModeType mode, TimeStep *tStep, Domain *d, Dof *dof) override;
+    const FloatArray *giveFreeUnknownVector(ValueModeType mode, TimeStep *tStep, Domain *d) override;
 
     /**
      * Returns the load level corresponding to given solution step number.

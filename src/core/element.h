@@ -325,6 +325,19 @@ public:
         dofListCache.epoch = -1;
     }
     /**
+     * The DOFs of the receiver in location array order (nullptr where a DofManager lacks a DOF of the mask), as
+     * computeVectorOf(ValueModeType, TimeStep *, FloatArray &) reads them. Valid until Dof::giveNumberingEpoch()
+     * changes; not thread safe for the same element.
+     * @param transformed Set to true if some DofManager has a local coordinate system (the unknowns of its DOFs are
+     * transformed by computeVectorOf).
+     */
+    const std :: vector< Dof * > &giveCachedDofList(bool &transformed) const
+    {
+        this->updateDofListCache();
+        transformed = this->dofListCache.transformed;
+        return this->dofListCache.dofs;
+    }
+    /**
      * @return Number of DOFs in element.
      */
     virtual int giveNumberOfDofs() { return 0; }

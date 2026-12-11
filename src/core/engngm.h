@@ -561,6 +561,14 @@ public:
      * @see Dof::giveUnknown
      */
     virtual double giveUnknownComponent(ValueModeType, TimeStep *, Domain *, Dof *) { return 0.0; }
+    /**
+     * The vector in which giveUnknownComponent(mode, tStep, d, dof) looks up the unknown of every free DOF, so that
+     * the unknown of a MasterDof with equation number eq > 0 (Dof::__giveEquationNumber) is the value at index eq - 1;
+     * nullptr if the receiver keeps the unknowns otherwise (the default) or not for this mode and step. Lets batched
+     * code read the unknowns of many elements directly (see ElementBatch); a model must return nullptr whenever
+     * giveUnknownComponent would not return exactly these values.
+     */
+    virtual const FloatArray *giveFreeUnknownVector(ValueModeType /*mode*/, TimeStep * /*tStep*/, Domain * /*d*/) { return nullptr; }
 
     /**
      * Returns the smart pointer to requested field, Null otherwise.

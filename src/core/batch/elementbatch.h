@@ -46,6 +46,7 @@
 namespace oofem {
 class Domain;
 class Element;
+class EngngModel;
 class FloatArray;
 class SparseMtrx;
 class TimeStep;
@@ -105,18 +106,43 @@ protected:
         std::vector< int >index;
     } scatter;
 
+    /// Work arrays of a thread.
+    struct Work;
+
     /// The scatter map for the matrix (nullptr if it is not CompCol or SymCompCol).
     const ScatterMap *giveScatterMap(SparseMtrx &answer, const MatrixAssembler &ma, const UnknownNumberingScheme &s);
 
-    /// Work arrays of a thread.
-    struct Work;
+    /**
+     * Gather map: for each element, per entry of its location array, the index eq - 1 of the unknown of a free
+     * MasterDof in the vector of the free unknowns of the engineering model (EngngModel::giveFreeUnknownVector), or -1
+     * for a DOF whose value is asked from the DOF (prescribed) or a missing DOF (zero). index[0] = -2: the element
+     * gathers its unknowns by Element::computeVectorOf (DofManagers with a local coordinate system, DOFs other than
+     * MasterDof of the domain). Rebuilt when the equation numbering changes (Dof::giveNumberingEpoch).
+     */
+    struct GatherMap {
+        long epoch = -1;
+        std::vector< int >index;
+    } gather;
+    /// What the gather needs from the engineering model, the same for all elements of one evaluation.
+    struct GatherContext {
+        EngngModel *em = nullptr;
+        /// The vector of the free unknowns; nullptr: all elements gather by Element::computeVectorOf.
+        const FloatArray *u = nullptr;
+    };
+    /// Rebuilds the gather map if the equation numbering changed (not thread safe).
+    void updateGatherMap();
+    /// The gather context of an evaluation of the total unknowns at tStep.
+    GatherContext giveGatherContext(TimeStep *tStep) const;
+    /// Unknowns of element e (location array order) into w.u, with the same values as Element::computeVectorOf.
+    void gatherUnknowns(int e, TimeStep *tStep, const GatherContext &g, Work &w) const;
+
     static Work &giveWork();
     /// Whether the engineering model assembles the element (EngngModel::isElementActivated).
     bool isElementActive(Element *el) const;
     /// Geometry data of element e (stored or computed into the work arrays).
     const double *giveGeometry(int e, Work &w) const;
     /// Gradients of element e and the constitutive update of its IPs (stresses into the work arrays, temp state).
-    const double *evaluate(int e, TimeStep *tStep, Work &w);
+    const double *evaluate(int e, TimeStep *tStep, const GatherContext &g, Work &w);
     const std::vector< IntArray > &giveColors(const MatrixAssembler &ma, const UnknownNumberingScheme &s);
 
 public:

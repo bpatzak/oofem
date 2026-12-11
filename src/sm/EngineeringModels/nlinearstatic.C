@@ -276,6 +276,21 @@ double NonLinearStatic :: giveUnknownComponent(ValueModeType mode, TimeStep *tSt
     }
 }
 
+const FloatArray *NonLinearStatic :: giveFreeUnknownVector(ValueModeType mode, TimeStep *tStep, Domain * /*d*/)
+{
+    // the vectors giveUnknownComponent reads (an empty one gives zeros there: left to it)
+    if ( tStep != this->giveCurrentStep() ) {
+        return nullptr;
+    }
+    const FloatArray *v = nullptr;
+    if ( mode == VM_Total ) {
+        v = & this->totalDisplacement;
+    } else if ( mode == VM_Incremental ) {
+        v = & this->incrementOfDisplacement;
+    }
+    return ( v && v->isNotEmpty() ) ? v : nullptr;
+}
+
 TimeStep *NonLinearStatic :: giveSolutionStepWhenIcApply(bool force)
 {
     if ( master && ( !force ) ) {

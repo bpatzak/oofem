@@ -47,11 +47,15 @@
 #include "unknownnumberingscheme.h"
 #include "connectivitytable.h"
 #include "dof.h"
+#include "masterdof.h"
+#include "dofmanager.h"
 #include "timestep.h"
 #include "error.h"
 #include "engngm.h"
 
 #include <algorithm>
+#include <cmath>
+#include <typeinfo>
 #include <cstdio>
 
 #ifdef _OPENMP
@@ -132,11 +136,104 @@ ElementBatch :: giveGeometry(int e, Work &w) const
 }
 
 
-const double *
-ElementBatch :: evaluate(int e, TimeStep *tStep, Work &w)
+void
+ElementBatch :: updateGatherMap()
+{
+    const long epoch = Dof :: giveNumberingEpoch();
+    if ( this->gather.epoch == epoch ) {
+        return;
+    }
+    const int nd = this->ndofe;
+    this->gather.index.assign(this->elements.size() * ( std::size_t ) nd, -1);
+    for ( std::size_t e = 0; e < this->elements.size(); e++ ) {
+        Element *el = this->elements [ e ];
+        int *m = this->gather.index.data() + e * nd;
+        bool transformed;
+        const std::vector< Dof * > &dofs = el->giveCachedDofList(transformed);
+        FloatMatrix G2L;
+        // the cases in which Element::computeVectorOf does more than ask every MasterDof for its unknown
+        bool general = transformed || ( int ) dofs.size() != nd || el->computeGtoLRotationMatrix(G2L);
+        for ( int k = 0; k < nd && !general; k++ ) {
+            Dof *dof = dofs [ k ];
+            if ( !dof ) {
+                continue;
+            }
+            DofManager *dman = dof->giveDofManager();
+            if ( typeid( * dof ) != typeid( MasterDof ) || dman->giveDomain() != this->domain ) {
+                general = true;
+            } else if ( dof->__giveEquationNumber() > 0 && dman->giveParallelMode() != DofManager_null ) {
+                // a free DOF: MasterDof::giveUnknownNoIc asks the engineering model (giveUnknownComponent)
+                m [ k ] = dof->__giveEquationNumber() - 1;
+            }
+        }
+        if ( general ) {
+            m [ 0 ] = -2;
+        }
+    }
+    this->gather.epoch = epoch;
+}
+
+
+ElementBatch :: GatherContext
+ElementBatch :: giveGatherContext(TimeStep *tStep) const
+{
+    GatherContext g;
+    g.em = this->domain->giveEngngModel();
+    // the conditions under which MasterDof::giveUnknown returns the value giveUnknownComponent looks up for a free
+    // DOF (see Element::computeVectorOf): not at the step of the initial conditions, no unknowns dictionary
+    if ( !g.em->newDofHandling() && !g.em->requiresUnknownsDictionaryUpdate() &&
+         tStep->giveNumber() != g.em->giveNumberOfTimeStepWhenIcApply() ) {
+        g.u = g.em->giveFreeUnknownVector(VM_Total, tStep, this->domain);
+    }
+    return g;
+}
+
+
+void
+ElementBatch :: gatherUnknowns(int e, TimeStep *tStep, const GatherContext &g, Work &w) const
 {
     Element *el = this->elements [ e ];
-    el->computeVectorOf(VM_Total, tStep, w.u);
+    const int nd = this->ndofe;
+    const int *m = this->gather.index.data() + ( std::size_t ) e * nd;
+    if ( !g.u || m [ 0 ] == -2 ) {
+        el->computeVectorOf(VM_Total, tStep, w.u);
+        return;
+    }
+    w.u.resize(nd);
+    double *u = w.u.givePointer();
+    const double *v = g.u->givePointer();
+    const std::vector< Dof * > *dofs = nullptr;
+    for ( int k = 0; k < nd; k++ ) {
+        if ( m [ k ] >= 0 ) {
+            u [ k ] = v [ m [ k ] ];
+        } else {
+            // a prescribed or missing DOF (the DOF list is valid: the map was built at this numbering)
+            if ( !dofs ) {
+                bool transformed;
+                dofs = & el->giveCachedDofList(transformed);
+            }
+            Dof *dof = ( * dofs ) [ k ];
+            u [ k ] = dof ? static_cast< MasterDof * >( dof )->giveUnknownNoIc(VM_Total, tStep, g.em, true, false) : 0.;
+        }
+    }
+#ifdef DEBUG
+    // the values of the object oriented path, exactly
+    FloatArray check;
+    el->computeVectorOf(VM_Total, tStep, check);
+    for ( int k = 0; k < nd; k++ ) {
+        if ( !( check [ k ] == u [ k ] || ( std::isnan(check [ k ]) && std::isnan(u [ k ]) ) ) ) {
+            OOFEM_ERROR("batch gather of element %d: unknown %d is %g, computeVectorOf gives %g", el->giveNumber(), k + 1,
+                        u [ k ], check [ k ]);
+        }
+    }
+#endif
+}
+
+
+const double *
+ElementBatch :: evaluate(int e, TimeStep *tStep, const GatherContext &g, Work &w)
+{
+    this->gatherUnknowns(e, tStep, g, w);
     const double *geo = this->giveGeometry(e, w);
     w.grad.resize(this->nip * this->ngrad);
     w.stress.resize(this->nip * this->ngrad);
@@ -152,6 +249,13 @@ void
 ElementBatch :: assembleInternalForces(FloatArray &answer, FloatArray *eNorms, TimeStep *tStep, const VectorAssembler &va,
                                        const UnknownNumberingScheme &s)
 {
+    // called by all threads of the region: one of them updates the gather map (the barrier at the end of the single
+    // construct makes it visible to the others)
+#ifdef _OPENMP
+ #pragma omp single
+#endif
+    this->updateGatherMap();
+    const GatherContext g = this->giveGatherContext(tStep);
     const int n = ( int ) this->elements.size();
 #ifdef _OPENMP
  #pragma omp for schedule(static) nowait
@@ -162,7 +266,7 @@ ElementBatch :: assembleInternalForces(FloatArray &answer, FloatArray *eNorms, T
         if ( !this->isElementActive(el) ) {
             continue;
         }
-        const double *geo = this->evaluate(e, tStep, w);
+        const double *geo = this->evaluate(e, tStep, g, w);
         w.fe.resize(this->ndofe);
         this->ek->computeForces(geo, w.stress.data(), w.fe.givePointer() );
 
@@ -388,13 +492,15 @@ ElementBatch :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeS
 void
 ElementBatch :: updateInternalState(TimeStep *tStep)
 {
+    this->updateGatherMap();
+    const GatherContext g = this->giveGatherContext(tStep);
     const int n = ( int ) this->elements.size();
 #ifdef _OPENMP
  #pragma omp parallel for schedule(static)
 #endif
     for ( int e = 0; e < n; e++ ) {
         if ( this->isElementActive(this->elements [ e ]) ) {
-            this->evaluate(e, tStep, giveWork() );
+            this->evaluate(e, tStep, g, giveWork() );
         }
     }
     this->evaluated.store(true, std::memory_order_relaxed);

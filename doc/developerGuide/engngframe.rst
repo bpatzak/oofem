@@ -462,6 +462,14 @@ The `giveUnknownComponent` method provides access to problem unknowns, in our ca
         return 0.;
     }
 
+A model that keeps the unknowns of the free DOFs in a vector indexed by the
+equation number, as `LinearStatic` does, can also override
+`giveFreeUnknownVector`, returning that vector (here `&displacementVector` for
+`VM_Total` and `VM_Incremental` at the current step, nullptr otherwise). The
+batched element path (see :doc:`batch`) then reads the unknowns of its
+elements directly from it. It must return nullptr whenever
+`giveUnknownComponent` would not return exactly the values in the vector.
+
 Finally, we provide the implementation of the `solveYourselfAt` method, which is responsible for solving the problem at the given time step representing load-case. 
 The method first assembles the stiffness matrix and load vector, and then calls the numerical method to solve the problem.
 

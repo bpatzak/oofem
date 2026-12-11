@@ -247,6 +247,13 @@ double AdaptiveNonLinearStatic :: giveUnknownComponent(ValueModeType mode, TimeS
 }
 
 
+const FloatArray *AdaptiveNonLinearStatic :: giveFreeUnknownVector(ValueModeType mode, TimeStep *tStep, Domain *d)
+{
+    // domain 2 has its own vectors (see giveUnknownComponent)
+    return d->giveNumber() == 2 ? nullptr : NonLinearStatic :: giveFreeUnknownVector(mode, tStep, d);
+}
+
+
 int
 AdaptiveNonLinearStatic :: initializeAdaptiveFrom(EngngModel *sourceProblem)
 {

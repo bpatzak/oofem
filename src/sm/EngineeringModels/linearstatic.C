@@ -111,6 +111,16 @@ LinearStatic :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
 }
 
 
+const FloatArray *LinearStatic :: giveFreeUnknownVector(ValueModeType mode, TimeStep *tStep, Domain * /*d*/)
+{
+    // the vector giveUnknownComponent reads (an empty one gives zeros there: left to it)
+    if ( tStep != this->giveCurrentStep() || ( mode != VM_Total && mode != VM_Incremental ) ) {
+        return nullptr;
+    }
+    return this->displacementVector.isNotEmpty() ? & this->displacementVector : nullptr;
+}
+
+
 double LinearStatic :: giveUnknownComponent(ValueModeType mode, TimeStep *tStep, Domain *d, Dof *dof)
 // returns unknown quantity like displacement, velocity of equation eq
 // This function translates this request to numerical method language

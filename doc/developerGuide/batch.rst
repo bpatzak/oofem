@@ -55,7 +55,15 @@ passing flat arrays between the kernels::
                      temp state -> material stiffness at the IPs
     element kernel:  stresses -> element forces; material stiffness -> element stiffness
 
-and scatters the element vectors and matrices with the location arrays the
+The element unknowns are read directly from the vector of the free unknowns
+of the engineering model (``EngngModel::giveFreeUnknownVector``, implemented by
+``LinearStatic`` and ``NonLinearStatic``) through a gather map (the index of
+each free DOF of each element, rebuilt when the equation numbering changes);
+prescribed DOFs are asked for their values as before. Elements with nodal
+coordinate systems or DOFs other than ``MasterDof``, models without the
+vector and the step of the initial conditions use
+``Element::computeVectorOf``; the values are the same (Debug builds check it).
+The batch scatters the element vectors and matrices with the location arrays the
 elements keep (``Element::giveCachedLocationArray``). For ``CompCol`` and
 ``SymCompCol`` matrices the batch keeps a scatter map (the position of each
 element matrix entry in the value array, rebuilt when the matrix or the
