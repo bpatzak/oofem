@@ -1,0 +1,137 @@
+Batched element path
+====================
+
+The batched element path evaluates groups of identical elements together, from
+flat arrays, instead of element by element through the object oriented
+interfaces (element, cross section, material, status). It is used for the
+quantities that dominate nonlinear analyses: the internal forces, the tangent
+stiffness matrix and the update of the integration point state. Everything
+else (loads, mass matrices, output, context files, error estimators) stays on
+the object oriented path, and elements the batches do not support are
+evaluated as before. The user switches it on with the engineering model
+keywords ``batched``, ``batchsets`` and ``batchgeometry`` (see the input
+manual).
+
+The sources are in ``src/core/batch`` (the framework) and ``src/sm/Batch``
+(the kernels of structural elements and materials).
+
+Structure
+---------
+
+A batch combines two independent halves, the *kernels*:
+
+- An **element kernel** (``ElementKernel``, ``src/core/batch/batchkernels.h``)
+  implements the kinematics of one element type with its integration rule.
+  It reports the gradient measure it produces at the integration points
+  (``GradientMeasure``, e.g. ``SmallStrain3d`` with 6 components), the
+  number of integration points, the number of element dofs and the size of
+  its geometry data. It computes the geometry data of an element (e.g.
+  ``dN/dx`` and ``dV`` at the integration points), the gradients from the
+  element unknowns, the element forces from the stresses and the element
+  stiffness from the material stiffness at the integration points.
+- A **material kernel** (``MaterialKernel``) implements the constitutive
+  update of one material at arrays of integration points. It reports the
+  gradient measure it accepts and the layout of its integration point state:
+  the size of the committed and of the temp state and the variables of the
+  temp state (``BatchVariable``: name, ``InternalStateType``, size,
+  offset). It computes the stresses and the temp state from the gradients and
+  the committed state (``integrate``), and the material stiffness
+  (``computeStiffness``).
+
+Each kernel is written once. The ``BatchManager`` combines an element kernel
+with any material kernel of the same gradient measure, so a new material
+kernel works with all element kernels of its measure, and the reverse,
+without code for the combination.
+
+``ElementBatch`` is the generic driver of one batch (one element kernel, one
+material kernel, its elements). It keeps the integration point state in two
+flat arrays (committed and temp), evaluates the elements one at a time,
+passing flat arrays between the kernels::
+
+    element kernel:  geometry data, element unknowns -> gradients at the IPs
+    material kernel: gradients, committed state -> stresses, temp state;
+                     temp state -> material stiffness at the IPs
+    element kernel:  stresses -> element forces; material stiffness -> element stiffness
+
+and scatters the element vectors and matrices with the location arrays the
+elements keep (``Element::giveCachedLocationArray``). Internal forces are
+added by an orphaned static loop inside the parallel region of
+``EngngModel::assembleVectorFromElements`` (into the thread's private
+vector); stiffness matrices follow the parallelization of the object oriented
+path (``EngngModel::useColoredAssembly``: by element colours without a lock,
+or the element matrices in parallel with the scatter in a critical section).
+
+The ``BatchManager`` (one per ``Domain``, ``Domain::giveBatchManager``) is
+built in ``EngngModel::postInitialize``. It offers each candidate element to
+the element kernel registered for its class and to the material kernel
+registered for its material, groups the accepted elements by element class,
+material, cross section and number of integration points into batches, and
+prints the split with the reasons of the refusals. It is not used in
+parallel (MPI) analyses.
+
+Writing a kernel
+----------------
+
+A kernel is registered for the class name of the element or material it
+evaluates (as returned by ``giveClassName``):
+
+.. code-block:: cpp
+
+    REGISTER_ElementKernel(LSpaceKernel, "LSpace")
+    REGISTER_MaterialKernel(IsotropicLinearElasticKernel, "IsotropicLinearElasticMaterial")
+
+(``src/sm/Batch/lspacekernel.C``, ``src/sm/Batch/isolekernel.C``, which
+serve as examples.)
+
+The rules a kernel has to follow:
+
+- **It computes what the object oriented path computes**, up to rounding. Its
+  ``accepts`` method must refuse every element (or material use) where this
+  is not the case and give the reason, e.g. derived element classes (check the
+  exact type with ``typeid``), nonlinear geometry, material orientation, local
+  coordinate systems of the dofs (``Element::giveRotationMatrix``), activity
+  time functions, other cross sections or material modes, a casting time, or
+  temperature and eigenstrain loads (``hasStressIndependentStrain`` in
+  ``src/sm/Batch/smbatchutil.h``). Be conservative: a refused element costs
+  only performance.
+- Conditions that can change during the analysis are checked in
+  ``MaterialKernel::isApplicable``, which is called before each assembly. If
+  it returns false, the batched path is switched off for the rest of the
+  analysis and all elements are evaluated by the object oriented path.
+- The integration points are numbered as in the element's default
+  integration rule; the integration point coordinates and weights are taken
+  from it.
+- The kernels are ``const`` in the evaluation and are called by several
+  threads at the same time: no state outside the arrays passed to them.
+  Scratch arrays are local or ``thread_local``.
+- Elements that the engineering model deactivates
+  (``EngngModel::isElementActivated``) are skipped by the driver.
+
+The status contract
+-------------------
+
+The object oriented statuses remain the owner of the committed state, so that
+output, context files, ``giveIPValue`` and everything else that reads statuses
+work unchanged:
+
+- ``MaterialKernel::pullFromStatus`` reads the committed state of an
+  integration point from its status. The batch does this when it is created
+  and after a restart (``EngngModel::initStepIncrements``).
+- ``MaterialKernel::pushToStatus`` writes the temp state into the temp values
+  of the status. The batch does this in ``EngngModel::updateYourself``, just
+  before the statuses are committed, and only if it evaluated its elements
+  since the last push; ``MaterialKernel::commit`` then derives the committed
+  state of the batch from the temp state.
+- Between these points the statuses of batched integration points are not
+  updated: an export module that writes during the iterations sees their
+  committed values.
+- ``StructuralEngngModel::updateInternalState`` evaluates batched elements by
+  their batches (``ElementBatch::updateInternalState``), e.g. after the
+  solution of a ``LinearStatic`` problem.
+
+The assemblers report which contributions a batch may replace
+(``VectorAssembler::giveBatchOperation``,
+``MatrixAssembler::giveBatchOperation``): ``InternalForceAssembler`` and
+``TangentAssembler``, and only these classes, not classes derived from them.
+All other assemblers collect the contributions of all elements, batched or
+not, through the object oriented path.

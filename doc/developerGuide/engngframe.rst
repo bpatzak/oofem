@@ -280,6 +280,13 @@ As an example, the declaration of the `SparseLinearSystem` class is shown below.
         virtual ConvergedReason solve(SparseMtrx &A, FloatMatrix &B, FloatMatrix &X);
     };
 
+Iterative solvers can in addition implement ``setRelativeTolerance(double tol)``: the following solves may stop
+when the residual drops to ``tol`` times the right-hand side, while the solver's own tolerance (e.g. ``lstol``)
+stays the lower bound, so the tolerance can only be loosened; a value ``<= 0`` restores the solver's own tolerance.
+The method returns whether the solver uses it; the default implementation returns ``false`` (direct solvers solve
+exactly). ``NRSolver`` uses it for the inexact Newton method with the forcing terms of Eisenstat and Walker
+(keyword ``ewforcing``); ``IMLSolver``, ``PetscSolver`` and ``AMGCLSolver`` implement it.
+
 To summarize, the natural independence of the problem formulation,
 numerical solution of the problem, and data storage format have been
 obtained, which leads to a modular and extensible structure.
