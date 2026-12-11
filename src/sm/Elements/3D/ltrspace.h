@@ -60,6 +60,9 @@ public SpatialLocalizerInterface,
 public ZZErrorEstimatorInterface,
 public HuertaErrorEstimatorInterface
 {
+    // the kernel of the batched path checks the conditions of the fixed size loop (matRotation)
+    friend class LTRSpaceKernel;
+
 protected:
     static FEI3dTetLin interpolation;
 

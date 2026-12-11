@@ -106,8 +106,10 @@ evaluates (as returned by ``giveClassName``):
     REGISTER_ElementKernel(LSpaceKernel, "LSpace")
     REGISTER_MaterialKernel(IsotropicLinearElasticKernel, "IsotropicLinearElasticMaterial")
 
-(``src/sm/Batch/lspacekernel.C``, ``src/sm/Batch/isolekernel.C``, which
-serve as examples.)
+(``src/sm/Batch/lspacekernel.C``, ``src/sm/Batch/ltrspacekernel.C``,
+``src/sm/Batch/isolekernel.C``, which serve as examples; an element kernel of
+a 3D solid is short, as its geometry and kinematics come from the element
+traits, see below.)
 
 The kinematics of an element kernel are not written for the batch: they are
 the point-wise kinematics in ``src/sm/Elements/elementtraits.h``, templates on

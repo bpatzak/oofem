@@ -95,11 +95,11 @@ meta-step records in meta-step syntax.
     or features it does not support stay on the usual path, so the results
     are those of the usual path up to rounding.  The split (batched elements
     by group, the others by reason) is printed at the start of the analysis.
-    Supported so far: ``LSpace`` (2x2x2 integration points, small strains,
-    without reduced shear integration, material orientation, local
-    coordinate systems of the dofs or activity time function) with
-    ``IsoLE`` (without casting time, temperature or eigenstrain loads and
-    fields).  The path is not used in parallel (MPI) runs; if a batch cannot
+    Supported so far: ``LSpace`` (2x2x2 integration points, without
+    reduced shear integration) and ``LTRSpace`` (1 integration point), at
+    small strains, without material orientation, local coordinate systems
+    of the dofs or activity time function, with ``IsoLE`` (without casting
+    time, temperature or eigenstrain loads and fields).  The path is not used in parallel (MPI) runs; if a batch cannot
     be used in some evaluation (e.g. a temperature field appears), it is
     switched off for the rest of the analysis.  It is defined in the
     analysis record, not in meta-step records.
@@ -109,10 +109,11 @@ meta-step records in meta-step syntax.
 
 :optparam:`batchgeometry{in}`
     Geometry data of the batched elements (for ``LSpace`` the inverse
-    Jacobian and the integration weight at each integration point): ``0``
-    (the default) computed in each evaluation from the node coordinates,
-    ``1`` computed once and stored, which costs memory (for ``LSpace`` 10
-    values per integration point) but saves part of the computation.
+    Jacobian and the volume of each integration point, for ``LTRSpace`` the
+    shape function derivatives and the volume): ``0`` (the default) computed
+    in each evaluation from the node coordinates, ``1`` computed once and
+    stored, which costs memory (10 values per integration point for
+    ``LSpace``, 13 for ``LTRSpace``) but saves part of the computation.
 
 :param:`attributes{s}`
     The analysis and solver attributes valid for the solution steps of the
