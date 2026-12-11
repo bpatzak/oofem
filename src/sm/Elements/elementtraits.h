@@ -47,18 +47,16 @@
 
 namespace oofem {
 /**
- * Small strain kinematics of a 3D solid element with NN nodes (3 displacement dofs per node, u v w of node 1, node 2,
- * ...). Strains in Voigt order xx, yy, zz, yz, xz, xy with engineering shear strains (the B matrix of
- * Structural3DElement::computeBmatrixAt), used through its structure: three nonzeros per column.
+ * Geometry of an isoparametric 3D interpolation with NN nodes, from the derivatives dN/dxi at the integration points.
  *
  * Geometry data of an integration point (NGEO values): the inverse of the transposed Jacobian (3 x 3, row by row) and
  * dV = |det J| w. The Jacobian, its determinant and inverse are formed by the steps of the fixed size interpolation
- * kernels (FEInterpolation3d::giveJacobianTransposed, FloatMatrixF det and inv_33), so they are the same; dN/dx = J^-T
- * dN/dxi as FloatMatrixF dot.
+ * kernels (FEInterpolation3d::giveJacobianTransposed, FloatMatrixF det and inv_33, e.g. FEI3dHexaLin::evaldNdx), so
+ * they are the same; dN/dx = J^-T dN/dxi as FloatMatrixF dot.
  */
-template< int NN >
-struct Solid3d {
-    static constexpr int NDOF = 3 * NN, NSTRAIN = 6, NGEO = 10;
+template< int NN_ >
+struct IsoGeometry3d {
+    static constexpr int NN = NN_, NGEO = 10;
     /// dN/dxi at an integration point (rows d/dxi, d/deta, d/dzeta).
     typedef double DNdxi[ 3 ] [ NN ];
 
@@ -118,6 +116,86 @@ struct Solid3d {
         }
     }
 
+    /// The volume dV of an integration point from its geometry data.
+    template< class R >
+    static OOFEM_FORCE_INLINE const R &dV(const R *g) { return g [ 9 ]; }
+};
+
+
+/**
+ * Geometry of the linear tetrahedron (FEI3dTetLin): dN/dx is constant and given in closed form by the vertex
+ * coordinates, with the expressions of FEI3dTetLin::evaldNdx, so it is the same; det J (positive for valid elements,
+ * see FEI3dTetLin::evaldNdxi) is that of evaldNdx and giveTransformationJacobian.
+ *
+ * Geometry data of an integration point (NGEO values): dN/dx (node by node: d/dx, d/dy, d/dz) and dV = |det J| w.
+ */
+struct Tet4Geometry {
+    static constexpr int NN = 4, NGEO = 13;
+    /// dN/dxi (not used: constant, the closed form does not need it).
+    typedef double DNdxi[ 3 ] [ NN ];
+
+    /// det J of the closed form of FEI3dTetLin::evaldNdx from the node coordinates x.
+    template< class R >
+    static OOFEM_FORCE_INLINE R detJ(const R *x)
+    {
+        const R &x1 = x [ 0 ], &y1 = x [ 1 ], &z1 = x [ 2 ], &x2 = x [ 3 ], &y2 = x [ 4 ], &z2 = x [ 5 ];
+        const R &x3 = x [ 6 ], &y3 = x [ 7 ], &z3 = x [ 8 ], &x4 = x [ 9 ], &y4 = x [ 10 ], &z4 = x [ 11 ];
+        return ( ( x4 - x1 ) * ( y2 - y1 ) * ( z3 - z1 ) - ( x4 - x1 ) * ( y3 - y1 ) * ( z2 - z1 ) +
+                 ( x3 - x1 ) * ( y4 - y1 ) * ( z2 - z1 ) - ( x2 - x1 ) * ( y4 - y1 ) * ( z3 - z1 ) +
+                 ( x2 - x1 ) * ( y3 - y1 ) * ( z4 - z1 ) - ( x3 - x1 ) * ( y2 - y1 ) * ( z4 - z1 ) );
+    }
+
+    /// Geometry data g (NGEO values) at an integration point of weight w from the node coordinates x.
+    template< class R >
+    static OOFEM_FORCE_INLINE void geometry(const DNdxi & /*n*/, double w, const R *x, R *g)
+    {
+        const R &x1 = x [ 0 ], &y1 = x [ 1 ], &z1 = x [ 2 ], &x2 = x [ 3 ], &y2 = x [ 4 ], &z2 = x [ 5 ];
+        const R &x3 = x [ 6 ], &y3 = x [ 7 ], &z3 = x [ 8 ], &x4 = x [ 9 ], &y4 = x [ 10 ], &z4 = x [ 11 ];
+        const R d = detJ(x);
+        // ans * (1. / detJ) of FEI3dTetLin::evaldNdx
+        const R s = 1. / d;
+        g [ 0 ] = -( ( y3 - y2 ) * ( z4 - z2 ) - ( y4 - y2 ) * ( z3 - z2 ) ) * s;
+        g [ 1 ] = -( ( x4 - x2 ) * ( z3 - z2 ) - ( x3 - x2 ) * ( z4 - z2 ) ) * s;
+        g [ 2 ] = -( ( x3 - x2 ) * ( y4 - y2 ) - ( x4 - x2 ) * ( y3 - y2 ) ) * s;
+        g [ 3 ] = ( ( y4 - y3 ) * ( z1 - z3 ) - ( y1 - y3 ) * ( z4 - z3 ) ) * s;
+        g [ 4 ] = ( ( x1 - x3 ) * ( z4 - z3 ) - ( x4 - x3 ) * ( z1 - z3 ) ) * s;
+        g [ 5 ] = ( ( x4 - x3 ) * ( y1 - y3 ) - ( x1 - x3 ) * ( y4 - y3 ) ) * s;
+        g [ 6 ] = -( ( y1 - y4 ) * ( z2 - z4 ) - ( y2 - y4 ) * ( z1 - z4 ) ) * s;
+        g [ 7 ] = -( ( x2 - x4 ) * ( z1 - z4 ) - ( x1 - x4 ) * ( z2 - z4 ) ) * s;
+        g [ 8 ] = -( ( x1 - x4 ) * ( y2 - y4 ) - ( x2 - x4 ) * ( y1 - y4 ) ) * s;
+        g [ 9 ] = ( ( y2 - y1 ) * ( z3 - z1 ) - ( y3 - y1 ) * ( z2 - z1 ) ) * s;
+        g [ 10 ] = ( ( x3 - x1 ) * ( z2 - z1 ) - ( x2 - x1 ) * ( z3 - z1 ) ) * s;
+        g [ 11 ] = ( ( x2 - x1 ) * ( y3 - y1 ) - ( x3 - x1 ) * ( y2 - y1 ) ) * s;
+        g [ 12 ] = fabs(d) * w;
+    }
+
+    /// dN/dx (rows d/dx, d/dy, d/dz) from the geometry data g.
+    template< class R >
+    static OOFEM_FORCE_INLINE void dNdx(const DNdxi & /*n*/, const R *g, R d [ 3 ] [ NN ])
+    {
+        for ( int a = 0; a < NN; a++ ) {
+            for ( int i = 0; i < 3; i++ ) {
+                d [ i ] [ a ] = g [ 3 * a + i ];
+            }
+        }
+    }
+
+    /// The volume dV of an integration point from its geometry data.
+    template< class R >
+    static OOFEM_FORCE_INLINE const R &dV(const R *g) { return g [ 12 ]; }
+};
+
+
+/**
+ * Small strain kinematics of a 3D solid element with NN nodes (3 displacement dofs per node, u v w of node 1, node 2,
+ * ...), given dN/dx at an integration point (from a geometry, IsoGeometry3d or Tet4Geometry). Strains in Voigt order
+ * xx, yy, zz, yz, xz, xy with engineering shear strains (the B matrix of Structural3DElement::computeBmatrixAt), used
+ * through its structure: three nonzeros per column.
+ */
+template< int NN >
+struct Solid3d {
+    static constexpr int NDOF = 3 * NN, NSTRAIN = 6;
+
     /// Strains eps = B u (NSTRAIN values) from dN/dx and the element unknowns u (NDOF values).
     template< class R >
     static OOFEM_FORCE_INLINE void strain(const R d [ 3 ] [ NN ], const R *u, R *eps)
@@ -168,14 +246,15 @@ struct Solid3d {
      * @param symmetric The material stiffness matrices are symmetric: the blocks a <= b are computed and mirrored.
      */
     template< int NIPMAX, class R >
-    static OOFEM_FORCE_INLINE void stiffness(int nip, const R ( *dN ) [ 3 ] [ NN ], const R *dV, const R *D, bool symmetric,
-                                             R *K)
+    static OOFEM_FORCE_INLINE void stiffness(int nip, const R ( *dN ) [ 3 ] [ NN ], const R *dV, const R *D,
+                                             bool symmetric, R *K)
     {
         for ( int b = 0; b < NN; b++ ) {
             // D B_b dV at all integration points
             R DB [ NIPMAX ] [ 6 ] [ 3 ];
             for ( int ip = 0; ip < nip; ip++ ) {
-                const R x = dN [ ip ] [ 0 ] [ b ] * dV [ ip ], y = dN [ ip ] [ 1 ] [ b ] * dV [ ip ], z = dN [ ip ] [ 2 ] [ b ] * dV [ ip ];
+                const R x = dN [ ip ] [ 0 ] [ b ] * dV [ ip ], y = dN [ ip ] [ 1 ] [ b ] * dV [ ip ],
+                        z = dN [ ip ] [ 2 ] [ b ] * dV [ ip ];
                 for ( int r = 0; r < 6; r++ ) {
                     const R *Dr = D + 36 * ip + 6 * r;
                     DB [ ip ] [ r ] [ 0 ] = Dr [ 0 ] * x + Dr [ 4 ] * z + Dr [ 5 ] * y;

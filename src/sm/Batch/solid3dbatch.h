@@ -42,19 +42,20 @@
 
 namespace oofem {
 /**
- * The evaluation of a group of BatchLanes 3D solid elements with NN nodes and NIP integration points (an element
- * kernel, see ElementKernel), built from the kinematics Solid3d<NN> with the number type Lanes<BatchLanes>: the
- * interleaved arrays of the batch are viewed as arrays of Lanes. Every lane computes what Solid3d<NN> with double
- * computes for one element.
+ * The evaluation of a group of BatchLanes 3D solid elements with the geometry G (IsoGeometry3d, Tet4Geometry) and NIP
+ * integration points (an element kernel, see ElementKernel), built from the geometry and the kinematics
+ * Solid3d<G::NN> with the number type Lanes<BatchLanes>: the interleaved arrays of the batch are viewed as arrays of
+ * Lanes. Every lane computes what G and Solid3d with double compute for one element.
  *
  * The functions are inlined into the drivers of an element kernel, which are marked OOFEM_BATCH_CLONES (see
  * LSpaceKernel).
  */
-template< int NN, int NIP >
+template< class G, int NIP >
 struct Solid3dBatch {
+    static constexpr int NN = G :: NN;
     typedef Solid3d< NN >K;
     typedef Lanes< BatchLanes >R;
-    static constexpr int NDOF = K :: NDOF, NGEO = K :: NGEO;
+    static constexpr int NDOF = K :: NDOF, NGEO = G :: NGEO;
     /// dN/dxi at the integration points.
     typedef double DNdxi[ NIP ] [ 3 ] [ NN ];
 
@@ -64,7 +65,7 @@ struct Solid3dBatch {
         const R *xl = asLanes< BatchLanes >(x);
         R *g = asLanes< BatchLanes >(geo);
         for ( int ip = 0; ip < NIP; ip++ ) {
-            K :: geometry(dNdxi [ ip ], weights [ ip ], xl, g + ip * NGEO);
+            G :: geometry(dNdxi [ ip ], weights [ ip ], xl, g + ip * NGEO);
         }
     }
 
@@ -75,7 +76,7 @@ struct Solid3dBatch {
         R *eps = asLanes< BatchLanes >(grad);
         for ( int ip = 0; ip < NIP; ip++ ) {
             R d [ 3 ] [ NN ];
-            K :: dNdx(dNdxi [ ip ], g + ip * NGEO, d);
+            G :: dNdx(dNdxi [ ip ], g + ip * NGEO, d);
             K :: strain(d, u, eps + 6 * ip);
         }
     }
@@ -90,19 +91,20 @@ struct Solid3dBatch {
         }
         for ( int ip = 0; ip < NIP; ip++ ) {
             R d [ 3 ] [ NN ];
-            K :: dNdx(dNdxi [ ip ], g + ip * NGEO, d);
-            K :: addForces(d, sig + 6 * ip, g [ ip * NGEO + 9 ], f);
+            G :: dNdx(dNdxi [ ip ], g + ip * NGEO, d);
+            K :: addForces(d, sig + 6 * ip, G :: dV(g + ip * NGEO), f);
         }
     }
 
     /// Element stiffness (NDOF x NDOF per lane, row major) from the material stiffness at the integration points.
-    static OOFEM_FORCE_INLINE void stiffness(const DNdxi &dNdxi, const double *geo, const double *D, bool symmetric, double *Ke)
+    static OOFEM_FORCE_INLINE void stiffness(const DNdxi &dNdxi, const double *geo, const double *D, bool symmetric,
+                                             double *Ke)
     {
         const R *g = asLanes< BatchLanes >(geo);
         R dN [ NIP ] [ 3 ] [ NN ], dV [ NIP ];
         for ( int ip = 0; ip < NIP; ip++ ) {
-            K :: dNdx(dNdxi [ ip ], g + ip * NGEO, dN [ ip ]);
-            dV [ ip ] = g [ ip * NGEO + 9 ];
+            G :: dNdx(dNdxi [ ip ], g + ip * NGEO, dN [ ip ]);
+            dV [ ip ] = G :: dV(g + ip * NGEO);
         }
         K :: template stiffness< NIP >(NIP, dN, dV, asLanes< BatchLanes >(D), symmetric, asLanes< BatchLanes >(Ke) );
     }

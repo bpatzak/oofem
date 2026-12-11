@@ -33,7 +33,7 @@
  */
 
 #include "sm/Elements/3D/lspace.h"
-#include "sm/Elements/structural3dkernels.h"
+#include "sm/Elements/solid3dloop.h"
 #include "fei3dhexalin.h"
 #include "node.h"
 #include "gausspoint.h"
@@ -74,12 +74,29 @@ LSpace :: LSpace(int n, Domain *aDomain) : Structural3DElement(n, aDomain), ZZNo
 FEInterpolation *LSpace :: giveInterpolation() const { return & interpolation; }
 
 
+namespace {
+typedef Solid3dLoop< IsoGeometry3d< 8 > >Loop;
+
+/// dN/dxi of the interpolation at an integration point.
+void lspacedNdxi(GaussPoint *gp, Loop :: DNdxi &n)
+{
+    const FloatArray &lc = gp->giveNaturalCoordinates();
+    auto d = FEI3dHexaLin :: evaldNdxi(FloatArrayF< 3 > { lc [ 0 ], lc [ 1 ], lc [ 2 ] });
+    for ( int i = 0; i < 3; i++ ) {
+        for ( int a = 0; a < 8; a++ ) {
+            n [ i ] [ a ] = d(i, a);
+        }
+    }
+}
+} // end anonymous namespace
+
+
 void
 LSpace :: giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord)
 {
-    // The exact type check keeps derived elements (LSpaceBB, SolidShell, ...) on the generic path,
-    // as they may compute B differently.
-    if ( typeid( * this ) != typeid( LSpace ) || nlGeometry != 0 || matRotation || !this->isActivated(tStep) ) {
+    // The exact type check keeps derived elements (LSpaceBB, SolidShell, ...) on the generic path, as they may
+    // compute B differently; reduced shear integration changes B as well.
+    if ( typeid( * this ) != typeid( LSpace ) || nlGeometry != 0 || this->reducedShearIntegration ) {
         NLStructuralElement :: giveInternalForcesVector(answer, tStep, useUpdatedGpRecord);
         return;
     }
@@ -90,59 +107,63 @@ LSpace :: giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useU
     if ( initialDisplacements ) {
         u.subtract(* initialDisplacements);
     }
-
-    FEIElementGeometryWrapper cellgeo(this);
-    // reduced shear integration evaluates the shear strains with dN/dx at the element center
-    // (see computeBmatrixAt), which is computed once per element here
-    FloatMatrixF< 3, 8 >dNdxCenter;
-    if ( this->reducedShearIntegration ) {
-        dNdxCenter = FEI3dHexaLin :: evaldNdx(FloatArrayF< 3 >{ 0., 0., 0. }, cellgeo).second;
-    }
-
-    giveInternalForcesVector3d< 8 >(* this, answer, u, tStep, useUpdatedGpRecord,
-        [ & ] (GaussPoint *gp, FloatMatrixF< 3, 8 > &dNdx, FloatMatrixF< 3, 8 > &dNdxShear) {
-            const FloatArray &lc = gp->giveNaturalCoordinates();
-            auto jd = FEI3dHexaLin :: evaldNdx(FloatArrayF< 3 >{ lc [ 0 ], lc [ 1 ], lc [ 2 ] }, cellgeo);
-            dNdx = jd.second;
-            dNdxShear = this->reducedShearIntegration ? dNdxCenter : jd.second;
-            return jd.first;
-        },
-        [ & ] (GaussPoint *gp, const FloatMatrixF< 6, 24 > &B, double dV) {
-            FloatMatrix Bgeneric;
-            this->computeBmatrixAt(gp, Bgeneric, 1, ALL_STRAINS);
-            checkBmatrix3d< 8 >(* this, Bgeneric, this->computeVolumeAround(gp), B, dV);
-        });
+    double x [ 24 ];
+    Loop :: nodeCoordinates(* this, x);
+    Loop :: internalForces(* this, answer, u, x, tStep, useUpdatedGpRecord, this->matRotation, lspacedNdxi,
+                           [ this ] (GaussPoint *gp, FloatMatrix &B, double &dV) {
+        this->computeBmatrixAt(gp, B, 1, ALL_STRAINS);
+        dV = this->computeVolumeAround(gp);
+    });
 }
+
+
+void
+LSpace :: updateInternalState(TimeStep *tStep)
+{
+    // the conditions of giveInternalForcesVector and the single integration rule of the generic update
+    if ( typeid( * this ) != typeid( LSpace ) || nlGeometry != 0 || this->reducedShearIntegration ||
+         integrationRulesArray.size() != 1 ) {
+        NLStructuralElement :: updateInternalState(tStep);
+        return;
+    }
+    static thread_local FloatArray u;
+    const bool active = this->isActivated(tStep);
+    if ( active ) {
+        this->computeVectorOf(VM_Total, tStep, u);
+        if ( initialDisplacements ) {
+            u.subtract(* initialDisplacements);
+        }
+    }
+    double x [ 24 ];
+    Loop :: nodeCoordinates(* this, x);
+    Loop :: updateInternalState(* this, u, x, tStep, active, this->matRotation, lspacedNdxi);
+}
+
 
 void
 LSpace :: computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep)
 {
     // the conditions of giveInternalForcesVector, and the single integration rule of the generic path
-    if ( typeid( * this ) != typeid( LSpace ) || nlGeometry != 0 || matRotation || !this->isActivated(tStep) ||
+    if ( typeid( * this ) != typeid( LSpace ) || nlGeometry != 0 || this->reducedShearIntegration ||
          integrationRulesArray.size() != 1 ) {
         NLStructuralElement :: computeStiffnessMatrix(answer, rMode, tStep);
         return;
     }
-
-    FEIElementGeometryWrapper cellgeo(this);
-    FloatMatrixF< 3, 8 >dNdxCenter;
-    if ( this->reducedShearIntegration ) {
-        dNdxCenter = FEI3dHexaLin :: evaldNdx(FloatArrayF< 3 >{ 0., 0., 0. }, cellgeo).second;
+    if ( !this->isActivated(tStep) ) {
+        answer.clear(); // as the generic path
+        return;
     }
 
-    giveStiffnessMatrix3d< 8 >(* this, answer, rMode, tStep,
-        [ & ] (GaussPoint *gp, FloatMatrixF< 3, 8 > &dNdx, FloatMatrixF< 3, 8 > &dNdxShear) {
-            const FloatArray &lc = gp->giveNaturalCoordinates();
-            auto jd = FEI3dHexaLin :: evaldNdx(FloatArrayF< 3 >{ lc [ 0 ], lc [ 1 ], lc [ 2 ] }, cellgeo);
-            dNdx = jd.second;
-            dNdxShear = this->reducedShearIntegration ? dNdxCenter : jd.second;
-            return jd.first;
-        },
-        [ & ] (GaussPoint *gp, const FloatMatrixF< 6, 24 > &B, double dV) {
-            FloatMatrix Bgeneric;
-            this->computeBmatrixAt(gp, Bgeneric, 1, ALL_STRAINS);
-            checkBmatrix3d< 8 >(* this, Bgeneric, this->computeVolumeAround(gp), B, dV);
-        });
+    double x [ 24 ];
+    Loop :: nodeCoordinates(* this, x);
+    bool done = Loop :: stiffness(* this, answer, rMode, tStep, x, this->matRotation, lspacedNdxi,
+                                  [ this ] (GaussPoint *gp, FloatMatrix &B, double &dV) {
+        this->computeBmatrixAt(gp, B, 1, ALL_STRAINS);
+        dV = this->computeVolumeAround(gp);
+    });
+    if ( !done ) {
+        NLStructuralElement :: computeStiffnessMatrix(answer, rMode, tStep);
+    }
 }
 
 

@@ -77,18 +77,24 @@ public:
     FEInterpolation *giveInterpolation() const override;
 
     /**
-     * Internal forces evaluated by the fixed size kernel giveInternalForcesVector3d (no temporaries,
-     * one Jacobian evaluation per integration point, bitwise identical results). Falls back to
-     * NLStructuralElement::giveInternalForcesVector for large strains, material orientation,
-     * inactive elements and derived classes (which may change the B matrix, e.g. LSpaceBB).
+     * Internal forces evaluated by the fixed size small strain loop Solid3dLoop (the geometry IsoGeometry3d<8> and
+     * kinematics Solid3d<8> shared with the batched path, see LSpaceKernel). Falls back to
+     * NLStructuralElement::giveInternalForcesVector for large strains, reduced shear integration and derived classes
+     * (which may change the B matrix, e.g. LSpaceBB).
      */
     void giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord = 0) override;
     /**
-     * Stiffness matrix evaluated by the fixed size kernel giveStiffnessMatrix3d (no temporaries, one
-     * Jacobian evaluation per integration point, bitwise identical results), under the conditions of
-     * giveInternalForcesVector; otherwise NLStructuralElement::computeStiffnessMatrix.
+     * Stiffness matrix evaluated by the fixed size small strain loop Solid3dLoop, under the conditions of
+     * giveInternalForcesVector and with one integration rule of at most Solid3dLoop::NIPMAX points; otherwise
+     * NLStructuralElement::computeStiffnessMatrix.
      */
     void computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep) override;
+    /**
+     * Strains and stresses of the integration points by the small strain loop Solid3dLoop (the kinematics of
+     * giveInternalForcesVector), under the conditions of computeStiffnessMatrix; otherwise
+     * StructuralElement::updateInternalState.
+     */
+    void updateInternalState(TimeStep *tStep) override;
 
     Interface *giveInterface(InterfaceType it) override;
     int testElementExtension(ElementExtension ext) override

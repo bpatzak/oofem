@@ -110,18 +110,39 @@ evaluates (as returned by ``giveClassName``):
 serve as examples.)
 
 The kinematics of an element kernel are not written for the batch: they are
-the point-wise kinematics of the element family in
-``src/sm/Elements/elementtraits.h`` (e.g. ``Solid3d<NN>``: geometry data at an
-integration point, ``dN/dx``, strains, forces, stiffness), templates on the
-number type ``R``. ``R = double`` evaluates one element, ``R = Lanes<W>`` the
-elements of a group with the same operations in each lane, so both give the
-same results (``tests/unit/test_lanes.C``). ``Solid3dBatch<NN, NIP>``
-(``src/sm/Batch/solid3dbatch.h``) evaluates a group with them; an element
-kernel of a 3D solid then only takes its node coordinates and integration
-rule, and calls it from drivers marked ``OOFEM_BATCH_CLONES``. Write new
-kinematics in the same way: only arithmetic operators and ``fabs`` on ``R``,
-no branches on values, and the functions marked ``OOFEM_FORCE_INLINE``, so
-that they are inlined into the AVX2 drivers.
+the point-wise kinematics in ``src/sm/Elements/elementtraits.h``, templates on
+the number type ``R``, split into the *geometry* of the interpolation and the
+*kinematics* of the element family:
+
+- a geometry (``IsoGeometry3d<NN>`` for isoparametric interpolations,
+  ``Tet4Geometry`` for the closed form of ``FEI3dTetLin``) gives the geometry
+  data at an integration point, ``dN/dx`` and ``dV``, with exactly the
+  arithmetic of the fixed size interpolation kernel;
+- a family (``Solid3d<NN>``) gives the strains, the forces and the stiffness
+  (by node blocks, using the structure of ``B``) from ``dN/dx``.
+
+``R = double`` evaluates one element, ``R = Lanes<W>`` the elements of a group
+with the same operations in each lane, so both give the same results
+(``tests/unit/test_lanes.C``). Two drivers instantiate them:
+
+- the object oriented loop ``Solid3dLoop<G>``
+  (``src/sm/Elements/solid3dloop.h``) with ``double``: the small strain
+  internal forces, stiffness and internal state update of ``LSpace`` and
+  ``LTRSpace`` (with material orientation, any number of integration points up
+  to 64, any material through the cross section), which fall back to the
+  generic ``NLStructuralElement`` loops for the other cases;
+- the batch ``Solid3dBatch<G, NIP>`` (``src/sm/Batch/solid3dbatch.h``) with
+  ``Lanes<BatchLanes>``, called by the element kernels from drivers marked
+  ``OOFEM_BATCH_CLONES``.
+
+So the object oriented and the batched evaluation of an element give the same
+results (bitwise on one thread), and both differ from the generic loops only
+by rounding. The material stiffness is taken as symmetric by both as the
+material says (``Material::isCharacteristicMtrxSymmetric``; a
+``SimpleCrossSection`` without its own material number would answer false
+whatever the material). Write new kinematics in the same way: only arithmetic
+operators and ``fabs`` on ``R``, no branches on values, and the functions
+marked ``OOFEM_FORCE_INLINE``, so that they are inlined into the AVX2 drivers.
 
 The rules a kernel has to follow:
 

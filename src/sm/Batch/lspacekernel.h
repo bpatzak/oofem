@@ -49,15 +49,16 @@ namespace oofem {
  * integration, one integration rule of 8 points, and in addition no activity time function, no local coordinate
  * system of the dofs and no AL formulation.
  *
- * The kinematics are those of the element family, Solid3d<8> (src/sm/Elements/elementtraits.h), evaluated with the
- * number type Lanes<BatchLanes> by Solid3dBatch: the Jacobian, its determinant and inverse and dN/dx are formed by the
- * steps of the fixed size interpolation kernel FEI3dHexaLin::evaldNdx, so they are the same; the products with B use
- * its structure (three nonzeros per column) instead of the dense 6x24 matrix, so the results differ from the object
- * oriented ones only by rounding.
+ * The geometry and kinematics are those of the interpolation and the element family, IsoGeometry3d<8> and Solid3d<8>
+ * (src/sm/Elements/elementtraits.h), evaluated with the number type Lanes<BatchLanes> by Solid3dBatch: the Jacobian,
+ * its determinant and inverse and dN/dx are formed by the steps of the fixed size interpolation kernel
+ * FEI3dHexaLin::evaldNdx, so they are the same; the products with B use its structure (three nonzeros per column)
+ * instead of the dense 6x24 matrix, so the results differ from the generic object oriented ones only by rounding, and
+ * are the same as those of LSpace::giveInternalForcesVector (Solid3dLoop).
  *
  * Geometry data of an element (giveGeometrySize values): for each integration point the inverse of the transposed
- * Jacobian (3 x 3, row by row) and the volume dV = |det J| w (Solid3d::geometry); dN/dx is formed from them where it
- * is used. The stored geometry takes 10 values per integration point.
+ * Jacobian (3 x 3, row by row) and the volume dV = |det J| w (IsoGeometry3d::geometry); dN/dx is formed from them
+ * where it is used. The stored geometry takes 10 values per integration point.
  *
  * The drivers of the kernel are compiled also for AVX2 (OOFEM_BATCH_CLONES).
  */

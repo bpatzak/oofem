@@ -34,7 +34,7 @@
 
 
 /*
- * The kinematics of element families (src/sm/Elements/elementtraits.h) with the number type Lanes<4> give exactly the
+ * The geometry and kinematics of src/sm/Elements/elementtraits.h with the number type Lanes<4> give exactly the
  * results of the double version element by element (the property the object oriented and the batched paths rely on),
  * and the geometry is that of the fixed size interpolation kernel. Built twice: with the vector extension types of
  * Lanes and with the plain arrays of the other compilers (OOFEM_LANES_NO_VECTOR_EXT).
@@ -43,6 +43,7 @@
 
 #include "sm/Elements/elementtraits.h"
 #include "fei3dhexalin.h"
+#include "fei3dtetlin.h"
 #include "feinterpol.h"
 #include "floatarrayf.h"
 #include "floatmatrixf.h"
@@ -53,12 +54,51 @@
 using namespace oofem;
 
 namespace {
-constexpr int W = 4, NN = 8, NIP = 8, NDOF = 24;
-typedef Solid3d< NN >K;
+constexpr int W = 4;
 typedef Lanes< W >R;
 
-/// Test data: W distorted hexahedra, their unknowns, stresses and material stiffness.
+/// Integration points, vertices and dN/dxi of the hexahedron (2x2x2 Gauss points) and the tetrahedron (1 point).
+struct Hexa {
+    typedef IsoGeometry3d< 8 >G;
+    static constexpr int NIP = 8;
+    static void point(int ip, double xi [ 3 ], double &w)
+    {
+        const double g = 1. / std::sqrt(3.);
+        xi [ 0 ] = ( ip & 1 ) ? g : -g;
+        xi [ 1 ] = ( ip & 2 ) ? g : -g;
+        xi [ 2 ] = ( ip & 4 ) ? g : -g;
+        w = 1.;
+    }
+    // the vertices of FEI3dHexaLin (top face 1-4, bottom face 5-8)
+    static constexpr double vertices [ 8 ] [ 3 ] = { { 0, 0, 1 }, { 0, 1, 1 }, { 1, 1, 1 }, { 1, 0, 1 }, { 0, 0, 0 }, { 0, 1, 0 }, { 1, 1, 0 }, { 1, 0, 0 } };
+    static FloatMatrixF< 3, 8 >dNdxi(const double xi [ 3 ]) { return FEI3dHexaLin :: evaldNdxi(FloatArrayF< 3 > { xi [ 0 ], xi [ 1 ], xi [ 2 ] }); }
+    static std::pair< double, FloatMatrixF< 3, 8 > >evaldNdx(const double xi [ 3 ], const FEICellGeometry &c)
+    {
+        return FEI3dHexaLin :: evaldNdx(FloatArrayF< 3 > { xi [ 0 ], xi [ 1 ], xi [ 2 ] }, c);
+    }
+    static constexpr Element_Geometry_Type egt = EGT_hexa_1;
+};
+
+struct Tet {
+    typedef Tet4Geometry G;
+    static constexpr int NIP = 1;
+    static void point(int, double xi [ 3 ], double &w)
+    {
+        xi [ 0 ] = xi [ 1 ] = xi [ 2 ] = 0.25;
+        w = 1. / 6.;
+    }
+    // positive det J of FEI3dTetLin
+    static constexpr double vertices [ 4 ] [ 3 ] = { { 0, 0, 0 }, { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } };
+    static FloatMatrixF< 3, 4 >dNdxi(const double xi [ 3 ]) { return FEI3dTetLin :: evaldNdxi(FloatArrayF< 3 > { xi [ 0 ], xi [ 1 ], xi [ 2 ] }); }
+    static std::pair< double, FloatMatrixF< 3, 4 > >evaldNdx(const double *, const FEICellGeometry &c) { return FEI3dTetLin :: evaldNdx(c); }
+    static constexpr Element_Geometry_Type egt = EGT_tetra_1;
+};
+
+/// Test data: W distorted elements, their unknowns, stresses and material stiffness.
+template< class E >
 struct Data {
+    typedef typename E :: G G;
+    static constexpr int NN = G :: NN, NIP = E :: NIP, NDOF = 3 * NN;
     double dNdxi [ NIP ] [ 3 ] [ NN ], w [ NIP ], xi [ NIP ] [ 3 ];
     double x [ W ] [ 3 * NN ], u [ W ] [ NDOF ], sig [ W ] [ NIP ] [ 6 ], D [ W ] [ NIP ] [ 36 ];
 
@@ -66,25 +106,19 @@ struct Data {
     {
         std::mt19937 gen(42);
         std::uniform_real_distribution< double >r(-1., 1.);
-        const double g = 1. / std::sqrt(3.);
         for ( int ip = 0; ip < NIP; ip++ ) {
-            xi [ ip ] [ 0 ] = ( ip & 1 ) ? g : -g;
-            xi [ ip ] [ 1 ] = ( ip & 2 ) ? g : -g;
-            xi [ ip ] [ 2 ] = ( ip & 4 ) ? g : -g;
-            w [ ip ] = 1.;
-            auto n = FEI3dHexaLin :: evaldNdxi(FloatArrayF< 3 > { xi [ ip ] [ 0 ], xi [ ip ] [ 1 ], xi [ ip ] [ 2 ] });
+            E :: point(ip, xi [ ip ], w [ ip ]);
+            auto n = E :: dNdxi(xi [ ip ]);
             for ( int i = 0; i < 3; i++ ) {
                 for ( int a = 0; a < NN; a++ ) {
                     dNdxi [ ip ] [ i ] [ a ] = n(i, a);
                 }
             }
         }
-        // the vertices of the element of FEI3dHexaLin (top face 1-4, bottom face 5-8), distorted
-        const double c [ NN ] [ 3 ] = { { 0, 0, 1 }, { 0, 1, 1 }, { 1, 1, 1 }, { 1, 0, 1 }, { 0, 0, 0 }, { 0, 1, 0 }, { 1, 1, 0 }, { 1, 0, 0 } };
         for ( int e = 0; e < W; e++ ) {
             for ( int a = 0; a < NN; a++ ) {
                 for ( int j = 0; j < 3; j++ ) {
-                    x [ e ] [ 3 * a + j ] = ( 1. + e ) * c [ a ] [ j ] + 0.1 * r(gen);
+                    x [ e ] [ 3 * a + j ] = ( 1. + e ) * E :: vertices [ a ] [ j ] + 0.1 * r(gen);
                 }
             }
             for ( int k = 0; k < NDOF; k++ ) {
@@ -112,30 +146,38 @@ struct Data {
 };
 
 /// Element e evaluated with double: geometry, strains, forces and stiffness.
+template< class E >
 struct Scalar {
-    double g [ NIP ] [ K :: NGEO ], eps [ NIP ] [ 6 ], f [ NDOF ], Ke [ NDOF * NDOF ];
+    typedef typename E :: G G;
+    typedef Solid3d< G :: NN >K;
+    static constexpr int NN = G :: NN, NIP = E :: NIP, NDOF = 3 * NN;
+    double g [ NIP ] [ G :: NGEO ], eps [ NIP ] [ 6 ], f [ NDOF ], Ke [ NDOF * NDOF ];
 
-    Scalar(const Data &t, int e, bool symmetric)
+    Scalar(const Data< E > &t, int e, bool symmetric)
     {
         double dN [ NIP ] [ 3 ] [ NN ], dV [ NIP ];
         for ( int k = 0; k < NDOF; k++ ) {
             f [ k ] = 0.;
         }
         for ( int ip = 0; ip < NIP; ip++ ) {
-            K :: geometry(t.dNdxi [ ip ], t.w [ ip ], t.x [ e ], g [ ip ]);
-            K :: dNdx(t.dNdxi [ ip ], g [ ip ], dN [ ip ]);
+            G :: geometry(t.dNdxi [ ip ], t.w [ ip ], t.x [ e ], g [ ip ]);
+            G :: dNdx(t.dNdxi [ ip ], g [ ip ], dN [ ip ]);
             K :: strain(dN [ ip ], t.u [ e ], eps [ ip ]);
-            K :: addForces(dN [ ip ], t.sig [ e ] [ ip ], g [ ip ] [ 9 ], f);
-            dV [ ip ] = g [ ip ] [ 9 ];
+            dV [ ip ] = G :: dV(g [ ip ]);
+            K :: addForces(dN [ ip ], t.sig [ e ] [ ip ], dV [ ip ], f);
         }
-        K :: stiffness< NIP >(NIP, dN, dV, & t.D [ e ] [ 0 ] [ 0 ], symmetric, Ke);
+        K :: template stiffness< NIP >(NIP, dN, dV, & t.D [ e ] [ 0 ] [ 0 ], symmetric, Ke);
     }
 };
 
 /// The W elements evaluated together with Lanes<W> on interleaved arrays; checks every lane against Scalar.
+template< class E >
 void checkLanes(bool symmetric)
 {
-    Data t(symmetric);
+    typedef typename E :: G G;
+    typedef Solid3d< G :: NN >K;
+    constexpr int NN = G :: NN, NIP = E :: NIP, NDOF = 3 * NN, NGEO = G :: NGEO;
+    Data< E >t(symmetric);
     std::vector< double >x(3 * NN * W), u(NDOF * W), sig(NIP * 6 * W), D(NIP * 36 * W);
     for ( int e = 0; e < W; e++ ) {
         for ( int k = 0; k < 3 * NN; k++ ) {
@@ -153,28 +195,28 @@ void checkLanes(bool symmetric)
             }
         }
     }
-    std::vector< double >g(NIP * K :: NGEO * W), eps(NIP * 6 * W), f(NDOF * W), Ke(NDOF * NDOF * W);
+    std::vector< double >g(NIP * NGEO * W), eps(NIP * 6 * W), f(NDOF * W), Ke(NDOF * NDOF * W);
     R dN [ NIP ] [ 3 ] [ NN ], dV [ NIP ];
     R *fl = asLanes< W >(f.data() );
     for ( int k = 0; k < NDOF; k++ ) {
         fl [ k ] = 0.;
     }
     for ( int ip = 0; ip < NIP; ip++ ) {
-        R *gl = asLanes< W >(g.data() ) + ip * K :: NGEO;
-        K :: geometry(t.dNdxi [ ip ], t.w [ ip ], asLanes< W >(x.data() ), gl);
-        K :: dNdx(t.dNdxi [ ip ], gl, dN [ ip ]);
+        R *gl = asLanes< W >(g.data() ) + ip * NGEO;
+        G :: geometry(t.dNdxi [ ip ], t.w [ ip ], asLanes< W >(x.data() ), gl);
+        G :: dNdx(t.dNdxi [ ip ], gl, dN [ ip ]);
         K :: strain(dN [ ip ], asLanes< W >(u.data() ), asLanes< W >(eps.data() ) + 6 * ip);
-        K :: addForces(dN [ ip ], asLanes< W >(sig.data() ) + 6 * ip, gl [ 9 ], fl);
-        dV [ ip ] = gl [ 9 ];
+        dV [ ip ] = G :: dV(gl);
+        K :: addForces(dN [ ip ], asLanes< W >(sig.data() ) + 6 * ip, dV [ ip ], fl);
     }
-    K :: stiffness< NIP >(NIP, dN, dV, asLanes< W >(D.data() ), symmetric, asLanes< W >(Ke.data() ) );
+    K :: template stiffness< NIP >(NIP, dN, dV, asLanes< W >(D.data() ), symmetric, asLanes< W >(Ke.data() ) );
 
     for ( int e = 0; e < W; e++ ) {
-        Scalar s(t, e, symmetric);
+        Scalar< E >s(t, e, symmetric);
         bool same = true;
         for ( int ip = 0; ip < NIP; ip++ ) {
-            for ( int k = 0; k < K :: NGEO; k++ ) {
-                same = same && s.g [ ip ] [ k ] == g [ ( ip * K :: NGEO + k ) * W + e ];
+            for ( int k = 0; k < NGEO; k++ ) {
+                same = same && s.g [ ip ] [ k ] == g [ ( ip * NGEO + k ) * W + e ];
             }
             for ( int k = 0; k < 6; k++ ) {
                 same = same && s.eps [ ip ] [ k ] == eps [ ( ip * 6 + k ) * W + e ];
@@ -190,36 +232,26 @@ void checkLanes(bool symmetric)
         REQUIRE(same);
     }
 }
-} // end anonymous namespace
 
-
-TEST_CASE("Solid3d<8>: Lanes<4> gives the double results lane by lane (symmetric D)")
+/// The geometry of the element is that of its fixed size interpolation kernel (exactly).
+template< class E >
+void checkGeometry()
 {
-    checkLanes(true);
-}
-
-
-TEST_CASE("Solid3d<8>: Lanes<4> gives the double results lane by lane (unsymmetric D)")
-{
-    checkLanes(false);
-}
-
-
-TEST_CASE("Solid3d<8>: geometry is that of FEI3dHexaLin::evaldNdx")
-{
-    Data t(true);
+    typedef typename E :: G G;
+    constexpr int NN = G :: NN, NIP = E :: NIP;
+    Data< E >t(true);
     for ( int e = 0; e < W; e++ ) {
         std::vector< Coordinates >c(NN);
         for ( int a = 0; a < NN; a++ ) {
             c [ a ] = Coordinates { t.x [ e ] [ 3 * a ], t.x [ e ] [ 3 * a + 1 ], t.x [ e ] [ 3 * a + 2 ] };
         }
-        FEIVertexListGeometryWrapper cellgeo(c, EGT_hexa_1);
+        FEIVertexListGeometryWrapper cellgeo(c, E :: egt);
         for ( int ip = 0; ip < NIP; ip++ ) {
-            auto jd = FEI3dHexaLin :: evaldNdx(FloatArrayF< 3 > { t.xi [ ip ] [ 0 ], t.xi [ ip ] [ 1 ], t.xi [ ip ] [ 2 ] }, cellgeo);
-            double g [ K :: NGEO ], d [ 3 ] [ NN ];
-            K :: geometry(t.dNdxi [ ip ], t.w [ ip ], t.x [ e ], g);
-            K :: dNdx(t.dNdxi [ ip ], g, d);
-            REQUIRE(g [ 9 ] == std::fabs(jd.first) * t.w [ ip ]);
+            auto jd = E :: evaldNdx(t.xi [ ip ], cellgeo);
+            double g [ G :: NGEO ], d [ 3 ] [ NN ];
+            G :: geometry(t.dNdxi [ ip ], t.w [ ip ], t.x [ e ], g);
+            G :: dNdx(t.dNdxi [ ip ], g, d);
+            REQUIRE(G :: dV(g) == std::fabs(jd.first) * t.w [ ip ]);
             for ( int i = 0; i < 3; i++ ) {
                 for ( int a = 0; a < NN; a++ ) {
                     REQUIRE(d [ i ] [ a ] == jd.second(i, a) );
@@ -227,4 +259,31 @@ TEST_CASE("Solid3d<8>: geometry is that of FEI3dHexaLin::evaldNdx")
             }
         }
     }
+}
+} // end anonymous namespace
+
+
+TEST_CASE("Solid3d, hexahedron: Lanes<4> gives the double results lane by lane")
+{
+    checkLanes< Hexa >(true);
+    checkLanes< Hexa >(false);
+}
+
+
+TEST_CASE("Solid3d, tetrahedron: Lanes<4> gives the double results lane by lane")
+{
+    checkLanes< Tet >(true);
+    checkLanes< Tet >(false);
+}
+
+
+TEST_CASE("IsoGeometry3d<8> is the geometry of FEI3dHexaLin::evaldNdx")
+{
+    checkGeometry< Hexa >();
+}
+
+
+TEST_CASE("Tet4Geometry is the geometry of FEI3dTetLin::evaldNdx")
+{
+    checkGeometry< Tet >();
 }

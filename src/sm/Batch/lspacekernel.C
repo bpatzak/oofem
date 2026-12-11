@@ -121,11 +121,11 @@ LSpaceKernel :: initialize(const std::vector< Element * > &elements)
 
 
 /*
- * The drivers of the kernel, compiled also for AVX2 (OOFEM_BATCH_CLONES); the kinematics (Solid3d<8>, see
- * Solid3dBatch) are inlined into them.
+ * The drivers of the kernel, compiled also for AVX2 (OOFEM_BATCH_CLONES); the geometry and kinematics
+ * (IsoGeometry3d<8>, Solid3d<8>, see Solid3dBatch) are inlined into them.
  */
 namespace {
-typedef Solid3dBatch< LSpaceKernel :: NN, LSpaceKernel :: NIP >Batch;
+typedef Solid3dBatch< IsoGeometry3d< LSpaceKernel :: NN >, LSpaceKernel :: NIP >Batch;
 
 OOFEM_BATCH_CLONES void
 lspaceGeometry(const Batch :: DNdxi &dNdxi, const double *weights, const double *x, double *geo)

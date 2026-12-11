@@ -33,7 +33,7 @@
  */
 
 #include "sm/Elements/3D/ltrspace.h"
-#include "sm/Elements/structural3dkernels.h"
+#include "sm/Elements/solid3dloop.h"
 #include "sm/CrossSections/structuralcrosssection.h"
 #include "node.h"
 #include "material.h"
@@ -99,11 +99,28 @@ LTRSpace :: giveInterpolation() const
 }
 
 
+namespace {
+typedef Solid3dLoop< Tet4Geometry >Loop;
+
+/// dN/dxi: not used by the closed form geometry of the linear tetrahedron.
+void ltrspacedNdxi(GaussPoint *, Loop :: DNdxi &) { }
+
+/// Node coordinates, with the check of FEI3dTetLin::evaldNdx (a negative volume is an error).
+void ltrspaceCoordinates(LTRSpace &e, double *x)
+{
+    Loop :: nodeCoordinates(e, x);
+    if ( Tet4Geometry :: detJ(x) <= 0.0 ) {
+        OOFEM_ERROR("negative volume");
+    }
+}
+} // end anonymous namespace
+
+
 void
 LTRSpace :: giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord)
 {
     // The exact type check keeps possible derived elements on the generic path.
-    if ( typeid( * this ) != typeid( LTRSpace ) || nlGeometry != 0 || matRotation || !this->isActivated(tStep) ) {
+    if ( typeid( * this ) != typeid( LTRSpace ) || nlGeometry != 0 ) {
         NLStructuralElement :: giveInternalForcesVector(answer, tStep, useUpdatedGpRecord);
         return;
     }
@@ -114,23 +131,35 @@ LTRSpace :: giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int us
     if ( initialDisplacements ) {
         u.subtract(* initialDisplacements);
     }
+    double x [ 12 ];
+    ltrspaceCoordinates(* this, x);
+    Loop :: internalForces(* this, answer, u, x, tStep, useUpdatedGpRecord, this->matRotation, ltrspacedNdxi,
+                           [ this ] (GaussPoint *gp, FloatMatrix &B, double &dV) {
+        this->computeBmatrixAt(gp, B, 1, ALL_STRAINS);
+        dV = this->computeVolumeAround(gp);
+    });
+}
 
-    // dN/dx and det J are constant on the linear tetrahedron: evaluated once per element
-    auto jd = FEI3dTetLin :: evaldNdx( FEIElementGeometryWrapper(this) );
-    if ( jd.first <= 0.0 ) {
-        OOFEM_ERROR("negative volume"); // as FEI3dTetLin::evaldNdx(FloatMatrix &, ...)
+
+void
+LTRSpace :: updateInternalState(TimeStep *tStep)
+{
+    // the conditions of giveInternalForcesVector and the single integration rule of the generic update
+    if ( typeid( * this ) != typeid( LTRSpace ) || nlGeometry != 0 || integrationRulesArray.size() != 1 ) {
+        NLStructuralElement :: updateInternalState(tStep);
+        return;
     }
-
-    giveInternalForcesVector3d< 4 >(* this, answer, u, tStep, useUpdatedGpRecord,
-        [ & ] (GaussPoint *, FloatMatrixF< 3, 4 > &dNdx, FloatMatrixF< 3, 4 > &dNdxShear) {
-            dNdx = dNdxShear = jd.second;
-            return jd.first;
-        },
-        [ & ] (GaussPoint *gp, const FloatMatrixF< 6, 12 > &B, double dV) {
-            FloatMatrix Bgeneric;
-            this->computeBmatrixAt(gp, Bgeneric, 1, ALL_STRAINS);
-            checkBmatrix3d< 4 >(* this, Bgeneric, this->computeVolumeAround(gp), B, dV);
-        });
+    static thread_local FloatArray u;
+    const bool active = this->isActivated(tStep);
+    if ( active ) {
+        this->computeVectorOf(VM_Total, tStep, u);
+        if ( initialDisplacements ) {
+            u.subtract(* initialDisplacements);
+        }
+    }
+    double x [ 12 ];
+    ltrspaceCoordinates(* this, x);
+    Loop :: updateInternalState(* this, u, x, tStep, active, this->matRotation, ltrspacedNdxi);
 }
 
 
@@ -138,28 +167,25 @@ void
 LTRSpace :: computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep)
 {
     // the conditions of giveInternalForcesVector, and the single integration rule of the generic path
-    if ( typeid( * this ) != typeid( LTRSpace ) || nlGeometry != 0 || matRotation || !this->isActivated(tStep) ||
-         integrationRulesArray.size() != 1 ) {
+    if ( typeid( * this ) != typeid( LTRSpace ) || nlGeometry != 0 || integrationRulesArray.size() != 1 ) {
         NLStructuralElement :: computeStiffnessMatrix(answer, rMode, tStep);
         return;
     }
-
-    // dN/dx and det J are constant on the linear tetrahedron: evaluated once per element
-    auto jd = FEI3dTetLin :: evaldNdx( FEIElementGeometryWrapper(this) );
-    if ( jd.first <= 0.0 ) {
-        OOFEM_ERROR("negative volume"); // as FEI3dTetLin::evaldNdx(FloatMatrix &, ...)
+    if ( !this->isActivated(tStep) ) {
+        answer.clear(); // as the generic path
+        return;
     }
 
-    giveStiffnessMatrix3d< 4 >(* this, answer, rMode, tStep,
-        [ & ] (GaussPoint *, FloatMatrixF< 3, 4 > &dNdx, FloatMatrixF< 3, 4 > &dNdxShear) {
-            dNdx = dNdxShear = jd.second;
-            return jd.first;
-        },
-        [ & ] (GaussPoint *gp, const FloatMatrixF< 6, 12 > &B, double dV) {
-            FloatMatrix Bgeneric;
-            this->computeBmatrixAt(gp, Bgeneric, 1, ALL_STRAINS);
-            checkBmatrix3d< 4 >(* this, Bgeneric, this->computeVolumeAround(gp), B, dV);
-        });
+    double x [ 12 ];
+    ltrspaceCoordinates(* this, x);
+    bool done = Loop :: stiffness(* this, answer, rMode, tStep, x, this->matRotation, ltrspacedNdxi,
+                                  [ this ] (GaussPoint *gp, FloatMatrix &B, double &dV) {
+        this->computeBmatrixAt(gp, B, 1, ALL_STRAINS);
+        dV = this->computeVolumeAround(gp);
+    });
+    if ( !done ) {
+        NLStructuralElement :: computeStiffnessMatrix(answer, rMode, tStep);
+    }
 }
 
 

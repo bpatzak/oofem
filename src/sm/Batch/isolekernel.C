@@ -133,7 +133,7 @@ IsotropicLinearElasticKernel :: integrate(int nblocks, const double *grad, const
 
 bool
 IsotropicLinearElasticKernel :: computeStiffness(int nblocks, const double * /*stateC*/, const double * /*stateT*/,
-                                                 double *Dout, MatResponseMode /*rmode*/, TimeStep * /*tStep*/) const
+                                                 double *Dout, MatResponseMode rmode, TimeStep * /*tStep*/) const
 {
     const int W = BatchLanes;
     for ( int b = 0; b < nblocks; b++ ) {
@@ -143,7 +143,8 @@ IsotropicLinearElasticKernel :: computeStiffness(int nblocks, const double * /*s
             }
         }
     }
-    return true;
+    // the flag of the material, as the object oriented path takes it (Solid3dLoop::isSymmetric)
+    return this->mat->isCharacteristicMtrxSymmetric(rmode);
 }
 
 
