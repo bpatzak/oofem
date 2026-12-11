@@ -31,6 +31,8 @@ solution steps.
 
    :descitem:`EngngModelType` :elemparam:`nsteps{in}`
    :optelemparam:`renumber{in}` :optelemparam:`profileopt{in}`
+   :optelemparam:`batched{in}` :optelemparam:`batchsets{ia}`
+   :optelemparam:`batchgeometry{in}`
    :elemparam:`attributes{s}` :optelemparam:`ninitmodules{in}`
    :optelemparam:`nmodules{in}` :optelemparam:`nxfemman{in}`
    :optelemparam:`nvariables{in}` :optelemparam:`nterms{in}`
@@ -82,6 +84,35 @@ meta-step records in meta-step syntax.
     runs (it costs little, and solvers with a profile storage such as the
     skyline gain much); ``profileopt 0`` turns it off.  It does not work in
     parallel mode, where it is off unless requested.
+
+:optparam:`batched{in}`
+    Batched element path: groups of identical elements (the same element type,
+    material, cross section and integration) are evaluated together from flat
+    arrays instead of element by element, for the internal forces, the
+    stiffness matrix and the update of the integration point state.  ``0``
+    (the default) turns it off, ``1`` uses it for all elements it supports,
+    ``2`` only for the elements of :param:`batchsets`.  Elements, materials
+    or features it does not support stay on the usual path, so the results
+    are those of the usual path up to rounding.  The split (batched elements
+    by group, the others by reason) is printed at the start of the analysis.
+    Supported so far: ``LSpace`` (2x2x2 integration points, small strains,
+    without reduced shear integration, material orientation, local
+    coordinate systems of the dofs or activity time function) with
+    ``IsoLE`` (without casting time, temperature or eigenstrain loads and
+    fields).  The path is not used in parallel (MPI) runs; if a batch cannot
+    be used in some evaluation (e.g. a temperature field appears), it is
+    switched off for the rest of the analysis.  It is defined in the
+    analysis record, not in meta-step records.
+
+:optparam:`batchsets{ia}`
+    Sets of the elements of the batched path with ``batched 2``.
+
+:optparam:`batchgeometry{in}`
+    Geometry data of the batched elements (shape function derivatives and
+    integration weights): ``0`` (the default) computed in each evaluation
+    from the node coordinates, ``1`` computed once and stored, which costs
+    memory (for ``LSpace`` 200 values per integration point) but saves the
+    computation.
 
 :param:`attributes{s}`
     The analysis and solver attributes valid for the solution steps of the

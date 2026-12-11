@@ -96,7 +96,7 @@ set (sm_unsorted
     gpinitmodule.C
     stressstrainbasevector.C stressvector.C strainvector.C
     mappers/primvarmapper.C
-    Batch/lspacekernel.C
+    Batch/lspacekernel.C Batch/isolekernel.C Batch/smbatchutil.C
     )
 
 set (sm_parallel
