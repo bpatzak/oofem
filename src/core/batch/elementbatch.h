@@ -100,6 +100,9 @@ public:
     ElementBatch(Domain *d, std::unique_ptr< ElementKernel >ek, std::unique_ptr< MaterialKernel >mk,
                  std::vector< Element * >elements, bool precomputedGeometry);
     ~ElementBatch();
+    // not copyable (owns its kernels; an exported class with implicit copy members does not compile with MSVC)
+    ElementBatch(const ElementBatch &) = delete;
+    ElementBatch &operator=(const ElementBatch &) = delete;
 
     /// Description for messages: kernels, number of elements and IPs.
     std::string giveDescription() const;

@@ -71,6 +71,9 @@ protected:
 public:
     BatchManager(Domain *d, int mode, const IntArray &sets, bool precomputedGeometry);
     ~BatchManager();
+    // not copyable (owns its batches; an exported class with implicit copy members does not compile with MSVC)
+    BatchManager(const BatchManager &) = delete;
+    BatchManager &operator=(const BatchManager &) = delete;
 
     /// Finds the batches (called once the domain is initialized).
     void build();
