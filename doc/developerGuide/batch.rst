@@ -56,7 +56,11 @@ passing flat arrays between the kernels::
     element kernel:  stresses -> element forces; material stiffness -> element stiffness
 
 and scatters the element vectors and matrices with the location arrays the
-elements keep (``Element::giveCachedLocationArray``). Internal forces are
+elements keep (``Element::giveCachedLocationArray``). For ``CompCol`` and
+``SymCompCol`` matrices the batch keeps a scatter map (the position of each
+element matrix entry in the value array, rebuilt when the matrix or the
+equation numbering changes), so the element matrices are added without
+searching the columns, with the same sums as ``SparseMtrx::assemble``. Internal forces are
 added by an orphaned static loop inside the parallel region of
 ``EngngModel::assembleVectorFromElements`` (into the thread's private
 vector); stiffness matrices follow the parallelization of the object oriented

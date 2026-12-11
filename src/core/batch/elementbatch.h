@@ -87,6 +87,27 @@ protected:
         int slot = -2;
     } colors;
 
+    /**
+     * Scatter map for the compressed column matrices (CompCol, SymCompCol): for each element, the position in the
+     * value array of each entry of its stiffness matrix (-1 for an entry not stored), so that the matrices are added
+     * without searching the columns. SymCompCol: the upper triangle of the (symmetric) element matrix, column by
+     * column (ndofe (ndofe + 1) / 2 positions, each pointing into the stored lower triangle); CompCol: all entries,
+     * column by column. An element with a repeated equation number has map[0] = -2 and is assembled by
+     * SparseMtrx::assemble. Rebuilt when the matrix, its number of nonzeros or the equation numbering changes.
+     */
+    struct ScatterMap {
+        const SparseMtrx *matrix = nullptr;
+        int nnz = -1;
+        long epoch = -1;
+        int slot = -2;
+        bool lower = false;
+        int stride = 0;
+        std::vector< int >index;
+    } scatter;
+
+    /// The scatter map for the matrix (nullptr if it is not CompCol or SymCompCol).
+    const ScatterMap *giveScatterMap(SparseMtrx &answer, const MatrixAssembler &ma, const UnknownNumberingScheme &s);
+
     /// Work arrays of a thread.
     struct Work;
     static Work &giveWork();

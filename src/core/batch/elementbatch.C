@@ -41,6 +41,8 @@
 #include "floatarray.h"
 #include "floatmatrix.h"
 #include "sparsemtrx.h"
+#include "compcol.h"
+#include "symcompcol.h"
 #include "assemblercallback.h"
 #include "unknownnumberingscheme.h"
 #include "connectivitytable.h"
@@ -49,6 +51,7 @@
 #include "error.h"
 #include "engngm.h"
 
+#include <algorithm>
 #include <cstdio>
 
 #ifdef _OPENMP
@@ -203,6 +206,78 @@ ElementBatch :: giveColors(const MatrixAssembler &ma, const UnknownNumberingSche
 }
 
 
+const ElementBatch :: ScatterMap *
+ElementBatch :: giveScatterMap(SparseMtrx &answer, const MatrixAssembler &ma, const UnknownNumberingScheme &s)
+{
+    CompCol *cc = dynamic_cast< CompCol * >( & answer );
+    if ( !cc ) {
+        return nullptr;
+    }
+    const bool lower = dynamic_cast< SymCompCol * >( & answer ) != nullptr;
+    const long epoch = Dof :: giveNumberingEpoch();
+    const int slot = s.giveLocationCacheSlot();
+    ScatterMap &m = this->scatter;
+    if ( m.matrix == & answer && m.nnz == cc->giveNumberOfNonzeros() && m.epoch == epoch && m.slot == slot &&
+         m.lower == lower ) {
+        return & m;
+    }
+
+    const int nd = this->ndofe;
+    m.stride = lower ? nd * ( nd + 1 ) / 2 : nd * nd;
+    m.index.assign(this->elements.size() * ( std::size_t ) m.stride, -1);
+    const int n = ( int ) this->elements.size();
+#ifdef _OPENMP
+ #pragma omp parallel for schedule(static)
+#endif
+    for ( int e = 0; e < n; e++ ) {
+        Element *el = this->elements [ e ];
+        IntArray locCopy;
+        const IntArray *loc = ma.cachedLocationFromElement(* el, s);
+        if ( !loc ) {
+            ma.locationFromElement(locCopy, * el, s);
+            loc = & locCopy;
+        }
+        int *map = m.index.data() + ( std::size_t ) e * m.stride;
+        // repeated equation numbers: entries summed into one position (left to SparseMtrx::assemble)
+        bool repeated = false;
+        for ( int i = 0; i < nd && !repeated; i++ ) {
+            for ( int j = 0; j < i && !repeated; j++ ) {
+                repeated = ( * loc ) [ i ] > 0 && ( * loc ) [ i ] == ( * loc ) [ j ];
+            }
+        }
+        if ( repeated ) {
+            map [ 0 ] = -2;
+            continue;
+        }
+        // position of row ii in column jj (1-based equations; the row is stored)
+        auto position = [ cc ] (int ii, int jj) {
+            int t = cc->col_ptr(jj - 1);
+            while ( cc->row_ind(t) != ii - 1 ) {
+                t++;
+            }
+            return t;
+        };
+        int k = 0;
+        for ( int j = 0; j < nd; j++ ) {
+            const int jj = ( * loc ) [ j ];
+            for ( int i = 0; i < ( lower ? j + 1 : nd ); i++, k++ ) {
+                const int ii = ( * loc ) [ i ];
+                if ( ii > 0 && jj > 0 ) {
+                    // SymCompCol keeps the lower triangle: entry (max, min)
+                    map [ k ] = lower ? position(std::max(ii, jj), std::min(ii, jj) ) : position(ii, jj);
+                }
+            }
+        }
+    }
+    m.matrix = & answer;
+    m.nnz = cc->giveNumberOfNonzeros();
+    m.epoch = epoch;
+    m.slot = slot;
+    m.lower = lower;
+    return & m;
+}
+
+
 void
 ElementBatch :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeStep *tStep, const MatrixAssembler &ma,
                                 const UnknownNumberingScheme &s)
@@ -227,6 +302,30 @@ ElementBatch :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeS
         return loc;
     };
 
+    // adds the element matrix: through the scatter map (each stored entry gets the single addition that
+    // SparseMtrx::assemble makes, in the same element order: the same sums), otherwise by SparseMtrx::assemble
+    const ScatterMap *map = this->giveScatterMap(answer, ma, s);
+    FloatArray *val = map ? & static_cast< CompCol & >( answer ).giveValues() : nullptr;
+    auto scatterElement = [ & ] (int e, const IntArray &loc, const FloatMatrix &Ke) -> bool {
+        if ( map ) {
+            const int *m = map->index.data() + ( std::size_t ) e * map->stride;
+            if ( m [ 0 ] != -2 ) {
+                const int nd = this->ndofe;
+                int k = 0;
+                for ( int j = 0; j < nd; j++ ) {
+                    for ( int i = 0; i < ( map->lower ? j + 1 : nd ); i++, k++ ) {
+                        if ( m [ k ] >= 0 ) {
+                            // SymCompCol: the entry of the row with the larger equation (as SymCompCol::assemble)
+                            ( * val ) [ m [ k ] ] += ( !map->lower || loc [ i ] >= loc [ j ] ) ? Ke(i, j) : Ke(j, i);
+                        }
+                    }
+                }
+                return true;
+            }
+        }
+        return answer.assemble(loc, Ke) != 0;
+    };
+
     // the scatter failed for some element (reported after the parallel regions)
     std::atomic< bool >failed { false };
     const int n = ( int ) this->elements.size();
@@ -245,7 +344,7 @@ ElementBatch :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeS
  #pragma omp for schedule(static)
                     for ( int k = 0; k < c.giveSize(); k++ ) {
                         const IntArray *loc = contribution(c [ k ], w);
-                        if ( loc && answer.assemble(* loc, w.Ke) == 0 ) {
+                        if ( loc && !scatterElement(c [ k ], * loc, w.Ke) ) {
                             failed.store(true, std::memory_order_relaxed);
                         }
                     }
@@ -253,16 +352,19 @@ ElementBatch :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeS
             }
             answer.endConcurrentAssembly();
         } else {
+            // the direct additions do not change the version of the matrix: it is changed once at the end
+            answer.beginConcurrentAssembly();
  #pragma omp parallel for schedule(static)
             for ( int e = 0; e < n; e++ ) {
                 Work &w = giveWork();
                 if ( const IntArray *loc = contribution(e, w) ) {
  #pragma omp critical (elementbatch_assemble)
-                    if ( answer.assemble(* loc, w.Ke) == 0 ) {
+                    if ( !scatterElement(e, * loc, w.Ke) ) {
                         failed.store(true, std::memory_order_relaxed);
                     }
                 }
             }
+            answer.endConcurrentAssembly();
         }
         if ( failed.load() ) {
             OOFEM_ERROR("sparse matrix assemble error (batch %s)", this->giveDescription().c_str() );
@@ -270,13 +372,16 @@ ElementBatch :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeS
         return;
     }
 #endif
+    // the direct additions do not change the version of the matrix: it is changed once at the end
+    answer.beginConcurrentAssembly();
     Work &w = giveWork();
     for ( int e = 0; e < n; e++ ) {
         const IntArray *loc = contribution(e, w);
-        if ( loc && answer.assemble(* loc, w.Ke) == 0 ) {
+        if ( loc && !scatterElement(e, * loc, w.Ke) ) {
             OOFEM_ERROR("sparse matrix assemble error (batch %s)", this->giveDescription().c_str() );
         }
     }
+    answer.endConcurrentAssembly();
 }
 
 
