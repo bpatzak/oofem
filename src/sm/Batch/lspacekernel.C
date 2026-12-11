@@ -215,40 +215,50 @@ LSpaceKernel :: computeForces(const double *geo, const double *stress, double *f
 void
 LSpaceKernel :: computeStiffness(const double *geo, const double *D, bool symmetric, FloatMatrix &Ke) const
 {
-    // K = sum B^T D B dV by 3x3 node blocks K_ab = B_a^T (D B_b) dV; B_a (6x3) has three nonzeros per column:
-    // u: rows xx (dN/dx), xz (dN/dz), xy (dN/dy); v: yy (dN/dy), yz (dN/dz), xy (dN/dx); w: zz (dN/dz), yz (dN/dy), xz (dN/dx)
-    double K [ NDOF ] [ NDOF ] = { };
+    // K = sum B^T D B dV by 3x3 node blocks K_ab = sum_ip B_a^T (D B_b dV); B_a (6x3) has three nonzeros per column:
+    // u: rows xx (dN/dx), xz (dN/dz), xy (dN/dy); v: yy (dN/dy), yz (dN/dz), xy (dN/dx); w: zz (dN/dz), yz (dN/dy), xz (dN/dx).
+    // First D B_b dV for all IPs and nodes, then each block summed over the IPs in registers (instead of adding every
+    // IP's contribution into the element matrix in memory).
+    double dN [ NIP ] [ 3 ] [ NN ];
+    double DB [ NIP ] [ NN ] [ 6 ] [ 3 ];
     for ( int ip = 0; ip < NIP; ip++ ) {
-        double d [ 3 ] [ NN ];
-        this->givedNdx(geo + ip * GEO_IP, ip, d);
-        const double *dx = d [ 0 ], *dy = d [ 1 ], *dz = d [ 2 ];
+        this->givedNdx(geo + ip * GEO_IP, ip, dN [ ip ]);
         const double dV = geo [ ip * GEO_IP + 9 ];
         const double *Dm = D + 36 * ip;
         for ( int b = 0; b < NN; b++ ) {
-            const double x = dx [ b ] * dV, y = dy [ b ] * dV, z = dz [ b ] * dV;
-            double DB [ 6 ] [ 3 ];
+            const double x = dN [ ip ] [ 0 ] [ b ] * dV, y = dN [ ip ] [ 1 ] [ b ] * dV, z = dN [ ip ] [ 2 ] [ b ] * dV;
             for ( int r = 0; r < 6; r++ ) {
-                const double *dm = Dm + 6 * r;
-                DB [ r ] [ 0 ] = dm [ 0 ] * x + dm [ 4 ] * z + dm [ 5 ] * y;
-                DB [ r ] [ 1 ] = dm [ 1 ] * y + dm [ 3 ] * z + dm [ 5 ] * x;
-                DB [ r ] [ 2 ] = dm [ 2 ] * z + dm [ 3 ] * y + dm [ 4 ] * x;
-            }
-            const int aEnd = symmetric ? b + 1 : NN;
-            for ( int a = 0; a < aEnd; a++ ) {
-                const double xa = dx [ a ], ya = dy [ a ], za = dz [ a ];
-                for ( int c = 0; c < 3; c++ ) {
-                    K [ 3 * a ] [ 3 * b + c ] += xa * DB [ 0 ] [ c ] + za * DB [ 4 ] [ c ] + ya * DB [ 5 ] [ c ];
-                    K [ 3 * a + 1 ] [ 3 * b + c ] += ya * DB [ 1 ] [ c ] + za * DB [ 3 ] [ c ] + xa * DB [ 5 ] [ c ];
-                    K [ 3 * a + 2 ] [ 3 * b + c ] += za * DB [ 2 ] [ c ] + ya * DB [ 3 ] [ c ] + xa * DB [ 4 ] [ c ];
-                }
+                const double *d = Dm + 6 * r;
+                DB [ ip ] [ b ] [ r ] [ 0 ] = d [ 0 ] * x + d [ 4 ] * z + d [ 5 ] * y;
+                DB [ ip ] [ b ] [ r ] [ 1 ] = d [ 1 ] * y + d [ 3 ] * z + d [ 5 ] * x;
+                DB [ ip ] [ b ] [ r ] [ 2 ] = d [ 2 ] * z + d [ 3 ] * y + d [ 4 ] * x;
             }
         }
     }
+
     Ke.resize(NDOF, NDOF);
-    for ( int i = 0; i < NDOF; i++ ) {
-        for ( int j = 0; j < NDOF; j++ ) {
-            // symmetric: the blocks a <= b were computed (the column block b at or right of the row block a)
-            Ke(i, j) = ( symmetric && i / 3 > j / 3 ) ? K [ j ] [ i ] : K [ i ] [ j ];
+    for ( int b = 0; b < NN; b++ ) {
+        // symmetric: the blocks a <= b, mirrored
+        const int aEnd = symmetric ? b + 1 : NN;
+        for ( int a = 0; a < aEnd; a++ ) {
+            double k [ 3 ] [ 3 ] = { };
+            for ( int ip = 0; ip < NIP; ip++ ) {
+                const double xa = dN [ ip ] [ 0 ] [ a ], ya = dN [ ip ] [ 1 ] [ a ], za = dN [ ip ] [ 2 ] [ a ];
+                const double ( *g ) [ 3 ] = DB [ ip ] [ b ];
+                for ( int c = 0; c < 3; c++ ) {
+                    k [ 0 ] [ c ] += xa * g [ 0 ] [ c ] + za * g [ 4 ] [ c ] + ya * g [ 5 ] [ c ];
+                    k [ 1 ] [ c ] += ya * g [ 1 ] [ c ] + za * g [ 3 ] [ c ] + xa * g [ 5 ] [ c ];
+                    k [ 2 ] [ c ] += za * g [ 2 ] [ c ] + ya * g [ 3 ] [ c ] + xa * g [ 4 ] [ c ];
+                }
+            }
+            for ( int r = 0; r < 3; r++ ) {
+                for ( int c = 0; c < 3; c++ ) {
+                    Ke(3 * a + r, 3 * b + c) = k [ r ] [ c ];
+                    if ( symmetric && a != b ) {
+                        Ke(3 * b + c, 3 * a + r) = k [ r ] [ c ];
+                    }
+                }
+            }
         }
     }
 }
