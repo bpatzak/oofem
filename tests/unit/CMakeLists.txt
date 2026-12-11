@@ -146,3 +146,34 @@ if (USE_IML)
             LABELS "unit"
     )
 endif ()
+
+# Kinematics of element families with Lanes<4> against double (the batched and the object oriented paths), with the
+# vector extension types of Lanes and with its plain arrays (OOFEM_LANES_NO_VECTOR_EXT, used by other compilers)
+if (USE_SM)
+    foreach (variant IN ITEMS vector array)
+        add_executable(test_lanes_${variant} test_lanes.C)
+        target_link_libraries(test_lanes_${variant} PRIVATE Catch2::Catch2WithMain liboofem)
+        if (variant STREQUAL "array")
+            target_compile_definitions(test_lanes_${variant} PRIVATE OOFEM_LANES_NO_VECTOR_EXT)
+        endif ()
+        if (WIN32 AND USE_SHARED_LIB)
+            # catch_discover_tests runs the executable at build time (POST_BUILD), when oofem.dll is not on PATH;
+            # copy it next to the test to avoid exit code 0xc0000135 (DLL not found)
+            add_custom_command(
+                TARGET test_lanes_${variant}
+                POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    $<TARGET_FILE:liboofem>
+                    $<TARGET_FILE_DIR:test_lanes_${variant}>
+                COMMENT "Copying oofem.dll to test directory"
+            )
+        endif ()
+        catch_discover_tests(test_lanes_${variant}
+            TEST_PREFIX "${variant}: "
+            TEST_LIST lanes_${variant}_tests
+            PROPERTIES
+                ENVIRONMENT "PATH=$<TARGET_FILE_DIR:liboofem>;$ENV{PATH}"
+                LABELS "unit"
+        )
+    endforeach ()
+endif ()
