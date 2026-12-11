@@ -107,9 +107,8 @@ LSpaceKernel :: initialize(const std::vector< Element * > &elements)
     IntegrationRule *ir = elements.front()->giveDefaultIntegrationRulePtr();
     for ( int ip = 0; ip < NIP; ip++ ) {
         GaussPoint *gp = ir->getIntegrationPoint(ip);
-        for ( int i = 0; i < 3; i++ ) {
-            this->ipCoords [ ip ] [ i ] = gp->giveNaturalCoordinates() [ i ];
-        }
+        const FloatArray &lc = gp->giveNaturalCoordinates();
+        this->dNdxi [ ip ] = FEI3dHexaLin :: evaldNdxi(FloatArrayF< 3 > { lc [ 0 ], lc [ 1 ], lc [ 2 ] });
         this->ipWeights [ ip ] = gp->giveWeight();
     }
 }
@@ -118,24 +117,44 @@ LSpaceKernel :: initialize(const std::vector< Element * > &elements)
 void
 LSpaceKernel :: computeGeometry(int e, double *geo) const
 {
-    // the vertices as the object oriented path takes them (FEIElementGeometryWrapper), so that dN/dx and det J are
-    // the same
-    static thread_local std::vector< Coordinates >c(NN);
+    // the steps of FEI3dHexaLin::evaldNdx (FEInterpolation3d::giveJacobianTransposed, det, inv), with the node
+    // coordinates as the object oriented path takes them, so that det J and dN/dx are the same
     const double *x = this->coords.data() + ( std::size_t ) e * 3 * NN;
-    for ( int a = 0; a < NN; a++ ) {
-        c [ a ] = Coordinates { x [ 3 * a ], x [ 3 * a + 1 ], x [ 3 * a + 2 ] };
-    }
-    FEIVertexListGeometryWrapper cellgeo(c, EGT_hexa_1);
     for ( int ip = 0; ip < NIP; ip++ ) {
-        auto jd = FEI3dHexaLin :: evaldNdx(FloatArrayF< 3 > { this->ipCoords [ ip ] [ 0 ], this->ipCoords [ ip ] [ 1 ],
-                                                             this->ipCoords [ ip ] [ 2 ] }, cellgeo);
-        double *g = geo + ip * GEO_IP;
-        for ( int i = 0; i < 3; i++ ) {
-            for ( int a = 0; a < NN; a++ ) {
-                g [ i * NN + a ] = jd.second(i, a);
+        FloatMatrixF< 3, 3 >jacT;
+        for ( int a = 0; a < NN; a++ ) {
+            for ( int i = 0; i < 3; i++ ) {
+                for ( int j = 0; j < 3; j++ ) {
+                    jacT(i, j) += this->dNdxi [ ip ](i, a) * x [ 3 * a + j ];
+                }
             }
         }
-        g [ 3 * NN ] = std::fabs(jd.first) * this->ipWeights [ ip ];
+        auto invJT = inv(jacT);
+        double *g = geo + ip * GEO_IP;
+        for ( int i = 0; i < 3; i++ ) {
+            for ( int j = 0; j < 3; j++ ) {
+                g [ 3 * i + j ] = invJT(i, j);
+            }
+        }
+        g [ 9 ] = std::fabs( det(jacT) ) * this->ipWeights [ ip ];
+    }
+}
+
+
+void
+LSpaceKernel :: givedNdx(const double *g, int ip, double d [ 3 ] [ NN ]) const
+{
+    FloatMatrixF< 3, 3 >invJT;
+    for ( int i = 0; i < 3; i++ ) {
+        for ( int j = 0; j < 3; j++ ) {
+            invJT(i, j) = g [ 3 * i + j ];
+        }
+    }
+    auto dNdx = dot(invJT, this->dNdxi [ ip ]);
+    for ( int i = 0; i < 3; i++ ) {
+        for ( int a = 0; a < NN; a++ ) {
+            d [ i ] [ a ] = dNdx(i, a);
+        }
     }
 }
 
@@ -145,7 +164,9 @@ LSpaceKernel :: computeGradients(const double *geo, const double *ue, double *gr
 {
     // strains (xx, yy, zz, yz, xz, xy; engineering shear) = B u, B as in Structural3DElement::computeBmatrixAt
     for ( int ip = 0; ip < NIP; ip++ ) {
-        const double *dx = geo + ip * GEO_IP, *dy = dx + NN, *dz = dx + 2 * NN;
+        double d [ 3 ] [ NN ];
+        this->givedNdx(geo + ip * GEO_IP, ip, d);
+        const double *dx = d [ 0 ], *dy = d [ 1 ], *dz = d [ 2 ];
         double exx = 0., eyy = 0., ezz = 0., gyz = 0., gxz = 0., gxy = 0.;
         for ( int a = 0; a < NN; a++ ) {
             const double u = ue [ 3 * a ], v = ue [ 3 * a + 1 ], w = ue [ 3 * a + 2 ];
@@ -175,8 +196,10 @@ LSpaceKernel :: computeForces(const double *geo, const double *stress, double *f
         fe [ i ] = 0.;
     }
     for ( int ip = 0; ip < NIP; ip++ ) {
-        const double *dx = geo + ip * GEO_IP, *dy = dx + NN, *dz = dx + 2 * NN;
-        const double dV = dx [ 3 * NN ];
+        double d [ 3 ] [ NN ];
+        this->givedNdx(geo + ip * GEO_IP, ip, d);
+        const double *dx = d [ 0 ], *dy = d [ 1 ], *dz = d [ 2 ];
+        const double dV = geo [ ip * GEO_IP + 9 ];
         const double *s = stress + 6 * ip;
         const double sxx = s [ 0 ] * dV, syy = s [ 1 ] * dV, szz = s [ 2 ] * dV;
         const double syz = s [ 3 ] * dV, sxz = s [ 4 ] * dV, sxy = s [ 5 ] * dV;
@@ -196,17 +219,19 @@ LSpaceKernel :: computeStiffness(const double *geo, const double *D, bool symmet
     // u: rows xx (dN/dx), xz (dN/dz), xy (dN/dy); v: yy (dN/dy), yz (dN/dz), xy (dN/dx); w: zz (dN/dz), yz (dN/dy), xz (dN/dx)
     double K [ NDOF ] [ NDOF ] = { };
     for ( int ip = 0; ip < NIP; ip++ ) {
-        const double *dx = geo + ip * GEO_IP, *dy = dx + NN, *dz = dx + 2 * NN;
-        const double dV = dx [ 3 * NN ];
+        double d [ 3 ] [ NN ];
+        this->givedNdx(geo + ip * GEO_IP, ip, d);
+        const double *dx = d [ 0 ], *dy = d [ 1 ], *dz = d [ 2 ];
+        const double dV = geo [ ip * GEO_IP + 9 ];
         const double *Dm = D + 36 * ip;
         for ( int b = 0; b < NN; b++ ) {
             const double x = dx [ b ] * dV, y = dy [ b ] * dV, z = dz [ b ] * dV;
             double DB [ 6 ] [ 3 ];
             for ( int r = 0; r < 6; r++ ) {
-                const double *d = Dm + 6 * r;
-                DB [ r ] [ 0 ] = d [ 0 ] * x + d [ 4 ] * z + d [ 5 ] * y;
-                DB [ r ] [ 1 ] = d [ 1 ] * y + d [ 3 ] * z + d [ 5 ] * x;
-                DB [ r ] [ 2 ] = d [ 2 ] * z + d [ 3 ] * y + d [ 4 ] * x;
+                const double *dm = Dm + 6 * r;
+                DB [ r ] [ 0 ] = dm [ 0 ] * x + dm [ 4 ] * z + dm [ 5 ] * y;
+                DB [ r ] [ 1 ] = dm [ 1 ] * y + dm [ 3 ] * z + dm [ 5 ] * x;
+                DB [ r ] [ 2 ] = dm [ 2 ] * z + dm [ 3 ] * y + dm [ 4 ] * x;
             }
             const int aEnd = symmetric ? b + 1 : NN;
             for ( int a = 0; a < aEnd; a++ ) {

@@ -25,8 +25,10 @@ A batch combines two independent halves, the *kernels*:
   It reports the gradient measure it produces at the integration points
   (``GradientMeasure``, e.g. ``SmallStrain3d`` with 6 components), the
   number of integration points, the number of element dofs and the size of
-  its geometry data. It computes the geometry data of an element (e.g.
-  ``dN/dx`` and ``dV`` at the integration points), the gradients from the
+  its geometry data. It computes the geometry data of an element (e.g. the
+  inverse Jacobian and ``dV`` at the integration points, from which ``dN/dx``
+  is formed where it is used; the batch stores them with ``batchgeometry 1``),
+  the gradients from the
   element unknowns, the element forces from the stresses and the element
   stiffness from the material stiffness at the integration points.
 - A **material kernel** (``MaterialKernel``) implements the constitutive

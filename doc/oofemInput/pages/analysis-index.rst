@@ -108,11 +108,11 @@ meta-step records in meta-step syntax.
     Sets of the elements of the batched path with ``batched 2``.
 
 :optparam:`batchgeometry{in}`
-    Geometry data of the batched elements (shape function derivatives and
-    integration weights): ``0`` (the default) computed in each evaluation
-    from the node coordinates, ``1`` computed once and stored, which costs
-    memory (for ``LSpace`` 200 values per integration point) but saves the
-    computation.
+    Geometry data of the batched elements (for ``LSpace`` the inverse
+    Jacobian and the integration weight at each integration point): ``0``
+    (the default) computed in each evaluation from the node coordinates,
+    ``1`` computed once and stored, which costs memory (for ``LSpace`` 10
+    values per integration point) but saves part of the computation.
 
 :param:`attributes{s}`
     The analysis and solver attributes valid for the solution steps of the

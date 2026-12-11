@@ -36,6 +36,7 @@
 #define lspacekernel_h
 
 #include "batch/batchkernels.h"
+#include "floatmatrixf.h"
 
 #include <vector>
 
@@ -54,19 +55,25 @@ namespace oofem {
  * (three nonzeros per column) instead of the dense 6x24 matrix, so the results differ from the object oriented ones
  * only by rounding.
  *
- * Geometry data of an element (giveGeometrySize values): for each integration point the derivatives dN/dx (3 x 8, row
- * by row) and the volume dV = |det J| w.
+ * Geometry data of an element (giveGeometrySize values): for each integration point the inverse of the transposed
+ * Jacobian (3 x 3, row by row) and the volume dV = |det J| w. The derivatives dN/dx = J^-T dN/dxi are formed from them
+ * where they are used, with the dN/dxi of the integration points kept by the kernel, exactly as in FEI3dHexaLin::evaldNdx
+ * (so they are the same); the stored geometry takes 10 values per integration point instead of 25.
  */
 class LSpaceKernel : public ElementKernel
 {
 public:
-    static const int NN = 8, NIP = 8, NDOF = 24, GEO_IP = 3 * NN + 1;
+    static const int NN = 8, NIP = 8, NDOF = 24, GEO_IP = 10;
 
 protected:
     /// Node coordinates of the elements (24 per element).
     std::vector< double >coords;
-    /// Natural coordinates and weights of the integration points (taken from the first element).
-    double ipCoords [ NIP ] [ 3 ], ipWeights [ NIP ];
+    /// Weights of the integration points and the derivatives dN/dxi there (taken from the first element).
+    double ipWeights [ NIP ];
+    FloatMatrixF< 3, NN >dNdxi [ NIP ];
+
+    /// dN/dx at integration point ip (rows d/dx, d/dy, d/dz) from its geometry data g.
+    void givedNdx(const double *g, int ip, double d [ 3 ] [ NN ]) const;
 
 public:
     const char *giveName() const override { return "LSpace"; }
