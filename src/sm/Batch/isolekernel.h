@@ -71,11 +71,11 @@ public:
     bool isApplicable(TimeStep *tStep) const override;
     void initialize(Material *m) override;
 
-    void integrate(int nip, const double *grad, const double *stateC, double *stateT, double *stress,
+    void integrate(int nblocks, const double *grad, const double *stateC, double *stateT, double *stress,
                    TimeStep *tStep) const override;
-    bool computeStiffness(int nip, const double *stateC, const double *stateT, double *Dout, MatResponseMode rmode,
+    bool computeStiffness(int nblocks, const double *stateC, const double *stateT, double *Dout, MatResponseMode rmode,
                           TimeStep *tStep) const override;
-    void pushToStatus(GaussPoint *gp, const double *stateT) const override;
+    void pushToStatus(GaussPoint *gp, const double *stateT, int stride) const override;
 };
 } // end namespace oofem
 #endif // isolekernel_h

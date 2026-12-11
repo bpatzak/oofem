@@ -101,36 +101,46 @@ IsotropicLinearElasticKernel :: isApplicable(TimeStep * /*tStep*/) const
 
 
 void
-IsotropicLinearElasticKernel :: integrate(int nip, const double *grad, const double * /*stateC*/, double *stateT, double *stress,
-                                          TimeStep * /*tStep*/) const
+IsotropicLinearElasticKernel :: integrate(int nblocks, const double *grad, const double * /*stateC*/, double *stateT,
+                                          double *stress, TimeStep * /*tStep*/) const
 {
-    // the total formulation of LinearElasticMaterial::giveRealStressVector_3d (without stress independent strain)
-    for ( int ip = 0; ip < nip; ip++ ) {
-        const double *eps = grad + 6 * ip;
-        double *sig = stress + 6 * ip;
+    // the total formulation of LinearElasticMaterial::giveRealStressVector_3d (without stress independent strain), in
+    // each lane: sigma_i = sum_k D_ik eps_k summed from k = 0
+    const int W = BatchLanes;
+    for ( int b = 0; b < nblocks; b++ ) {
+        const double *eps = grad + 6 * W * b;
+        double *sig = stress + 6 * W * b;
+        double *st = stateT + 12 * W * b;
         for ( int i = 0; i < 6; i++ ) {
-            double s = 0.;
+            double s [ W ] = { };
             for ( int k = 0; k < 6; k++ ) {
-                s += this->D [ 6 * i + k ] * eps [ k ];
+                const double d = this->D [ 6 * i + k ];
+                for ( int l = 0; l < W; l++ ) {
+                    s [ l ] += d * eps [ k * W + l ];
+                }
             }
-            sig [ i ] = s;
+            for ( int l = 0; l < W; l++ ) {
+                sig [ i * W + l ] = s [ l ];
+            }
         }
-        double *st = stateT + 12 * ip;
-        for ( int i = 0; i < 6; i++ ) {
-            st [ i ] = eps [ i ];
-            st [ 6 + i ] = sig [ i ];
+        for ( int k = 0; k < 6 * W; k++ ) {
+            st [ k ] = eps [ k ];
+            st [ 6 * W + k ] = sig [ k ];
         }
     }
 }
 
 
 bool
-IsotropicLinearElasticKernel :: computeStiffness(int nip, const double * /*stateC*/, const double * /*stateT*/, double *Dout,
-                                                 MatResponseMode /*rmode*/, TimeStep * /*tStep*/) const
+IsotropicLinearElasticKernel :: computeStiffness(int nblocks, const double * /*stateC*/, const double * /*stateT*/,
+                                                 double *Dout, MatResponseMode /*rmode*/, TimeStep * /*tStep*/) const
 {
-    for ( int ip = 0; ip < nip; ip++ ) {
+    const int W = BatchLanes;
+    for ( int b = 0; b < nblocks; b++ ) {
         for ( int i = 0; i < 36; i++ ) {
-            Dout [ 36 * ip + i ] = this->D [ i ];
+            for ( int l = 0; l < W; l++ ) {
+                Dout [ ( 36 * b + i ) * W + l ] = this->D [ i ];
+            }
         }
     }
     return true;
@@ -138,10 +148,15 @@ IsotropicLinearElasticKernel :: computeStiffness(int nip, const double * /*state
 
 
 void
-IsotropicLinearElasticKernel :: pushToStatus(GaussPoint *gp, const double *stateT) const
+IsotropicLinearElasticKernel :: pushToStatus(GaussPoint *gp, const double *stateT, int stride) const
 {
     auto status = static_cast< StructuralMaterialStatus * >( this->mat->giveStatus(gp) );
-    status->letTempStrainVectorBe(FloatArrayF< 6 > { stateT [ 0 ], stateT [ 1 ], stateT [ 2 ], stateT [ 3 ], stateT [ 4 ], stateT [ 5 ] });
-    status->letTempStressVectorBe(FloatArrayF< 6 > { stateT [ 6 ], stateT [ 7 ], stateT [ 8 ], stateT [ 9 ], stateT [ 10 ], stateT [ 11 ] });
+    FloatArrayF< 6 >strain, stress;
+    for ( int k = 0; k < 6; k++ ) {
+        strain [ k ] = stateT [ k * stride ];
+        stress [ k ] = stateT [ ( 6 + k ) * stride ];
+    }
+    status->letTempStrainVectorBe(strain);
+    status->letTempStressVectorBe(stress);
 }
 } // end namespace oofem

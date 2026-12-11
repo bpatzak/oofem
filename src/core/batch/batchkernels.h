@@ -48,7 +48,6 @@ class Material;
 class GaussPoint;
 class TimeStep;
 class Domain;
-class FloatMatrix;
 
 /**
  * @file
@@ -57,7 +56,7 @@ class FloatMatrix;
  *
  * Each kernel is written once and reports what it produces or needs (the gradient measure and its size, the state
  * variables with their sizes); the BatchManager combines an element kernel with a material kernel when the measures
- * match. A batch evaluates its elements one at a time, passing flat arrays between the kernels:
+ * match. A batch evaluates its elements in groups (see BatchLanes), passing flat arrays between the kernels:
  *
  *   element kernel: geometry (per element) -> gradients at the IPs (e.g. strains)
  *   material kernel: gradients + state -> stresses (+ new state), stiffness at the IPs
@@ -65,7 +64,32 @@ class FloatMatrix;
  *
  * so that a new material works with all element kernels of its gradient measure without code for the combination.
  * Elements or materials a kernel does not accept stay on the object oriented path.
+ *
+ * The kernels evaluate BatchLanes elements together, one per SIMD lane: the arrays passed between them interleave
+ * the lanes, value k of lane l at [k * BatchLanes + l], so that the loops over the lanes (innermost, of a fixed
+ * length, the same operations in every lane) are vectorized. Each lane computes exactly what one element alone would.
  */
+
+/**
+ * Number of elements the kernels evaluate together (a group, one element per lane). 4 doubles fill an AVX2 register
+ * (two SSE2 registers); a group of 8 was slower in a benchmark of the LSpace stiffness (register pressure).
+ */
+constexpr int BatchLanes = 4;
+
+/**
+ * Attribute of the hot loops of the kernels: compiled twice, for AVX2 and for the baseline instruction set of the
+ * build, the version is chosen when the library is loaded (GCC/Clang function multiversioning, x86-64 Linux). The
+ * AVX2 version is used without FMA (contracting a * b + c would round differently from the baseline version), so
+ * both give the same results.
+ */
+#if defined( __x86_64__ ) && defined( __linux__ ) && defined( __has_attribute ) && !defined( OOFEM_NO_BATCH_CLONES )
+ #if __has_attribute(target_clones)
+  #define OOFEM_BATCH_CLONES __attribute__( ( target_clones("avx2", "default") ) )
+ #endif
+#endif
+#ifndef OOFEM_BATCH_CLONES
+ #define OOFEM_BATCH_CLONES
+#endif
 
 /// Gradient measure produced by an element kernel and accepted by a material kernel.
 enum class GradientMeasure {
@@ -108,7 +132,7 @@ public:
     virtual int giveNumberOfIPs() const = 0;
     /// Number of element dofs (size of the element vectors and matrices).
     virtual int giveNumberOfDofs() const = 0;
-    /// Number of values of the geometry data of an element (see computeGeometry).
+    /// Number of values of the geometry data of an element (see computeGeometry; a group has BatchLanes times more).
     virtual int giveGeometrySize() const = 0;
 
     /**
@@ -120,17 +144,25 @@ public:
     /// Takes the elements of the batch (all accepted), in the order used by the element index e below.
     virtual void initialize(const std::vector< Element * > &elements) = 0;
 
-    /// Geometry data of element e (e.g. shape function derivatives and integration weights at the IPs).
-    virtual void computeGeometry(int e, double *geo) const = 0;
-    /// Gradients at the IPs (nip x gradient size) from the element unknowns.
+    /*
+     * The evaluation of a group of BatchLanes elements; all arrays interleave the lanes (value k of lane l at
+     * [k * BatchLanes + l]), the sizes below are those of one lane.
+     */
+    /**
+     * Geometry data of a group (giveGeometrySize values per lane, e.g. Jacobians and integration weights at the IPs).
+     * @param elements The element indices of the lanes (the same element may fill several lanes).
+     */
+    virtual void computeGeometry(const int *elements, double *geo) const = 0;
+    /// Gradients at the IPs (nip x gradient size) from the element unknowns (number of dofs).
     virtual void computeGradients(const double *geo, const double *ue, double *grad) const = 0;
-    /// Element forces (internal forces vector) from the stresses at the IPs (nip x stress size).
+    /// Element forces (internal forces vector, number of dofs) from the stresses at the IPs (nip x stress size).
     virtual void computeForces(const double *geo, const double *stress, double *fe) const = 0;
     /**
-     * Element stiffness from the material stiffness at the IPs (nip x stress size x gradient size, row major).
+     * Element stiffness (number of dofs squared, row major) from the material stiffness at the IPs (nip x stress
+     * size x gradient size, row major).
      * @param symmetric The material stiffness matrices are symmetric (then the element stiffness is).
      */
-    virtual void computeStiffness(const double *geo, const double *D, bool symmetric, FloatMatrix &Ke) const = 0;
+    virtual void computeStiffness(const double *geo, const double *D, bool symmetric, double *Ke) const = 0;
 };
 
 
@@ -142,6 +174,10 @@ public:
  * values) and the temp state (of the current iteration, giveTempStateSize values, including the variables reported
  * by giveVariables). While the object oriented statuses exist, they hold the committed state: pullFromStatus reads
  * it, pushToStatus writes the temp state into the temp values of the status, which the status then commits.
+ *
+ * The evaluation (integrate, computeStiffness) works on blocks of BatchLanes IPs (the same IP of the elements of a
+ * group) with the lanes interleaved: value k of lane l at [k * BatchLanes + l] of the block. The methods for a single
+ * IP take its values at a stride (value k at [k * stride]).
  */
 class OOFEM_EXPORT MaterialKernel
 {
@@ -173,34 +209,36 @@ public:
     virtual void initialize(Material *mat) = 0;
 
     /**
-     * Constitutive update at nip integration points: the stresses and the temp state from the gradients and the
-     * committed state.
-     * @param stateC Committed state (nip x committed size), nullptr if the size is 0.
-     * @param stateT Temp state (nip x temp size), written.
-     * @param stress Stresses (nip x stress size), written.
+     * Constitutive update at nblocks blocks of BatchLanes integration points: the stresses and the temp state from
+     * the gradients and the committed state. Per block: grad and stress gradient size x BatchLanes values, stateC and
+     * stateT committed and temp size x BatchLanes values.
+     * @param stateC Committed state, nullptr if its size is 0.
+     * @param stateT Temp state, written.
+     * @param stress Stresses, written.
      */
-    virtual void integrate(int nip, const double *grad, const double *stateC, double *stateT, double *stress,
+    virtual void integrate(int nblocks, const double *grad, const double *stateC, double *stateT, double *stress,
                            TimeStep *tStep) const = 0;
     /**
-     * Material stiffness at nip integration points (nip x stress size x gradient size, row major), for the temp state.
+     * Material stiffness at nblocks blocks of BatchLanes integration points (per block stress size x gradient size x
+     * BatchLanes values, row major), for the temp state.
      * @return Whether the matrices are symmetric.
      */
-    virtual bool computeStiffness(int nip, const double *stateC, const double *stateT, double *D, MatResponseMode rmode,
-                                  TimeStep *tStep) const = 0;
+    virtual bool computeStiffness(int nblocks, const double *stateC, const double *stateT, double *D,
+                                  MatResponseMode rmode, TimeStep *tStep) const = 0;
 
-    /// Reads the committed state of an IP from its status.
-    virtual void pullFromStatus(GaussPoint * /*gp*/, double * /*stateC*/) const { }
+    /// Reads the committed state of an IP from its status (value k into stateC[k * stride]).
+    virtual void pullFromStatus(GaussPoint * /*gp*/, double * /*stateC*/, int /*stride*/) const { }
     /**
      * Sets the temp state of an IP from its committed state (as initTempStatus does in a status), after the committed
      * state was read from the statuses (at the creation of the batch, after a restart): the tangent may be assembled
      * before the first constitutive update of a step and reads the temp state. The default does nothing (for kernels
      * without committed state).
      */
-    virtual void initTempState(const double * /*stateC*/, double * /*stateT*/) const { }
-    /// Writes the temp state of an IP into its status.
-    virtual void pushToStatus(GaussPoint *gp, const double *stateT) const = 0;
+    virtual void initTempState(const double * /*stateC*/, double * /*stateT*/, int /*stride*/) const { }
+    /// Writes the temp state of an IP (value k at stateT[k * stride]) into its status.
+    virtual void pushToStatus(GaussPoint *gp, const double *stateT, int stride) const = 0;
     /// The committed state that results from committing the temp state of an IP (the default: nothing to keep).
-    virtual void commit(const double * /*stateT*/, double * /*stateC*/) const { }
+    virtual void commit(const double * /*stateT*/, double * /*stateC*/, int /*stride*/) const { }
 };
 } // end namespace oofem
 #endif // batchkernels_h

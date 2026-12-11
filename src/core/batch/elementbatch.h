@@ -66,6 +66,12 @@ class UnknownNumberingScheme;
  *
  * Geometry data of the elements (e.g. shape function derivatives) are either computed in each evaluation from the
  * element kernel's data (the default, less memory) or computed once and stored (precomputedGeometry).
+ *
+ * The elements are evaluated in groups of BatchLanes (group g: elements g * BatchLanes + l, lane l), with the arrays
+ * of a group interleaving the lanes (see ElementKernel). The lanes of the last group beyond the last element repeat
+ * it and are not assembled; elements not assembled (see isElementActive) get zero unknowns. The state arrays and the
+ * stored geometry have the layout of the groups: the state of IP ip of group g is the block g * nip + ip of
+ * BatchLanes IPs, variable k of lane l at [k * BatchLanes + l] of the block.
  */
 class OOFEM_EXPORT ElementBatch
 {
@@ -74,14 +80,17 @@ protected:
     std::unique_ptr< ElementKernel >ek;
     std::unique_ptr< MaterialKernel >mk;
     std::vector< Element * >elements;
+    /// Per element: integration points, dofs, gradient size, geometry size, committed and temp state sizes.
     int nip, ndofe, ngrad, ngeo, ncState, ntState;
+    /// Number of groups (the last one may be partly filled).
+    int ngroups;
     bool precomputedGeometry;
     std::vector< double >geometry;
     std::vector< double >stateC, stateT;
     /// Whether the temp state was evaluated since the last push to the statuses (set by the threads of a parallel region).
     std::atomic< bool >evaluated { false };
 
-    /// Colours of the batch elements for the concurrent matrix assembly (indices into elements).
+    /// Colours of the groups for the concurrent matrix assembly (group indices).
     struct Colors {
         std::vector< IntArray >colors;
         long epoch = -1;
@@ -133,16 +142,30 @@ protected:
     void updateGatherMap();
     /// The gather context of an evaluation of the total unknowns at tStep.
     GatherContext giveGatherContext(TimeStep *tStep) const;
-    /// Unknowns of element e (location array order) into w.u, with the same values as Element::computeVectorOf.
-    void gatherUnknowns(int e, TimeStep *tStep, const GatherContext &g, Work &w) const;
+    /**
+     * Unknowns of element e (location array order) into u (value k at u[k * BatchLanes]), with the same values as
+     * Element::computeVectorOf.
+     */
+    void gatherUnknowns(int e, TimeStep *tStep, const GatherContext &g, double *u, Work &w) const;
 
     static Work &giveWork();
     /// Whether the engineering model assembles the element (EngngModel::isElementActivated).
     bool isElementActive(Element *el) const;
-    /// Geometry data of element e (stored or computed into the work arrays).
-    const double *giveGeometry(int e, Work &w) const;
-    /// Gradients of element e and the constitutive update of its IPs (stresses into the work arrays, temp state).
-    const double *evaluate(int e, TimeStep *tStep, const GatherContext &g, Work &w);
+    /**
+     * The lanes of group g: active[l] whether lane l is assembled (an element of the batch, not past the last one,
+     * active); returns whether any lane is.
+     */
+    bool giveActiveLanes(int g, bool *active) const;
+    /// Geometry data of group g (stored or computed into the work arrays).
+    const double *giveGeometry(int g, Work &w) const;
+    /**
+     * Gradients of the elements of group g and the constitutive update of their IPs (stresses into the work arrays,
+     * temp state); the lanes not active get zero unknowns. Returns the geometry data.
+     */
+    const double *evaluate(int g, const bool *active, TimeStep *tStep, const GatherContext &gc, Work &w);
+    /// Element stiffness matrices of group g into the work arrays, with the location arrays of its active lanes.
+    void computeGroupTangent(int g, const bool *active, MatResponseMode rmode, TimeStep *tStep, const MatrixAssembler &ma,
+                             const UnknownNumberingScheme &s, Work &w);
     const std::vector< IntArray > &giveColors(const MatrixAssembler &ma, const UnknownNumberingScheme &s);
 
 public:

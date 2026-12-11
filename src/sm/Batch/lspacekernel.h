@@ -36,7 +36,6 @@
 #define lspacekernel_h
 
 #include "batch/batchkernels.h"
-#include "floatmatrixf.h"
 
 #include <vector>
 
@@ -50,15 +49,18 @@ namespace oofem {
  * integration, one integration rule of 8 points, and in addition no activity time function, no local coordinate
  * system of the dofs and no AL formulation.
  *
- * The shape function derivatives and det J are evaluated by the fixed size interpolation kernel of the object oriented
- * path (FEI3dHexaLin::evaldNdx), from the node coordinates kept by the kernel; the products with B use its structure
- * (three nonzeros per column) instead of the dense 6x24 matrix, so the results differ from the object oriented ones
- * only by rounding.
+ * The Jacobian, its determinant and inverse and dN/dx are formed by the steps of the fixed size interpolation kernel
+ * of the object oriented path (FEI3dHexaLin::evaldNdx), from the node coordinates kept by the kernel, so they are the
+ * same; the products with B use its structure (three nonzeros per column) instead of the dense 6x24 matrix, so the
+ * results differ from the object oriented ones only by rounding.
  *
  * Geometry data of an element (giveGeometrySize values): for each integration point the inverse of the transposed
  * Jacobian (3 x 3, row by row) and the volume dV = |det J| w. The derivatives dN/dx = J^-T dN/dxi are formed from them
- * where they are used, with the dN/dxi of the integration points kept by the kernel, exactly as in FEI3dHexaLin::evaldNdx
- * (so they are the same); the stored geometry takes 10 values per integration point instead of 25.
+ * where they are used, with the dN/dxi of the integration points kept by the kernel; the stored geometry takes 10
+ * values per integration point instead of 25.
+ *
+ * The elements of a group (BatchLanes) are evaluated together, lane by lane in the innermost loops; the loops are
+ * compiled also for AVX2 (OOFEM_BATCH_CLONES).
  */
 class LSpaceKernel : public ElementKernel
 {
@@ -68,12 +70,10 @@ public:
 protected:
     /// Node coordinates of the elements (24 per element).
     std::vector< double >coords;
-    /// Weights of the integration points and the derivatives dN/dxi there (taken from the first element).
+    /// Weights of the integration points (taken from the first element).
     double ipWeights [ NIP ];
-    FloatMatrixF< 3, NN >dNdxi [ NIP ];
-
-    /// dN/dx at integration point ip (rows d/dx, d/dy, d/dz) from its geometry data g.
-    void givedNdx(const double *g, int ip, double d [ 3 ] [ NN ]) const;
+    /// Derivatives dN/dxi at the integration points (rows d/dxi, d/deta, d/dzeta).
+    double dNdxi [ NIP ] [ 3 ] [ NN ];
 
 public:
     const char *giveName() const override { return "LSpace"; }
@@ -85,10 +85,10 @@ public:
     bool accepts(Element &e, std::string &reason) const override;
     void initialize(const std::vector< Element * > &elements) override;
 
-    void computeGeometry(int e, double *geo) const override;
+    void computeGeometry(const int *elements, double *geo) const override;
     void computeGradients(const double *geo, const double *ue, double *grad) const override;
     void computeForces(const double *geo, const double *stress, double *fe) const override;
-    void computeStiffness(const double *geo, const double *D, bool symmetric, FloatMatrix &Ke) const override;
+    void computeStiffness(const double *geo, const double *D, bool symmetric, double *Ke) const override;
 };
 } // end namespace oofem
 #endif // lspacekernel_h

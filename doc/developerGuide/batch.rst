@@ -47,8 +47,8 @@ without code for the combination.
 
 ``ElementBatch`` is the generic driver of one batch (one element kernel, one
 material kernel, its elements). It keeps the integration point state in two
-flat arrays (committed and temp), evaluates the elements one at a time,
-passing flat arrays between the kernels::
+flat arrays (committed and temp), evaluates the elements in groups of
+``BatchLanes`` (4), passing flat arrays between the kernels::
 
     element kernel:  geometry data, element unknowns -> gradients at the IPs
     material kernel: gradients, committed state -> stresses, temp state;
@@ -74,6 +74,17 @@ added by an orphaned static loop inside the parallel region of
 vector); stiffness matrices follow the parallelization of the object oriented
 path (``EngngModel::useColoredAssembly``: by element colours without a lock,
 or the element matrices in parallel with the scatter in a critical section).
+
+The arrays of a group interleave the elements, one per *lane*: value ``k``
+of lane ``l`` is at ``[k * BatchLanes + l]``. The kernels loop over the lanes
+innermost, with the same operations in every lane, so the compiler
+vectorizes these loops across the elements (SIMD), and the layout is the one
+a GPU implementation needs. The lanes of the last group past the last
+element repeat it and are not assembled; the integration point state and the
+stored geometry are kept in the layout of the groups. The hot loops of a
+kernel are marked ``OOFEM_BATCH_CLONES``: with GCC or Clang on x86-64 Linux
+they are compiled also for AVX2 (without FMA, so the results are the same),
+and the version is chosen when the library is loaded.
 
 The ``BatchManager`` (one per ``Domain``, ``Domain::giveBatchManager``) is
 built in ``EngngModel::postInitialize``. It offers each candidate element to
@@ -118,8 +129,20 @@ The rules a kernel has to follow:
 - The kernels are ``const`` in the evaluation and are called by several
   threads at the same time: no state outside the arrays passed to them.
   Scratch arrays are local or ``thread_local``.
+- They evaluate a group of ``BatchLanes`` elements (the material kernel
+  blocks of ``BatchLanes`` integration points) with the lanes interleaved.
+  Each lane must make exactly the operations of the evaluation of one
+  element alone, in the same order (no sums across lanes), so that the
+  results do not depend on the group of an element; put the lane loop
+  innermost and keep its body free of branches, so that it is vectorized.
+  The methods for a single integration point (``pullFromStatus``,
+  ``pushToStatus``, ``initTempState``, ``commit``) get its values at a
+  stride.
 - Elements that the engineering model deactivates
-  (``EngngModel::isElementActivated``) are skipped by the driver.
+  (``EngngModel::isElementActivated``) are not assembled by the driver: in a
+  group with active elements they are evaluated with zero unknowns and their
+  temp state is restored afterwards, so the kernel must accept any input in a
+  lane (results of such lanes are discarded).
 
 The status contract
 -------------------

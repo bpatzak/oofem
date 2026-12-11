@@ -64,10 +64,15 @@
 
 namespace oofem {
 struct ElementBatch :: Work {
-    FloatArray u, fe;
-    std::vector< double >geo, grad, stress, D;
-    FloatMatrix Ke;
+    /// Arrays of a group (lanes interleaved).
+    std::vector< double >u, geo, grad, stress, D, fe, Ke, savedState;
+    /// Arrays of one element.
+    FloatArray uLane, feLane;
+    FloatMatrix KeLane;
     IntArray loc, dofIds;
+    /// Location arrays of the lanes of a group (cached at the elements or computed into locCopy).
+    const IntArray *locs [ BatchLanes ];
+    IntArray locCopy [ BatchLanes ];
 };
 
 
@@ -82,20 +87,26 @@ ElementBatch :: ElementBatch(Domain *d, std::unique_ptr< ElementKernel >ek, std:
                              std::vector< Element * >elements, bool precomputedGeometry) :
     domain(d), ek(std::move(ek) ), mk(std::move(mk) ), elements(std::move(elements) ), precomputedGeometry(precomputedGeometry)
 {
+    const int W = BatchLanes;
     this->nip = this->ek->giveNumberOfIPs();
     this->ndofe = this->ek->giveNumberOfDofs();
     this->ngrad = giveGradientSize( this->ek->giveGradientMeasure() );
     this->ngeo = this->ek->giveGeometrySize();
     this->ncState = this->mk->giveCommittedStateSize();
     this->ntState = this->mk->giveTempStateSize();
+    this->ngroups = ( ( int ) this->elements.size() + W - 1 ) / W;
 
-    const std::size_t nipTotal = this->elements.size() * ( std::size_t ) this->nip;
+    const std::size_t nipTotal = ( std::size_t ) this->ngroups * W * this->nip;
     this->stateC.assign(nipTotal * this->ncState, 0.0);
     this->stateT.assign(nipTotal * this->ntState, 0.0);
     if ( this->precomputedGeometry ) {
-        this->geometry.resize(this->elements.size() * ( std::size_t ) this->ngeo);
-        for ( std::size_t e = 0; e < this->elements.size(); e++ ) {
-            this->ek->computeGeometry( ( int ) e, this->geometry.data() + e * this->ngeo );
+        this->geometry.resize( ( std::size_t ) this->ngroups * this->ngeo * W );
+        for ( int g = 0; g < this->ngroups; g++ ) {
+            int lanes [ BatchLanes ];
+            for ( int l = 0; l < W; l++ ) {
+                lanes [ l ] = std::min(g * W + l, ( int ) this->elements.size() - 1);
+            }
+            this->ek->computeGeometry(lanes, this->geometry.data() + ( std::size_t ) g * this->ngeo * W);
         }
     }
     this->pullFromStatuses();
@@ -114,6 +125,19 @@ ElementBatch :: isElementActive(Element *el) const
 }
 
 
+bool
+ElementBatch :: giveActiveLanes(int g, bool *active) const
+{
+    bool any = false;
+    for ( int l = 0; l < BatchLanes; l++ ) {
+        const int e = g * BatchLanes + l;
+        active [ l ] = e < ( int ) this->elements.size() && this->isElementActive(this->elements [ e ]);
+        any = any || active [ l ];
+    }
+    return any;
+}
+
+
 std::string
 ElementBatch :: giveDescription() const
 {
@@ -125,13 +149,19 @@ ElementBatch :: giveDescription() const
 
 
 const double *
-ElementBatch :: giveGeometry(int e, Work &w) const
+ElementBatch :: giveGeometry(int g, Work &w) const
 {
+    const int W = BatchLanes;
     if ( this->precomputedGeometry ) {
-        return this->geometry.data() + ( std::size_t ) e * this->ngeo;
+        return this->geometry.data() + ( std::size_t ) g * this->ngeo * W;
     }
-    w.geo.resize(this->ngeo);
-    this->ek->computeGeometry(e, w.geo.data() );
+    int lanes [ BatchLanes ];
+    for ( int l = 0; l < W; l++ ) {
+        // the lanes past the last element repeat it (valid geometry, not assembled)
+        lanes [ l ] = std::min(g * W + l, ( int ) this->elements.size() - 1);
+    }
+    w.geo.resize( ( std::size_t ) this->ngeo * W );
+    this->ek->computeGeometry(lanes, w.geo.data() );
     return w.geo.data();
 }
 
@@ -190,22 +220,27 @@ ElementBatch :: giveGatherContext(TimeStep *tStep) const
 
 
 void
-ElementBatch :: gatherUnknowns(int e, TimeStep *tStep, const GatherContext &g, Work &w) const
+ElementBatch :: gatherUnknowns(int e, TimeStep *tStep, const GatherContext &g, double *u, Work &w) const
 {
+    const int W = BatchLanes;
     Element *el = this->elements [ e ];
     const int nd = this->ndofe;
     const int *m = this->gather.index.data() + ( std::size_t ) e * nd;
     if ( !g.u || m [ 0 ] == -2 ) {
-        el->computeVectorOf(VM_Total, tStep, w.u);
+        el->computeVectorOf(VM_Total, tStep, w.uLane);
+        if ( w.uLane.giveSize() != nd ) {
+            OOFEM_ERROR("element %d has %d unknowns, the batch kernel %d", el->giveNumber(), w.uLane.giveSize(), nd);
+        }
+        for ( int k = 0; k < nd; k++ ) {
+            u [ k * W ] = w.uLane [ k ];
+        }
         return;
     }
-    w.u.resize(nd);
-    double *u = w.u.givePointer();
     const double *v = g.u->givePointer();
     const std::vector< Dof * > *dofs = nullptr;
     for ( int k = 0; k < nd; k++ ) {
         if ( m [ k ] >= 0 ) {
-            u [ k ] = v [ m [ k ] ];
+            u [ k * W ] = v [ m [ k ] ];
         } else {
             // a prescribed or missing DOF (the DOF list is valid: the map was built at this numbering)
             if ( !dofs ) {
@@ -213,7 +248,7 @@ ElementBatch :: gatherUnknowns(int e, TimeStep *tStep, const GatherContext &g, W
                 dofs = & el->giveCachedDofList(transformed);
             }
             Dof *dof = ( * dofs ) [ k ];
-            u [ k ] = dof ? static_cast< MasterDof * >( dof )->giveUnknownNoIc(VM_Total, tStep, g.em, true, false) : 0.;
+            u [ k * W ] = dof ? static_cast< MasterDof * >( dof )->giveUnknownNoIc(VM_Total, tStep, g.em, true, false) : 0.;
         }
     }
 #ifdef DEBUG
@@ -221,9 +256,9 @@ ElementBatch :: gatherUnknowns(int e, TimeStep *tStep, const GatherContext &g, W
     FloatArray check;
     el->computeVectorOf(VM_Total, tStep, check);
     for ( int k = 0; k < nd; k++ ) {
-        if ( !( check [ k ] == u [ k ] || ( std::isnan(check [ k ]) && std::isnan(u [ k ]) ) ) ) {
+        if ( !( check [ k ] == u [ k * W ] || ( std::isnan(check [ k ]) && std::isnan(u [ k * W ]) ) ) ) {
             OOFEM_ERROR("batch gather of element %d: unknown %d is %g, computeVectorOf gives %g", el->giveNumber(), k + 1,
-                        u [ k ], check [ k ]);
+                        u [ k * W ], check [ k ]);
         }
     }
 #endif
@@ -231,16 +266,42 @@ ElementBatch :: gatherUnknowns(int e, TimeStep *tStep, const GatherContext &g, W
 
 
 const double *
-ElementBatch :: evaluate(int e, TimeStep *tStep, const GatherContext &g, Work &w)
+ElementBatch :: evaluate(int g, const bool *active, TimeStep *tStep, const GatherContext &gc, Work &w)
 {
-    this->gatherUnknowns(e, tStep, g, w);
-    const double *geo = this->giveGeometry(e, w);
-    w.grad.resize(this->nip * this->ngrad);
-    w.stress.resize(this->nip * this->ngrad);
-    this->ek->computeGradients(geo, w.u.givePointer(), w.grad.data() );
-    const std::size_t ip0 = ( std::size_t ) e * this->nip;
-    this->mk->integrate(this->nip, w.grad.data(), this->ncState ? this->stateC.data() + ip0 * this->ncState : nullptr,
-                        this->stateT.data() + ip0 * this->ntState, w.stress.data(), tStep);
+    const int W = BatchLanes;
+    w.u.assign( ( std::size_t ) this->ndofe * W, 0. );
+    for ( int l = 0; l < W; l++ ) {
+        if ( active [ l ] ) {
+            this->gatherUnknowns(g * W + l, tStep, gc, w.u.data() + l, w);
+        }
+    }
+    const double *geo = this->giveGeometry(g, w);
+    w.grad.resize( ( std::size_t ) this->nip * this->ngrad * W );
+    w.stress.resize( ( std::size_t ) this->nip * this->ngrad * W );
+    this->ek->computeGradients(geo, w.u.data(), w.grad.data() );
+
+    // the IP blocks of the group; the temp state of the elements not assembled stays as it is (as their statuses)
+    const std::size_t b0 = ( std::size_t ) g * this->nip;
+    double *stT = this->stateT.data() + b0 * this->ntState * W;
+    const int nst = this->nip * this->ntState;
+    bool keep = false;
+    for ( int l = 0; l < W; l++ ) {
+        keep = keep || ( !active [ l ] && g * W + l < ( int ) this->elements.size() );
+    }
+    if ( keep ) {
+        w.savedState.assign(stT, stT + ( std::size_t ) nst * W);
+    }
+    this->mk->integrate(this->nip, w.grad.data(), this->ncState ? this->stateC.data() + b0 * this->ncState * W : nullptr,
+                        stT, w.stress.data(), tStep);
+    if ( keep ) {
+        for ( int l = 0; l < W; l++ ) {
+            if ( !active [ l ] ) {
+                for ( int k = 0; k < nst; k++ ) {
+                    stT [ k * W + l ] = w.savedState [ k * W + l ];
+                }
+            }
+        }
+    }
     return geo;
 }
 
@@ -249,37 +310,48 @@ void
 ElementBatch :: assembleInternalForces(FloatArray &answer, FloatArray *eNorms, TimeStep *tStep, const VectorAssembler &va,
                                        const UnknownNumberingScheme &s)
 {
+    const int W = BatchLanes;
     // called by all threads of the region: one of them updates the gather map (the barrier at the end of the single
     // construct makes it visible to the others)
 #ifdef _OPENMP
  #pragma omp single
 #endif
     this->updateGatherMap();
-    const GatherContext g = this->giveGatherContext(tStep);
-    const int n = ( int ) this->elements.size();
+    const GatherContext gc = this->giveGatherContext(tStep);
 #ifdef _OPENMP
  #pragma omp for schedule(static) nowait
 #endif
-    for ( int e = 0; e < n; e++ ) {
+    for ( int g = 0; g < this->ngroups; g++ ) {
         Work &w = giveWork();
-        Element *el = this->elements [ e ];
-        if ( !this->isElementActive(el) ) {
+        bool active [ BatchLanes ];
+        if ( !this->giveActiveLanes(g, active) ) {
             continue;
         }
-        const double *geo = this->evaluate(e, tStep, g, w);
-        w.fe.resize(this->ndofe);
-        this->ek->computeForces(geo, w.stress.data(), w.fe.givePointer() );
+        const double *geo = this->evaluate(g, active, tStep, gc, w);
+        w.fe.resize( ( std::size_t ) this->ndofe * W );
+        this->ek->computeForces(geo, w.stress.data(), w.fe.data() );
 
-        const IntArray *dofIds = nullptr;
-        const IntArray *loc = va.cachedLocationFromElement(* el, s, & dofIds);
-        if ( !loc ) {
-            va.locationFromElement(w.loc, * el, s, & w.dofIds);
-            loc = & w.loc;
-            dofIds = & w.dofIds;
-        }
-        answer.assemble(w.fe, * loc);
-        if ( eNorms ) {
-            eNorms->assembleSquared(w.fe, * dofIds);
+        // the elements in their order
+        for ( int l = 0; l < W; l++ ) {
+            if ( !active [ l ] ) {
+                continue;
+            }
+            Element *el = this->elements [ g * W + l ];
+            w.feLane.resize(this->ndofe);
+            for ( int k = 0; k < this->ndofe; k++ ) {
+                w.feLane [ k ] = w.fe [ k * W + l ];
+            }
+            const IntArray *dofIds = nullptr;
+            const IntArray *loc = va.cachedLocationFromElement(* el, s, & dofIds);
+            if ( !loc ) {
+                va.locationFromElement(w.loc, * el, s, & w.dofIds);
+                loc = & w.loc;
+                dofIds = & w.dofIds;
+            }
+            answer.assemble(w.feLane, * loc);
+            if ( eNorms ) {
+                eNorms->assembleSquared(w.feLane, * dofIds);
+            }
         }
     }
     // the temp state is written by all threads; the push happens after the parallel region
@@ -293,14 +365,16 @@ ElementBatch :: giveColors(const MatrixAssembler &ma, const UnknownNumberingSche
     const long epoch = Dof :: giveNumberingEpoch();
     const int slot = s.giveLocationCacheSlot();
     if ( this->colors.epoch != epoch || this->colors.slot != slot ) {
-        std::vector< IntArray >locs( this->elements.size() );
+        // a group is scattered by one thread: it is coloured by the equations of all its elements
+        std::vector< IntArray >locs(this->ngroups);
+        IntArray loc;
         for ( std::size_t e = 0; e < this->elements.size(); e++ ) {
-            const IntArray *loc = ma.cachedLocationFromElement(* this->elements [ e ], s);
-            if ( loc ) {
-                locs [ e ] = * loc;
-            } else {
-                ma.locationFromElement(locs [ e ], * this->elements [ e ], s);
+            const IntArray *cached = ma.cachedLocationFromElement(* this->elements [ e ], s);
+            if ( !cached ) {
+                ma.locationFromElement(loc, * this->elements [ e ], s);
+                cached = & loc;
             }
+            locs [ e / BatchLanes ].followedBy(* cached);
         }
         this->colors.colors = ConnectivityTable :: colorByEquations(locs);
         this->colors.epoch = epoch;
@@ -383,58 +457,82 @@ ElementBatch :: giveScatterMap(SparseMtrx &answer, const MatrixAssembler &ma, co
 
 
 void
+ElementBatch :: computeGroupTangent(int g, const bool *active, MatResponseMode rmode, TimeStep *tStep,
+                                    const MatrixAssembler &ma, const UnknownNumberingScheme &s, Work &w)
+{
+    const int W = BatchLanes;
+    const double *geo = this->giveGeometry(g, w);
+    const std::size_t b0 = ( std::size_t ) g * this->nip;
+    w.D.resize( ( std::size_t ) this->nip * this->ngrad * this->ngrad * W );
+    bool symmetric = this->mk->computeStiffness(this->nip, this->ncState ? this->stateC.data() + b0 * this->ncState * W : nullptr,
+                                                this->stateT.data() + b0 * this->ntState * W, w.D.data(), rmode, tStep);
+    w.Ke.resize( ( std::size_t ) this->ndofe * this->ndofe * W );
+    this->ek->computeStiffness(geo, w.D.data(), symmetric, w.Ke.data() );
+    for ( int l = 0; l < W; l++ ) {
+        w.locs [ l ] = nullptr;
+        if ( active [ l ] ) {
+            Element *el = this->elements [ g * W + l ];
+            const IntArray *loc = ma.cachedLocationFromElement(* el, s);
+            if ( !loc ) {
+                ma.locationFromElement(w.locCopy [ l ], * el, s);
+                loc = & w.locCopy [ l ];
+            }
+            w.locs [ l ] = loc;
+        }
+    }
+}
+
+
+void
 ElementBatch :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeStep *tStep, const MatrixAssembler &ma,
                                 const UnknownNumberingScheme &s)
 {
-    // stiffness of element e into w.Ke, returns its location array (nullptr for an element not assembled)
-    auto contribution = [ & ] (int e, Work &w) -> const IntArray * {
-        Element *el = this->elements [ e ];
-        if ( !this->isElementActive(el) ) {
-            return nullptr;
-        }
-        const double *geo = this->giveGeometry(e, w);
-        const std::size_t ip0 = ( std::size_t ) e * this->nip;
-        w.D.resize( ( std::size_t ) this->nip * this->ngrad * this->ngrad );
-        bool symmetric = this->mk->computeStiffness(this->nip, this->ncState ? this->stateC.data() + ip0 * this->ncState : nullptr,
-                                                    this->stateT.data() + ip0 * this->ntState, w.D.data(), rmode, tStep);
-        this->ek->computeStiffness(geo, w.D.data(), symmetric, w.Ke);
-        const IntArray *loc = ma.cachedLocationFromElement(* el, s);
-        if ( !loc ) {
-            ma.locationFromElement(w.loc, * el, s);
-            loc = & w.loc;
-        }
-        return loc;
-    };
-
-    // adds the element matrix: through the scatter map (each stored entry gets the single addition that
-    // SparseMtrx::assemble makes, in the same element order: the same sums), otherwise by SparseMtrx::assemble
+    const int W = BatchLanes;
+    const int nd = this->ndofe;
+    // adds the element matrices of the active lanes of a group, in the element order: through the scatter map (each
+    // stored entry gets the single addition that SparseMtrx::assemble makes, in the same element order: the same
+    // sums), otherwise by SparseMtrx::assemble
     const ScatterMap *map = this->giveScatterMap(answer, ma, s);
     FloatArray *val = map ? & static_cast< CompCol & >( answer ).giveValues() : nullptr;
-    auto scatterElement = [ & ] (int e, const IntArray &loc, const FloatMatrix &Ke) -> bool {
-        if ( map ) {
-            const int *m = map->index.data() + ( std::size_t ) e * map->stride;
-            if ( m [ 0 ] != -2 ) {
-                const int nd = this->ndofe;
+    auto scatterGroup = [ & ] (int g, Work &w) -> bool {
+        bool ok = true;
+        for ( int l = 0; l < W; l++ ) {
+            const IntArray *locp = w.locs [ l ];
+            if ( !locp ) {
+                continue;
+            }
+            const IntArray &loc = * locp;
+            const int e = g * W + l;
+            const double *Ke = w.Ke.data() + l;
+            const int *m = map ? map->index.data() + ( std::size_t ) e * map->stride : nullptr;
+            if ( m && m [ 0 ] != -2 ) {
                 int k = 0;
                 for ( int j = 0; j < nd; j++ ) {
                     for ( int i = 0; i < ( map->lower ? j + 1 : nd ); i++, k++ ) {
                         if ( m [ k ] >= 0 ) {
                             // SymCompCol: the entry of the row with the larger equation (as SymCompCol::assemble)
-                            ( * val ) [ m [ k ] ] += ( !map->lower || loc [ i ] >= loc [ j ] ) ? Ke(i, j) : Ke(j, i);
+                            const bool ij = !map->lower || loc [ i ] >= loc [ j ];
+                            ( * val ) [ m [ k ] ] += ij ? Ke [ ( i * nd + j ) * W ] : Ke [ ( j * nd + i ) * W ];
                         }
                     }
                 }
-                return true;
+            } else {
+                w.KeLane.resize(nd, nd);
+                for ( int i = 0; i < nd; i++ ) {
+                    for ( int j = 0; j < nd; j++ ) {
+                        w.KeLane(i, j) = Ke [ ( i * nd + j ) * W ];
+                    }
+                }
+                ok = answer.assemble(loc, w.KeLane) != 0 && ok;
             }
         }
-        return answer.assemble(loc, Ke) != 0;
+        return ok;
     };
 
     // the scatter failed for some element (reported after the parallel regions)
     std::atomic< bool >failed { false };
-    const int n = ( int ) this->elements.size();
 #ifdef _OPENMP
-    // the parallelization of the object oriented path (EngngModel::assemble): by element colours without a lock
+    // the parallelization of the object oriented path (EngngModel::assemble): by colours of the groups without a lock
     // when the matrix allows it and enough threads are available, otherwise the element matrices in parallel and
     // their scatter in a critical section
     if ( !omp_in_parallel() ) {
@@ -447,9 +545,12 @@ ElementBatch :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeS
                 for ( const IntArray &c : cols ) {
  #pragma omp for schedule(static)
                     for ( int k = 0; k < c.giveSize(); k++ ) {
-                        const IntArray *loc = contribution(c [ k ], w);
-                        if ( loc && !scatterElement(c [ k ], * loc, w.Ke) ) {
-                            failed.store(true, std::memory_order_relaxed);
+                        bool active [ BatchLanes ];
+                        if ( this->giveActiveLanes(c [ k ], active) ) {
+                            this->computeGroupTangent(c [ k ], active, rmode, tStep, ma, s, w);
+                            if ( !scatterGroup(c [ k ], w) ) {
+                                failed.store(true, std::memory_order_relaxed);
+                            }
                         }
                     }
                 }
@@ -459,11 +560,13 @@ ElementBatch :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeS
             // the direct additions do not change the version of the matrix: it is changed once at the end
             answer.beginConcurrentAssembly();
  #pragma omp parallel for schedule(static)
-            for ( int e = 0; e < n; e++ ) {
+            for ( int g = 0; g < this->ngroups; g++ ) {
                 Work &w = giveWork();
-                if ( const IntArray *loc = contribution(e, w) ) {
+                bool active [ BatchLanes ];
+                if ( this->giveActiveLanes(g, active) ) {
+                    this->computeGroupTangent(g, active, rmode, tStep, ma, s, w);
  #pragma omp critical (elementbatch_assemble)
-                    if ( !scatterElement(e, * loc, w.Ke) ) {
+                    if ( !scatterGroup(g, w) ) {
                         failed.store(true, std::memory_order_relaxed);
                     }
                 }
@@ -479,10 +582,13 @@ ElementBatch :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeS
     // the direct additions do not change the version of the matrix: it is changed once at the end
     answer.beginConcurrentAssembly();
     Work &w = giveWork();
-    for ( int e = 0; e < n; e++ ) {
-        const IntArray *loc = contribution(e, w);
-        if ( loc && !scatterElement(e, * loc, w.Ke) ) {
-            OOFEM_ERROR("sparse matrix assemble error (batch %s)", this->giveDescription().c_str() );
+    for ( int g = 0; g < this->ngroups; g++ ) {
+        bool active [ BatchLanes ];
+        if ( this->giveActiveLanes(g, active) ) {
+            this->computeGroupTangent(g, active, rmode, tStep, ma, s, w);
+            if ( !scatterGroup(g, w) ) {
+                OOFEM_ERROR("sparse matrix assemble error (batch %s)", this->giveDescription().c_str() );
+            }
         }
     }
     answer.endConcurrentAssembly();
@@ -493,14 +599,14 @@ void
 ElementBatch :: updateInternalState(TimeStep *tStep)
 {
     this->updateGatherMap();
-    const GatherContext g = this->giveGatherContext(tStep);
-    const int n = ( int ) this->elements.size();
+    const GatherContext gc = this->giveGatherContext(tStep);
 #ifdef _OPENMP
  #pragma omp parallel for schedule(static)
 #endif
-    for ( int e = 0; e < n; e++ ) {
-        if ( this->isElementActive(this->elements [ e ]) ) {
-            this->evaluate(e, tStep, g, giveWork() );
+    for ( int g = 0; g < this->ngroups; g++ ) {
+        bool active [ BatchLanes ];
+        if ( this->giveActiveLanes(g, active) ) {
+            this->evaluate(g, active, tStep, gc, giveWork() );
         }
     }
     this->evaluated.store(true, std::memory_order_relaxed);
@@ -513,6 +619,7 @@ ElementBatch :: pullFromStatuses()
     if ( this->ncState == 0 ) {
         return;
     }
+    const int W = BatchLanes;
     const int n = ( int ) this->elements.size();
 #ifdef _OPENMP
  #pragma omp parallel for schedule(static)
@@ -520,10 +627,12 @@ ElementBatch :: pullFromStatuses()
     for ( int e = 0; e < n; e++ ) {
         IntegrationRule *ir = this->elements [ e ]->giveDefaultIntegrationRulePtr();
         for ( int i = 0; i < this->nip; i++ ) {
-            const std::size_t ip = ( std::size_t ) e * this->nip + i;
-            this->mk->pullFromStatus(ir->getIntegrationPoint(i), this->stateC.data() + ip * this->ncState);
+            // block of IP i of the group of e, lane of e
+            const std::size_t b = ( std::size_t ) ( e / W ) * this->nip + i;
+            double *stC = this->stateC.data() + b * this->ncState * W + e % W;
+            this->mk->pullFromStatus(ir->getIntegrationPoint(i), stC, W);
             // the temp state of the committed one, as in the statuses (initTempStatus)
-            this->mk->initTempState(this->stateC.data() + ip * this->ncState, this->stateT.data() + ip * this->ntState);
+            this->mk->initTempState(stC, this->stateT.data() + b * this->ntState * W + e % W, W);
         }
     }
 }
@@ -535,6 +644,7 @@ ElementBatch :: pushToStatuses()
     if ( !this->evaluated.load(std::memory_order_relaxed) ) {
         return;
     }
+    const int W = BatchLanes;
     const int n = ( int ) this->elements.size();
 #ifdef _OPENMP
  #pragma omp parallel for schedule(static)
@@ -546,10 +656,11 @@ ElementBatch :: pushToStatuses()
         }
         IntegrationRule *ir = this->elements [ e ]->giveDefaultIntegrationRulePtr();
         for ( int i = 0; i < this->nip; i++ ) {
-            const std::size_t ip = ( std::size_t ) e * this->nip + i;
-            this->mk->pushToStatus(ir->getIntegrationPoint(i), this->stateT.data() + ip * this->ntState);
+            const std::size_t b = ( std::size_t ) ( e / W ) * this->nip + i;
+            const double *stT = this->stateT.data() + b * this->ntState * W + e % W;
+            this->mk->pushToStatus(ir->getIntegrationPoint(i), stT, W);
             if ( this->ncState ) {
-                this->mk->commit(this->stateT.data() + ip * this->ntState, this->stateC.data() + ip * this->ncState);
+                this->mk->commit(stT, this->stateC.data() + b * this->ncState * W + e % W, W);
             }
         }
     }
