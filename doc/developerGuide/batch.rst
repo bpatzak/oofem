@@ -76,10 +76,11 @@ path (``EngngModel::useColoredAssembly``: by element colours without a lock,
 or the element matrices in parallel with the scatter in a critical section).
 
 The arrays of a group interleave the elements, one per *lane*: value ``k``
-of lane ``l`` is at ``[k * BatchLanes + l]``. The kernels loop over the lanes
-innermost, with the same operations in every lane, so the compiler
-vectorizes these loops across the elements (SIMD), and the layout is the one
-a GPU implementation needs. The lanes of the last group past the last
+of lane ``l`` is at ``[k * BatchLanes + l]``, so they are arrays of the number
+type ``Lanes<BatchLanes>`` (``src/core/batch/lanes.h``), which holds the values
+of the lanes and has the arithmetic of ``double`` lane by lane (with GCC and
+Clang a vector extension type: every operation is a vector operation across
+the elements, SIMD). The layout is also the one a GPU implementation needs. The lanes of the last group past the last
 element repeat it and are not assembled; the integration point state and the
 stored geometry are kept in the layout of the groups. The hot loops of a
 kernel are marked ``OOFEM_BATCH_CLONES``: with GCC or Clang on x86-64 Linux
@@ -107,6 +108,20 @@ evaluates (as returned by ``giveClassName``):
 
 (``src/sm/Batch/lspacekernel.C``, ``src/sm/Batch/isolekernel.C``, which
 serve as examples.)
+
+The kinematics of an element kernel are not written for the batch: they are
+the point-wise kinematics of the element family in
+``src/sm/Elements/elementtraits.h`` (e.g. ``Solid3d<NN>``: geometry data at an
+integration point, ``dN/dx``, strains, forces, stiffness), templates on the
+number type ``R``. ``R = double`` evaluates one element, ``R = Lanes<W>`` the
+elements of a group with the same operations in each lane, so both give the
+same results (``tests/unit/test_lanes.C``). ``Solid3dBatch<NN, NIP>``
+(``src/sm/Batch/solid3dbatch.h``) evaluates a group with them; an element
+kernel of a 3D solid then only takes its node coordinates and integration
+rule, and calls it from drivers marked ``OOFEM_BATCH_CLONES``. Write new
+kinematics in the same way: only arithmetic operators and ``fabs`` on ``R``,
+no branches on values, and the functions marked ``OOFEM_FORCE_INLINE``, so
+that they are inlined into the AVX2 drivers.
 
 The rules a kernel has to follow:
 

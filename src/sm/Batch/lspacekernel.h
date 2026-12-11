@@ -49,18 +49,17 @@ namespace oofem {
  * integration, one integration rule of 8 points, and in addition no activity time function, no local coordinate
  * system of the dofs and no AL formulation.
  *
- * The Jacobian, its determinant and inverse and dN/dx are formed by the steps of the fixed size interpolation kernel
- * of the object oriented path (FEI3dHexaLin::evaldNdx), from the node coordinates kept by the kernel, so they are the
- * same; the products with B use its structure (three nonzeros per column) instead of the dense 6x24 matrix, so the
- * results differ from the object oriented ones only by rounding.
+ * The kinematics are those of the element family, Solid3d<8> (src/sm/Elements/elementtraits.h), evaluated with the
+ * number type Lanes<BatchLanes> by Solid3dBatch: the Jacobian, its determinant and inverse and dN/dx are formed by the
+ * steps of the fixed size interpolation kernel FEI3dHexaLin::evaldNdx, so they are the same; the products with B use
+ * its structure (three nonzeros per column) instead of the dense 6x24 matrix, so the results differ from the object
+ * oriented ones only by rounding.
  *
  * Geometry data of an element (giveGeometrySize values): for each integration point the inverse of the transposed
- * Jacobian (3 x 3, row by row) and the volume dV = |det J| w. The derivatives dN/dx = J^-T dN/dxi are formed from them
- * where they are used, with the dN/dxi of the integration points kept by the kernel; the stored geometry takes 10
- * values per integration point instead of 25.
+ * Jacobian (3 x 3, row by row) and the volume dV = |det J| w (Solid3d::geometry); dN/dx is formed from them where it
+ * is used. The stored geometry takes 10 values per integration point.
  *
- * The elements of a group (BatchLanes) are evaluated together, lane by lane in the innermost loops; the loops are
- * compiled also for AVX2 (OOFEM_BATCH_CLONES).
+ * The drivers of the kernel are compiled also for AVX2 (OOFEM_BATCH_CLONES).
  */
 class LSpaceKernel : public ElementKernel
 {
