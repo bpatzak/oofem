@@ -357,6 +357,32 @@ int CompCol :: buildInternalStructure(EngngModel *eModel, int di, const UnknownN
 }
 
 
+const std::vector< int > &CompCol :: giveSortedPositions(const IntArray &loc)
+{
+    static thread_local std::vector< int >pos;
+    pos.clear();
+    for ( int i = 0; i < loc.giveSize(); i++ ) {
+        if ( loc[i] ) {
+            pos.push_back(i);
+        }
+    }
+    // stable, so that repeated equation numbers keep their order (the sums are those of the element order)
+    if ( pos.size() <= 64 ) {
+        for ( std::size_t k = 1; k < pos.size(); k++ ) {
+            int p = pos [ k ], ii = loc[p];
+            std::size_t m = k;
+            for ( ; m > 0 && loc[pos [ m - 1 ]] > ii; m-- ) {
+                pos [ m ] = pos [ m - 1 ];
+            }
+            pos [ m ] = p;
+        }
+    } else {
+        std::stable_sort(pos.begin(), pos.end(), [ & ] (int a, int b) { return loc[a] < loc[b]; });
+    }
+    return pos;
+}
+
+
 int CompCol :: assemble(const IntArray &loc, const FloatMatrix &mat)
 {
     int dim = mat.giveNumberOfRows();
@@ -367,29 +393,22 @@ int CompCol :: assemble(const IntArray &loc, const FloatMatrix &mat)
     }
 #  endif
 
+    // the element rows in increasing order: one forward pass through each column
+    const auto &rows = giveSortedPositions(loc);
     for ( int j = 0; j < dim; j++ ) {
         int jj = loc[j];
         if ( jj ) {
-            int cstart = colptr[jj - 1];
-            int t = cstart;
-            int last_ii = this->nRows + 1; // Ensures that t is set correctly the first time.
-            for ( int i = 0; i < dim; i++ ) {
+            int t = colptr[jj - 1];
+            for ( int i : rows ) {
                 int ii = loc[i];
-                if ( ii ) {
-                    // Some heuristics that speed up most cases ( benifits are large for incremental sub-blocks, e.g. locs = [123, 124, 125, 245, 246, 247] ):
-                    if ( ii < last_ii )
-                        t = cstart;
-                    else if ( ii > last_ii )
-                        t++;
-                    for ( ; rowind[t] < ii - 1; t++ ) {
+                for ( ; rowind[t] < ii - 1; t++ ) {
 #  ifdef DEBUG
-                        if ( t >= colptr[jj] )
-                            OOFEM_ERROR("Couldn't find row %d in the sparse structure", ii);
-#  endif
+                    if ( t >= colptr[jj] ) {
+                        OOFEM_ERROR("Couldn't find row %d in the sparse structure", ii);
                     }
-                    val[t] += mat(i, j);
-                    last_ii = ii;
+#  endif
                 }
+                val[t] += mat(i, j);
             }
         }
     }
@@ -402,34 +421,23 @@ int CompCol :: assemble(const IntArray &loc, const FloatMatrix &mat)
 
 int CompCol :: assemble(const IntArray &rloc, const IntArray &cloc, const FloatMatrix &mat)
 {
-    int dim1, dim2;
+    int dim2 = mat.giveNumberOfColumns();
 
-    dim1 = mat.giveNumberOfRows();
-    dim2 = mat.giveNumberOfColumns();
-
+    const auto &rows = giveSortedPositions(rloc);
     for ( int j = 0; j < dim2; j++ ) {
         int jj = cloc[j];
         if ( jj ) {
-            int cstart = colptr[jj - 1];
-            int t = cstart;
-            int last_ii = this->nRows + 1; // Ensures that t is set correctly the first time.
-            for ( int i = 0; i < dim1; i++ ) {
+            int t = colptr[jj - 1];
+            for ( int i : rows ) {
                 int ii = rloc[i];
-                if ( ii ) {
-                    // Some heuristics that speed up most cases ( benifits are large for incremental sub-blocks, e.g. locs = [123, 124, 125, 245, 246, 247] ):
-                    if ( ii < last_ii )
-                        t = cstart;
-                    else if ( ii > last_ii )
-                        t++;
-                    for ( ; rowind[t] < ii - 1; t++ ) {
+                for ( ; rowind[t] < ii - 1; t++ ) {
 #  ifdef DEBUG
-                        if ( t >= colptr[jj] )
-                            OOFEM_ERROR("Couldn't find row %d in the sparse structure", ii);
-#  endif
+                    if ( t >= colptr[jj] ) {
+                        OOFEM_ERROR("Couldn't find row %d in the sparse structure", ii);
                     }
-                    val[t] += mat(i, j);
-                    last_ii = ii;
+#  endif
                 }
+                val[t] += mat(i, j);
             }
         }
     }

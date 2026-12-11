@@ -75,6 +75,8 @@
 #include "sparsemtrx.h"
 #include "intarray.h"
 
+#include <vector>
+
 #define _IFT_CompCol_Name "csc"
 
 namespace oofem {
@@ -137,6 +139,14 @@ public:
     const int &col_ptr(int i) const { return colptr[i]; }
 
 protected:
+    /**
+     * The positions of the nonzero entries of loc in the order of increasing equation numbers, used by assemble:
+     * the rows of a column are sorted, so visiting the element rows in increasing order finds all of them in one
+     * forward pass through the column (instead of restarting from the start of the column whenever the element
+     * numbers decrease, e.g. from one node to the next). The array is reused by the thread.
+     */
+    static const std::vector< int > &giveSortedPositions(const IntArray &loc);
+
     /**
      * Work arrays of the parallel matrix-vector product (timesInParallel): a vector per thread, kept zero between
      * the products, and the range of its rows written in the last one.

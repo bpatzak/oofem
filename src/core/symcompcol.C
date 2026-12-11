@@ -243,28 +243,23 @@ int SymCompCol :: assemble(const IntArray &loc, const FloatMatrix &mat)
     }
 #  endif
 
+    // the element rows in increasing order: one forward pass through each column (see CompCol::assemble)
+    const auto &rows = giveSortedPositions(loc);
     for ( int j = 0; j < dim; j++ ) {
         int jj = loc[j];
         if ( jj ) {
-            int cstart = colptr[jj - 1];
-            int t = cstart;
-            int last_ii = this->nRows + 1; // Ensures that t is set correctly the first time.
-            for ( int i = 0; i < dim; i++ ) {
+            int t = colptr[jj - 1];
+            for ( int i : rows ) {
                 int ii = loc[i];
                 if ( ii >= jj ) { // assemble only lower triangular part
-                    // Some heuristics that speed up most cases ( benifits are large for incremental sub-blocks, e.g. locs = [123, 124, 125, 245, 246, 247] ):
-                    if ( ii < last_ii )
-                        t = cstart;
-                    else if ( ii > last_ii )
-                        t++;
                     for ( ; rowind[t] < ii - 1; t++ ) {
 #  ifdef DEBUG
-                        if ( t >= colptr[jj] )
+                        if ( t >= colptr[jj] ) {
                             OOFEM_ERROR("Couldn't find row %d in the sparse structure", ii);
+                        }
 #  endif
                     }
                     val[t] += mat(i, j);
-                    last_ii = ii;
                 }
             }
         }
@@ -278,31 +273,24 @@ int SymCompCol :: assemble(const IntArray &loc, const FloatMatrix &mat)
 
 int SymCompCol :: assemble(const IntArray &rloc, const IntArray &cloc, const FloatMatrix &mat)
 {
-    int dim1 = mat.giveNumberOfRows();
     int dim2 = mat.giveNumberOfColumns();
 
+    const auto &rows = giveSortedPositions(rloc);
     for ( int j = 0; j < dim2; j++ ) {
         int jj = cloc[j];
         if ( jj ) {
-            int cstart = colptr[jj - 1];
-            int t = cstart;
-            int last_ii = this->nRows + 1; // Ensures that t is set correctly the first time.
-            for ( int i = 0; i < dim1; i++ ) {
+            int t = colptr[jj - 1];
+            for ( int i : rows ) {
                 int ii = rloc[i];
                 if ( ii >= jj ) { // assemble only lower triangular part
-                    // Some heuristics that speed up most cases ( benifits are large for incremental sub-blocks, e.g. locs = [123, 124, 125, 245, 246, 247] ):
-                    if ( ii < last_ii )
-                        t = cstart;
-                    else if ( ii > last_ii )
-                        t++;
                     for ( ; rowind[t] < ii - 1; t++ ) {
 #  ifdef DEBUG
-                        if ( t >= colptr[jj] )
+                        if ( t >= colptr[jj] ) {
                             OOFEM_ERROR("Couldn't find row %d in the sparse structure", ii);
+                        }
 #  endif
                     }
                     val[t] += mat(i, j);
-                    last_ii = ii;
                 }
             }
         }
