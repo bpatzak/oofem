@@ -69,6 +69,11 @@ IsotropicLinearElasticKernel :: initialize(Material *m)
 bool
 IsotropicLinearElasticKernel :: accepts(Element &e, std::string &reason) const
 {
+    // the kernel is registered by class name: a derived material keeping the name would be taken for this one
+    if ( typeid( * this->mat ) != typeid( IsotropicLinearElasticMaterial ) ) {
+        reason = "class derived from IsotropicLinearElasticMaterial";
+        return false;
+    }
     if ( typeid( * e.giveCrossSection() ) != typeid( SimpleCrossSection ) ) {
         reason = "cross section other than SimpleCrossSection";
         return false;
@@ -89,15 +94,15 @@ IsotropicLinearElasticKernel :: accepts(Element &e, std::string &reason) const
 
 
 bool
-IsotropicLinearElasticKernel :: isApplicable(TimeStep *tStep) const
+IsotropicLinearElasticKernel :: isApplicable(TimeStep * /*tStep*/) const
 {
     return !hasStressIndependentStrainField(this->mat->giveDomain() );
 }
 
 
 void
-IsotropicLinearElasticKernel :: integrate(int nip, const double *grad, const double *stateC, double *stateT, double *stress,
-                                          TimeStep *tStep) const
+IsotropicLinearElasticKernel :: integrate(int nip, const double *grad, const double * /*stateC*/, double *stateT, double *stress,
+                                          TimeStep * /*tStep*/) const
 {
     // the total formulation of LinearElasticMaterial::giveRealStressVector_3d (without stress independent strain)
     for ( int ip = 0; ip < nip; ip++ ) {
@@ -120,8 +125,8 @@ IsotropicLinearElasticKernel :: integrate(int nip, const double *grad, const dou
 
 
 bool
-IsotropicLinearElasticKernel :: computeStiffness(int nip, const double *stateC, const double *stateT, double *Dout,
-                                                 MatResponseMode rmode, TimeStep *tStep) const
+IsotropicLinearElasticKernel :: computeStiffness(int nip, const double * /*stateC*/, const double * /*stateT*/, double *Dout,
+                                                 MatResponseMode /*rmode*/, TimeStep * /*tStep*/) const
 {
     for ( int ip = 0; ip < nip; ip++ ) {
         for ( int i = 0; i < 36; i++ ) {

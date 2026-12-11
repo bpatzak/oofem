@@ -75,10 +75,10 @@
 #define _IFT_NRSolver_forceScale "forcescale"
 #define _IFT_NRSolver_forceScaleDofs "forcescaledofs"
 #define _IFT_NRSolver_solutionDependentExternalForces "soldepextforces"
-#define _IFT_NRSolver_ewForcing "ewforcing"
-#define _IFT_NRSolver_ewEtaMax "ewetamax"
-#define _IFT_NRSolver_ewGamma "ewgamma"
-#define _IFT_NRSolver_ewAlpha "ewalpha"
+#define _IFT_NRSolver_ewForcing "ewforcing" ///< Inexact Newton with Eisenstat-Walker forcing terms (nonzero: on)
+#define _IFT_NRSolver_ewEtaMax "ewetamax" ///< Largest forcing term (default 1e-2)
+#define _IFT_NRSolver_ewGamma "ewgamma" ///< Factor of the forcing terms (default 0.9)
+#define _IFT_NRSolver_ewAlpha "ewalpha" ///< Exponent of the residual ratio in the forcing terms (default 2)
 //@}
 
 namespace oofem {

@@ -231,7 +231,7 @@ BatchManager :: updateInternalState(TimeStep *tStep)
 
 
 void
-BatchManager :: updateYourself(TimeStep *tStep)
+BatchManager :: updateYourself(TimeStep * /*tStep*/)
 {
     // switched off: the object oriented path computed the statuses since
     if ( this->disabled ) {

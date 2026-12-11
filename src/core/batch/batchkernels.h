@@ -168,7 +168,7 @@ public:
      * Whether the kernel can be used in this evaluation (checked before each assembly; e.g. no field has been
      * registered since the batch was built that the kernel does not take into account).
      */
-    virtual bool isApplicable(TimeStep *tStep) const { return true; }
+    virtual bool isApplicable(TimeStep * /*tStep*/) const { return true; }
     /// Takes the material of the batch elements.
     virtual void initialize(Material *mat) = 0;
 
@@ -189,11 +189,18 @@ public:
                                   TimeStep *tStep) const = 0;
 
     /// Reads the committed state of an IP from its status.
-    virtual void pullFromStatus(GaussPoint *gp, double *stateC) const { }
+    virtual void pullFromStatus(GaussPoint * /*gp*/, double * /*stateC*/) const { }
+    /**
+     * Sets the temp state of an IP from its committed state (as initTempStatus does in a status), after the committed
+     * state was read from the statuses (at the creation of the batch, after a restart): the tangent may be assembled
+     * before the first constitutive update of a step and reads the temp state. The default does nothing (for kernels
+     * without committed state).
+     */
+    virtual void initTempState(const double * /*stateC*/, double * /*stateT*/) const { }
     /// Writes the temp state of an IP into its status.
     virtual void pushToStatus(GaussPoint *gp, const double *stateT) const = 0;
     /// The committed state that results from committing the temp state of an IP (the default: nothing to keep).
-    virtual void commit(const double *stateT, double *stateC) const { }
+    virtual void commit(const double * /*stateT*/, double * /*stateC*/) const { }
 };
 } // end namespace oofem
 #endif // batchkernels_h

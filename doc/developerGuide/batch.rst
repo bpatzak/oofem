@@ -116,7 +116,10 @@ work unchanged:
 
 - ``MaterialKernel::pullFromStatus`` reads the committed state of an
   integration point from its status. The batch does this when it is created
-  and after a restart (``EngngModel::initStepIncrements``).
+  and after a restart (``EngngModel::initStepIncrements``), and then sets the
+  temp state from it (``MaterialKernel::initTempState``, as ``initTempStatus``
+  does in a status), since the tangent may be assembled before the first
+  constitutive update of a step and reads the temp state.
 - ``MaterialKernel::pushToStatus`` writes the temp state into the temp values
   of the status. The batch does this in ``EngngModel::updateYourself``, just
   before the statuses are committed, and only if it evaluated its elements

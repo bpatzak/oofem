@@ -309,7 +309,10 @@ ElementBatch :: pullFromStatuses()
     for ( int e = 0; e < n; e++ ) {
         IntegrationRule *ir = this->elements [ e ]->giveDefaultIntegrationRulePtr();
         for ( int i = 0; i < this->nip; i++ ) {
-            this->mk->pullFromStatus(ir->getIntegrationPoint(i), this->stateC.data() + ( ( std::size_t ) e * this->nip + i ) * this->ncState);
+            const std::size_t ip = ( std::size_t ) e * this->nip + i;
+            this->mk->pullFromStatus(ir->getIntegrationPoint(i), this->stateC.data() + ip * this->ncState);
+            // the temp state of the committed one, as in the statuses (initTempStatus)
+            this->mk->initTempState(this->stateC.data() + ip * this->ncState, this->stateT.data() + ip * this->ntState);
         }
     }
 }

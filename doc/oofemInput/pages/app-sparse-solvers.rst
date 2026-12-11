@@ -201,37 +201,37 @@ equations from which they do.
 .. _precondtable:
 
 .. table:: Preconditioning summary.
-   :widths: 14 4 20 44
+   :widths: 19 4 20 44
 
-   +--------------+----+--------------------+--------------------------------------------+
-   | Precond type | id | Compatible storage | Description and parameters                 |
-   +==============+====+====================+============================================+
-   | IML_VoidPrec | 0  | all                | No preconditioning.                        |
-   +--------------+----+--------------------+--------------------------------------------+
-   | IML_DiagPrec | 1  | all                | Diagonal preconditioning.                  |
-   +--------------+----+--------------------+--------------------------------------------+
-   | IML_ILUPrec  | 2  | SMT_CompCol,       | Incomplete LU decomposition with no        |
-   |              |    | SMT_DynCompCol     | fill-up.                                   |
-   +--------------+----+--------------------+--------------------------------------------+
-   | IML_ILUPrec  | 3  | SMT_DynCompRow     | Incomplete LU (ILUT) with fill-up.  The    |
-   |              |    |                    | ``precondattributes`` are                  |
-   |              |    |                    | ``droptol`` (rn), the dropping tolerance,  |
-   |              |    |                    | and ``partfill`` (in), the level of        |
-   |              |    |                    | fill-up.                                   |
-   +--------------+----+--------------------+--------------------------------------------+
-   | IML_ICPrec   | 4  | SMT_SymCompCol,    | Incomplete Cholesky with no fill-up.       |
-   |              |    | SMT_CompCol        |                                            |
-   +--------------+----+--------------------+--------------------------------------------+
-   | IML_Block-   | 5  | all                | Block diagonal (block Jacobi): the         |
-   | DiagPrec     |    |                    | inverted blocks of the unknowns of each    |
-   |              |    |                    | node, found in the sparsity pattern        |
-   |              |    |                    | (consecutive equations with the same       |
-   |              |    |                    | pattern, at most 6). Blocks are detected   |
-   |              |    |                    | for SMT_CompCol and SMT_SymCompCol, with   |
-   |              |    |                    | other storage it equals IML_DiagPrec.      |
-   |              |    |                    | Threaded for large systems, like the       |
-   |              |    |                    | diagonal preconditioner.                   |
-   +--------------+----+--------------------+--------------------------------------------+
+   +-------------------+----+--------------------+--------------------------------------------+
+   | Precond type      | id | Compatible storage | Description and parameters                 |
+   +===================+====+====================+============================================+
+   | IML_VoidPrec      | 0  | all                | No preconditioning.                        |
+   +-------------------+----+--------------------+--------------------------------------------+
+   | IML_DiagPrec      | 1  | all                | Diagonal preconditioning.                  |
+   +-------------------+----+--------------------+--------------------------------------------+
+   | IML_ILUPrec       | 2  | SMT_CompCol,       | Incomplete LU decomposition with no        |
+   |                   |    | SMT_DynCompCol     | fill-up.                                   |
+   +-------------------+----+--------------------+--------------------------------------------+
+   | IML_ILUPrec       | 3  | SMT_DynCompRow     | Incomplete LU (ILUT) with fill-up.  The    |
+   |                   |    |                    | ``precondattributes`` are                  |
+   |                   |    |                    | ``droptol`` (rn), the dropping tolerance,  |
+   |                   |    |                    | and ``partfill`` (in), the level of        |
+   |                   |    |                    | fill-up.                                   |
+   +-------------------+----+--------------------+--------------------------------------------+
+   | IML_ICPrec        | 4  | SMT_SymCompCol,    | Incomplete Cholesky with no fill-up.       |
+   |                   |    | SMT_CompCol        |                                            |
+   +-------------------+----+--------------------+--------------------------------------------+
+   | IML_BlockDiagPrec | 5  | all                | Block diagonal (block Jacobi): the         |
+   |                   |    |                    | inverted blocks of the unknowns of each    |
+   |                   |    |                    | node, found in the sparsity pattern        |
+   |                   |    |                    | (consecutive equations with the same       |
+   |                   |    |                    | pattern, at most 6). Blocks are detected   |
+   |                   |    |                    | for SMT_CompCol and SMT_SymCompCol, with   |
+   |                   |    |                    | other storage it equals IML_DiagPrec.      |
+   |                   |    |                    | Threaded for large systems, like the       |
+   |                   |    |                    | diagonal preconditioner.                   |
+   +-------------------+----+--------------------+--------------------------------------------+
 
 PETSc run-time options
 ----------------------

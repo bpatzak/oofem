@@ -125,7 +125,7 @@ public:
     /// Evaluates the temp state of all IPs for the current unknowns (without assembling).
     void updateInternalState(TimeStep *tStep);
 
-    /// Reads the committed state from the statuses.
+    /// Reads the committed state from the statuses and sets the temp state from it (MaterialKernel::initTempState).
     void pullFromStatuses();
     /// Writes the temp state into the statuses (if evaluated since the last push) and commits it in the batch.
     void pushToStatuses();

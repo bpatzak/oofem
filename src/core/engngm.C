@@ -327,6 +327,12 @@ EngngModel :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
     if ( batchedMode == 2 && batchSets.isEmpty() ) {
         throw ValueInputException(ir, _IFT_EngngModel_batchSets, "batched 2 needs the sets of the batched elements");
     }
+    if ( batchedMode != 2 && !batchSets.isEmpty() ) {
+        OOFEM_WARNING("%s is used only with %s 2, ignored", _IFT_EngngModel_batchSets, _IFT_EngngModel_batched);
+    }
+    if ( batchGeometry != 0 && batchGeometry != 1 ) {
+        throw ValueInputException(ir, _IFT_EngngModel_batchGeometry, "must be 0 or 1");
+    }
 
     // get explicit nmsteps param (text), or size of the <Metasteps> sub-group (xml)
     nMetaSteps = ir->giveReader()->giveGroupRecords(ir,_IFT_EngngModel_nmsteps,DataReader::IR_mstepRec,/*optional*/true).size();
