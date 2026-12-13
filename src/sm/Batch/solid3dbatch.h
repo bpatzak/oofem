@@ -48,7 +48,7 @@ namespace oofem {
  * Lanes. Every lane computes what G and Solid3d with double compute for one element.
  *
  * The functions are inlined into the drivers of an element kernel, which are marked OOFEM_BATCH_CLONES (see
- * LSpaceKernel).
+ * Solid3dKernel).
  */
 template< class G, int NIP >
 struct Solid3dBatch {

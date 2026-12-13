@@ -99,95 +99,13 @@ LTRSpace :: giveInterpolation() const
 }
 
 
-namespace {
-typedef Solid3dLoop< Tet4Geometry >Loop;
-
-/// dN/dxi: not used by the closed form geometry of the linear tetrahedron.
-void ltrspacedNdxi(GaussPoint *, Loop :: DNdxi &) { }
-
-/// Node coordinates, with the check of FEI3dTetLin::evaldNdx (a negative volume is an error).
-void ltrspaceCoordinates(LTRSpace &e, double *x)
+const Solid3dSmallStrainLoop *
+LTRSpace :: giveSmallStrainLoop() const
 {
-    Loop :: nodeCoordinates(e, x);
-    if ( Tet4Geometry :: detJ(x) <= 0.0 ) {
-        OOFEM_ERROR("negative volume");
-    }
+    static const Solid3dLoopFor< Tet4Geometry, FEI3dTetLin >loop;
+    // derived elements may compute B differently: they use the generic loops
+    return typeid( * this ) == typeid( LTRSpace ) ? & loop : nullptr;
 }
-} // end anonymous namespace
-
-
-void
-LTRSpace :: giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord)
-{
-    // The exact type check keeps possible derived elements on the generic path.
-    if ( typeid( * this ) != typeid( LTRSpace ) || nlGeometry != 0 ) {
-        NLStructuralElement :: giveInternalForcesVector(answer, tStep, useUpdatedGpRecord);
-        return;
-    }
-
-    // reused by the thread: computeVectorOf resizes it to the same size, without an allocation
-    static thread_local FloatArray u;
-    this->computeVectorOf(VM_Total, tStep, u);
-    if ( initialDisplacements ) {
-        u.subtract(* initialDisplacements);
-    }
-    double x [ 12 ];
-    ltrspaceCoordinates(* this, x);
-    Loop :: internalForces(* this, answer, u, x, tStep, useUpdatedGpRecord, this->matRotation, ltrspacedNdxi,
-                           [ this ] (GaussPoint *gp, FloatMatrix &B, double &dV) {
-        this->computeBmatrixAt(gp, B, 1, ALL_STRAINS);
-        dV = this->computeVolumeAround(gp);
-    });
-}
-
-
-void
-LTRSpace :: updateInternalState(TimeStep *tStep)
-{
-    // the conditions of giveInternalForcesVector and the single integration rule of the generic update
-    if ( typeid( * this ) != typeid( LTRSpace ) || nlGeometry != 0 || integrationRulesArray.size() != 1 ) {
-        NLStructuralElement :: updateInternalState(tStep);
-        return;
-    }
-    static thread_local FloatArray u;
-    const bool active = this->isActivated(tStep);
-    if ( active ) {
-        this->computeVectorOf(VM_Total, tStep, u);
-        if ( initialDisplacements ) {
-            u.subtract(* initialDisplacements);
-        }
-    }
-    double x [ 12 ];
-    ltrspaceCoordinates(* this, x);
-    Loop :: updateInternalState(* this, u, x, tStep, active, this->matRotation, ltrspacedNdxi);
-}
-
-
-void
-LTRSpace :: computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep)
-{
-    // the conditions of giveInternalForcesVector, and the single integration rule of the generic path
-    if ( typeid( * this ) != typeid( LTRSpace ) || nlGeometry != 0 || integrationRulesArray.size() != 1 ) {
-        NLStructuralElement :: computeStiffnessMatrix(answer, rMode, tStep);
-        return;
-    }
-    if ( !this->isActivated(tStep) ) {
-        answer.clear(); // as the generic path
-        return;
-    }
-
-    double x [ 12 ];
-    ltrspaceCoordinates(* this, x);
-    bool done = Loop :: stiffness(* this, answer, rMode, tStep, x, this->matRotation, ltrspacedNdxi,
-                                  [ this ] (GaussPoint *gp, FloatMatrix &B, double &dV) {
-        this->computeBmatrixAt(gp, B, 1, ALL_STRAINS);
-        dV = this->computeVolumeAround(gp);
-    });
-    if ( !done ) {
-        NLStructuralElement :: computeStiffnessMatrix(answer, rMode, tStep);
-    }
-}
-
 
 
 void

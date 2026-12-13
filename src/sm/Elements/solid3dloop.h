@@ -51,6 +51,8 @@
 #include "node.h"
 #include "error.h"
 
+#include <type_traits>
+
 namespace oofem {
 /**
  * The small strain loops of a 3D solid element over its integration points (internal forces and stiffness, the
@@ -294,6 +296,105 @@ struct Solid3dLoop {
             }
         }
         return true;
+    }
+};
+/**
+ * The fixed size small strain loops of an element (see Structural3DElement::giveSmallStrainLoop), called by
+ * Structural3DElement for small strains and one integration rule.
+ */
+class Solid3dSmallStrainLoop
+{
+public:
+    virtual ~Solid3dSmallStrainLoop() { }
+    /// Internal forces (see Solid3dLoop::internalForces).
+    virtual void internalForces(Structural3DElement &e, FloatArray &answer, TimeStep *tStep,
+                                int useUpdatedGpRecord) const = 0;
+    /// Stiffness (see Solid3dLoop::stiffness); false if not evaluated (then the generic loop is used).
+    virtual bool stiffness(Structural3DElement &e, FloatMatrix &answer, MatResponseMode rMode,
+                           TimeStep *tStep) const = 0;
+    /// Strains and stresses of the integration points (see Solid3dLoop::updateInternalState).
+    virtual void updateInternalState(Structural3DElement &e, TimeStep *tStep) const = 0;
+};
+
+
+/**
+ * The fixed size small strain loops (Solid3dLoop) of an element with the geometry G and the interpolation Interp,
+ * which gives dN/dxi at the integration points (its static evaldNdxi). An element returns one (a static object) from
+ * Structural3DElement::giveSmallStrainLoop.
+ */
+template< class G, class Interp >
+class Solid3dLoopFor : public Solid3dSmallStrainLoop
+{
+    typedef Solid3dLoop< G >L;
+
+    /// dN/dxi of the interpolation at gp (not used by Tet4Geometry).
+    static void dNdxiAt(GaussPoint *gp, typename L :: DNdxi &n)
+    {
+        const FloatArray &lc = gp->giveNaturalCoordinates();
+        auto d = Interp :: evaldNdxi(FloatArrayF< 3 > { lc [ 0 ], lc [ 1 ], lc [ 2 ] });
+        for ( int i = 0; i < 3; i++ ) {
+            for ( int a = 0; a < L :: NN; a++ ) {
+                n [ i ] [ a ] = d(i, a);
+            }
+        }
+    }
+
+    /// Node coordinates; for the linear tetrahedron with the check of FEI3dTetLin::evaldNdx (negative volume).
+    static void coordinates(Structural3DElement &e, double *x)
+    {
+        L :: nodeCoordinates(e, x);
+        if constexpr ( std :: is_same< G, Tet4Geometry > :: value ) {
+            if ( Tet4Geometry :: detJ(x) <= 0. ) {
+                OOFEM_ERROR("negative volume");
+            }
+        }
+    }
+
+    /// The element unknowns minus the initial displacements (reused by the thread).
+    static const FloatArray &unknowns(Structural3DElement &e, TimeStep *tStep)
+    {
+        static thread_local FloatArray u;
+        e.computeVectorOf(VM_Total, tStep, u);
+        if ( e.initialDisplacements ) {
+            u.subtract(* e.initialDisplacements);
+        }
+        return u;
+    }
+
+    /// The generic B matrix and volume at gp (for the Debug check of Solid3dLoop).
+    static auto checkAt(Structural3DElement &e)
+    {
+        return [ &e ] (GaussPoint *gp, FloatMatrix &B, double &dV) {
+                   e.computeBmatrixAt(gp, B, 1, ALL_STRAINS);
+                   dV = e.computeVolumeAround(gp);
+               };
+    }
+
+public:
+    void internalForces(Structural3DElement &e, FloatArray &answer, TimeStep *tStep,
+                        int useUpdatedGpRecord) const override
+    {
+        const FloatArray &u = unknowns(e, tStep);
+        double x [ 3 * L :: NN ];
+        coordinates(e, x);
+        L :: internalForces(e, answer, u, x, tStep, useUpdatedGpRecord, e.matRotation, dNdxiAt, checkAt(e) );
+    }
+
+    bool stiffness(Structural3DElement &e, FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep) const override
+    {
+        double x [ 3 * L :: NN ];
+        coordinates(e, x);
+        return L :: stiffness(e, answer, rMode, tStep, x, e.matRotation, dNdxiAt, checkAt(e) );
+    }
+
+    void updateInternalState(Structural3DElement &e, TimeStep *tStep) const override
+    {
+        const bool active = e.isActivated(tStep);
+        static thread_local FloatArray none;
+        const FloatArray &u = active ? unknowns(e, tStep) : none;
+        double x [ 3 * L :: NN ];
+        coordinates(e, x);
+        L :: updateInternalState(e, u, x, tStep, active, e.matRotation, dNdxiAt);
     }
 };
 } // end namespace oofem

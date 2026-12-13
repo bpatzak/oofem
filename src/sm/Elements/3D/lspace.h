@@ -64,8 +64,6 @@ class LSpace  : public Structural3DElement, public ZZNodalRecoveryModelInterface
     public SpatialLocalizerInterface,
     public HuertaErrorEstimatorInterface, public ZZErrorEstimatorInterface
 {
-    // the kernel of the batched path checks the conditions of the fixed size path (reducedShearIntegration, matRotation)
-    friend class LSpaceKernel;
 
 protected:
     static FEI3dHexaLin interpolation;
@@ -77,24 +75,10 @@ public:
     FEInterpolation *giveInterpolation() const override;
 
     /**
-     * Internal forces evaluated by the fixed size small strain loop Solid3dLoop (the geometry IsoGeometry3d<8> and
-     * kinematics Solid3d<8> shared with the batched path, see LSpaceKernel). Falls back to
-     * NLStructuralElement::giveInternalForcesVector for large strains, reduced shear integration and derived classes
-     * (which may change the B matrix, e.g. LSpaceBB).
+     * The fixed size small strain loops of the element (see Structural3DElement::giveSmallStrainLoop), for exactly
+     * this class without reduced shear integration.
      */
-    void giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord = 0) override;
-    /**
-     * Stiffness matrix evaluated by the fixed size small strain loop Solid3dLoop, under the conditions of
-     * giveInternalForcesVector and with one integration rule of at most Solid3dLoop::NIPMAX points; otherwise
-     * NLStructuralElement::computeStiffnessMatrix.
-     */
-    void computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep) override;
-    /**
-     * Strains and stresses of the integration points by the small strain loop Solid3dLoop (the kinematics of
-     * giveInternalForcesVector), under the conditions of computeStiffnessMatrix; otherwise
-     * StructuralElement::updateInternalState.
-     */
-    void updateInternalState(TimeStep *tStep) override;
+    const Solid3dSmallStrainLoop *giveSmallStrainLoop() const override;
 
     Interface *giveInterface(InterfaceType it) override;
     int testElementExtension(ElementExtension ext) override

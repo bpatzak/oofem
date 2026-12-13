@@ -60,9 +60,6 @@ public SpatialLocalizerInterface,
 public ZZErrorEstimatorInterface,
 public HuertaErrorEstimatorInterface
 {
-    // the kernel of the batched path checks the conditions of the fixed size loop (matRotation)
-    friend class LTRSpaceKernel;
-
 protected:
     static FEI3dTetLin interpolation;
 
@@ -73,23 +70,10 @@ public:
     FEInterpolation *giveInterpolation() const override;
 
     /**
-     * Internal forces evaluated by the fixed size small strain loop Solid3dLoop (the geometry Tet4Geometry and
-     * kinematics Solid3d<4>). Falls back to NLStructuralElement::giveInternalForcesVector for large strains and
-     * derived classes.
+     * The fixed size small strain loops of the element (see Structural3DElement::giveSmallStrainLoop), for exactly
+     * this class.
      */
-    void giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord = 0) override;
-    /**
-     * Stiffness matrix evaluated by the fixed size small strain loop Solid3dLoop, under the conditions of
-     * giveInternalForcesVector and with one integration rule of at most Solid3dLoop::NIPMAX points; otherwise
-     * NLStructuralElement::computeStiffnessMatrix.
-     */
-    void computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep) override;
-    /**
-     * Strains and stresses of the integration points by the small strain loop Solid3dLoop (the kinematics of
-     * giveInternalForcesVector), under the conditions of computeStiffnessMatrix; otherwise
-     * StructuralElement::updateInternalState.
-     */
-    void updateInternalState(TimeStep *tStep) override;
+    const Solid3dSmallStrainLoop *giveSmallStrainLoop() const override;
 
     void computeLumpedMassMatrix(FloatMatrix &answer, TimeStep *tStep) override;
     int giveNumberOfIPForMassMtrxIntegration() override { return 4; }

@@ -33,6 +33,7 @@
  */
 
 #include "sm/Elements/structural3delement.h"
+#include "sm/Elements/solid3dloop.h"
 #include "feinterpol3d.h"
 #include "gausspoint.h"
 #include "sm/CrossSections/structuralcrosssection.h"
@@ -312,6 +313,48 @@ Structural3DElement::computeNumberOfDofs()
     IntArray dofIdMask;
     this->giveDofManDofIDMask(-1, dofIdMask); // ok for standard elements
     return this->giveInterpolation()->giveNumberOfNodes(this->giveGeometryType()) * dofIdMask.giveSize();
+}
+
+
+void
+Structural3DElement::giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord)
+{
+    const Solid3dSmallStrainLoop *loop = this->giveSmallStrainLoop();
+    if ( loop && nlGeometry == 0 ) {
+        loop->internalForces(* this, answer, tStep, useUpdatedGpRecord);
+        return;
+    }
+    NLStructuralElement::giveInternalForcesVector(answer, tStep, useUpdatedGpRecord);
+}
+
+
+void
+Structural3DElement::computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep)
+{
+    // one integration rule as the first branch of the generic loop
+    const Solid3dSmallStrainLoop *loop = this->giveSmallStrainLoop();
+    if ( loop && nlGeometry == 0 && integrationRulesArray.size() == 1 ) {
+        if ( !this->isActivated(tStep) ) {
+            answer.clear(); // as the generic loop
+            return;
+        }
+        if ( loop->stiffness(* this, answer, rMode, tStep) ) {
+            return;
+        }
+    }
+    NLStructuralElement::computeStiffnessMatrix(answer, rMode, tStep);
+}
+
+
+void
+Structural3DElement::updateInternalState(TimeStep *tStep)
+{
+    const Solid3dSmallStrainLoop *loop = this->giveSmallStrainLoop();
+    if ( loop && nlGeometry == 0 && integrationRulesArray.size() == 1 ) {
+        loop->updateInternalState(* this, tStep);
+        return;
+    }
+    NLStructuralElement::updateInternalState(tStep);
 }
 
 

@@ -74,96 +74,13 @@ LSpace :: LSpace(int n, Domain *aDomain) : Structural3DElement(n, aDomain), ZZNo
 FEInterpolation *LSpace :: giveInterpolation() const { return & interpolation; }
 
 
-namespace {
-typedef Solid3dLoop< IsoGeometry3d< 8 > >Loop;
-
-/// dN/dxi of the interpolation at an integration point.
-void lspacedNdxi(GaussPoint *gp, Loop :: DNdxi &n)
+const Solid3dSmallStrainLoop *
+LSpace :: giveSmallStrainLoop() const
 {
-    const FloatArray &lc = gp->giveNaturalCoordinates();
-    auto d = FEI3dHexaLin :: evaldNdxi(FloatArrayF< 3 > { lc [ 0 ], lc [ 1 ], lc [ 2 ] });
-    for ( int i = 0; i < 3; i++ ) {
-        for ( int a = 0; a < 8; a++ ) {
-            n [ i ] [ a ] = d(i, a);
-        }
-    }
-}
-} // end anonymous namespace
-
-
-void
-LSpace :: giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord)
-{
-    // The exact type check keeps derived elements (LSpaceBB, SolidShell, ...) on the generic path, as they may
-    // compute B differently; reduced shear integration changes B as well.
-    if ( typeid( * this ) != typeid( LSpace ) || nlGeometry != 0 || this->reducedShearIntegration ) {
-        NLStructuralElement :: giveInternalForcesVector(answer, tStep, useUpdatedGpRecord);
-        return;
-    }
-
-    // reused by the thread: computeVectorOf resizes it to the same size, without an allocation
-    static thread_local FloatArray u;
-    this->computeVectorOf(VM_Total, tStep, u);
-    if ( initialDisplacements ) {
-        u.subtract(* initialDisplacements);
-    }
-    double x [ 24 ];
-    Loop :: nodeCoordinates(* this, x);
-    Loop :: internalForces(* this, answer, u, x, tStep, useUpdatedGpRecord, this->matRotation, lspacedNdxi,
-                           [ this ] (GaussPoint *gp, FloatMatrix &B, double &dV) {
-        this->computeBmatrixAt(gp, B, 1, ALL_STRAINS);
-        dV = this->computeVolumeAround(gp);
-    });
-}
-
-
-void
-LSpace :: updateInternalState(TimeStep *tStep)
-{
-    // the conditions of giveInternalForcesVector and the single integration rule of the generic update
-    if ( typeid( * this ) != typeid( LSpace ) || nlGeometry != 0 || this->reducedShearIntegration ||
-         integrationRulesArray.size() != 1 ) {
-        NLStructuralElement :: updateInternalState(tStep);
-        return;
-    }
-    static thread_local FloatArray u;
-    const bool active = this->isActivated(tStep);
-    if ( active ) {
-        this->computeVectorOf(VM_Total, tStep, u);
-        if ( initialDisplacements ) {
-            u.subtract(* initialDisplacements);
-        }
-    }
-    double x [ 24 ];
-    Loop :: nodeCoordinates(* this, x);
-    Loop :: updateInternalState(* this, u, x, tStep, active, this->matRotation, lspacedNdxi);
-}
-
-
-void
-LSpace :: computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep)
-{
-    // the conditions of giveInternalForcesVector, and the single integration rule of the generic path
-    if ( typeid( * this ) != typeid( LSpace ) || nlGeometry != 0 || this->reducedShearIntegration ||
-         integrationRulesArray.size() != 1 ) {
-        NLStructuralElement :: computeStiffnessMatrix(answer, rMode, tStep);
-        return;
-    }
-    if ( !this->isActivated(tStep) ) {
-        answer.clear(); // as the generic path
-        return;
-    }
-
-    double x [ 24 ];
-    Loop :: nodeCoordinates(* this, x);
-    bool done = Loop :: stiffness(* this, answer, rMode, tStep, x, this->matRotation, lspacedNdxi,
-                                  [ this ] (GaussPoint *gp, FloatMatrix &B, double &dV) {
-        this->computeBmatrixAt(gp, B, 1, ALL_STRAINS);
-        dV = this->computeVolumeAround(gp);
-    });
-    if ( !done ) {
-        NLStructuralElement :: computeStiffnessMatrix(answer, rMode, tStep);
-    }
+    static const Solid3dLoopFor< IsoGeometry3d< 8 >, FEI3dHexaLin >loop;
+    // derived elements (LSpaceBB, SolidShell, ...) may compute B differently, and so does reduced shear integration:
+    // they use the generic loops
+    return typeid( * this ) == typeid( LSpace ) && !this->reducedShearIntegration ? & loop : nullptr;
 }
 
 

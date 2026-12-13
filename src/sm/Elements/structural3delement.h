@@ -46,6 +46,7 @@ class FloatMatrix;
 class FloatArray;
 class IntArray;
 class ParamKey;
+class Solid3dSmallStrainLoop;
 
 /**
  * Base class 3D elements.
@@ -55,6 +56,9 @@ class ParamKey;
  */
 class Structural3DElement : public NLStructuralElement
 {
+    // the fixed size loops (see giveSmallStrainLoop) evaluate the element with its protected members
+    template< class G, class Interp >friend class Solid3dLoopFor;
+
 protected:
     bool matRotation;
     static ParamKey IPK_Structural3DElement_materialCoordinateSystem; ///< [optional] Material coordinate system (local) for the element.
@@ -83,6 +87,26 @@ public:
     void computeConstitutiveMatrix_dPdF_At(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override;
 
     void computeInitialStressMatrix(FloatMatrix &answer, TimeStep *tStep) override;
+
+    /// Whether the material directions are given by the orientation of the element (matcs).
+    bool hasMaterialOrientation() const { return matRotation; }
+    /**
+     * The fixed size small strain loops of the element (Solid3dLoopFor: the geometry of its interpolation and the
+     * kinematics Solid3d, shared with the batched path), nullptr if it has none (the default) or computes B otherwise
+     * (implementations check the exact type, so that derived elements with their own B use the generic loops).
+     * Used by giveInternalForcesVector, computeStiffnessMatrix and updateInternalState at small strains with one
+     * integration rule, and by the kernels of the batched path (Solid3dKernel).
+     */
+    virtual const Solid3dSmallStrainLoop *giveSmallStrainLoop() const { return nullptr; }
+    /// Internal forces by the fixed size loop of the element at small strains (see giveSmallStrainLoop), else generic.
+    void giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord = 0) override;
+    /**
+     * Stiffness by the fixed size loop of the element at small strains with one integration rule (see
+     * giveSmallStrainLoop), else generic.
+     */
+    void computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep) override;
+    /// Strains and stresses by the fixed size loop under the conditions of computeStiffnessMatrix, else generic.
+    void updateInternalState(TimeStep *tStep) override;
 
 protected:
     void computeBmatrixAt(GaussPoint *gp, FloatMatrix &answer, int lowerIndx = 1, int upperIndx = ALL_STRAINS) override;
