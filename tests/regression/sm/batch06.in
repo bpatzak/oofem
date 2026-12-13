@@ -1,5 +1,5 @@
 batch06.out
-Batched element path (batched 1): QSpace, QTRSpace, LWedge, QWedge with isole, two elements of each type (partly filled groups)
+Batched element path (batched 1): QSpace, QTRSpace, LWedge, QWedge with isole, two elements of each type (each batch has more than one element in a partly filled group; 8 elements for the 4 types)
 NonLinearStatic nsteps 2 controlmode 1 stiffmode 0 rtolv 1e-10 maxiter 50 manrmsteps 1 lstype 0 smtype 0 batched 1 nmodules 1
 errorcheck
 domain 3d

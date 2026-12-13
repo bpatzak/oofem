@@ -1,5 +1,5 @@
 solid3dloop02.out
-Fixed size small strain loop (Solid3dLoopFor) of QSpace, QTRSpace, LWedge, QWedge: orthotropic material, matcs on the first element of each type, reactions
+Fixed size small strain loop (Solid3dLoopFor) of QSpace, QTRSpace, LWedge, QWedge: orthotropic material, matcs on the first element of each type, reactions (two elements of each type, with and without matcs: 8 elements for the 4 types)
 NonLinearStatic nsteps 2 controlmode 1 stiffmode 0 rtolv 1e-10 maxiter 50 manrmsteps 1 lstype 0 smtype 0 nmodules 1
 errorcheck
 domain 3d

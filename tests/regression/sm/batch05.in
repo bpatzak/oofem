@@ -1,5 +1,5 @@
 batch05.out
-Batched element path (batched 2) with LTRSpace + isole: 7 of 12 tetrahedra batched (a full and a partly filled group), sharing nodes with the others; distorted geometry
+Batched element path (batched 2) with LTRSpace + isole: 7 of 12 tetrahedra batched (more than BatchLanes = 4: a full and a partly filled group), sharing nodes with the others; 12 tetrahedra from two hexahedra split into 6 each (a conforming mesh); distorted geometry
 NonLinearStatic nsteps 3 controlmode 1 stiffmode 0 rtolv 1e-10 maxiter 50 manrmsteps 1 lstype 0 smtype 0 batched 2 batchsets 1 6 nmodules 1
 errorcheck
 domain 3d
