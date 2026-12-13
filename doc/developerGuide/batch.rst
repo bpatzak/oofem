@@ -147,7 +147,9 @@ with the same operations in each lane, so both give the same results
   that returns its loop from ``giveSmallStrainLoop`` (a static
   ``Solid3dLoopFor<G, Interp>``: ``LSpace``, ``LTRSpace``, ``QSpace``,
   ``QTRSpace``, ``LWedge``, ``QWedge``), at small strains with one integration
-  rule, and the generic ``NLStructuralElement`` loops otherwise;
+  rule (the stiffness not in the AL formulation, whose generic loop adds the
+  initial stress matrix; an inactive element gives zero internal forces, as in
+  the generic loop), and the generic ``NLStructuralElement`` loops otherwise;
 - the batch ``Solid3dBatch<G, NIP>`` (``src/sm/Batch/solid3dbatch.h``) with
   ``Lanes<BatchLanes>``, called by the element kernels from drivers marked
   ``OOFEM_BATCH_CLONES``.
@@ -281,8 +283,8 @@ same way with its own names.
 
    ``Structural3DElement`` then evaluates the internal forces, the stiffness
    and the internal state update by the loop at small strains with one
-   integration rule, and by the generic ``NLStructuralElement`` loops
-   otherwise. The function local static is initialized once, thread safely.
+   integration rule (the stiffness not in the AL formulation), and by the
+   generic ``NLStructuralElement`` loops otherwise. The function local static is initialized once, thread safely.
 
 3. **Register a batch kernel.** In ``src/sm/Batch/solid3dkernels.C``, a class
    with the element's name and the number of integration points of the

@@ -34,6 +34,7 @@
 
 #include "sm/Elements/structural3delement.h"
 #include "sm/Elements/solid3dloop.h"
+#include "engngm.h"
 #include "feinterpol3d.h"
 #include "gausspoint.h"
 #include "sm/CrossSections/structuralcrosssection.h"
@@ -322,6 +323,10 @@ Structural3DElement::giveInternalForcesVector(FloatArray &answer, TimeStep *tSte
     const Solid3dSmallStrainLoop *loop = this->giveSmallStrainLoop();
     if ( loop && nlGeometry == 0 ) {
         loop->internalForces(* this, answer, tStep, useUpdatedGpRecord);
+        if ( !this->isActivated(tStep) ) {
+            // as the generic loop: the stresses are updated, but an inactive element gives no forces
+            answer.zero();
+        }
         return;
     }
     NLStructuralElement::giveInternalForcesVector(answer, tStep, useUpdatedGpRecord);
@@ -331,9 +336,11 @@ Structural3DElement::giveInternalForcesVector(FloatArray &answer, TimeStep *tSte
 void
 Structural3DElement::computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep)
 {
-    // one integration rule as the first branch of the generic loop
+    // one integration rule as the first branch of the generic loop; the AL formulation adds the initial stress
+    // matrix there (also at small strains), which the fixed size loop does not
     const Solid3dSmallStrainLoop *loop = this->giveSmallStrainLoop();
-    if ( loop && nlGeometry == 0 && integrationRulesArray.size() == 1 ) {
+    if ( loop && nlGeometry == 0 && integrationRulesArray.size() == 1 &&
+         this->domain->giveEngngModel()->giveFormulation() != AL ) {
         if ( !this->isActivated(tStep) ) {
             answer.clear(); // as the generic loop
             return;

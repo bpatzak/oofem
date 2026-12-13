@@ -101,8 +101,8 @@ public:
     /// Internal forces by the fixed size loop of the element at small strains (see giveSmallStrainLoop), else generic.
     void giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord = 0) override;
     /**
-     * Stiffness by the fixed size loop of the element at small strains with one integration rule (see
-     * giveSmallStrainLoop), else generic.
+     * Stiffness by the fixed size loop of the element at small strains with one integration rule, not in the AL
+     * formulation (see giveSmallStrainLoop), else generic.
      */
     void computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep) override;
     /// Strains and stresses by the fixed size loop under the conditions of computeStiffnessMatrix, else generic.
