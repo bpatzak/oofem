@@ -320,7 +320,9 @@ same way with its own names.
      ``tests/regression/sm/solid3dloop02.in``.
    - A deck with ``batched 1`` and ``IsoLE``, with the reference values of
      ``batched 0``, and two or more elements of the type, so that a group is
-     partly filled; see ``tests/regression/sm/batch06.in``.
+     partly filled; see ``tests/regression/sm/batch06.in``. The scatter into
+     compressed column matrices is tested by ``batch07.in`` (``SymCompCol``)
+     and ``batch08.in`` (``CompCol``), with the IML solver.
    - In a Debug build, the loop compares ``dN/dx`` and ``dV`` with
      ``computeBmatrixAt`` and ``computeVolumeAround`` at every integration
      point (exactly), so the regression decks also check the choice of the
