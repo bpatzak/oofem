@@ -106,10 +106,22 @@ evaluates (as returned by ``giveClassName``):
     REGISTER_ElementKernel(LSpaceKernel, "LSpace")
     REGISTER_MaterialKernel(IsotropicLinearElasticKernel, "IsotropicLinearElasticMaterial")
 
-(``src/sm/Batch/lspacekernel.C``, ``src/sm/Batch/ltrspacekernel.C``,
-``src/sm/Batch/isolekernel.C``, which serve as examples; an element kernel of
-a 3D solid is short, as its geometry and kinematics come from the element
-traits, see below.)
+(``src/sm/Batch/solid3dkernels.C``, ``src/sm/Batch/isolekernel.C``, which
+serve as examples). The element kernels of the 3D solid elements are instances
+of one class template, ``Solid3dKernel<Elem, Interp, G, NIP>``
+(``src/sm/Batch/solid3dkernel.h``): the element class, its interpolation (for
+``dN/dxi`` at the integration points), its geometry (see below) and the number
+of integration points. An element type with these gets a batch kernel by a
+class with its name and the registration, e.g.
+
+.. code-block:: cpp
+
+    class QSpaceKernel : public Solid3dKernel< QSpace, FEI3dHexaQuad, IsoGeometry3d< 20 >, 27 >
+    {
+    public:
+        QSpaceKernel() : Solid3dKernel("QSpace") { }
+    };
+    REGISTER_ElementKernel(QSpaceKernel, "QSpace")
 
 The kinematics of an element kernel are not written for the batch: they are
 the point-wise kinematics in ``src/sm/Elements/elementtraits.h``, templates on
@@ -129,10 +141,13 @@ with the same operations in each lane, so both give the same results
 
 - the object oriented loop ``Solid3dLoop<G>``
   (``src/sm/Elements/solid3dloop.h``) with ``double``: the small strain
-  internal forces, stiffness and internal state update of ``LSpace`` and
-  ``LTRSpace`` (with material orientation, any number of integration points up
-  to 64, any material through the cross section), which fall back to the
-  generic ``NLStructuralElement`` loops for the other cases;
+  internal forces, stiffness and internal state update (with material
+  orientation, any number of integration points up to 64, any material
+  through the cross section). ``Structural3DElement`` uses it for an element
+  that returns its loop from ``giveSmallStrainLoop`` (a static
+  ``Solid3dLoopFor<G, Interp>``: ``LSpace``, ``LTRSpace``, ``QSpace``,
+  ``QTRSpace``, ``LWedge``, ``QWedge``), at small strains with one integration
+  rule, and the generic ``NLStructuralElement`` loops otherwise;
 - the batch ``Solid3dBatch<G, NIP>`` (``src/sm/Batch/solid3dbatch.h``) with
   ``Lanes<BatchLanes>``, called by the element kernels from drivers marked
   ``OOFEM_BATCH_CLONES``.

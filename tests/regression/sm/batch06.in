@@ -1,0 +1,161 @@
+batch06.out
+Batched element path (batched 1): QSpace, QTRSpace, LWedge, QWedge with isole, two elements of each type (partly filled groups)
+NonLinearStatic nsteps 2 controlmode 1 stiffmode 0 rtolv 1e-10 maxiter 50 manrmsteps 1 lstype 0 smtype 0 batched 1 nmodules 1
+errorcheck
+domain 3d
+OutputManager tstep_all dofman_all element_all
+ndofman 76 nelem 8 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 1 nset 3
+node 1 coords 3 0.01932653062 0.0356482944 1
+node 2 coords 3 0.0272789228 1.035648294 1.009588511
+node 3 coords 3 1.027278923 1.036371897 1.016169928
+node 4 coords 3 1.019326531 0.03637189707 1.019833296
+node 5 coords 3 0 0 0
+node 6 coords 3 0.02890674556 1 0.009588510772
+node 7 coords 3 1.028906746 1.031333076 0.01616992808
+node 8 coords 3 1 0.03133307639 0.01983329621
+node 9 coords 3 0.02927170073 0.5356482944 1.004948079
+node 10 coords 3 0.5272789228 1.039991351 1.019514467
+node 11 coords 3 1.029271701 0.5363718971 1.018579194
+node 12 coords 3 0.5193265306 0.03999135057 1.015025608
+node 13 coords 3 0.01815559217 0.5 0.004948079185
+node 14 coords 3 0.5289067456 1.017398621 0.01951446716
+node 15 coords 3 1.018155592 0.5313330764 0.0185791943
+node 16 coords 3 0.5 0.01739862136 0.0150256081
+node 17 coords 3 0.01028693422 0.02090748916 0.5
+node 18 coords 3 0.02990595085 1.020907489 0.5095885108
+node 19 coords 3 1.029905951 1.03970852 0.5161699281
+node 20 coords 3 1.010286934 0.03970851964 0.5198332962
+node 21 coords 3 2.027278923 1.009569973 0.9862446768
+node 22 coords 3 2.019326531 0.009569973169 0.994889178
+node 23 coords 3 2.028906746 1.038953905 -0.01375532318
+node 24 coords 3 2 0.03895390524 -0.005110822041
+node 25 coords 3 1.527278923 1.025510588 1.001829293
+node 26 coords 3 2.029271701 0.5095699732 0.990264267
+node 27 coords 3 1.519326531 0.02551058809 1.011153674
+node 28 coords 3 1.528906746 1.039028934 0.001829292845
+node 29 coords 3 2.018155592 0.5389539052 -0.009735732973
+node 30 coords 3 1.5 0.03902893431 0.01115367435
+node 31 coords 3 2.029905951 1.028458934 0.4862446768
+node 32 coords 3 2.010286934 0.02845893411 0.494889178
+node 33 coords 3 4 -0.01770081773 0.009882267023
+node 34 coords 3 3.028906746 1.017095195 -0.01262533276
+node 35 coords 3 3.019326531 -0.02447431564 0.9814837064
+node 36 coords 3 3 0.01709519521 -0.01851629365
+node 37 coords 3 3.518155592 0.4996637101 -0.001661788056
+node 38 coords 3 3.02524413 0.4956721946 0.4839295969
+node 39 coords 3 3.510286934 -0.02119344564 0.4934589037
+node 40 coords 3 3.5 -0.0003362898947 -0.006541096297
+node 41 coords 3 3.018155592 0.5170951952 -0.01607040312
+node 42 coords 3 3.010286934 -0.004327805381 0.4814837064
+node 43 coords 3 4.027278923 0.9600030697 1.017008732
+node 44 coords 3 4.02524413 0.466160652 0.5138768989
+node 45 coords 3 3.529271701 0.4642004257 0.9983382119
+node 46 coords 3 3.529905951 0.9788065544 0.5033208421
+node 47 coords 3 5 -0.03910120471 0.01596974225
+node 48 coords 3 6 -0.0309105795 -0.01399749375
+node 49 coords 3 5.028906746 0.9608987953 0.008242369705
+node 50 coords 3 5.019326531 -0.02525066551 1.015969742
+node 51 coords 3 6.019326531 0.008604799524 0.9860025062
+node 52 coords 3 5.027278923 0.9747493345 1.00824237
+node 53 coords 3 6.028906746 0.9690894205 -0.01913270033
+node 54 coords 3 6.027278923 1.0086048 0.9808672997
+node 55 coords 3 7 0.0006725560194 -0.01236274224
+node 56 coords 3 8 0.03174671455 0.0171832363
+node 57 coords 3 7.028906746 1.000672556 -0.003312083509
+node 58 coords 3 7.019326531 0.03594832383 0.9876372578
+node 59 coords 3 8.019326531 0.03608687335 1.017183236
+node 60 coords 3 7.027278923 1.035948324 0.9966879165
+node 61 coords 3 7.5 0.01800176295 0.003651982693
+node 62 coords 3 7.518155592 0.518001763 0.008403340737
+node 63 coords 3 7.018155592 0.500672556 -0.008088876457
+node 64 coords 3 7.519326531 0.03999968293 1.003651983
+node 65 coords 3 7.529271701 0.5399996829 1.008403341
+node 66 coords 3 7.029271701 0.5359483238 0.9919111235
+node 67 coords 3 7.010286934 0.0214779041 0.4876372578
+node 68 coords 3 8.010286934 0.03978395116 0.5171832363
+node 69 coords 3 7.029905951 1.021477904 0.4966879165
+node 70 coords 3 8.028906746 1.031746715 0.01998618777
+node 71 coords 3 8.027278923 1.036086873 1.019986188
+node 72 coords 3 8.018155592 0.5317467146 0.01918100297
+node 73 coords 3 7.528906746 1.018001763 0.01263221975
+node 74 coords 3 8.029271701 0.5360868734 1.019181003
+node 75 coords 3 7.527278923 1.039999683 1.01263222
+node 76 coords 3 8.029905951 1.039783951 0.5199861878
+QSpace 1 nodes 20 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 mat 1 crossSect 1
+QSpace 2 nodes 20 4 3 21 22 8 7 23 24 11 25 26 27 15 28 29 30 20 19 31 32 mat 1 crossSect 1
+QTRSpace 3 nodes 10 33 34 35 36 37 38 39 40 41 42 mat 1 crossSect 1
+QTRSpace 4 nodes 10 33 35 34 43 39 38 37 44 45 46 mat 1 crossSect 1
+LWedge 5 nodes 6 47 48 49 50 51 52 mat 1 crossSect 1 nip 6
+LWedge 6 nodes 6 48 53 49 51 54 52 mat 1 crossSect 1 nip 6
+QWedge 7 nodes 15 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 mat 1 crossSect 1
+QWedge 8 nodes 15 56 70 57 59 71 60 72 73 62 74 75 65 68 76 69 mat 1 crossSect 1
+SimpleCS 1
+isole 1 d 0. e 30. n 0.2 talpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 3 1 2 3 values 3 0. 0. 0. set 2
+NodalLoad 2 loadTimeFunction 1 dofs 3 1 2 3 components 3 0.01 0.02 -0.03 set 3
+PiecewiseLinFunction 1 nPoints 2 t 2 0. 2. f(t) 2 0. 1.
+Set 1 elementranges {(1 8)}
+Set 2 nodes 26 1 2 5 6 9 13 17 18 34 35 36 38 41 42 47 49 50 52 55 57 58 60 63 66 67 69
+Set 3 nodes 23 21 22 23 24 26 29 31 32 33 43 44 48 51 53 54 56 59 68 70 71 72 74 76
+#%BEGIN_CHECK% tolerance 1.e-8
+#NODE tStep 2 number 21 dof 1 unknown d value 1.75087554e-02 tolerance 1.e-8
+#NODE tStep 2 number 21 dof 2 unknown d value 9.95125411e-02 tolerance 1.e-8
+#NODE tStep 2 number 21 dof 3 unknown d value -1.46051587e-01 tolerance 1.e-8
+#NODE tStep 2 number 26 dof 1 unknown d value 4.89903701e-02 tolerance 1.e-8
+#NODE tStep 2 number 26 dof 2 unknown d value 9.82356200e-02 tolerance 1.e-8
+#NODE tStep 2 number 26 dof 3 unknown d value -1.43419985e-01 tolerance 1.e-8
+#NODE tStep 2 number 33 dof 1 unknown d value -1.90181714e-03 tolerance 1.e-8
+#NODE tStep 2 number 33 dof 2 unknown d value 1.07919593e-02 tolerance 1.e-8
+#NODE tStep 2 number 33 dof 3 unknown d value -2.25521102e-02 tolerance 1.e-8
+#NODE tStep 2 number 51 dof 1 unknown d value 6.20984728e-03 tolerance 1.e-8
+#NODE tStep 2 number 51 dof 2 unknown d value 4.68964708e-03 tolerance 1.e-8
+#NODE tStep 2 number 51 dof 3 unknown d value -8.60121334e-03 tolerance 1.e-8
+#NODE tStep 2 number 59 dof 1 unknown d value 2.23928386e-02 tolerance 1.e-8
+#NODE tStep 2 number 59 dof 2 unknown d value 1.70962880e-02 tolerance 1.e-8
+#NODE tStep 2 number 59 dof 3 unknown d value -2.82822664e-02 tolerance 1.e-8
+#NODE tStep 2 number 72 dof 1 unknown d value -9.53765367e-03 tolerance 1.e-8
+#NODE tStep 2 number 72 dof 2 unknown d value 1.64761295e-02 tolerance 1.e-8
+#NODE tStep 2 number 72 dof 3 unknown d value -2.44410885e-02 tolerance 1.e-8
+#REACTION tStep 2 number 1 dof 1 value -7.42816950e-02 tolerance 1.e-9
+#REACTION tStep 2 number 1 dof 2 value -2.31212997e-02 tolerance 1.e-9
+#REACTION tStep 2 number 1 dof 3 value 2.82080655e-02 tolerance 1.e-9
+#REACTION tStep 2 number 13 dof 1 value 1.31167636e-01 tolerance 1.e-9
+#REACTION tStep 2 number 13 dof 2 value 1.98074944e-02 tolerance 1.e-9
+#REACTION tStep 2 number 13 dof 3 value 4.33994313e-02 tolerance 1.e-9
+#REACTION tStep 2 number 36 dof 1 value 6.55780207e-03 tolerance 1.e-9
+#REACTION tStep 2 number 36 dof 2 value 2.36977881e-03 tolerance 1.e-9
+#REACTION tStep 2 number 36 dof 3 value 7.41379090e-04 tolerance 1.e-9
+#REACTION tStep 2 number 49 dof 1 value 4.85728394e-02 tolerance 1.e-9
+#REACTION tStep 2 number 49 dof 2 value -9.36696973e-03 tolerance 1.e-9
+#REACTION tStep 2 number 49 dof 3 value 1.50096839e-02 tolerance 1.e-9
+#REACTION tStep 2 number 58 dof 1 value -3.44143282e-02 tolerance 1.e-9
+#REACTION tStep 2 number 58 dof 2 value -4.95232341e-03 tolerance 1.e-9
+#REACTION tStep 2 number 58 dof 3 value 1.22682444e-03 tolerance 1.e-9
+#REACTION tStep 2 number 69 dof 1 value 4.28669049e-02 tolerance 1.e-9
+#REACTION tStep 2 number 69 dof 2 value -3.32517412e-02 tolerance 1.e-9
+#REACTION tStep 2 number 69 dof 3 value 2.55242642e-02 tolerance 1.e-9
+#ELEMENT tStep 2 number 1 gp 1 keyword 1 component 1 value -2.55788576e-01 tolerance 1.e-8
+#ELEMENT tStep 2 number 1 gp 1 keyword 1 component 3 value -7.78536490e-02 tolerance 1.e-8
+#ELEMENT tStep 2 number 1 gp 1 keyword 1 component 5 value -6.25112547e-02 tolerance 1.e-8
+#ELEMENT tStep 2 number 2 gp 1 keyword 1 component 1 value -9.89011390e-02 tolerance 1.e-8
+#ELEMENT tStep 2 number 2 gp 1 keyword 1 component 3 value 5.36558730e-02 tolerance 1.e-8
+#ELEMENT tStep 2 number 2 gp 1 keyword 1 component 5 value -1.88186659e-01 tolerance 1.e-8
+#ELEMENT tStep 2 number 3 gp 1 keyword 1 component 1 value 1.46338404e-02 tolerance 1.e-8
+#ELEMENT tStep 2 number 3 gp 1 keyword 1 component 3 value 5.09683073e-02 tolerance 1.e-8
+#ELEMENT tStep 2 number 3 gp 1 keyword 1 component 5 value -1.37157274e-01 tolerance 1.e-8
+#ELEMENT tStep 2 number 4 gp 1 keyword 1 component 1 value -3.54336560e-02 tolerance 1.e-8
+#ELEMENT tStep 2 number 4 gp 1 keyword 1 component 3 value 5.80466323e-02 tolerance 1.e-8
+#ELEMENT tStep 2 number 4 gp 1 keyword 1 component 5 value -1.47462167e-01 tolerance 1.e-8
+#ELEMENT tStep 2 number 5 gp 1 keyword 1 component 1 value -3.99144064e-02 tolerance 1.e-8
+#ELEMENT tStep 2 number 5 gp 1 keyword 1 component 3 value -9.13590224e-03 tolerance 1.e-8
+#ELEMENT tStep 2 number 5 gp 1 keyword 1 component 5 value -8.27780600e-02 tolerance 1.e-8
+#ELEMENT tStep 2 number 6 gp 1 keyword 1 component 1 value -7.56215977e-02 tolerance 1.e-8
+#ELEMENT tStep 2 number 6 gp 1 keyword 1 component 3 value -2.00473470e-02 tolerance 1.e-8
+#ELEMENT tStep 2 number 6 gp 1 keyword 1 component 5 value -2.96029397e-02 tolerance 1.e-8
+#ELEMENT tStep 2 number 7 gp 1 keyword 1 component 1 value -1.55944949e-01 tolerance 1.e-8
+#ELEMENT tStep 2 number 7 gp 1 keyword 1 component 3 value -1.77568016e-02 tolerance 1.e-8
+#ELEMENT tStep 2 number 7 gp 1 keyword 1 component 5 value -1.17997222e-01 tolerance 1.e-8
+#ELEMENT tStep 2 number 8 gp 1 keyword 1 component 1 value 2.30517321e-02 tolerance 1.e-8
+#ELEMENT tStep 2 number 8 gp 1 keyword 1 component 3 value 1.01564030e-01 tolerance 1.e-8
+#ELEMENT tStep 2 number 8 gp 1 keyword 1 component 5 value -1.21125010e-01 tolerance 1.e-8
+#%END_CHECK%

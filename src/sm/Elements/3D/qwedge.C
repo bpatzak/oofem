@@ -33,6 +33,7 @@
  */
 
 #include "sm/Elements/3D/qwedge.h"
+#include "sm/Elements/solid3dloop.h"
 #include "sm/Materials/structuralms.h"
 #include "sm/CrossSections/structuralcrosssection.h"
 #include "fei3dwedgequad.h"
@@ -49,6 +50,7 @@
 #include "classfactory.h"
 
 #include <cstdio>
+#include <typeinfo>
 
 namespace oofem {
 REGISTER_Element(QWedge);
@@ -72,6 +74,15 @@ FEInterpolation *
 QWedge :: giveInterpolation() const
 {
     return & interpolation;
+}
+
+
+const Solid3dSmallStrainLoop *
+QWedge :: giveSmallStrainLoop() const
+{
+    static const Solid3dLoopFor< IsoGeometry3d< 15 >, FEI3dWedgeQuad >loop;
+    // derived elements may compute B differently: they use the generic loops
+    return typeid( * this ) == typeid( QWedge ) ? & loop : nullptr;
 }
 
 

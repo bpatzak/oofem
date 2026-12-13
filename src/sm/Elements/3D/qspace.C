@@ -33,6 +33,7 @@
  */
 
 #include "sm/Elements/3D/qspace.h"
+#include "sm/Elements/solid3dloop.h"
 #include "sm/CrossSections/structuralcrosssection.h"
 #include "fei3dhexaquad.h"
 #include "node.h"
@@ -44,6 +45,8 @@
 #include "domain.h"
 #include "mathfem.h"
 #include "classfactory.h"
+
+#include <typeinfo>
 
 namespace oofem {
 REGISTER_Element(QSpace);
@@ -65,6 +68,15 @@ QSpace :: initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority)
 
 
 FEInterpolation *QSpace :: giveInterpolation() const { return & interpolation; }
+
+
+const Solid3dSmallStrainLoop *
+QSpace :: giveSmallStrainLoop() const
+{
+    static const Solid3dLoopFor< IsoGeometry3d< 20 >, FEI3dHexaQuad >loop;
+    // derived elements may compute B differently: they use the generic loops
+    return typeid( * this ) == typeid( QSpace ) ? & loop : nullptr;
+}
 
 // ******************************
 // ***  Surface load support  ***

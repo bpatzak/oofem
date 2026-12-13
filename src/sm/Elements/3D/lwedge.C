@@ -33,6 +33,7 @@
  */
 
 #include "sm/Elements/3D/lwedge.h"
+#include "sm/Elements/solid3dloop.h"
 #include "sm/Materials/structuralms.h"
 #include "sm/CrossSections/structuralcrosssection.h"
 #include "fei3dwedgelin.h"
@@ -49,6 +50,7 @@
 #include "classfactory.h"
 
 #include <cstdio>
+#include <typeinfo>
 
 namespace oofem {
 REGISTER_Element(LWedge);
@@ -69,6 +71,15 @@ LWedge :: initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority)
 
 
 FEInterpolation * LWedge :: giveInterpolation() const { return & interpolation; }
+
+
+const Solid3dSmallStrainLoop *
+LWedge :: giveSmallStrainLoop() const
+{
+    static const Solid3dLoopFor< IsoGeometry3d< 6 >, FEI3dWedgeLin >loop;
+    // derived elements may compute B differently: they use the generic loops
+    return typeid( * this ) == typeid( LWedge ) ? & loop : nullptr;
+}
 
 
 Interface *

@@ -34,6 +34,7 @@
 
 
 #include "sm/Elements/3D/qtrspace.h"
+#include "sm/Elements/solid3dloop.h"
 #include "sm/Materials/structuralms.h"
 #include "sm/CrossSections/structuralcrosssection.h"
 #include "node.h"
@@ -50,6 +51,7 @@
 #include "classfactory.h"
 
 #include <cstdio>
+#include <typeinfo>
 
 namespace oofem {
 REGISTER_Element(QTRSpace);
@@ -76,6 +78,15 @@ FEInterpolation *
 QTRSpace :: giveInterpolation() const
 {
     return & interpolation;
+}
+
+
+const Solid3dSmallStrainLoop *
+QTRSpace :: giveSmallStrainLoop() const
+{
+    static const Solid3dLoopFor< IsoGeometry3d< 10 >, FEI3dTetQuad >loop;
+    // derived elements may compute B differently: they use the generic loops
+    return typeid( * this ) == typeid( QTRSpace ) ? & loop : nullptr;
 }
 
 

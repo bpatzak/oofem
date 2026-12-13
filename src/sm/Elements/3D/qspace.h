@@ -65,6 +65,11 @@ public:
     virtual ~QSpace() { }
 
     FEInterpolation *giveInterpolation() const override;
+    /**
+     * The fixed size small strain loops of the element (see Structural3DElement::giveSmallStrainLoop), for exactly
+     * this class.
+     */
+    const Solid3dSmallStrainLoop *giveSmallStrainLoop() const override;
 
     void initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority) override;
 

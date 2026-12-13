@@ -41,8 +41,16 @@
 #include "sm/Batch/solid3dkernel.h"
 #include "sm/Elements/3D/lspace.h"
 #include "sm/Elements/3D/ltrspace.h"
+#include "sm/Elements/3D/qspace.h"
+#include "sm/Elements/3D/qtrspace.h"
+#include "sm/Elements/3D/lwedge.h"
+#include "sm/Elements/3D/qwedge.h"
 #include "fei3dhexalin.h"
+#include "fei3dhexaquad.h"
 #include "fei3dtetlin.h"
+#include "fei3dtetquad.h"
+#include "fei3dwedgelin.h"
+#include "fei3dwedgequad.h"
 #include "classfactory.h"
 
 namespace oofem {
@@ -60,6 +68,38 @@ public:
     LTRSpaceKernel() : Solid3dKernel("LTRSpace") { }
 };
 
+/// QSpace: 20-node hexahedron, 3x3x3 integration points.
+class QSpaceKernel : public Solid3dKernel< QSpace, FEI3dHexaQuad, IsoGeometry3d< 20 >, 27 >
+{
+public:
+    QSpaceKernel() : Solid3dKernel("QSpace") { }
+};
+
+/// QTRSpace: 10-node tetrahedron, 4 integration points.
+class QTRSpaceKernel : public Solid3dKernel< QTRSpace, FEI3dTetQuad, IsoGeometry3d< 10 >, 4 >
+{
+public:
+    QTRSpaceKernel() : Solid3dKernel("QTRSpace") { }
+};
+
+/// LWedge: 6-node wedge, 6 integration points (3 in the triangle x 2).
+class LWedgeKernel : public Solid3dKernel< LWedge, FEI3dWedgeLin, IsoGeometry3d< 6 >, 6 >
+{
+public:
+    LWedgeKernel() : Solid3dKernel("LWedge") { }
+};
+
+/// QWedge: 15-node wedge, 9 integration points.
+class QWedgeKernel : public Solid3dKernel< QWedge, FEI3dWedgeQuad, IsoGeometry3d< 15 >, 9 >
+{
+public:
+    QWedgeKernel() : Solid3dKernel("QWedge") { }
+};
+
 REGISTER_ElementKernel(LSpaceKernel, "LSpace")
 REGISTER_ElementKernel(LTRSpaceKernel, "LTRSpace")
+REGISTER_ElementKernel(QSpaceKernel, "QSpace")
+REGISTER_ElementKernel(QTRSpaceKernel, "QTRSpace")
+REGISTER_ElementKernel(LWedgeKernel, "LWedge")
+REGISTER_ElementKernel(QWedgeKernel, "QWedge")
 } // end namespace oofem
