@@ -156,6 +156,9 @@ if (USE_SM)
         if (variant STREQUAL "array")
             target_compile_definitions(test_lanes_${variant} PRIVATE OOFEM_LANES_NO_VECTOR_EXT)
         endif ()
+        # the test compares double and Lanes results exactly: no contraction of a * b + c into FMA, which a compiler
+        # may do differently in the two versions (GCC contracts by default where FMA is available)
+        target_compile_options(test_lanes_${variant} PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-ffp-contract=off>)
         if (WIN32 AND USE_SHARED_LIB)
             # catch_discover_tests runs the executable at build time (POST_BUILD), when oofem.dll is not on PATH;
             # copy it next to the test to avoid exit code 0xc0000135 (DLL not found)

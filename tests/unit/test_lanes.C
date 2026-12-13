@@ -37,7 +37,9 @@
  * The geometry and kinematics of src/sm/Elements/elementtraits.h with the number type Lanes<4> give exactly the
  * results of the double version element by element (the property the object oriented and the batched paths rely on),
  * and the geometry is that of the fixed size interpolation kernel. Built twice: with the vector extension types of
- * Lanes and with the plain arrays of the other compilers (OOFEM_LANES_NO_VECTOR_EXT).
+ * Lanes and with the plain arrays of the other compilers (OOFEM_LANES_NO_VECTOR_EXT). The comparisons are exact: the
+ * test is compiled without FMA contraction (-ffp-contract=off, see CMakeLists.txt), which the compiler could apply to
+ * one version and not the other; the library builds the batch drivers without FMA as well (OOFEM_BATCH_CLONES).
  */
 #include <catch2/catch_test_macros.hpp>
 
@@ -48,6 +50,8 @@
 #include "floatarrayf.h"
 #include "floatmatrixf.h"
 
+#include <cstring>
+#include <limits>
 #include <random>
 #include <vector>
 
@@ -286,4 +290,22 @@ TEST_CASE("IsoGeometry3d<8> is the geometry of FEI3dHexaLin::evaldNdx")
 TEST_CASE("Tet4Geometry is the geometry of FEI3dTetLin::evaldNdx")
 {
     checkGeometry< Tet >();
+}
+
+
+TEST_CASE("Lanes<4>: fabs is std::fabs bitwise (signed zeros, NaN)")
+{
+    const double v [ 8 ] = { -0., 0., -1.5, 2.25, -1e-300, std::numeric_limits< double >::infinity(),
+                             -std::numeric_limits< double >::quiet_NaN(), 3. };
+    for ( int b = 0; b < 2; b++ ) {
+        R a;
+        for ( int l = 0; l < W; l++ ) {
+            a.v [ l ] = v [ 4 * b + l ];
+        }
+        const R r = fabs(a);
+        for ( int l = 0; l < W; l++ ) {
+            const double x = std::fabs(v [ 4 * b + l ]), y = r [ l ];
+            REQUIRE(std::memcmp(& x, & y, sizeof( double ) ) == 0);
+        }
+    }
 }

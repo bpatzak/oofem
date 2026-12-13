@@ -75,12 +75,16 @@ struct LanesVector;
 typedef double LanesVector2 __attribute__( ( vector_size(16), aligned(8), may_alias ) );
 typedef double LanesVector4 __attribute__( ( vector_size(32), aligned(8), may_alias ) );
 typedef double LanesVector8 __attribute__( ( vector_size(64), aligned(8), may_alias ) );
+/// The integer vectors of the same size (bit operations, see fabs).
+typedef long long LanesMask2 __attribute__( ( vector_size(16), aligned(8), may_alias ) );
+typedef long long LanesMask4 __attribute__( ( vector_size(32), aligned(8), may_alias ) );
+typedef long long LanesMask8 __attribute__( ( vector_size(64), aligned(8), may_alias ) );
 template< >
-struct LanesVector< 2 >{ typedef LanesVector2 type; };
+struct LanesVector< 2 >{ typedef LanesVector2 type; typedef LanesMask2 mask; };
 template< >
-struct LanesVector< 4 >{ typedef LanesVector4 type; };
+struct LanesVector< 4 >{ typedef LanesVector4 type; typedef LanesMask4 mask; };
 template< >
-struct LanesVector< 8 >{ typedef LanesVector8 type; };
+struct LanesVector< 8 >{ typedef LanesVector8 type; typedef LanesMask8 mask; };
 #endif
 
 template< int W >
@@ -106,6 +110,15 @@ struct Lanes {
 #endif
     OOFEM_FORCE_INLINE double operator[](int l) const { return v [ l ]; }
 };
+
+// The views of the interleaved arrays (asLanes) rely on Lanes<W> being W doubles without padding, aligned as double
+// (the arrays are only 8 byte aligned). The plain array version reads double storage through a Lanes lvalue, which
+// the aggregate rule of the standard permits for compilers (all known ones) that do not use type based alias
+// analysis across it; the vector extension types are declared may_alias.
+static_assert(sizeof( Lanes< 4 > ) == 4 * sizeof( double ) && alignof( Lanes< 4 > ) == alignof( double ),
+              "Lanes<4> must be 4 doubles aligned as double");
+static_assert(sizeof( Lanes< 2 > ) == 2 * sizeof( double ) && alignof( Lanes< 2 > ) == alignof( double ),
+              "Lanes<2> must be 2 doubles aligned as double");
 
 #if ( defined( __GNUC__ ) || defined( __clang__ ) ) && !defined( OOFEM_LANES_NO_VECTOR_EXT )
  #define OOFEM_LANES_BINARY(op) \
@@ -148,15 +161,22 @@ OOFEM_FORCE_INLINE Lanes< W >operator-(const Lanes< W > &a)
 #endif
 }
 
-/// |a| lane by lane (std::fabs for double).
+/// |a| lane by lane, bitwise equal to std::fabs (the sign bit cleared, also for NaN).
 template< int W >
 OOFEM_FORCE_INLINE Lanes< W >fabs(const Lanes< W > &a)
 {
+#if ( defined( __GNUC__ ) || defined( __clang__ ) ) && !defined( OOFEM_LANES_NO_VECTOR_EXT )
+    // a vector operation, instead of a scalar call per lane
+    typedef typename LanesVector< W >::mask M;
+    const M bits = ( M ) a.v & ( M { } + 0x7fffffffffffffffLL );
+    return Lanes< W >( ( typename Lanes< W >::V ) bits );
+#else
     Lanes< W >r = a;
     for ( int l = 0; l < W; l++ ) {
         r.v [ l ] = std::fabs(a.v [ l ]);
     }
     return r;
+#endif
 }
 using std::fabs;
 
