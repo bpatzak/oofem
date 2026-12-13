@@ -172,6 +172,7 @@ int SymCompCol :: buildInternalStructure(EngngModel *eModel, int di, const Unkno
 
     rowind.resize(nz);
     colptr.resize(neq + 1);
+    this->structureStamp = newStructureStamp();
     indx = 0;
 
     for ( int j = 0; j < neq; j++ ) {

@@ -93,6 +93,11 @@ protected:
 
     int base;              // index base: offset of first element
     int nz;                // number of nonzeros
+    /// Identity of the sparsity pattern (rowind, colptr), see giveStructureStamp.
+    long long structureStamp;
+
+    /// A stamp not given to any pattern before (unique over all matrices, thread safe).
+    static long long newStructureStamp();
 
 public:
     /** Constructor. Before any operation an internal profile must be built.
@@ -133,6 +138,13 @@ public:
 
     // Methods needed by SuperLU interface
     const int giveNumberOfNonzeros() {return nz;}
+
+    /**
+     * Identity of the sparsity pattern: a new value whenever the pattern is built (buildInternalStructure), the same
+     * value for copies of the matrix. Equal stamps mean equal row indices and column pointers, so positions in the
+     * value array computed for one matrix are valid for all matrices with its stamp (see ElementBatch's scatter map).
+     */
+    long long giveStructureStamp() const { return structureStamp; }
 
     const double &values(int i) const { return val[i]; }
     const int &row_ind(int i) const { return rowind[i]; }

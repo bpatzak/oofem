@@ -84,10 +84,19 @@
 #include "../mpm/integral.h"
 #endif
 
+#include <atomic>
 #include <set>
 
 namespace oofem {
 REGISTER_SparseMtrx(CompCol, SMT_CompCol);
+
+
+long long
+CompCol :: newStructureStamp()
+{
+    static std::atomic< long long >counter { 0 };
+    return ++counter;
+}
 
 
 CompCol :: CompCol(int n) : SparseMtrx(n, n),
@@ -95,7 +104,8 @@ CompCol :: CompCol(int n) : SparseMtrx(n, n),
     rowind(0),
     colptr(n),
     base(0),
-    nz(0)
+    nz(0),
+    structureStamp(newStructureStamp() )
 {}
 
 
@@ -104,7 +114,8 @@ CompCol :: CompCol(const CompCol &S) : SparseMtrx(S.nRows, S.nColumns),
     rowind(S.rowind),
     colptr(S.colptr),
     base(S.base),
-    nz(S.nz)
+    nz(S.nz),
+    structureStamp(S.structureStamp)
 {}
 
 
@@ -118,6 +129,7 @@ CompCol &CompCol :: operator = ( const CompCol & C )
     val    = C.val;
     rowind = C.rowind;
     colptr = C.colptr;
+    structureStamp = C.structureStamp;
     this->version = C.version;
 
     return * this;
@@ -332,6 +344,7 @@ int CompCol :: buildInternalStructure(EngngModel *eModel, int di, const UnknownN
 
     rowind.resize(nz);
     colptr.resize(neq + 1);
+    this->structureStamp = newStructureStamp();
     int indx = 0;
 
     for ( int j = 0; j < neq; j++ ) { // column loop
