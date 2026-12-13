@@ -197,6 +197,301 @@ The rules a kernel has to follow:
   temp state is restored afterwards, so the kernel must accept any input in a
   lane (results of such lanes are discarded).
 
+Adapting elements
+-----------------
+
+An element is adapted to the fixed size evaluation in three layers. The
+formulas are written once and evaluated by both drivers, so the object
+oriented and the batched results of an element are the same:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 22 40 38
+
+   * - Layer
+     - What it is
+     - 3D solids at small strains
+   * - Formulas
+     - Point-wise geometry of the interpolation and kinematics of the element
+       family, templates on the number type ``R``
+     - ``IsoGeometry3d<NN>``, ``Tet4Geometry``, ``Solid3d<NN>``
+       (``src/sm/Elements/elementtraits.h``)
+   * - Object oriented loop
+     - Element by element with ``R = double``, chosen by a hook of the family's
+       element base class
+     - ``Solid3dLoop<G>``, ``Solid3dLoopFor<G, Interp>``
+       (``src/sm/Elements/solid3dloop.h``),
+       ``Structural3DElement::giveSmallStrainLoop``
+   * - Batch
+     - Groups of ``BatchLanes`` elements with ``R = Lanes<BatchLanes>``, an
+       element kernel registered for the element class
+     - ``Solid3dBatch<G, NIP>``, ``Solid3dKernel<Elem, Interp, G, NIP>``
+       (``src/sm/Batch/solid3dbatch.h``, ``solid3dkernel.h``,
+       ``solid3dkernels.C``)
+
+An element of a family that has all three layers needs only a few lines
+(case A). A new family needs the three layers first (case B); its elements
+are then adapted as in case A.
+
+Case A: an element of an existing family
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The steps for a 3D solid element at small strains; another family works the
+same way with its own names.
+
+1. **Check the prerequisites.** The element derives from
+   ``Structural3DElement`` and computes its B matrix and volume as
+   ``Structural3DElement`` does (it does not override ``computeBmatrixAt``
+   or ``computeVolumeAround``). Its interpolation has a static fixed size
+   ``evaldNdxi(const FloatArrayF<3> &)``. Find the geometry that makes the
+   same arithmetic as the interpolation's ``evaldNdx``:
+
+   - ``IsoGeometry3d<NN>`` if ``evaldNdx`` is ``evaldNdxi``,
+     ``giveJacobianTransposed``, ``det`` and ``dot(inv(jacT), dNduvw)`` (the
+     interpolations of ``LSpace``, ``QSpace``, ``QTRSpace``, ``LWedge`` and
+     ``QWedge`` are);
+   - ``Tet4Geometry`` for the closed form of ``FEI3dTetLin``;
+   - otherwise a new geometry, as in step 2 of case B.
+
+   Integration points: the loop takes any rule of up to
+   ``Solid3dLoop::NIPMAX`` (64) points; the batch kernel is compiled for one
+   number of points, normally that of the element's default rule.
+
+2. **Return the loop from the hook.** Declare the override in the element
+   header and return a static loop object for exactly this class. Add the
+   conditions of element variants whose B matrix differs (``LSpace`` excludes
+   reduced shear integration):
+
+   .. code-block:: cpp
+
+       // qtrspace.h, in the public part of QTRSpace
+       const Solid3dSmallStrainLoop *giveSmallStrainLoop() const override;
+
+       // qtrspace.C
+       #include "sm/Elements/solid3dloop.h"
+       #include <typeinfo>
+
+       const Solid3dSmallStrainLoop *
+       QTRSpace :: giveSmallStrainLoop() const
+       {
+           static const Solid3dLoopFor< IsoGeometry3d< 10 >, FEI3dTetQuad >loop;
+           // derived elements may compute B differently: they use the generic loops
+           return typeid( * this ) == typeid( QTRSpace ) ? & loop : nullptr;
+       }
+
+   ``Structural3DElement`` then evaluates the internal forces, the stiffness
+   and the internal state update by the loop at small strains with one
+   integration rule, and by the generic ``NLStructuralElement`` loops
+   otherwise. The function local static is initialized once, thread safely.
+
+3. **Register a batch kernel.** In ``src/sm/Batch/solid3dkernels.C``, a class
+   with the element's name and the number of integration points of the
+   default rule, and its registration:
+
+   .. code-block:: cpp
+
+       #include "sm/Elements/3D/qtrspace.h"
+       #include "fei3dtetquad.h"
+
+       /// QTRSpace: 10-node tetrahedron, 4 integration points.
+       class QTRSpaceKernel : public Solid3dKernel< QTRSpace, FEI3dTetQuad, IsoGeometry3d< 10 >, 4 >
+       {
+       public:
+           QTRSpaceKernel() : Solid3dKernel("QTRSpace") { }
+       };
+
+       REGISTER_ElementKernel(QTRSpaceKernel, "QTRSpace")
+
+   ``Solid3dKernel::accepts`` refuses what the loop does not cover (it asks
+   ``giveSmallStrainLoop``) and what the batch does not support (material
+   orientation, other integration rules, local coordinate systems of the
+   dofs, activity time functions, the AL formulation); such elements stay on
+   the object oriented path, with the reason in the start-up log.
+
+4. **Test.**
+
+   - A regression deck with the element, the object oriented loop against
+     the generic loop: take the reference values from a build without the
+     change (all features of the loop: an orthotropic material with and
+     without ``matcs``, reactions, which use ``useUpdatedGpRecord``); see
+     ``tests/regression/sm/solid3dloop02.in``.
+   - A deck with ``batched 1`` and ``IsoLE``, with the reference values of
+     ``batched 0``, and two or more elements of the type, so that a group is
+     partly filled; see ``tests/regression/sm/batch06.in``.
+   - In a Debug build, the loop compares ``dN/dx`` and ``dV`` with
+     ``computeBmatrixAt`` and ``computeVolumeAround`` at every integration
+     point (exactly), so the regression decks also check the choice of the
+     geometry.
+   - Optionally, bitwise equality of both paths: the same deck with a
+     ``json`` export module, ``batched 0`` and ``1`` on one thread, compared
+     by ``tools/bench/compare.py results a.jsonl b.jsonl --rtol 0``.
+
+5. **Document** the element in the list of supported elements of
+   ``batched`` in ``doc/oofemInput/pages/analysis-index.rst``.
+
+Case B: a new element family
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A family is defined by its unknowns and gradient (e.g. displacements and
+small strains in 3D, plane stress, temperature and its gradient), the form
+of its B matrix, the material mode it calls and the volume of an integration
+point (with a thickness or a radius for 2D families). Its layers follow the
+3D solids, file by file.
+
+1. **Kinematics** (``src/sm/Elements/elementtraits.h``, or a header of the
+   module): a struct with the sizes as ``static constexpr`` members and
+   ``static OOFEM_FORCE_INLINE`` function templates on ``R``, which take
+   ``dN/dx`` at an integration point:
+
+   - the gradient from the element unknowns (``B u``);
+   - adding ``B^T sigma dV`` to the element vector;
+   - the element matrix ``sum B^T D B dV``, best by node blocks summed over
+     the integration points (see ``Solid3d::stiffness``), from all
+     integration points at once.
+
+   Rules: only ``+ - * /``, ``fabs`` and assignments on ``R`` (``Lanes``
+   has no comparisons), no branches on values, sums started from ``0.``
+   and always in the same order. Use the structure of B (its zeros), not a
+   dense matrix.
+
+2. **Geometry**, if no existing one fits: a struct with ``NN``, ``NGEO``,
+   ``typedef double DNdxi[3][NN]`` (or the dimension of the family) and
+
+   - ``geometry(n, w, x, g)``: the geometry data of an integration point
+     (``NGEO`` values) from ``dN/dxi``, the weight and the node coordinates;
+   - ``dNdx(n, g, d)``: ``dN/dx`` from them;
+   - ``dV(g)``: the volume of the integration point.
+
+   Write the expressions of the interpolation's fixed size ``evaldNdx``
+   literally (the same operations in the same order), so that the results
+   are those of the generic loops exactly. A 2D family includes the
+   thickness or the radius in ``dV`` (pass it in the geometry data).
+
+3. **Unit test** (``tests/unit/test_lanes.C``): the kinematics and the
+   geometry with ``Lanes<4>`` on interleaved arrays give the ``double``
+   results lane by lane, exactly, and the geometry is that of the
+   interpolation's ``evaldNdx``. The test is built with and without the
+   vector extension types of ``Lanes``.
+
+4. **Object oriented loop**, following ``src/sm/Elements/solid3dloop.h``:
+
+   - a struct ``FamilyLoop<G>`` with ``internalForces``, ``stiffness`` and
+     ``updateInternalState`` over the default integration rule, with fixed
+     size arrays, calling the material through the cross section's fixed
+     size methods of the family's material mode, and a Debug check of
+     ``dN/dx`` and ``dV`` against the generic B matrix and volume;
+   - an abstract interface (as ``Solid3dSmallStrainLoop``) and its
+     implementation per geometry and interpolation (as
+     ``Solid3dLoopFor<G, Interp>``), declared a friend of the family's
+     element base class, so that it can read its protected members (initial
+     displacements, material orientation, ``computeBmatrixAt``);
+   - in the family's element base class: a virtual hook returning
+     ``nullptr`` by default, and the overrides of the internal forces,
+     stiffness and internal state update that use the loop under its
+     conditions and the generic loops otherwise (see
+     ``Structural3DElement::giveInternalForcesVector``). Elements derived from
+     the base class that override these methods keep their behaviour.
+
+5. **Batch**, following ``src/sm/Batch``:
+
+   - a ``GradientMeasure`` for the family's gradient, with its size in
+     ``giveGradientSize`` (``src/core/batch/batchkernels.h``);
+   - a driver ``FamilyBatch<G, NIP>``, which views the interleaved arrays as
+     arrays of ``Lanes<BatchLanes>`` (``asLanes``) and calls the kinematics;
+   - a kernel template like ``Solid3dKernel`` (``accepts`` with the
+     conditions of the loop, ``initialize`` with the node coordinates and the
+     integration rule, the drivers marked ``OOFEM_BATCH_CLONES``), and the
+     instances and registrations of the family's elements;
+   - material kernels for the new gradient measure: a batch is built only
+     for an element kernel and a material kernel of the same measure.
+
+6. **Engineering model.** A batch replaces only the contributions of
+   assemblers that report a ``BatchOperation``
+   (``InternalForceAssembler``, ``TangentAssembler``) and is updated by
+   ``StructuralEngngModel::updateInternalState``. A family used by other
+   engineering models (e.g. transport problems, with conductivity and
+   capacity matrices) needs its assemblers to report batch operations and
+   its engineering model to update and push the batches, as the structural
+   ones do.
+
+7. **Test and document** as in case A, plus the unit test of step 3; describe
+   the family in this guide.
+
+Example: the kinematics of a scalar field family in 3D (unknown: one value
+per node, e.g. the temperature; gradient: its derivatives, 3 values; B is
+``dN/dx`` itself). With an existing geometry (``IsoGeometry3d<NN>``) this is
+the whole formula layer of the family; the signs and the meaning of the
+material values (e.g. a flux ``q`` and a conductivity ``k``) follow the
+object oriented elements of the family:
+
+.. code-block:: cpp
+
+    template< int NN >
+    struct Scalar3d {
+        static constexpr int NDOF = NN, NGRAD = 3;
+
+        /// Gradient g_i = sum_a dN_a/dx_i u_a.
+        template< class R >
+        static OOFEM_FORCE_INLINE void gradient(const R d [ 3 ] [ NN ], const R *u, R *g)
+        {
+            for ( int i = 0; i < 3; i++ ) {
+                R s = 0.;
+                for ( int a = 0; a < NN; a++ ) {
+                    s += d [ i ] [ a ] * u [ a ];
+                }
+                g [ i ] = s;
+            }
+        }
+
+        /// Adds f_a += sum_i dN_a/dx_i q_i dV.
+        template< class R >
+        static OOFEM_FORCE_INLINE void addForces(const R d [ 3 ] [ NN ], const R *q, const R &dV, R *f)
+        {
+            const R qx = q [ 0 ] * dV, qy = q [ 1 ] * dV, qz = q [ 2 ] * dV;
+            for ( int a = 0; a < NN; a++ ) {
+                f [ a ] += d [ 0 ] [ a ] * qx + d [ 1 ] [ a ] * qy + d [ 2 ] [ a ] * qz;
+            }
+        }
+
+        /// K_ab = sum_ip sum_ij dN_a/dx_i k_ij dN_b/dx_j dV, summed over the IPs from zero.
+        template< int NIPMAX, class R >
+        static OOFEM_FORCE_INLINE void matrix(int nip, const R ( *dN ) [ 3 ] [ NN ], const R *dV, const R *k,
+                                              bool symmetric, R *K)
+        {
+            for ( int b = 0; b < NN; b++ ) {
+                // k dN_b dV at all integration points
+                R kb [ NIPMAX ] [ 3 ];
+                for ( int ip = 0; ip < nip; ip++ ) {
+                    const R *ki = k + 9 * ip;
+                    const R x = dN [ ip ] [ 0 ] [ b ] * dV [ ip ], y = dN [ ip ] [ 1 ] [ b ] * dV [ ip ],
+                            z = dN [ ip ] [ 2 ] [ b ] * dV [ ip ];
+                    for ( int i = 0; i < 3; i++ ) {
+                        kb [ ip ] [ i ] = ki [ 3 * i ] * x + ki [ 3 * i + 1 ] * y + ki [ 3 * i + 2 ] * z;
+                    }
+                }
+                for ( int a = 0; a < ( symmetric ? b + 1 : NN ); a++ ) {
+                    R s = 0.;
+                    for ( int ip = 0; ip < nip; ip++ ) {
+                        s += dN [ ip ] [ 0 ] [ a ] * kb [ ip ] [ 0 ] + dN [ ip ] [ 1 ] [ a ] * kb [ ip ] [ 1 ] +
+                             dN [ ip ] [ 2 ] [ a ] * kb [ ip ] [ 2 ];
+                    }
+                    K [ a * NDOF + b ] = s;
+                    if ( symmetric && a != b ) {
+                        K [ b * NDOF + a ] = s;
+                    }
+                }
+            }
+        }
+    };
+
+The family's loop calls ``IsoGeometry3d<NN>::geometry`` and ``dNdx`` at each
+integration point, then ``gradient``, the material, and ``addForces``
+(internal vector) or, after all points, ``matrix`` (element matrix); its
+batch driver does the same with ``Lanes<BatchLanes>`` on the views of the
+batch arrays, exactly as ``Solid3dLoop`` and ``Solid3dBatch`` do with
+``Solid3d``. A capacity or mass matrix additionally needs the shape function
+values ``N`` at the integration points in the geometry data.
+
 The status contract
 -------------------
 
