@@ -18,7 +18,7 @@ endif()
 catch_discover_tests(test_concretedpm2_planestress
     TEST_LIST concretedpm2_planestress_unit_tests
     PROPERTIES
-        ENVIRONMENT "PATH=$<TARGET_FILE_DIR:liboofem>;$ENV{PATH}"
+        ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
         LABELS "unit"
 )
 set_tests_properties(${concretedpm2_planestress_unit_tests} PROPERTIES LABELS "unit" )
@@ -51,7 +51,7 @@ if (USE_MPM)
     catch_discover_tests(test_mpmevaluator
         TEST_LIST unit_tests
         PROPERTIES
-            ENVIRONMENT "PATH=$<TARGET_FILE_DIR:liboofem>;$ENV{PATH}"
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
 
@@ -78,7 +78,7 @@ endif()
 catch_discover_tests(test_feinterpol
     TEST_LIST feinterpol_tests
     PROPERTIES
-        ENVIRONMENT "PATH=$<TARGET_FILE_DIR:liboofem>;$ENV{PATH}"
+        ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
         LABELS "unit"
 )
 
@@ -97,7 +97,7 @@ if (WIN32 AND USE_SHARED_LIB)
 endif()
 catch_discover_tests(test_outputwriter
     PROPERTIES
-        ENVIRONMENT "PATH=$<TARGET_FILE_DIR:liboofem>;$ENV{PATH}"
+        ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
         LABELS "unit"
 )
 
@@ -119,7 +119,7 @@ endif()
 catch_discover_tests(test_inputrecord
     TEST_LIST inputrecord_tests
     PROPERTIES
-        ENVIRONMENT "PATH=$<TARGET_FILE_DIR:liboofem>;$ENV{PATH}"
+        ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
         LABELS "unit"
 )
 
@@ -142,7 +142,7 @@ if (USE_IML)
     catch_discover_tests(test_blockdiagpre
         TEST_LIST blockdiagpre_tests
         PROPERTIES
-            ENVIRONMENT "PATH=$<TARGET_FILE_DIR:liboofem>;$ENV{PATH}"
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
 endif ()
@@ -175,7 +175,7 @@ if (USE_SM)
             TEST_PREFIX "${variant}: "
             TEST_LIST lanes_${variant}_tests
             PROPERTIES
-                ENVIRONMENT "PATH=$<TARGET_FILE_DIR:liboofem>;$ENV{PATH}"
+                ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
                 LABELS "unit"
         )
     endforeach ()
