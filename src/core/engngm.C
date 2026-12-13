@@ -1775,6 +1775,10 @@ void EngngModel :: assembleVectorFromElements(FloatArray &answer, TimeStep *tSte
     } // end of parallel region
 
     acc.reduce();
+    if ( batches ) {
+        // failures of the batches in the parallel region (they cannot stop the program there with a message)
+        bm->raiseFailures();
+    }
 
     this->timer.pauseTimer(EngngModelTimer :: EMTT_NetComputationalStepTimer);
 }

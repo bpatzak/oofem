@@ -222,6 +222,15 @@ BatchManager :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeS
 
 
 void
+BatchManager :: raiseFailures()
+{
+    for ( auto &b : this->batches ) {
+        b->raiseFailures();
+    }
+}
+
+
+void
 BatchManager :: updateInternalState(TimeStep *tStep)
 {
     for ( auto &b : this->batches ) {

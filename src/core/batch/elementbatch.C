@@ -67,7 +67,7 @@ struct ElementBatch :: Work {
     /// Arrays of a group (lanes interleaved).
     std::vector< double >u, geo, grad, stress, D, fe, Ke, savedState;
     /// Arrays of one element.
-    FloatArray uLane, feLane;
+    FloatArray uLane;
     FloatMatrix KeLane;
     IntArray loc, dofIds;
     /// Location arrays of the lanes of a group (cached at the elements or computed into locCopy).
@@ -220,7 +220,37 @@ ElementBatch :: giveGatherContext(TimeStep *tStep) const
 
 
 void
-ElementBatch :: gatherUnknowns(int e, TimeStep *tStep, const GatherContext &g, double *u, Work &w) const
+ElementBatch :: recordFailure(FailureKind kind, int elNum, int index)
+{
+    int none = 0;
+    if ( this->failure.element.compare_exchange_strong(none, elNum) ) {
+        this->failure.kind.store(kind);
+        this->failure.index.store(index);
+    }
+}
+
+
+void
+ElementBatch :: raiseFailures()
+{
+    const int elNum = this->failure.element.load();
+    if ( !elNum ) {
+        return;
+    }
+    const int kind = this->failure.kind.load(), index = this->failure.index.load();
+    this->failure.element.store(0);
+    if ( kind == FK_NumberOfUnknowns ) {
+        OOFEM_ERROR("batch %s: element %d has %d unknowns, the element kernel %d", this->giveDescription().c_str(), elNum,
+                    index, this->ndofe);
+    } else {
+        OOFEM_ERROR("batch %s: the gathered unknown %d of element %d differs from Element::computeVectorOf",
+                    this->giveDescription().c_str(), index, elNum);
+    }
+}
+
+
+void
+ElementBatch :: gatherUnknowns(int e, TimeStep *tStep, const GatherContext &g, double *u, Work &w)
 {
     const int W = BatchLanes;
     Element *el = this->elements [ e ];
@@ -229,7 +259,8 @@ ElementBatch :: gatherUnknowns(int e, TimeStep *tStep, const GatherContext &g, d
     if ( !g.u || m [ 0 ] == -2 ) {
         el->computeVectorOf(VM_Total, tStep, w.uLane);
         if ( w.uLane.giveSize() != nd ) {
-            OOFEM_ERROR("element %d has %d unknowns, the batch kernel %d", el->giveNumber(), w.uLane.giveSize(), nd);
+            this->recordFailure(FK_NumberOfUnknowns, el->giveNumber(), w.uLane.giveSize() );
+            return; // u stays zero
         }
         for ( int k = 0; k < nd; k++ ) {
             u [ k * W ] = w.uLane [ k ];
@@ -257,8 +288,7 @@ ElementBatch :: gatherUnknowns(int e, TimeStep *tStep, const GatherContext &g, d
     el->computeVectorOf(VM_Total, tStep, check);
     for ( int k = 0; k < nd; k++ ) {
         if ( !( check [ k ] == u [ k * W ] || ( std::isnan(check [ k ]) && std::isnan(u [ k * W ]) ) ) ) {
-            OOFEM_ERROR("batch gather of element %d: unknown %d is %g, computeVectorOf gives %g", el->giveNumber(), k + 1,
-                        u [ k * W ], check [ k ]);
+            this->recordFailure(FK_GatherCheck, el->giveNumber(), k + 1);
         }
     }
 #endif
@@ -337,10 +367,6 @@ ElementBatch :: assembleInternalForces(FloatArray &answer, FloatArray *eNorms, T
                 continue;
             }
             Element *el = this->elements [ g * W + l ];
-            w.feLane.resize(this->ndofe);
-            for ( int k = 0; k < this->ndofe; k++ ) {
-                w.feLane [ k ] = w.fe [ k * W + l ];
-            }
             const IntArray *dofIds = nullptr;
             const IntArray *loc = va.cachedLocationFromElement(* el, s, & dofIds);
             if ( !loc ) {
@@ -348,9 +374,21 @@ ElementBatch :: assembleInternalForces(FloatArray &answer, FloatArray *eNorms, T
                 loc = & w.loc;
                 dofIds = & w.dofIds;
             }
-            answer.assemble(w.feLane, * loc);
+            // straight from the interleaved array: the additions of FloatArray::assemble and assembleSquared
+            const double *fe = w.fe.data() + l;
+            for ( int k = 0; k < this->ndofe; k++ ) {
+                const int eq = ( * loc ) [ k ];
+                if ( eq ) {
+                    answer [ eq - 1 ] += fe [ k * W ];
+                }
+            }
             if ( eNorms ) {
-                eNorms->assembleSquared(w.feLane, * dofIds);
+                for ( int k = 0; k < this->ndofe; k++ ) {
+                    const int id = ( * dofIds ) [ k ];
+                    if ( id ) {
+                        ( * eNorms ) [ id - 1 ] += fe [ k * W ] * fe [ k * W ];
+                    }
+                }
             }
         }
     }
@@ -395,8 +433,7 @@ ElementBatch :: giveScatterMap(SparseMtrx &answer, const MatrixAssembler &ma, co
     const long epoch = Dof :: giveNumberingEpoch();
     const int slot = s.giveLocationCacheSlot();
     ScatterMap &m = this->scatter;
-    if ( m.matrix == & answer && m.nnz == cc->giveNumberOfNonzeros() && m.epoch == epoch && m.slot == slot &&
-         m.lower == lower ) {
+    if ( m.stamp == cc->giveStructureStamp() && m.epoch == epoch && m.slot == slot && m.lower == lower ) {
         return & m;
     }
 
@@ -404,6 +441,8 @@ ElementBatch :: giveScatterMap(SparseMtrx &answer, const MatrixAssembler &ma, co
     m.stride = lower ? nd * ( nd + 1 ) / 2 : nd * nd;
     m.index.assign(this->elements.size() * ( std::size_t ) m.stride, -1);
     const int n = ( int ) this->elements.size();
+    // an element with an entry missing in the structure (reported after the parallel loop)
+    std::atomic< int >missing { 0 };
 #ifdef _OPENMP
  #pragma omp parallel for schedule(static)
 #endif
@@ -427,13 +466,16 @@ ElementBatch :: giveScatterMap(SparseMtrx &answer, const MatrixAssembler &ma, co
             map [ 0 ] = -2;
             continue;
         }
-        // position of row ii in column jj (1-based equations; the row is stored)
-        auto position = [ cc ] (int ii, int jj) {
-            int t = cc->col_ptr(jj - 1);
-            while ( cc->row_ind(t) != ii - 1 ) {
-                t++;
+        // position of row ii in column jj (1-based equations), -1 if the structure has no such entry
+        auto position = [ cc, &missing, el ] (int ii, int jj) {
+            const int end = cc->col_ptr(jj);
+            for ( int t = cc->col_ptr(jj - 1); t < end; t++ ) {
+                if ( cc->row_ind(t) == ii - 1 ) {
+                    return t;
+                }
             }
-            return t;
+            missing.store(el->giveNumber(), std::memory_order_relaxed);
+            return -1;
         };
         int k = 0;
         for ( int j = 0; j < nd; j++ ) {
@@ -447,8 +489,11 @@ ElementBatch :: giveScatterMap(SparseMtrx &answer, const MatrixAssembler &ma, co
             }
         }
     }
-    m.matrix = & answer;
-    m.nnz = cc->giveNumberOfNonzeros();
+    if ( missing.load() ) {
+        OOFEM_ERROR("batch %s: an entry of the matrix of element %d is not in the sparse matrix structure",
+                    this->giveDescription().c_str(), missing.load() );
+    }
+    m.stamp = cc->giveStructureStamp();
     m.epoch = epoch;
     m.slot = slot;
     m.lower = lower;
@@ -609,6 +654,7 @@ ElementBatch :: updateInternalState(TimeStep *tStep)
             this->evaluate(g, active, tStep, gc, giveWork() );
         }
     }
+    this->raiseFailures();
     this->evaluated.store(true, std::memory_order_relaxed);
 }
 

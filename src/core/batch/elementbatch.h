@@ -103,11 +103,11 @@ protected:
      * without searching the columns. SymCompCol: the upper triangle of the (symmetric) element matrix, column by
      * column (ndofe (ndofe + 1) / 2 positions, each pointing into the stored lower triangle); CompCol: all entries,
      * column by column. An element with a repeated equation number has map[0] = -2 and is assembled by
-     * SparseMtrx::assemble. Rebuilt when the matrix, its number of nonzeros or the equation numbering changes.
+     * SparseMtrx::assemble. Rebuilt when the sparsity pattern (CompCol::giveStructureStamp, a new value whenever the
+     * pattern is built) or the equation numbering changes.
      */
     struct ScatterMap {
-        const SparseMtrx *matrix = nullptr;
-        int nnz = -1;
+        long long stamp = -1;
         long epoch = -1;
         int slot = -2;
         bool lower = false;
@@ -144,9 +144,23 @@ protected:
     GatherContext giveGatherContext(TimeStep *tStep) const;
     /**
      * Unknowns of element e (location array order) into u (value k at u[k * BatchLanes]), with the same values as
-     * Element::computeVectorOf.
+     * Element::computeVectorOf. Failures are recorded (recordFailure), as it runs in parallel regions.
      */
-    void gatherUnknowns(int e, TimeStep *tStep, const GatherContext &g, double *u, Work &w) const;
+    void gatherUnknowns(int e, TimeStep *tStep, const GatherContext &g, double *u, Work &w);
+
+    /// Kinds of failures of an evaluation in a parallel region.
+    enum FailureKind { FK_None = 0, FK_NumberOfUnknowns, FK_GatherCheck };
+    /**
+     * The first failure of an evaluation in a parallel region (an error there would terminate the program without a
+     * message): recorded by the threads, reported after the region (raiseFailures).
+     */
+    struct Failure {
+        std::atomic< int >element { 0 };
+        std::atomic< int >kind { FK_None };
+        std::atomic< int >index { 0 };
+    } failure;
+    /// Records a failure of element number elNum (the first one is kept; thread safe).
+    void recordFailure(FailureKind kind, int elNum, int index);
 
     static Work &giveWork();
     /// Whether the engineering model assembles the element (EngngModel::isElementActivated).
@@ -194,6 +208,11 @@ public:
                          const UnknownNumberingScheme &s);
     /// Evaluates the temp state of all IPs for the current unknowns (without assembling).
     void updateInternalState(TimeStep *tStep);
+    /**
+     * Stops with an error if an evaluation in a parallel region failed (see Failure); called after the parallel
+     * region of assembleInternalForces (by EngngModel::assembleVectorFromElements).
+     */
+    void raiseFailures();
 
     /// Reads the committed state from the statuses and sets the temp state from it (MaterialKernel::initTempState).
     void pullFromStatuses();

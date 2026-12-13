@@ -66,9 +66,10 @@ vector and the step of the initial conditions use
 The batch scatters the element vectors and matrices with the location arrays the
 elements keep (``Element::giveCachedLocationArray``). For ``CompCol`` and
 ``SymCompCol`` matrices the batch keeps a scatter map (the position of each
-element matrix entry in the value array, rebuilt when the matrix or the
-equation numbering changes), so the element matrices are added without
-searching the columns, with the same sums as ``SparseMtrx::assemble``. Internal forces are
+element matrix entry in the value array, rebuilt when the sparsity pattern
+changes, ``CompCol::giveStructureStamp``, or the equation numbering), so the
+element matrices are added without searching the columns, with the same sums
+as ``SparseMtrx::assemble``. Internal forces are
 added by an orphaned static loop inside the parallel region of
 ``EngngModel::assembleVectorFromElements`` (into the thread's private
 vector); stiffness matrices follow the parallelization of the object oriented

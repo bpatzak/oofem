@@ -94,6 +94,8 @@ public:
                          const UnknownNumberingScheme &s);
     /// See ElementBatch::updateInternalState.
     void updateInternalState(TimeStep *tStep);
+    /// See ElementBatch::raiseFailures (after the parallel region of assembleInternalForces).
+    void raiseFailures();
     /// Writes the temp state of the batches into the statuses, before these are committed (ElementBatch::pushToStatuses).
     void updateYourself(TimeStep *tStep);
     /// Reads the committed state from the statuses again (e.g. after a restart).
