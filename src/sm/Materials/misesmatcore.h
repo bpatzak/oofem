@@ -208,18 +208,19 @@ public:
     /**
      * Plane stress material stiffness. For mode TangentStiffness and plastic loading
      * (tempKappa > kappa), the consistent tangent of the plane stress return
-     * (de Souza Neto et al., Box 9.6); for elastic loading De; for the other modes
-     * De (1 - omega).
+     * (de Souza Neto et al., Box 9.6) of the effective stress, scaled by (1 - omega), plus
+     * the damage term -omega'(tempKappa) effStress (x) d kappa / d eps; for elastic loading and
+     * for the other modes De (1 - omega).
      * @param mode Response mode.
      * @param De Elastic plane stress stiffness of the current time step [stress].
      * @param kappa Committed cumulative plastic strain [-].
      * @param tempKappa Temporary cumulative plastic strain [-].
-     * @param stress Temporary stress xx, yy, xy (read only for plastic loading) [stress].
+     * @param effStress Temporary effective stress xx, yy, xy (read only for plastic loading) [stress].
      * @param tempDamage Temporary damage [-].
      * @param error Set to KappaOutOfRange on a hardening table overflow.
      */
     FloatMatrixF< 3, 3 >computeTangentPlaneStress(MatResponseMode mode, const FloatMatrixF< 3, 3 > &De, double kappa,
-                                                  double tempKappa, const FloatArrayF< 3 > &stress, double tempDamage,
+                                                  double tempKappa, const FloatArrayF< 3 > &effStress, double tempDamage,
                                                   int &error) const;
 };
 } // end namespace oofem

@@ -280,7 +280,7 @@ MisesMatCore::computeReturnPlaneStress(const FloatArrayF< 3 > &strain, const Flo
 
 FloatMatrixF< 3, 3 >
 MisesMatCore::computeTangentPlaneStress(MatResponseMode mode, const FloatMatrixF< 3, 3 > &De, double kappa,
-                                        double tempKappa, const FloatArrayF< 3 > &stress, double tempDamage,
+                                        double tempKappa, const FloatArrayF< 3 > &effStress, double tempDamage,
                                         int &error) const
 {
     if ( mode != TangentStiffness ) {
@@ -289,12 +289,12 @@ MisesMatCore::computeTangentPlaneStress(MatResponseMode mode, const FloatMatrixF
 
     // the increment of the cumulative plastic strain indicates plastic loading
     double dKappa = tempKappa - kappa;
-    if ( dKappa <= 0.0 ) { // elastic loading: the elastic stiffness is the tangent
-        return De;
+    if ( dKappa <= 0.0 ) { // elastic loading: the damaged elastic stiffness is the tangent
+        return De * ( 1. - tempDamage );
     }
 
-    // consistent tangent (Box 9.6)
-    const auto &s = stress;
+    // consistent tangent of the effective stress (Box 9.6)
+    const auto &s = effStress;
     double xi = 2. / 3. * ( s [ 0 ] * s [ 0 ] + s [ 1 ] * s [ 1 ] - s [ 0 ] * s [ 1 ] ) + 2. * s [ 2 ] * s [ 2 ];
     double dGamma = dKappa * std::sqrt(3. / 2. / xi);
     double HiP = computeYieldStressPrime(tempKappa, error);
@@ -333,6 +333,21 @@ MisesMatCore::computeTangentPlaneStress(MatResponseMode mode, const FloatMatrixF
             answer(i, j) -= n [ i ] * n [ j ] * alpha;
         }
     }
+
+    // damage: sigma = (1 - omega(kappa)) sigma_eff, with
+    // d kappa / d eps = sqrt(2/3) (sqrt(xi) alpha n + dGamma / sqrt(xi) D_ep P sigma_eff),
+    // from kappa = kappa_n + dGamma sqrt(2 xi / 3), d dGamma / d eps = alpha n and
+    // d xi = 2 sigma_eff^T P d sigma_eff (P = diag-block [2/3 -1/3; -1/3 2/3], 2)
+    double omegaPrime = computeDamageParamPrime(tempKappa);
+    FloatArrayF< 3 >Ps = { 2. / 3. * s [ 0 ] - 1. / 3. * s [ 1 ], 2. / 3. * s [ 1 ] - 1. / 3. * s [ 0 ], 2. * s [ 2 ] };
+    auto DPs = dot(answer, Ps);
+    double sqrtXi = std::sqrt(xi);
+    FloatArrayF< 3 >dKappadEps;
+    for ( int i = 0; i < 3; i++ ) {
+        dKappadEps [ i ] = std::sqrt(2. / 3.) * ( sqrtXi * alpha * n [ i ] + dGamma / sqrtXi * DPs [ i ] );
+    }
+    answer *= 1. - tempDamage;
+    answer -= omegaPrime * dyad(effStress, dKappadEps);
     return answer;
 }
 } // end namespace oofem

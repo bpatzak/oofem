@@ -395,15 +395,13 @@ MisesMat::givePlaneStressStiffMtrx(MatResponseMode mmode, GaussPoint *gp, TimeSt
     auto de = linearElasticMaterial.givePlaneStressStiffMtrx(mmode, gp, tStep);
     double kappa = status->giveCumulativePlasticStrain();
     double tempKappa = status->giveTempCumulativePlasticStrain();
-    // the temporary stress is read only after a plastic return
-    FloatArrayF< 3 >stress;
+    // the temporary effective stress is read only after a plastic return
+    FloatArrayF< 3 >effStress;
     if ( mmode == TangentStiffness && tempKappa - kappa > 0.0 ) {
-        FloatArray s;
-        StructuralMaterial::giveReducedSymVectorForm(s, status->giveTempStressVector(), _PlaneStress);
-        stress = s;
+        effStress = status->giveTempEffectiveStress();
     }
     int error = MisesMatCore::Ok;
-    auto d = core.computeTangentPlaneStress(mmode, de, kappa, tempKappa, stress, status->giveTempDamage(), error);
+    auto d = core.computeTangentPlaneStress(mmode, de, kappa, tempKappa, effStress, status->giveTempDamage(), error);
     raiseCoreError(error);
     return d;
 }
