@@ -34,6 +34,7 @@
 
 #include "sm/Elements/PlaneStress/trplanstrss.h"
 #include "fei2dtrlin.h"
+#include "sm/Elements/solid2dloop.h"
 #include "node.h"
 #include "crosssection.h"
 #include "gausspoint.h"
@@ -43,6 +44,8 @@
 #include "intarray.h"
 #include "mathfem.h"
 #include "classfactory.h"
+
+#include <typeinfo>
 
 #ifdef __OOFEG
  #include "oofeggraphiccontext.h"
@@ -542,5 +545,12 @@ TrPlaneStress2d :: computeStrainVectorInLayer(FloatArray &answer, const FloatArr
   answer=masterGpStrain;
 }
 
+const Solid2dSmallStrainLoop *
+TrPlaneStress2d :: giveSmallStrainLoop() const
+{
+    static const Solid2dLoopFor< Tri3Geometry, 3, FEI2dTrLin >loop;
+    // derived elements (XFEM, slip, gradient damage, ...) may compute B differently: they use the generic loops
+    return typeid( * this ) == typeid( TrPlaneStress2d ) ? & loop : nullptr;
+}
 
 } // end namespace oofem

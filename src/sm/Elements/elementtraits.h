@@ -318,5 +318,268 @@ struct Solid3d {
         }
     }
 };
+
+
+/**
+ * Geometry of an isoparametric 2D interpolation with NN nodes in the x-y plane, from the derivatives dN/dxi at the
+ * integration points (2D counterpart of IsoGeometry3d).
+ *
+ * Geometry data of an integration point (Data, NGEO values): the inverse of the transposed Jacobian and dV =
+ * |det J| t w with the thickness t. The Jacobian, its determinant and inverse are formed by the steps of the fixed
+ * size interpolation kernels (FEInterpolation2d::giveJacobianTransposed, FloatMatrixF det and inv_22, dot; e.g.
+ * FEI2dQuadLin::evaldNdx), and dV as Structural2DElement::computeVolumeAround, so they are the same.
+ */
+template< int NN_ >
+struct IsoGeometry2d {
+    static constexpr int NN = NN_, NGEO = 5;
+    /// dN/dxi at an integration point (rows d/dxi, d/deta).
+    typedef double DNdxi[ 2 ] [ NN ];
+
+    /// Named view of the geometry data of an integration point (see IsoGeometry3d::Data).
+    template< class R >
+    struct Data {
+        R *v;
+        /// Inverse of the transposed Jacobian, J^-T (row i, column j).
+        OOFEM_FORCE_INLINE R &invJT(int i, int j) const { return v [ 2 * i + j ]; }
+        /// Volume of the integration point, |det J| t w.
+        OOFEM_FORCE_INLINE R &dV() const { return v [ 4 ]; }
+    };
+
+    /**
+     * Geometry data g (NGEO values) at an integration point.
+     * @param n dN/dxi at the point.
+     * @param w Integration weight.
+     * @param t Thickness at the point.
+     * @param x Node coordinates (x, y of node 1, node 2, ...).
+     */
+    template< class R >
+    static OOFEM_FORCE_INLINE void geometry(const DNdxi &n, double w, const R &t, const R *x, R *gv)
+    {
+        const Data< R >g { gv };
+        R m00 = 0., m01 = 0., m10 = 0., m11 = 0.;
+        for ( int a = 0; a < NN; a++ ) {
+            const R &xa = x [ 2 * a ], &ya = x [ 2 * a + 1 ];
+            m00 += n [ 0 ] [ a ] * xa;
+            m01 += n [ 0 ] [ a ] * ya;
+            m10 += n [ 1 ] [ a ] * xa;
+            m11 += n [ 1 ] [ a ] * ya;
+        }
+        const R d = m00 * m11 - m01 * m10;
+        g.invJT(0, 0) = m11 / d;
+        g.invJT(1, 0) = -m10 / d;
+        g.invJT(0, 1) = -m01 / d;
+        g.invJT(1, 1) = m00 / d;
+        g.dV() = fabs(d) * t * w;
+    }
+
+    /// dN/dx (rows d/dx, d/dy) at an integration point from dN/dxi there and its geometry data g.
+    template< class R >
+    static OOFEM_FORCE_INLINE void dNdx(const DNdxi &n, const R *gv, R d [ 2 ] [ NN ])
+    {
+        const Data< const R >g { gv };
+        for ( int i = 0; i < 2; i++ ) {
+            for ( int a = 0; a < NN; a++ ) {
+                R c = 0.;
+                for ( int k = 0; k < 2; k++ ) {
+                    c += g.invJT(i, k) * n [ k ] [ a ];
+                }
+                d [ i ] [ a ] = c;
+            }
+        }
+    }
+
+    /// The volume dV of an integration point from its geometry data.
+    template< class R >
+    static OOFEM_FORCE_INLINE const R &dV(const R *g) { return Data< const R > { g }.dV(); }
+};
+
+
+/**
+ * Geometry of the linear triangle (FEI2dTrLin) in the x-y plane: dN/dx is constant and given in closed form by the
+ * vertex coordinates, with the expressions of FEI2dTrLin::evaldNdx; dV = |det J| t w with det J of
+ * FEI2dTrLin::giveTransformationJacobian (the same value), as Structural2DElement::computeVolumeAround.
+ *
+ * Geometry data of an integration point (Data, NGEO values): dN/dx node by node and dV.
+ */
+struct Tri3Geometry {
+    static constexpr int NN = 3, NGEO = 7;
+    /// dN/dxi (not used: constant, the closed form does not need it).
+    typedef double DNdxi[ 2 ] [ NN ];
+
+    /// Named view of the geometry data of an integration point (see IsoGeometry3d::Data).
+    template< class R >
+    struct Data {
+        R *v;
+        /// dN/dx of node a, derivative i (d/dx, d/dy).
+        OOFEM_FORCE_INLINE R &dNdx(int a, int i) const { return v [ 2 * a + i ]; }
+        /// Volume of the integration point, |det J| t w.
+        OOFEM_FORCE_INLINE R &dV() const { return v [ 6 ]; }
+    };
+
+    /// Geometry data g at an integration point of weight w, thickness t, from the node coordinates x.
+    template< class R >
+    static OOFEM_FORCE_INLINE void geometry(const DNdxi & /*n*/, double w, const R &t, const R *x, R *gv)
+    {
+        const Data< R >g { gv };
+        const R &x1 = x [ 0 ], &y1 = x [ 1 ], &x2 = x [ 2 ], &y2 = x [ 3 ], &x3 = x [ 4 ], &y3 = x [ 5 ];
+        const R d = x1 * ( y2 - y3 ) + x2 * ( y3 - y1 ) + x3 * ( y1 - y2 );
+        // ans * (1. / detJ) of FEI2dTrLin::evaldNdx
+        const R s = 1. / d;
+        g.dNdx(0, 0) = ( y2 - y3 ) * s;
+        g.dNdx(0, 1) = ( x3 - x2 ) * s;
+        g.dNdx(1, 0) = ( y3 - y1 ) * s;
+        g.dNdx(1, 1) = ( x1 - x3 ) * s;
+        g.dNdx(2, 0) = ( y1 - y2 ) * s;
+        g.dNdx(2, 1) = ( x2 - x1 ) * s;
+        g.dV() = fabs(d) * t * w;
+    }
+
+    /// dN/dx (rows d/dx, d/dy) from the geometry data g.
+    template< class R >
+    static OOFEM_FORCE_INLINE void dNdx(const DNdxi & /*n*/, const R *gv, R d [ 2 ] [ NN ])
+    {
+        const Data< const R >g { gv };
+        for ( int a = 0; a < NN; a++ ) {
+            for ( int i = 0; i < 2; i++ ) {
+                d [ i ] [ a ] = g.dNdx(a, i);
+            }
+        }
+    }
+
+    /// The volume dV of an integration point from its geometry data.
+    template< class R >
+    static OOFEM_FORCE_INLINE const R &dV(const R *g) { return Data< const R > { g }.dV(); }
+};
+
+
+/**
+ * Small strain kinematics of a 2D solid element with NN nodes in the x-y plane (2 displacement dofs per node, u v of
+ * node 1, node 2, ...), given dN/dx at an integration point (IsoGeometry2d, Tri3Geometry). NS strain components:
+ * plane stress 3 (xx, yy, xy; the B matrix of PlaneStressElement::computeBmatrixAt) or plane strain 4 (xx, yy,
+ * zz = 0, xy; PlaneStrainElement::computeBmatrixAt), engineering shear strain; used through the structure of B.
+ *
+ * The shear row xy of B takes its own derivatives s (dN/dx, same layout as d): s = d at the integration point, or,
+ * for a reduced (selective) integration of the shear term, dN/dx at another point (PlaneStress2d: the element
+ * center).
+ */
+template< int NN, int NS >
+struct Solid2d {
+    static_assert(NS == 3 || NS == 4, "plane stress (3) or plane strain (4) strains");
+    static constexpr int NDOF = 2 * NN, NSTRAIN = NS;
+    /// Index of the shear strain xy.
+    static constexpr int XY = NS - 1;
+
+    /**
+     * Strains eps = B u (NSTRAIN values; zz = 0 in plane strain) from dN/dx and the element unknowns u.
+     * @param d dN/dx for the normal strains (rows d/dx, d/dy).
+     * @param s dN/dx for the shear strain (d, or those of the reduced shear integration).
+     */
+    template< class R >
+    static OOFEM_FORCE_INLINE void strain(const R d [ 2 ] [ NN ], const R s [ 2 ] [ NN ], const R *u, R *eps)
+    {
+        R exx = 0., eyy = 0., gxy = 0.;
+        for ( int a = 0; a < NN; a++ ) {
+            const R &ux = u [ 2 * a ], &uy = u [ 2 * a + 1 ];
+            exx += d [ 0 ] [ a ] * ux;
+            eyy += d [ 1 ] [ a ] * uy;
+            gxy += s [ 1 ] [ a ] * ux + s [ 0 ] [ a ] * uy;
+        }
+        eps [ 0 ] = exx;
+        eps [ 1 ] = eyy;
+        if constexpr ( NS == 4 ) {
+            eps [ 2 ] = 0.;
+        }
+        eps [ XY ] = gxy;
+    }
+
+    /// Strains with the shear row at the integration point (s = d).
+    template< class R >
+    static OOFEM_FORCE_INLINE void strain(const R d [ 2 ] [ NN ], const R *u, R *eps) { strain(d, d, u, eps); }
+
+    /**
+     * Adds B^T sig dV to the element forces f (NDOF values; the zz stress of plane strain has no B row).
+     * @param d, s dN/dx for the normal and the shear rows (see strain).
+     */
+    template< class R >
+    static OOFEM_FORCE_INLINE void addForces(const R d [ 2 ] [ NN ], const R s [ 2 ] [ NN ], const R *sig, const R &dV, R *f)
+    {
+        const R sxx = sig [ 0 ] * dV, syy = sig [ 1 ] * dV, sxy = sig [ XY ] * dV;
+        for ( int a = 0; a < NN; a++ ) {
+            f [ 2 * a ] += d [ 0 ] [ a ] * sxx + s [ 1 ] [ a ] * sxy;
+            f [ 2 * a + 1 ] += d [ 1 ] [ a ] * syy + s [ 0 ] [ a ] * sxy;
+        }
+    }
+
+    /// Forces with the shear row at the integration point (s = d).
+    template< class R >
+    static OOFEM_FORCE_INLINE void addForces(const R d [ 2 ] [ NN ], const R *sig, const R &dV, R *f) { addForces(d, d, sig, dV, f); }
+
+    /**
+     * Element stiffness K = sum_ip B^T D B dV (NDOF x NDOF, row major) by 2 x 2 node blocks, as Solid3d::stiffness.
+     * B_a has two nonzeros per column: u: rows xx (dN/dx), xy (dN/dy of s); v: yy (dN/dy), xy (dN/dx of s).
+     * @param dN dN/dx for the normal rows at the integration points.
+     * @param dS dN/dx for the shear row with OneShearSet: dS[0] at all points (the reduced shear integration);
+     * without it the shear row takes dN[ip] and dS is not used.
+     * @param D Material stiffness at the integration points (NS x NS each, row major).
+     * @see Solid3d::stiffness for the other parameters.
+     */
+    template< int NIPMAX, bool OneShearSet, class R >
+    static OOFEM_FORCE_INLINE void stiffness(int nip, const R ( *dN ) [ 2 ] [ NN ], const R ( *dS ) [ 2 ] [ NN ],
+                                             const R *dV, const R *D, bool symmetric, R *K)
+    {
+        for ( int b = 0; b < NN; b++ ) {
+            // D B_b dV at all integration points
+            R DB [ NIPMAX ] [ NS ] [ 2 ];
+            for ( int ip = 0; ip < nip; ip++ ) {
+                const R x = dN [ ip ] [ 0 ] [ b ] * dV [ ip ], y = dN [ ip ] [ 1 ] [ b ] * dV [ ip ];
+                // the shear row (the same as the normal rows unless OneShearSet)
+                R xs = x, ys = y;
+                if constexpr ( OneShearSet ) {
+                    xs = dS [ 0 ] [ 0 ] [ b ] * dV [ ip ];
+                    ys = dS [ 0 ] [ 1 ] [ b ] * dV [ ip ];
+                }
+                for ( int r = 0; r < NS; r++ ) {
+                    const R *Dr = D + NS * NS * ip + NS * r;
+                    DB [ ip ] [ r ] [ 0 ] = Dr [ 0 ] * x + Dr [ XY ] * ys;
+                    DB [ ip ] [ r ] [ 1 ] = Dr [ 1 ] * y + Dr [ XY ] * xs;
+                }
+            }
+            const int aEnd = symmetric ? b + 1 : NN;
+            for ( int a = 0; a < aEnd; a++ ) {
+                R k [ 2 ] [ 2 ];
+                for ( int r = 0; r < 2; r++ ) {
+                    for ( int c = 0; c < 2; c++ ) {
+                        k [ r ] [ c ] = 0.;
+                    }
+                }
+                for ( int ip = 0; ip < nip; ip++ ) {
+                    const R &xa = dN [ ip ] [ 0 ] [ a ], &ya = dN [ ip ] [ 1 ] [ a ];
+                    const R &xsa = OneShearSet ? dS [ 0 ] [ 0 ] [ a ] : xa, &ysa = OneShearSet ? dS [ 0 ] [ 1 ] [ a ] : ya;
+                    const R ( *g ) [ 2 ] = DB [ ip ];
+                    for ( int c = 0; c < 2; c++ ) {
+                        k [ 0 ] [ c ] += xa * g [ 0 ] [ c ] + ysa * g [ XY ] [ c ];
+                        k [ 1 ] [ c ] += ya * g [ 1 ] [ c ] + xsa * g [ XY ] [ c ];
+                    }
+                }
+                for ( int r = 0; r < 2; r++ ) {
+                    for ( int c = 0; c < 2; c++ ) {
+                        K [ ( 2 * a + r ) * NDOF + 2 * b + c ] = k [ r ] [ c ];
+                        if ( symmetric && a != b ) {
+                            K [ ( 2 * b + c ) * NDOF + 2 * a + r ] = k [ r ] [ c ];
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Stiffness with the shear rows at the integration points (dS = dN).
+    template< int NIPMAX, class R >
+    static OOFEM_FORCE_INLINE void stiffness(int nip, const R ( *dN ) [ 2 ] [ NN ], const R *dV, const R *D,
+                                             bool symmetric, R *K)
+    {
+        stiffness< NIPMAX, false, R >(nip, dN, nullptr, dV, D, symmetric, K);
+    }
+};
 } // end namespace oofem
 #endif // elementtraits_h

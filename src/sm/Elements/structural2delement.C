@@ -33,6 +33,8 @@
  */
 
 #include "sm/Elements/structural2delement.h"
+#include "sm/Elements/solid2dloop.h"
+#include "engngm.h"
 #include "feinterpol2d.h"
 #include "gausspoint.h"
 #include "sm/CrossSections/structuralcrosssection.h"
@@ -126,6 +128,54 @@ Structural2DElement::computeVolumeAround(GaussPoint *gp)
     double thickness = this->giveCrossSection()->give(CS_Thickness, gp); // the cross section keeps track of the thickness
 
     return detJ * thickness * weight; // dV
+}
+
+
+void
+Structural2DElement::giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord)
+{
+    const Solid2dSmallStrainLoop *loop = this->giveSmallStrainLoop();
+    if ( loop && nlGeometry == 0 ) {
+        loop->internalForces(* this, answer, tStep, useUpdatedGpRecord);
+        if ( !this->isActivated(tStep) ) {
+            // as the generic loop: the stresses are updated, but an inactive element gives no forces
+            answer.zero();
+        }
+        return;
+    }
+    NLStructuralElement::giveInternalForcesVector(answer, tStep, useUpdatedGpRecord);
+}
+
+
+void
+Structural2DElement::computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep)
+{
+    // one integration rule as the first branch of the generic loop; the AL formulation adds the initial stress
+    // matrix there (also at small strains), which the fixed size loop does not
+    const Solid2dSmallStrainLoop *loop = this->giveSmallStrainLoop();
+    if ( loop && nlGeometry == 0 && integrationRulesArray.size() == 1 &&
+         this->domain->giveEngngModel()->giveFormulation() != AL ) {
+        if ( !this->isActivated(tStep) ) {
+            answer.clear(); // as the generic loop
+            return;
+        }
+        if ( loop->stiffness(* this, answer, rMode, tStep) ) {
+            return;
+        }
+    }
+    NLStructuralElement::computeStiffnessMatrix(answer, rMode, tStep);
+}
+
+
+void
+Structural2DElement::updateInternalState(TimeStep *tStep)
+{
+    const Solid2dSmallStrainLoop *loop = this->giveSmallStrainLoop();
+    if ( loop && nlGeometry == 0 && integrationRulesArray.size() == 1 ) {
+        loop->updateInternalState(* this, tStep);
+        return;
+    }
+    NLStructuralElement::updateInternalState(tStep);
 }
 
 

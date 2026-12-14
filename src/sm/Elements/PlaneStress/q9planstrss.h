@@ -62,6 +62,11 @@ public:
     // definition & identification
     const char *giveInputRecordName() const override { return _IFT_Q9PlaneStress2d_Name; }
     const char *giveClassName() const override { return "Q9PlaneStress2d"; }
+    /**
+     * The fixed size small strain loops of the element (see Structural2DElement::giveSmallStrainLoop), for exactly
+     * this class (derived elements may compute B differently).
+     */
+    const Solid2dSmallStrainLoop *giveSmallStrainLoop() const override;
     Element_Geometry_Type giveGeometryType() const override {return EGT_quad9_2;}
 
     FEInterpolation *giveInterpolation() const override;

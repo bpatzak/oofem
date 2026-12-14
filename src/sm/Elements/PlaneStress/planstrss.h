@@ -94,6 +94,12 @@ public:
     // definition & identification
     const char *giveInputRecordName() const override { return _IFT_PlaneStress2d_Name; }
     const char *giveClassName() const override { return "PlaneStress2d"; }
+    /**
+     * The fixed size small strain loops of the element (see Structural2DElement::giveSmallStrainLoop), for exactly
+     * this class (derived elements may compute B differently); with PlaneStress2d_reducedShearIntegration the shear
+     * row of B at the element center, as computeBmatrixAt.
+     */
+    const Solid2dSmallStrainLoop *giveSmallStrainLoop() const override;
     Element_Geometry_Type giveGeometryType() const override {return EGT_quad_1;}
 
     void initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority) override;

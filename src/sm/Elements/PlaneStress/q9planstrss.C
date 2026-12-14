@@ -34,6 +34,7 @@
 
 #include "sm/Elements/PlaneStress/q9planstrss.h"
 #include "fei2dquadbiquad.h"
+#include "sm/Elements/solid2dloop.h"
 #include "crosssection.h"
 #include "gausspoint.h"
 #include "gaussintegrationrule.h"
@@ -42,6 +43,8 @@
 #include "intarray.h"
 #include "mathfem.h"
 #include "classfactory.h"
+
+#include <typeinfo>
 
 namespace oofem {
 REGISTER_Element(Q9PlaneStress2d);
@@ -125,5 +128,12 @@ Q9PlaneStress2d :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer
     }
 }
 
+const Solid2dSmallStrainLoop *
+Q9PlaneStress2d :: giveSmallStrainLoop() const
+{
+    static const Solid2dLoopFor< IsoGeometry2d< 9 >, 3, FEI2dQuadBiQuad >loop;
+    // derived elements (XFEM, slip, gradient damage, ...) may compute B differently: they use the generic loops
+    return typeid( * this ) == typeid( Q9PlaneStress2d ) ? & loop : nullptr;
+}
 
 } // end namespace oofem

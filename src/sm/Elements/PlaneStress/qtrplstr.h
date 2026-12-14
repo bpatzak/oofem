@@ -74,6 +74,11 @@ public:
     // definition & identification
     const char *giveInputRecordName() const override { return _IFT_QTrPlaneStress2d_Name; }
     const char *giveClassName() const override { return "QTrPlaneStress2d"; }
+    /**
+     * The fixed size small strain loops of the element (see Structural2DElement::giveSmallStrainLoop), for exactly
+     * this class (derived elements may compute B differently).
+     */
+    const Solid2dSmallStrainLoop *giveSmallStrainLoop() const override;
     Element_Geometry_Type giveGeometryType() const override {return EGT_triangle_2;}
 
     void SPRNodalRecoveryMI_giveSPRAssemblyPoints(IntArray &pap) override;

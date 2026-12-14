@@ -34,6 +34,7 @@
 
 #include "sm/Elements/PlaneStress/qtrplstr.h"
 #include "fei2dtrquad.h"
+#include "sm/Elements/solid2dloop.h"
 #include "node.h"
 #include "gausspoint.h"
 #include "floatmatrix.h"
@@ -43,6 +44,8 @@
 #include "gaussintegrationrule.h"
 #include "mathfem.h"
 #include "classfactory.h"
+
+#include <typeinfo>
 
 #ifdef __OOFEG
  #include "oofeggraphiccontext.h"
@@ -387,6 +390,14 @@ SPRPatchType
 QTrPlaneStress2d :: SPRNodalRecoveryMI_givePatchType()
 {
     return SPRPatchType_2dquadratic;
+}
+
+const Solid2dSmallStrainLoop *
+QTrPlaneStress2d :: giveSmallStrainLoop() const
+{
+    static const Solid2dLoopFor< IsoGeometry2d< 6 >, 3, FEI2dTrQuad >loop;
+    // derived elements (XFEM, slip, gradient damage, ...) may compute B differently: they use the generic loops
+    return typeid( * this ) == typeid( QTrPlaneStress2d ) ? & loop : nullptr;
 }
 
 } // end namespace oofem

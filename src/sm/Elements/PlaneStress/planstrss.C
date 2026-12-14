@@ -35,6 +35,7 @@
 #include "sm/Elements/PlaneStress/planstrss.h"
 #include "sm/Materials/structuralms.h"
 #include "fei2dquadlin.h"
+#include "sm/Elements/solid2dloop.h"
 #include "node.h"
 #include "crosssection.h"
 #include "gausspoint.h"
@@ -46,6 +47,8 @@
 #include "mathfem.h"
 #include "strainvector.h"
 #include "classfactory.h"
+
+#include <typeinfo>
 
 #ifdef __OOFEG
  #include "oofeggraphiccontext.h"
@@ -743,6 +746,19 @@ SPRPatchType
 PlaneStress2d :: SPRNodalRecoveryMI_givePatchType()
 {
     return SPRPatchType_2dxy;
+}
+
+const Solid2dSmallStrainLoop *
+PlaneStress2d :: giveSmallStrainLoop() const
+{
+#ifdef PlaneStress2d_reducedShearIntegration
+    // the shear row of B at the element center, as computeBmatrixAt
+    static const Solid2dLoopFor< IsoGeometry2d< 4 >, 3, FEI2dQuadLin, true >loop;
+#else
+    static const Solid2dLoopFor< IsoGeometry2d< 4 >, 3, FEI2dQuadLin >loop;
+#endif
+    // derived elements (XFEM, gradient damage, phase field, ...) may compute B differently: they use the generic loops
+    return typeid( * this ) == typeid( PlaneStress2d ) ? & loop : nullptr;
 }
 
 } // end namespace oofem

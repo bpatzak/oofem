@@ -141,7 +141,8 @@ the number type ``R``, split into the *geometry* of the interpolation and the
 
 ``R = double`` evaluates one element, ``R = Lanes<W>`` the elements of a group
 with the same operations in each lane, so both give the same results
-(``tests/unit/test_lanes.C``). Two drivers instantiate them:
+(``tests/unit/test_lanes.C``, ``tests/unit/test_lanes2d.C``). Two drivers
+instantiate them:
 
 - the object oriented loop ``Solid3dLoop<G>``
   (``src/sm/Elements/solid3dloop.h``) with ``double``: the small strain
@@ -154,6 +155,13 @@ with the same operations in each lane, so both give the same results
   rule (the stiffness not in the AL formulation, whose generic loop adds the
   initial stress matrix; an inactive element gives zero internal forces, as in
   the generic loop), and the generic ``NLStructuralElement`` loops otherwise;
+- its 2D counterpart ``Solid2dLoop<G, NS>`` (``src/sm/Elements/solid2dloop.h``),
+  used by ``Structural2DElement`` in the same way for the plane stress
+  elements (``Solid2dLoopFor<G, 3, Interp>``: ``PlaneStress2d``,
+  ``TrPlaneStress2d``, ``QPlaneStress2d``, ``QTrPlaneStress2d``,
+  ``Q9PlaneStress2d``); ``PlaneStress2d`` integrates the shear term reduced
+  (the shear row of ``B`` at the element center), which the loop takes as
+  ``dN/dx`` evaluated once at the center (``ReducedShear``);
 - the batch ``Solid3dBatch<G, NIP>`` (``src/sm/Batch/solid3dbatch.h``) with
   ``Lanes<BatchLanes>``, called by the element kernels from drivers marked
   ``OOFEM_BATCH_CLONES``.
@@ -217,28 +225,36 @@ oriented and the batched results of an element are the same:
 
 .. list-table::
    :header-rows: 1
-   :widths: 22 40 38
+   :widths: 16 30 27 27
 
    * - Layer
      - What it is
      - 3D solids at small strains
+     - 2D solids (plane stress, plane strain) at small strains
    * - Formulas
      - Point-wise geometry of the interpolation and kinematics of the element
        family, templates on the number type ``R``
      - ``IsoGeometry3d<NN>``, ``Tet4Geometry``, ``Solid3d<NN>``
        (``src/sm/Elements/elementtraits.h``)
+     - ``IsoGeometry2d<NN>``, ``Tri3Geometry``, ``Solid2d<NN, NS>`` (NS = 3
+       plane stress, 4 plane strain; the geometry includes the thickness in
+       ``dV``)
    * - Object oriented loop
      - Element by element with ``R = double``, chosen by a hook of the family's
        element base class
      - ``Solid3dLoop<G>``, ``Solid3dLoopFor<G, Interp>``
        (``src/sm/Elements/solid3dloop.h``),
        ``Structural3DElement::giveSmallStrainLoop``
+     - ``Solid2dLoop<G, NS>``, ``Solid2dLoopFor<G, NS, Interp>``
+       (``src/sm/Elements/solid2dloop.h``),
+       ``Structural2DElement::giveSmallStrainLoop``
    * - Batch
      - Groups of ``BatchLanes`` elements with ``R = Lanes<BatchLanes>``, an
        element kernel registered for the element class
      - ``Solid3dBatch<G, NIP>``, ``Solid3dKernel<Elem, Interp, G, NIP>``
        (``src/sm/Batch/solid3dbatch.h``, ``solid3dkernel.h``,
        ``solid3dkernels.C``)
+     - not yet
 
 An element of a family that has all three layers needs only a few lines
 (case A). A new family needs the three layers first (case B); its elements

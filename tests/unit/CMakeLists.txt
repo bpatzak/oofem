@@ -200,3 +200,33 @@ if (USE_SM)
         )
     endforeach ()
 endif ()
+
+# The 2D element families (plane stress, plane strain): the same checks as test_lanes, built the same way
+if (USE_SM)
+    foreach (variant IN ITEMS vector array)
+        add_executable(test_lanes2d_${variant} test_lanes2d.C)
+        target_link_libraries(test_lanes2d_${variant} PRIVATE Catch2::Catch2WithMain liboofem)
+        if (variant STREQUAL "array")
+            target_compile_definitions(test_lanes2d_${variant} PRIVATE OOFEM_LANES_NO_VECTOR_EXT)
+        endif ()
+        # exact comparisons of double and Lanes results: no FMA contraction (see test_lanes)
+        target_compile_options(test_lanes2d_${variant} PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-ffp-contract=off>)
+        if (WIN32 AND USE_SHARED_LIB)
+            add_custom_command(
+                TARGET test_lanes2d_${variant}
+                POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    $<TARGET_FILE:liboofem>
+                    $<TARGET_FILE_DIR:test_lanes2d_${variant}>
+                COMMENT "Copying oofem.dll to test directory"
+            )
+        endif ()
+        catch_discover_tests(test_lanes2d_${variant}
+            TEST_PREFIX "${variant}: "
+            TEST_LIST lanes2d_${variant}_tests
+            PROPERTIES
+                ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
+                LABELS "unit"
+        )
+    endforeach ()
+endif ()

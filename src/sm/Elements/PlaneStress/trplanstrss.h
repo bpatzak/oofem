@@ -90,6 +90,11 @@ public:
     // definition & identification
     const char *giveInputRecordName() const override { return _IFT_TrPlaneStress2d_Name; }
     const char *giveClassName() const override { return "TrPlaneStress2d"; }
+    /**
+     * The fixed size small strain loops of the element (see Structural2DElement::giveSmallStrainLoop), for exactly
+     * this class (derived elements may compute B differently).
+     */
+    const Solid2dSmallStrainLoop *giveSmallStrainLoop() const override;
 
     void NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
                                                     InternalStateType type, TimeStep *tStep) override;
