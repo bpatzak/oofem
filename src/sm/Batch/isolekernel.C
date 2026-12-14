@@ -102,7 +102,7 @@ IsotropicLinearElasticKernel :: isApplicable(TimeStep * /*tStep*/) const
 
 void
 IsotropicLinearElasticKernel :: integrate(int nblocks, const double *grad, const double * /*stateC*/, double *stateT,
-                                          double *stress, TimeStep * /*tStep*/) const
+                                          double *stress, TimeStep * /*tStep*/, const BatchGroupLanes & /*lanes*/) const
 {
     // the total formulation of LinearElasticMaterial::giveRealStressVector_3d (without stress independent strain), in
     // each lane: sigma_i = sum_k D_ik eps_k summed from k = 0
@@ -133,7 +133,8 @@ IsotropicLinearElasticKernel :: integrate(int nblocks, const double *grad, const
 
 bool
 IsotropicLinearElasticKernel :: computeStiffness(int nblocks, const double * /*stateC*/, const double * /*stateT*/,
-                                                 double *Dout, MatResponseMode rmode, TimeStep * /*tStep*/) const
+                                                 double *Dout, MatResponseMode rmode, TimeStep * /*tStep*/,
+                                                 const BatchGroupLanes & /*lanes*/) const
 {
     const int W = BatchLanes;
     for ( int b = 0; b < nblocks; b++ ) {

@@ -138,6 +138,19 @@ ElementBatch :: giveActiveLanes(int g, bool *active) const
 }
 
 
+BatchGroupLanes
+ElementBatch :: giveGroupLanes(int g, const bool *active) const
+{
+    BatchGroupLanes lanes;
+    for ( int l = 0; l < BatchLanes; l++ ) {
+        const int e = g * BatchLanes + l;
+        lanes.elements [ l ] = e < ( int ) this->elements.size() ? this->elements [ e ] : nullptr;
+        lanes.active [ l ] = active [ l ];
+    }
+    return lanes;
+}
+
+
 std::string
 ElementBatch :: giveDescription() const
 {
@@ -324,7 +337,7 @@ ElementBatch :: evaluate(int g, const bool *active, TimeStep *tStep, const Gathe
         w.savedState.assign(stT, stT + ( std::size_t ) nst * W);
     }
     this->mk->integrate(this->nip, w.grad.data(), this->ncState ? this->stateC.data() + b0 * this->ncState * W : nullptr,
-                        stT, w.stress.data(), tStep);
+                        stT, w.stress.data(), tStep, this->giveGroupLanes(g, active) );
     if ( keep ) {
         for ( int l = 0; l < W; l++ ) {
             if ( !active [ l ] ) {
@@ -512,7 +525,8 @@ ElementBatch :: computeGroupTangent(int g, const bool *active, MatResponseMode r
     const std::size_t b0 = ( std::size_t ) g * this->nip;
     w.D.resize( ( std::size_t ) this->nip * this->ngrad * this->ngrad * W );
     bool symmetric = this->mk->computeStiffness(this->nip, this->ncState ? this->stateC.data() + b0 * this->ncState * W : nullptr,
-                                                this->stateT.data() + b0 * this->ntState * W, w.D.data(), rmode, tStep);
+                                                this->stateT.data() + b0 * this->ntState * W, w.D.data(), rmode, tStep,
+                                                this->giveGroupLanes(g, active) );
     w.Ke.resize( ( std::size_t ) this->ndofe * this->ndofe * W );
     this->ek->computeStiffness(geo, w.D.data(), symmetric, w.Ke.data() );
     for ( int l = 0; l < W; l++ ) {

@@ -170,6 +170,8 @@ protected:
      * active); returns whether any lane is.
      */
     bool giveActiveLanes(int g, bool *active) const;
+    /// The elements of the lanes of group g and whether they are active, for the material kernel.
+    BatchGroupLanes giveGroupLanes(int g, const bool *active) const;
     /// Geometry data of group g (stored or computed into the work arrays).
     const double *giveGeometry(int g, Work &w) const;
     /**

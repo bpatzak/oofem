@@ -108,6 +108,22 @@ inline int giveGradientSize(GradientMeasure m)
 }
 
 
+/**
+ * The elements of the lanes of a group, passed to the material kernel (MaterialKernel::integrate, computeStiffness).
+ * Kernels that keep the state in the batch arrays do not need them; a kernel that evaluates the material through the
+ * integration points of the elements takes the integration points from them.
+ */
+struct BatchGroupLanes {
+    /// Element of each lane; nullptr for the lanes past the last element of the batch.
+    Element *elements [ BatchLanes ];
+    /**
+     * Whether the element of the lane is evaluated (it exists and the engineering model assembles it). The results
+     * of the other lanes are not used, and their temp state is restored by the batch.
+     */
+    bool active [ BatchLanes ];
+};
+
+
 /// A variable of the integration point state of a material kernel (its place in the temp state array of an IP).
 struct BatchVariable {
     std::string name;
@@ -248,16 +264,18 @@ public:
      * @param stateC Committed state, nullptr if its size is 0.
      * @param stateT Temp state, written.
      * @param stress Stresses, written.
+     * @param lanes Elements of the lanes; the blocks are the default integration rule points of these elements, in order.
      */
     virtual void integrate(int nblocks, const double *grad, const double *stateC, double *stateT, double *stress,
-                           TimeStep *tStep) const = 0;
+                           TimeStep *tStep, const BatchGroupLanes &lanes) const = 0;
     /**
      * Material stiffness at nblocks blocks of BatchLanes integration points (per block stress size x gradient size x
      * BatchLanes values, row major), for the temp state.
+     * @param lanes Elements of the lanes (see integrate).
      * @return Whether the matrices are symmetric.
      */
     virtual bool computeStiffness(int nblocks, const double *stateC, const double *stateT, double *D,
-                                  MatResponseMode rmode, TimeStep *tStep) const = 0;
+                                  MatResponseMode rmode, TimeStep *tStep, const BatchGroupLanes &lanes) const = 0;
 
     /// Reads the committed state of an IP from its status (value k into stateC[k * stride]).
     virtual void pullFromStatus(GaussPoint * /*gp*/, double * /*stateC*/, int /*stride*/) const { }

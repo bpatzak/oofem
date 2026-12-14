@@ -114,7 +114,7 @@ MisesMatKernel :: raiseFailure(int code) const
 
 void
 MisesMatKernel :: integrate(int nblocks, const double *grad, const double *stateC, double *stateT, double *stress,
-                            TimeStep * /*tStep*/) const
+                            TimeStep * /*tStep*/, const BatchGroupLanes & /*lanes*/) const
 {
     // MisesMat::giveRealStressVector_3d without stress independent strain, lane by lane
     const int W = BatchLanes;
@@ -154,7 +154,7 @@ MisesMatKernel :: integrate(int nblocks, const double *grad, const double *state
 
 bool
 MisesMatKernel :: computeStiffness(int nblocks, const double *stateC, const double *stateT, double *D,
-                                   MatResponseMode rmode, TimeStep * /*tStep*/) const
+                                   MatResponseMode rmode, TimeStep * /*tStep*/, const BatchGroupLanes & /*lanes*/) const
 {
     // MisesMat::give3dMaterialStiffnessMatrix, lane by lane
     const int W = BatchLanes;
