@@ -33,9 +33,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_cube  # noqa: E402
 
 # Number of integration points per element (default integration rules of the elements).
-IPS_PER_ELEMENT = {'lspace': 8, 'ltrspace': 1, 'tmbrick11': 8}
+IPS_PER_ELEMENT = {'lspace': 8, 'ltrspace': 1, 'tmbrick11': 8, 'planestress2d': 4, 'trplanestress2d': 1}
 # Elements per cell of the generated mesh.
-ELEMENTS_PER_CELL = {'lspace': 1, 'ltrspace': 6, 'tmbrick11': 1}
+ELEMENTS_PER_CELL = {'lspace': 1, 'ltrspace': 6, 'tmbrick11': 1, 'planestress2d': 1, 'trplanestress2d': 2}
 # Hardware counters recorded with --perf.
 PERF_EVENTS = 'cycles,instructions,cache-references,cache-misses,L1-dcache-load-misses,LLC-load-misses'
 # CMake cache entries recorded as the build description.
@@ -222,7 +222,8 @@ def main(argv=None):
                 gen_args += ['--lsopts', args.lsopts]
             gen_args += ['--mat', args.mat, '--batched', str(args.batched)]
             gen_cube.main(gen_args)
-            nelem = ELEMENTS_PER_CELL[elem] * n ** 3
+            dim = 2 if elem in gen_cube.ELEMENTS_2D else 3
+            nelem = ELEMENTS_PER_CELL[elem] * n ** dim
             for threads in args.threads:
                 runs = [run_once(args, deck, workdir, threads, 't%d_r%d' % (threads, r)) for r in range(args.repeat)]
                 # a run that did not converge is not a valid measurement (NonLinearStatic only warns)
@@ -233,7 +234,7 @@ def main(argv=None):
                     'case': name, 'elem': elem, 'n': n, 'solver': args.solver, 'regime': args.regime,
                     'profileopt': args.profileopt, 'shuffle': args.shuffle, 'lsopts': args.lsopts, 'mat': args.mat, 'batched': args.batched,
                     'threads': threads,
-                    'nodes': (n + 1) ** 3, 'elements': nelem, 'ips': nelem * IPS_PER_ELEMENT[elem],
+                    'nodes': (n + 1) ** dim, 'elements': nelem, 'ips': nelem * IPS_PER_ELEMENT[elem],
                     'wall_median': statistics.median(walls), 'walls': walls,
                     'steps': median['steps'], 'nr_iterations': median['nr_iterations'],
                     'scopes': median.get('scopes', {}), 'counters': median.get('counters', {}),

@@ -21,6 +21,9 @@ committed baseline. The scripts also check that the changes do not alter the res
   so damage localizes there deterministically.
 - `ltrspace`: the same problem with linear tetrahedra, 6 per cell.
 - `tmbrick11`: an MPM thermo-mechanical transient problem (`mpmnonstationaryproblem`, `tmm` material).
+- `planestress2d`, `trplanestress2d`: a square of N x N cells in plane stress (4-node quadrilaterals,
+  or 2 linear triangles per cell), loaded in tension in y under displacement control, with the same
+  materials and weaker middle row as `lspace`.
 
 Other options:
 
@@ -30,8 +33,8 @@ Other options:
     (constitutive evaluation) dominate.
   - `fullnr` rebuilds the tangent in every iteration, so assembly and the linear solve dominate.
 - `--profileopt` renumbers equations with Sloan's algorithm.
-- `--mat {idm1,isole}` selects the material of lspace/ltrspace: isotropic damage (default) or linear
-  elastic.
+- `--mat {idm1,isole}` selects the material of lspace, ltrspace and the 2D squares: isotropic damage
+  (default) or linear elastic.
 - `--batched N` sets the engineering model keyword `batched` (batched element path, 0 = off).
 - `--lsopts 'KEYWORDS'` adds keywords of the linear solver to the problem record, e.g.
   `--lsopts 'lsiter 50 lsprecond 1'` with `--solver iml`. They are stored in the records (`lsopts`).
