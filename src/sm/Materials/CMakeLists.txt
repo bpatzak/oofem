@@ -53,6 +53,7 @@ set (sm_material
     mdm.C
     micromaterial.C
     misesmat.C 
+    misesmatcore.C
     misesmatgrad.C 
     misesmatnl.C
     rankinemat.C

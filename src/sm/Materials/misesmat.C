@@ -96,6 +96,27 @@ MisesMat::initializeFrom(const std::shared_ptr<InputRecord> &ir)
 
     yieldTol = 1.e-6;
     IR_GIVE_OPTIONAL_FIELD(ir, yieldTol, _IFT_MisesMat_yieldTol); // tolerance in the yield condition
+
+    core.E = linearElasticMaterial.giveYoungsModulus();
+    core.nu = linearElasticMaterial.givePoissonsRatio();
+    core.G = G;
+    core.K = K;
+    core.H = H;
+    core.hType = hType;
+    core.hEps = h_eps;
+    core.hSig = h_function_eps;
+    core.omegaCrit = omega_crit;
+    core.a = a;
+    core.yieldTol = yieldTol;
+}
+
+
+void
+MisesMat::raiseCoreError(int error) const
+{
+    if ( error == MisesMatCore::KappaOutOfRange ) {
+        OOFEM_ERROR("kappa outside range of specified hardening law");
+    }
 }
 
 // creates a new material status  corresponding to this class
@@ -219,40 +240,15 @@ MisesMat::performPlasticityReturn(const FloatArray &totalStrain, GaussPoint *gp,
             fullStress.at(1) -= dKappa * E * signum(fullStress.at(1) );
         }
     } else {
-        // elastic predictor
-        FloatArray elStrain = totalStrain;
-        elStrain.subtract(plStrain);
-        //auto [elStrainDev, elStrainVol] = computeDeviatoricVolumetricSplit(elStrain); // c++17
-        auto tmp = computeDeviatoricVolumetricSplit(elStrain);
-        auto elStrainDev = tmp.first;
-        auto elStrainVol = tmp.second;
-        FloatArray trialStressDev = applyDeviatoricElasticStiffness(elStrainDev, G);
-        /**************************************************************/
-        double trialStressVol = 3 * K * elStrainVol;
-        /**************************************************************/
-
+        double sig0 = hType == 0 ? this->giveS(gp, tStep) : 0.;
+        auto r = core.computeReturn3d(FloatArrayF< 6 >(totalStrain), FloatArrayF< 6 >(plStrain), kappa, sig0);
+        raiseCoreError(r.error);
         // store the deviatoric and trial stress (reused by algorithmic stiffness)
-        status->letTrialStressDevBe(trialStressDev);
-        status->setTrialStressVol(trialStressVol);
-        // check the yield condition at the trial state
-        double trialS = computeStressNorm(trialStressDev);
-        double yieldValue = sqrt(3. / 2.) * trialS - ( computeYieldStress(kappa, gp, tStep) );
-        if ( yieldValue > 0. ) {
-            // increment of cumulative plastic strain
-            double dKappa = yieldValue / ( computeYieldStressPrime(kappa) + 3. * G );
-            kappa += dKappa;
-            // the following line is equivalent to multiplication by scaling matrix P
-            FloatArray dPlStrain = applyDeviatoricElasticCompliance(trialStressDev, 0.5);
-            // increment of plastic strain
-            plStrain.add(sqrt(3. / 2.) * dKappa / trialS, dPlStrain);
-            // scaling of deviatoric trial stress
-            trialStressDev.times(1. - sqrt(6.) * G * dKappa / trialS);
-        }
-
-        // assemble the stress from the elastically computed volumetric part
-        // and scaled deviatoric part
-
-        fullStress = computeDeviatoricVolumetricSum(trialStressDev, trialStressVol);
+        status->letTrialStressDevBe(r.trialStressDev);
+        status->setTrialStressVol(r.trialStressVol);
+        fullStress = r.effStress;
+        plStrain = r.plasticStrain;
+        kappa = r.kappa;
     }
 
     // store the effective stress in status
@@ -265,113 +261,19 @@ MisesMat::performPlasticityReturn(const FloatArray &totalStrain, GaussPoint *gp,
 void
 MisesMat::performPlasticityReturn_PlaneStress(const FloatArrayF< 3 > &totalStrain, GaussPoint *gp, TimeStep *tStep) const
 {
-    double E = linearElasticMaterial.give('E', gp);
-    double nu = linearElasticMaterial.give('n', gp);
     MisesMatStatus *status = static_cast< MisesMatStatus * >( this->giveStatus(gp) );
-    double kappa;
-    FloatArray plStrain, redPlStrain;
-    FloatArray fullStress;
-    // get the initial plastic strain and initial kappa from the status
-    plStrain = status->givePlasticStrain();
-    StructuralMaterial::giveReducedSymVectorForm(redPlStrain, plStrain, _PlaneStress);
-    kappa = status->giveCumulativePlasticStrain();
-    FloatMatrix Ps, Pe;
-
-    FloatArray elStrain = totalStrain;
-    elStrain.subtract(redPlStrain);
-    FloatArray elStrainDev;
-    double elStrainVol;
-    // Elastic predictor: Compute elastic trial state
-    // Volumetric strain
-    double factor = 2. * G / ( K + 4. / 3. * G );
-    elStrainVol = ( elStrain.at(1) + elStrain.at(2) ) * factor;
-    //Elastic trial deviatoric strain
-    elStrainDev = elStrain;
-    elStrainDev.at(1) -= elStrainVol / 3.;
-    elStrainDev.at(2) -= elStrainVol / 3.;
-    // Elastic trial stress components
-    FloatArray trialStressDev;
-    trialStressDev = elStrainDev;
-    trialStressDev.times(2. * G);
-    trialStressDev.at(3) /= 2.;
-    //applyDeviatoricElasticStiffness(trialStressDev, elStrainDev, G);
-    double trialStressVol = 3 * K * elStrainVol;
-    FloatArray trialStress(trialStressDev);
-    trialStress.at(1) += trialStressVol / 3.;
-    trialStress.at(2) += trialStressVol / 3.;
-    // Compute yield function value at trial state
-    double a1 = ( trialStress.at(1) + trialStress.at(2) ) * ( trialStress.at(1) + trialStress.at(2) );
-    double a2 = ( trialStress.at(2) - trialStress.at(1) ) * ( trialStress.at(2) - trialStress.at(1) );
-    double a3 = trialStress.at(3) * trialStress.at(3);
-    double sigmaY = this->computeYieldStress(kappa, gp, tStep);
-    double xi =  1. / 6. * a1 + 0.5 * a2 + 2. * a3;
-    //Yield function
-    double yieldValue = 0.5 * xi - 1. / 3. * sigmaY * sigmaY;
-    // double dGamma ; // not used
-    // Check for plastic admissibility
-    if ( yieldValue / sigmaY > yieldTol ) {
-        // Plastic step: Apply return mapping - use Newton-Raphson algorithm
-        //        to solve the plane stress-projected return mapping
-        //               equation for the plastic multiplier (Box 9.5)
-        double dKappa = 0;
-        int iter = 0;
-        double f = yieldValue;
-        double denom1 = 1.;
-        double denom2 = 1.;
-        while ( true ) {
-            double HiP = this->computeYieldStressPrime(kappa + dKappa * sqrt(2. * xi / 3.) );
-            double dXi = -a1 * E / ( 1. - nu ) / 9. / denom1 / denom1 / denom1 - 2. * G * ( a2 + 4. * a3 ) / denom2 / denom2 / denom2;
-            double Hbar = 2. * sigmaY * HiP * sqrt(2. / 3.) * ( sqrt(xi) + dKappa * dXi / ( 2. * sqrt(xi) ) );
-            double df = 0.5 * dXi - 1. / 3. * Hbar;
-            dKappa -= f / df;
-            // Compute new residual (yield function value)
-            denom1 =  ( 1. + E * dKappa / 3. / ( 1. - nu ) );
-            denom2 = ( 1 + 2. * G * dKappa );
-            xi = a1 / 6. / denom1 / denom1 +  ( 0.5 * a2 + 2. * a3 ) / denom2 / denom2;
-            sigmaY = this->computeYieldStress(kappa + sqrt(2. * xi / 3.) * dKappa, gp, tStep);
-
-            f = 1. / 2. * xi - 1. / 3. * sigmaY * sigmaY;
-
-            if ( fabs(f / sigmaY) < yieldTol ) {
-                break;
-            }
-            iter++;
-            if ( iter > 400 ) {
-                OOFEM_WARNING("No convergence of the stress return algorithm in MisesMat :: performPlasticityReturn_PlaneStress\n");
-                break;
-            }
-        }
-        // update accumulated plastic strain
-        // dGamma = dKappa;
-        kappa += sqrt(2. * xi / 3.) * dKappa;
-        // update stress components:   sigma := A sigma^trial
-        double As1 = 3. * ( 1. - nu ) / ( 3 * ( 1 - nu ) + E * dKappa );
-        double As2 = 1. / ( 1. + 2. * G * dKappa );
-        FloatMatrix A(3, 3);
-        A.at(1, 1) = 0.5 * ( As1 + As2 );
-        A.at(2, 2) = A.at(1, 1);
-        A.at(1, 2) = 0.5 * ( As1 - As2 );
-        A.at(2, 1) = A.at(1, 2);
-        A.at(3, 3) = As2;
-        fullStress.beProductOf(A, trialStress);
-        elStrainVol = ( fullStress.at(1) + fullStress.at(2) ) / 3. / K;
-        // compute corresponding elastic (engineering) strain components
-        redPlStrain.at(1) = totalStrain.at(1) - ( 2. / 3. * fullStress.at(1) - 1. / 3. * fullStress.at(2) ) / 2. / G - elStrainVol / 3;
-        redPlStrain.at(2) = totalStrain.at(2) - ( 2. / 3. * fullStress.at(2) - 1. / 3. * fullStress.at(1) ) / 2. / G  - elStrainVol / 3;
-        redPlStrain.at(3) = totalStrain.at(3) - fullStress.at(3) / G;
-        StructuralMaterial::giveFullSymVectorForm(plStrain, redPlStrain, _PlaneStress);
-        // incompresibility condition
-        plStrain.at(3) = -( plStrain.at(1) + plStrain.at(2) );
-        // store the plastic strain and cumulative plastic strain
-    } else {
-        fullStress = trialStress;
+    double sig0 = hType == 0 ? this->giveS(gp, tStep) : 0.;
+    auto r = core.computeReturnPlaneStress(totalStrain, FloatArrayF< 6 >(status->givePlasticStrain() ),
+                                           status->giveCumulativePlasticStrain(), sig0);
+    if ( !r.converged ) {
+        OOFEM_WARNING("No convergence of the stress return algorithm in MisesMat :: performPlasticityReturn_PlaneStress\n");
     }
-
+    raiseCoreError(r.error);
 
     // storing into the status
-    status->letTempPlasticStrainBe(plStrain);
-    status->setTempCumulativePlasticStrain(kappa);
-    status->letTempEffectiveStressBe(fullStress);
+    status->letTempPlasticStrainBe(r.plasticStrain);
+    status->setTempCumulativePlasticStrain(r.kappa);
+    status->letTempEffectiveStressBe(r.effStress);
 }
 
 
@@ -403,21 +305,10 @@ MisesMat::checkYieldStress(double &dKappa, double kappa, GaussPoint *gp, TimeSte
 double
 MisesMat::computeYieldStress(double kappa, GaussPoint *gp, TimeStep *tStep) const
 {
-    double yieldStress = 0.;
-    if ( hType == 0 ) {
-        return this->giveS(gp, tStep) + this->H * kappa; // + ( this->sigInf - this->sig0 ) * (1. - exp(-expD*kappa));
-    } else {
-        if ( kappa > h_eps.at(h_eps.giveSize() ) ) {
-            OOFEM_ERROR("kappa outside range of specified hardening law/n");
-        }
-
-        for ( int i = 1; i < h_eps.giveSize(); i++ ) {
-            if ( kappa >= h_eps.at(i) && kappa < h_eps.at(i + 1) ) {
-                yieldStress = h_function_eps.at(i) + ( kappa - h_eps.at(i) ) / ( h_eps.at(i + 1) - h_eps.at(i) ) * ( h_function_eps.at(i + 1) - h_function_eps.at(i) );
-                return yieldStress;
-            }
-        }
-    }
+    int error = MisesMatCore::Ok;
+    double sig0 = hType == 0 ? this->giveS(gp, tStep) : 0.;
+    double yieldStress = core.computeYieldStress(kappa, sig0, error);
+    raiseCoreError(error);
     return yieldStress;
 }
 
@@ -425,24 +316,10 @@ MisesMat::computeYieldStress(double kappa, GaussPoint *gp, TimeStep *tStep) cons
 double
 MisesMat::computeYieldStressPrime(double kappa) const
 {
-    double yieldStressPrime;
-    if ( hType == 0 ) {
-        yieldStressPrime = this->H;
-        return yieldStressPrime;
-    } else {
-        if ( kappa > h_eps.at(h_eps.giveSize() ) ) {
-            OOFEM_ERROR("kappa outside range of specified hardening law/n");
-        }
-
-
-        for ( int i = 1; i < h_eps.giveSize(); i++ ) {
-            if ( kappa >= h_eps.at(i) && kappa < h_eps.at(i + 1) ) {
-                yieldStressPrime = ( h_function_eps.at(i + 1) - h_function_eps.at(i) ) / ( h_eps.at(i + 1) - h_eps.at(i) );
-                return yieldStressPrime;
-            }
-        }
-    }
-    return 0.;
+    int error = MisesMatCore::Ok;
+    double yieldStressPrime = core.computeYieldStressPrime(kappa, error);
+    raiseCoreError(error);
+    return yieldStressPrime;
 }
 
 
@@ -450,21 +327,13 @@ MisesMat::computeYieldStressPrime(double kappa) const
 double
 MisesMat::computeDamageParam(double tempKappa) const
 {
-    if ( tempKappa > 0. ) {
-        return omega_crit * ( 1.0 - exp(-a * tempKappa) );
-    } else {
-        return 0.;
-    }
+    return core.computeDamageParam(tempKappa);
 }
 
 double
 MisesMat::computeDamageParamPrime(double tempKappa) const
 {
-    if ( tempKappa >= 0. ) {
-        return omega_crit * a * exp(-a * tempKappa);
-    } else {
-        return 0.;
-    }
+    return core.computeDamageParamPrime(tempKappa);
 }
 
 
@@ -497,49 +366,21 @@ MisesMat::give3dMaterialStiffnessMatrix(MatResponseMode mode,
                                         GaussPoint *gp,
                                         TimeStep *tStep) const
 {
-    // start from the elastic stiffness
-    auto d = this->linearElasticMaterial.give3dMaterialStiffnessMatrix(mode, gp, tStep);
-    if ( mode != TangentStiffness ) {
-        return d;
-    }
-
+    auto de = this->linearElasticMaterial.give3dMaterialStiffnessMatrix(mode, gp, tStep);
     auto status = static_cast< MisesMatStatus * >( this->giveStatus(gp) );
     double kappa = status->giveCumulativePlasticStrain();
     double tempKappa = status->giveTempCumulativePlasticStrain();
-    // increment of cumulative plastic strain as an indicator of plastic loading
-    double dKappa = tempKappa - kappa;
-
-    if ( dKappa <= 0.0 ) { // elastic loading - elastic stiffness plays the role of tangent stiffness
-        return d;
+    // the trial and effective stresses are defined (and read) only after a plastic return
+    FloatArrayF< 6 >trialStressDev, effStress;
+    double sig0 = 0.;
+    if ( mode == TangentStiffness && tempKappa - kappa > 0.0 ) {
+        trialStressDev = status->giveTrialStressDev();
+        effStress = status->giveTempEffectiveStress();
+        sig0 = hType == 0 ? this->giveS(gp, tStep) : 0.;
     }
-
-    // === plastic loading ===
-
-    // yield stress at the beginning of the step
-    double sigmaY = computeYieldStress(kappa, gp, tStep);
-
-    // trial deviatoric stress and its norm
-    const FloatArrayF< 6 >trialStressDev = status->giveTrialStressDev();
-    //double trialStressVol = status->giveTrialStressVol();
-    double trialS = computeStressNorm(trialStressDev);
-
-    // one correction term
-    double factor = -2. * sqrt(6.) * G * G / trialS;
-    double factor1 = factor * sigmaY / ( ( computeYieldStressPrime(kappa) + 3. * G ) * trialS * trialS );
-    d += factor1 * dyad(trialStressDev, trialStressDev);
-
-    // another correction term
-    double factor2 = factor * dKappa;
-    d += factor2 * I_dev6;
-
-    //influence of damage
-    //    double omega = computeDamageParam(tempKappa);
-    double omega = status->giveTempDamage();
-    d *= 1. - omega;
-    const FloatArrayF< 6 >effStress = status->giveTempEffectiveStress();
-    double omegaPrime = computeDamageParamPrime(tempKappa);
-    double scalar = -omegaPrime *sqrt(6.) * G / ( 3. * G + computeYieldStressPrime(kappa) ) / trialS;
-    d += scalar * dyad(effStress, trialStressDev);
+    int error = MisesMatCore::Ok;
+    auto d = core.computeTangent3d(mode, de, kappa, tempKappa, trialStressDev, effStress, status->giveTempDamage(), sig0, error);
+    raiseCoreError(error);
     return d;
 }
 
@@ -548,67 +389,20 @@ FloatMatrixF< 3, 3 >
 MisesMat::givePlaneStressStiffMtrx(MatResponseMode mmode, GaussPoint *gp, TimeStep *tStep) const
 {
     auto status = static_cast< MisesMatStatus * >( this->giveStatus(gp) );
-    // start from the elastic stiffness
-    auto d = linearElasticMaterial.givePlaneStressStiffMtrx(mmode, gp, tStep);
-    if ( mmode != TangentStiffness ) {
-        double omega = status->giveTempDamage();
-        return d * ( 1. - omega );
-    }
-
+    auto de = linearElasticMaterial.givePlaneStressStiffMtrx(mmode, gp, tStep);
     double kappa = status->giveCumulativePlasticStrain();
     double tempKappa = status->giveTempCumulativePlasticStrain();
-    // increment of cumulative plastic strain as an indicator of plastic loading
-    double dKappa = tempKappa - kappa;
-    if ( dKappa <= 0.0 ) { // elastic loading - elastic stiffness plays the role of tangent stiffness
-        return d;
+    // the temporary stress is read only after a plastic return
+    FloatArrayF< 3 >stress;
+    if ( mmode == TangentStiffness && tempKappa - kappa > 0.0 ) {
+        FloatArray s;
+        StructuralMaterial::giveReducedSymVectorForm(s, status->giveTempStressVector(), _PlaneStress);
+        stress = s;
     }
-    // Compute elastoplastic consistent tangent (Box 9.6)
-    FloatArray stress, fullStress;
-    fullStress = status->giveTempStressVector();
-    StructuralMaterial::giveReducedSymVectorForm(stress, fullStress, _PlaneStress);
-    // Compute xi
-    double xi = 2. / 3. * ( stress.at(1) * stress.at(1) + stress.at(2) * stress.at(2) - stress.at(1) * stress.at(2) ) + 2. * stress.at(3) * stress.at(3);
-    // compute dGamma
-    double dGamma = dKappa * sqrt(3. / 2. / xi);
-    // Hardening slope
-    double HiP = this->computeYieldStressPrime(tempKappa);
-    // Matrix E components
-
-    double E = linearElasticMaterial.give('E', gp);
-    double nu = linearElasticMaterial.give('n', gp);
-    double Es1 = 3. * E / ( 3. * ( 1. - nu ) + E * dGamma );
-    double Es2 = 2. * G / ( 1. + 2. * G * dGamma );
-    double Es3 = Es2 / 2.;
-    // Components of the matrix product EP
-    double EPs1 = 1. / 3. * Es1;
-    double EPs2 = Es2;
-    double EPs3 = EPs2;
-    FloatMatrix EP(3, 3);
-    EP.at(1, 1) = 0.5 * ( EPs1 + EPs2 );
-    EP.at(2, 2) = EP.at(1, 1);
-    EP.at(1, 2) = 0.5 * ( EPs1 - EPs2 );
-    EP.at(2, 1) = EP.at(1, 2);
-    EP.at(3, 3) = EPs3;
-    // Vector n
-    FloatArray n(3);
-    n.beProductOf(EP, stress);
-    // Scalar alpha
-    double denom1 = stress.at(1) * ( 2. / 3. * n.at(1) - 1. / 3. * n.at(2) ) + stress.at(2) * ( 2. / 3. * n.at(2) - 1. / 3. * n.at(1) ) + 2. * stress.at(3) * n.at(3);
-    double denom2 = 2. * xi * HiP / ( 3. - 2. * HiP * dGamma );
-    double alpha = 1. / ( denom1 + denom2 );
-    FloatMatrix correction;
-    correction.beDyadicProductOf(n, n);
-    correction.times(alpha);
-
-    FloatMatrixF< 3, 3 >answer;
-    answer.at(1, 1) = 0.5 * ( Es1 + Es2 );
-    answer.at(2, 2) = answer.at(1, 1);
-    answer.at(1, 2) = 0.5 * ( Es1 - Es2 );
-    answer.at(2, 1) = answer.at(1, 2);
-    answer.at(3, 3) = Es3;
-    answer -= FloatMatrixF< 3, 3 >(correction);
-    //@todo: add damage part of the stiffness
-    return answer;
+    int error = MisesMatCore::Ok;
+    auto d = core.computeTangentPlaneStress(mmode, de, kappa, tempKappa, stress, status->giveTempDamage(), error);
+    raiseCoreError(error);
+    return d;
 }
 
 

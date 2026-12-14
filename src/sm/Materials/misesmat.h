@@ -38,6 +38,7 @@
 #include "sm/Materials/structuralmaterial.h"
 #include "sm/Materials/structuralms.h"
 #include "sm/Materials/isolinearelasticmaterial.h"
+#include "sm/Materials/misesmatcore.h"
 #include "dictionary.h"
 #include "floatarray.h"
 #include "floatmatrix.h"
@@ -105,6 +106,12 @@ protected:
     /// tolerance for the yield function in RRM algorithm.
     double yieldTol = 0.;
 
+    /// Point-wise core (constants copied from the members above in initializeFrom).
+    MisesMatCore core;
+
+    /// Raises the error returned by a core function (MisesMatCore::Error), if any.
+    void raiseCoreError(int error) const;
+
 public:
     MisesMat(int n, Domain *d);
 
@@ -142,6 +149,8 @@ public:
     FloatArrayF< 1 >giveRealStressVector_1d(const FloatArrayF< 1 > &reducedE, GaussPoint *gp, TimeStep *tStep) const override;
 
     double giveS(GaussPoint *gp, TimeStep *tStep) const;
+    /// Point-wise core shared by the object oriented methods and the batched kernel.
+    const MisesMatCore &giveCore() const { return core; }
     double giveTemperature(GaussPoint *gp, TimeStep *tStep) const;
 
 protected:
