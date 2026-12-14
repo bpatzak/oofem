@@ -46,19 +46,30 @@
 #include <string>
 
 namespace oofem {
-REGISTER_MaterialKernel(StructuralMaterialKernel, giveGenericMaterialKernelKey(GradientMeasure::SmallStrain3d) )
+REGISTER_MaterialKernel(StructuralMaterialKernel, giveGenericMaterialKernelKey(GradientMeasure::SmallStrain3d).c_str() )
+REGISTER_MaterialKernel(StructuralMaterialPlaneStressKernel, giveGenericMaterialKernelKey(GradientMeasure::PlaneStress).c_str() )
+
+namespace {
+/// Material mode of the integration points of a gradient measure.
+constexpr MaterialMode giveMaterialMode(GradientMeasure m)
+{
+    return m == GradientMeasure::SmallStrain3d ? _3dMat : _PlaneStress;
+}
+}
 
 
+template< GradientMeasure M >
 void
-StructuralMaterialKernel :: initialize(Material *m)
+StructuralMaterialKernelFor< M > :: initialize(Material *m)
 {
     this->mat = dynamic_cast< StructuralMaterial * >( m );
     this->name = std::string( m->giveClassName() ) + " (object oriented material)";
 }
 
 
+template< GradientMeasure M >
 bool
-StructuralMaterialKernel :: accepts(Element &e, std::string &reason) const
+StructuralMaterialKernelFor< M > :: accepts(Element &e, std::string &reason) const
 {
     if ( !this->mat ) {
         reason = "not a structural material";
@@ -78,8 +89,8 @@ StructuralMaterialKernel :: accepts(Element &e, std::string &reason) const
     }
     IntegrationRule *ir = e.giveDefaultIntegrationRulePtr();
     for ( int i = 0; i < ir->giveNumberOfIntegrationPoints(); i++ ) {
-        if ( ir->getIntegrationPoint(i)->giveMaterialMode() != _3dMat ) {
-            reason = "material mode other than 3D";
+        if ( ir->getIntegrationPoint(i)->giveMaterialMode() != giveMaterialMode(M) ) {
+            reason = M == GradientMeasure::SmallStrain3d ? "material mode other than 3D" : "material mode other than plane stress";
             return false;
         }
     }
@@ -87,18 +98,21 @@ StructuralMaterialKernel :: accepts(Element &e, std::string &reason) const
 }
 
 
+template< GradientMeasure M >
 void
-StructuralMaterialKernel :: integrate(int nblocks, const double *grad, const double * /*stateC*/, double * /*stateT*/,
-                                      double *stress, TimeStep *tStep, const BatchGroupLanes &lanes) const
+StructuralMaterialKernelFor< M > :: integrate(int nblocks, const double *grad, const double * /*stateC*/,
+                                              double * /*stateT*/, double *stress, TimeStep *tStep,
+                                              const BatchGroupLanes &lanes) const
 {
-    // Solid3dLoop::stress (without material orientation, refused by the element kernels), lane by lane
+    // Solid3dLoop::stress, Solid2dLoop::stress (without material orientation, refused by the element kernels), lane by
+    // lane
     const int W = BatchLanes;
     for ( int l = 0; l < W; l++ ) {
         if ( !lanes.active [ l ] ) {
             // not evaluated: the status of the element stays as it is
             for ( int b = 0; b < nblocks; b++ ) {
-                for ( int k = 0; k < 6; k++ ) {
-                    stress [ ( 6 * b + k ) * W + l ] = 0.;
+                for ( int k = 0; k < N; k++ ) {
+                    stress [ ( N * b + k ) * W + l ] = 0.;
                 }
             }
             continue;
@@ -107,33 +121,39 @@ StructuralMaterialKernel :: integrate(int nblocks, const double *grad, const dou
         auto cs = static_cast< StructuralCrossSection * >( e->giveCrossSection() );
         IntegrationRule *ir = e->giveDefaultIntegrationRulePtr();
         for ( int b = 0; b < nblocks; b++ ) {
-            const double *eps = grad + 6 * W * b;
-            FloatArrayF< 6 >strain;
-            for ( int k = 0; k < 6; k++ ) {
+            const double *eps = grad + N * W * b;
+            FloatArrayF< N >strain;
+            for ( int k = 0; k < N; k++ ) {
                 strain [ k ] = eps [ k * W + l ];
             }
-            auto s = cs->giveRealStress_3d(strain, ir->getIntegrationPoint(b), tStep);
-            for ( int k = 0; k < 6; k++ ) {
-                stress [ ( 6 * b + k ) * W + l ] = s [ k ];
+            FloatArrayF< N >s;
+            if constexpr ( M == GradientMeasure::SmallStrain3d ) {
+                s = cs->giveRealStress_3d(strain, ir->getIntegrationPoint(b), tStep);
+            } else {
+                s = cs->giveRealStress_PlaneStress(strain, ir->getIntegrationPoint(b), tStep);
+            }
+            for ( int k = 0; k < N; k++ ) {
+                stress [ ( N * b + k ) * W + l ] = s [ k ];
             }
         }
     }
 }
 
 
+template< GradientMeasure M >
 bool
-StructuralMaterialKernel :: computeStiffness(int nblocks, const double * /*stateC*/, const double * /*stateT*/,
-                                             double *D, MatResponseMode rmode, TimeStep *tStep,
-                                             const BatchGroupLanes &lanes) const
+StructuralMaterialKernelFor< M > :: computeStiffness(int nblocks, const double * /*stateC*/, const double * /*stateT*/,
+                                                     double *D, MatResponseMode rmode, TimeStep *tStep,
+                                                     const BatchGroupLanes &lanes) const
 {
-    // Solid3dLoop::stiffness (the material stiffness at the integration points), lane by lane
+    // Solid3dLoop::stiffness, Solid2dLoop::stiffness (the material stiffness at the integration points), lane by lane
     const int W = BatchLanes;
     bool symmetric = true, first = true;
     for ( int l = 0; l < W; l++ ) {
         if ( !lanes.active [ l ] ) {
             for ( int b = 0; b < nblocks; b++ ) {
-                for ( int k = 0; k < 36; k++ ) {
-                    D [ ( 36 * b + k ) * W + l ] = 0.;
+                for ( int k = 0; k < N * N; k++ ) {
+                    D [ ( N * N * b + k ) * W + l ] = 0.;
                 }
             }
             continue;
@@ -151,14 +171,23 @@ StructuralMaterialKernel :: computeStiffness(int nblocks, const double * /*state
             first = false;
         }
         for ( int b = 0; b < nblocks; b++ ) {
-            auto d = cs->giveStiffnessMatrix_3d(rmode, ir->getIntegrationPoint(b), tStep);
-            for ( int i = 0; i < 6; i++ ) {
-                for ( int j = 0; j < 6; j++ ) {
-                    D [ ( 36 * b + 6 * i + j ) * W + l ] = d(i, j);
+            FloatMatrixF< N, N >d;
+            if constexpr ( M == GradientMeasure::SmallStrain3d ) {
+                d = cs->giveStiffnessMatrix_3d(rmode, ir->getIntegrationPoint(b), tStep);
+            } else {
+                d = cs->giveStiffnessMatrix_PlaneStress(rmode, ir->getIntegrationPoint(b), tStep);
+            }
+            for ( int i = 0; i < N; i++ ) {
+                for ( int j = 0; j < N; j++ ) {
+                    D [ ( N * N * b + N * i + j ) * W + l ] = d(i, j);
                 }
             }
         }
     }
     return symmetric;
 }
+
+
+template class StructuralMaterialKernelFor< GradientMeasure::SmallStrain3d >;
+template class StructuralMaterialKernelFor< GradientMeasure::PlaneStress >;
 } // end namespace oofem

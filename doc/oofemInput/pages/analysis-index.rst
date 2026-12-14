@@ -130,15 +130,18 @@ meta-step records in meta-step syntax.
     by group, the others by reason) is printed at the start of the analysis.
     Supported so far: the 3D solid elements ``LSpace`` (8 integration
     points, without reduced shear integration), ``LTRSpace`` (1), ``QSpace``
-    (27), ``QTRSpace`` (4), ``LWedge`` (6) and ``QWedge`` (9), with these
-    numbers of integration points, at small strains, without material
-    orientation, local coordinate systems of the dofs or activity time
-    function.  ``IsoLE`` (without casting time, temperature or eigenstrain
-    loads and fields) and ``MisesMat`` (3D material mode, with :param:`sig0`
-    a number, not an expression or a function, without casting time,
-    temperature or eigenstrain loads and fields) have their own batched
-    material evaluation; any other structural material in 3D material mode,
-    and these two in the cases they exclude, is evaluated by its usual
+    (27), ``QTRSpace`` (4), ``LWedge`` (6) and ``QWedge`` (9), and the plane
+    stress elements ``PlaneStress2d`` (4), ``TrPlaneStress2d`` (1),
+    ``QPlaneStress2d`` (4), ``QTrPlaneStress2d`` (4) and ``Q9PlaneStress2d``
+    (4), with these numbers of integration points, at small strains, without
+    material orientation, local coordinate systems of the dofs or activity
+    time function.  ``IsoLE`` (3D and plane stress, without casting time,
+    temperature or eigenstrain loads and fields) and ``MisesMat`` (3D
+    material mode, with :param:`sig0` a number, not an expression or a
+    function, without casting time, temperature or eigenstrain loads and
+    fields) have their own batched material evaluation; any other structural
+    material in 3D or plane stress material mode, and these two in the cases
+    they exclude, is evaluated by its usual
     material model at each integration point of the batched elements
     (printed as ``(object oriented material)``), except nonlocal materials
     and materials implemented in python, whose elements stay on the usual
@@ -152,11 +155,14 @@ meta-step records in meta-step syntax.
 
 :optparam:`batchgeometry{in}`
     Geometry data of the batched elements (the inverse Jacobian and the
-    volume of each integration point, for ``LTRSpace`` the shape function
-    derivatives and the volume): ``0`` (the default) computed in each
-    evaluation from the node coordinates, ``1`` computed once and stored,
-    which costs memory (13 values per integration point for ``LTRSpace``, 10
-    for the other elements) but saves part of the computation.
+    volume of each integration point, for ``LTRSpace`` and ``TrPlaneStress2d``
+    the shape function derivatives and the volume): ``0`` (the default)
+    computed in each evaluation from the node coordinates, ``1`` computed
+    once and stored, which costs memory (13 values per integration point for
+    ``LTRSpace``, 10 for the other 3D elements, 7 for ``TrPlaneStress2d``, 5
+    for the other plane stress elements, and for ``PlaneStress2d`` 5 more per
+    element for the reduced shear integration) but saves part of the
+    computation.
 
 :param:`attributes{s}`
     The analysis and solver attributes valid for the solution steps of the

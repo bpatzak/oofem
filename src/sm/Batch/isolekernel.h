@@ -42,26 +42,27 @@ class LinearElasticMaterial;
 
 /**
  * Material kernel of the batched path (see MaterialKernel) for IsotropicLinearElasticMaterial (isole) at small
- * strains: stress = D strain with the constant elastic stiffness of the material.
+ * strains, for the gradient measure M (SmallStrain3d or PlaneStress): stress = D strain with the constant elastic
+ * stiffness of the material (the 3D tangent, or the plane stress tangent of LinearElasticMaterial::computesSubTangents),
+ * as LinearElasticMaterial::giveRealStressVector_3d and giveRealStressVector_PlaneStress compute it (with the default
+ * build options, where the plane stress product FloatArray::beProductOf sums in the same order; with LAPACK or Eigen
+ * the plane stress stresses may differ by rounding).
  *
  * It accepts the integration points where the object oriented material computes the same: the total formulation
- * (no casting time), 3D material mode, a SimpleCrossSection, and no stress independent strain (no temperature or
- * eigenstrain load acting on the element, no temperature or eigenstrain field). A field registered later switches the
- * batches off (isApplicable).
+ * (no casting time), the material mode of M (_3dMat, _PlaneStress), a SimpleCrossSection, and no stress independent
+ * strain (no temperature or eigenstrain load acting on the element, no temperature or eigenstrain field). A field
+ * registered later switches the batches off (isApplicable).
  *
  * State of an IP: the temp strain and stress (written into the status before it is committed); no committed state.
  */
-class IsotropicLinearElasticKernel : public MaterialKernel
+template< GradientMeasure M >
+class IsotropicLinearElasticKernelFor : public MaterialKernel
 {
-protected:
-    LinearElasticMaterial *mat = nullptr;
-    /// Elastic stiffness (row major).
-    double D [ 36 ];
-    std::vector< BatchVariable >variables;
-
 public:
+    /// Number of strain and stress components.
+    static constexpr int N = M == GradientMeasure::SmallStrain3d ? 6 : 3;
     /// Offsets of the temp state of an IP.
-    enum TempState { T_Strain = 0, T_Stress = 6, T_Size = 12 };
+    enum TempState { T_Strain = 0, T_Stress = N, T_Size = 2 * N };
     /// Named view of the temp state of an IP in a batch array (value k at p[k * stride]; T double or const double).
     template< class T >
     struct Temp {
@@ -71,10 +72,18 @@ public:
         T &stress(int k) const { return p [ ( T_Stress + k ) * stride ]; }
     };
 
-    IsotropicLinearElasticKernel();
+protected:
+    LinearElasticMaterial *mat = nullptr;
+    /// Elastic stiffness (row major).
+    double D [ N * N ];
+    std::vector< BatchVariable >variables;
 
-    const char *giveName() const override { return "IsotropicLinearElasticMaterial"; }
-    GradientMeasure giveGradientMeasure() const override { return GradientMeasure::SmallStrain3d; }
+public:
+    IsotropicLinearElasticKernelFor();
+
+    const char *giveName() const override
+    { return M == GradientMeasure::SmallStrain3d ? "IsotropicLinearElasticMaterial" : "IsotropicLinearElasticMaterial (plane stress)"; }
+    GradientMeasure giveGradientMeasure() const override { return M; }
     int giveTempStateSize() const override { return T_Size; }
     const std::vector< BatchVariable > &giveVariables() const override { return variables; }
 
@@ -88,5 +97,10 @@ public:
                           TimeStep *tStep, const BatchGroupLanes &lanes) const override;
     void pushToStatus(GaussPoint *gp, const double *stateT, int stride) const override;
 };
+
+/// The kernel of isole in 3D (GradientMeasure::SmallStrain3d).
+class IsotropicLinearElasticKernel : public IsotropicLinearElasticKernelFor< GradientMeasure::SmallStrain3d > { };
+/// The kernel of isole in plane stress (GradientMeasure::PlaneStress).
+class IsotropicLinearElasticPlaneStressKernel : public IsotropicLinearElasticKernelFor< GradientMeasure::PlaneStress > { };
 } // end namespace oofem
 #endif // isolekernel_h

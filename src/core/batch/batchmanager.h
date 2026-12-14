@@ -46,14 +46,15 @@ class Domain;
 
 /**
  * Batched element path of a domain (engineering model keyword batched): finds the elements a registered pair of
- * kernels (ElementKernel for the element class, MaterialKernel for the material class, see REGISTER_ElementKernel,
- * REGISTER_MaterialKernel) accepts, groups them into ElementBatch objects (by element class, material, cross section,
- * number of integration points and material kernel), and evaluates them in the assembly of the internal forces and of the tangent
- * matrix in place of their object oriented evaluation (see EngngModel::assemble, assembleVectorFromElements). All other
- * elements, and all other assembled quantities of the batched elements, stay on the object oriented path. A material
- * without a kernel, or whose kernel refuses an element, gets the generic kernel of the gradient measure of the element
- * kernel (giveGenericMaterialKernelKey; for SmallStrain3d StructuralMaterialKernel, the object oriented material at the
- * integration points), if that accepts it.
+ * kernels (ElementKernel for the element class, MaterialKernel for the material class and the gradient measure of the
+ * element kernel, see REGISTER_ElementKernel, REGISTER_MaterialKernel, giveMaterialKernelKey) accepts, groups them
+ * into ElementBatch objects (by element class, material, cross section, number of integration points and material
+ * kernel), and evaluates them in the assembly of the internal forces and of the tangent matrix in place of their
+ * object oriented evaluation (see EngngModel::assemble, assembleVectorFromElements). All other elements, and all
+ * other assembled quantities of the batched elements, stay on the object oriented path. A material without a kernel
+ * for the measure, or whose kernel refuses an element, gets the generic kernel of the gradient measure
+ * (giveGenericMaterialKernelKey; StructuralMaterialKernelFor<M>: StructuralMaterialKernel,
+ * StructuralMaterialPlaneStressKernel, the object oriented material at the integration points), if that accepts it.
  *
  * Modes: 0 off, 1 all elements, 2 only elements of the given sets. The split is printed after the batches are built.
  * If a batch cannot be used in some evaluation (see ElementBatch::isApplicable), the batched path is switched off for

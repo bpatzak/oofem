@@ -5,6 +5,7 @@
 	* sm: MisesMat physics in a point-wise core (MisesMatCore) shared by the object oriented path and the batched path (MisesMatKernel, 3D)
 	* Batched element path: any local structural material in 3D material mode is evaluated by its object oriented model at the integration points of the batched elements (StructuralMaterialKernel), when it has no batched kernel of its own or that refuses the element; nonlocal and python materials stay on the object oriented path
 	* sm: plane stress elements (PlaneStress2d, TrPlaneStress2d, QPlaneStress2d, QTrPlaneStress2d, Q9PlaneStress2d) at small strains through a fixed size loop (Solid2dLoopFor), as the 3D solids; results unchanged up to rounding
+	* Batched element path: the plane stress elements (PlaneStress2d, TrPlaneStress2d, QPlaneStress2d, QTrPlaneStress2d, Q9PlaneStress2d), with IsoLE and any local structural material in plane stress material mode (gradient measure PlaneStress; material kernels registered per material and gradient measure)
 	* Changed results: MisesMat in plane stress subtracts the stress independent (thermal, eigen) strains, as in 3D (before ignored)
 	* Changed results: MisesMat in 3D and plane strain with htype 1 solves the return segment by segment of the hardening law (before one linear step, wrong when a step crossed a kink)
 	* Changed convergence: MisesMat plane stress tangent with the effective stress and the damage term (results unchanged within tolerances)

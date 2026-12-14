@@ -81,9 +81,9 @@ BatchManager :: build()
         }
     }
 
-    // kernels used to check the elements (one per element class and per material)
+    // kernels used to check the elements (one per element class, and per material and gradient measure)
     std::map< std::string, std::unique_ptr< ElementKernel > >elementKernels;
-    std::map< Material *, std::unique_ptr< MaterialKernel > >materialKernels;
+    std::map< std::pair< Material *, GradientMeasure >, std::unique_ptr< MaterialKernel > >materialKernels;
     // the generic material kernels (the object oriented material at the IPs), per material and gradient measure
     std::map< std::pair< Material *, GradientMeasure >, std::unique_ptr< MaterialKernel > >genericKernels;
     // elements of each batch: (element class, material, cross section, number of IPs, generic material kernel)
@@ -131,10 +131,12 @@ BatchManager :: build()
             continue;
         }
 
-        // the kernel of the material
-        auto mkIt = materialKernels.find(mat);
+        // the kernel of the material for the gradient measure of the element
+        const GradientMeasure gm = ek->giveGradientMeasure();
+        auto mkIt = materialKernels.find({ mat, gm });
         if ( mkIt == materialKernels.end() ) {
-            mkIt = materialKernels.emplace(mat, classFactory.createMaterialKernel( mat->giveClassName() ) ).first;
+            mkIt = materialKernels.emplace(std::make_pair(mat, gm),
+                                           classFactory.createMaterialKernel( giveMaterialKernelKey(mat->giveClassName(), gm).c_str() ) ).first;
             if ( mkIt->second ) {
                 mkIt->second->initialize(mat);
             }
@@ -142,23 +144,24 @@ BatchManager :: build()
         MaterialKernel *mk = mkIt->second.get();
         std::string mreason;
         if ( !mk ) {
-            mreason = "no material kernel";
+            mreason = std::string("no material kernel for ") + giveGradientMeasureName(gm);
         } else if ( !mk->accepts(* e, reason) ) {
             mreason = reason;
             mk = nullptr;
-        } else if ( ek->giveGradientMeasure() != mk->giveGradientMeasure() ) {
-            mreason = std::string("different gradient measures of ") + className + " and the material kernel";
+        } else if ( gm != mk->giveGradientMeasure() ) {
+            // a kernel registered under the key of another measure (a registration error)
+            mreason = std::string("material kernel ") + mk->giveName() + " registered for " + giveGradientMeasureName(gm) +
+                      " gives another gradient measure";
             mk = nullptr;
         }
         // otherwise the generic kernel of the gradient measure of the element (the object oriented material at
-        // the integration points, e.g. StructuralMaterialKernel)
+        // the integration points, StructuralMaterialKernel)
         const bool generic = mk == nullptr;
         if ( generic ) {
-            const GradientMeasure gm = ek->giveGradientMeasure();
             auto gkIt = genericKernels.find({ mat, gm });
             if ( gkIt == genericKernels.end() ) {
                 gkIt = genericKernels.emplace(std::make_pair(mat, gm),
-                                              classFactory.createMaterialKernel( giveGenericMaterialKernelKey(gm) ) ).first;
+                                              classFactory.createMaterialKernel( giveGenericMaterialKernelKey(gm).c_str() ) ).first;
                 if ( gkIt->second ) {
                     gkIt->second->initialize(mat);
                 }
@@ -188,9 +191,9 @@ BatchManager :: build()
         Material *mat = g.second.first;
         auto &elems = g.second.second;
         auto ek = classFactory.createElementKernel( std::get< 0 >(g.first).c_str() );
-        auto mk = classFactory.createMaterialKernel( std::get< 4 >(g.first) ?
-                                                     giveGenericMaterialKernelKey( ek->giveGradientMeasure() ) :
-                                                     mat->giveClassName() );
+        const GradientMeasure gm = ek->giveGradientMeasure();
+        auto mk = classFactory.createMaterialKernel( ( std::get< 4 >(g.first) ? giveGenericMaterialKernelKey(gm) :
+                                                       giveMaterialKernelKey(mat->giveClassName(), gm) ).c_str() );
         mk->initialize(mat);
         ek->initialize(elems);
         for ( Element *e : elems ) {

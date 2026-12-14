@@ -98,6 +98,7 @@ constexpr int BatchLanes = 4;
 /// Gradient measure produced by an element kernel and accepted by a material kernel.
 enum class GradientMeasure {
     SmallStrain3d, ///< Small strain in Voigt notation (xx, yy, zz, yz, xz, xy), 6 components; stress of the same layout.
+    PlaneStress,   ///< Small strain of plane stress (xx, yy, xy), 3 components (material mode _PlaneStress); stress xx, yy, xy.
 };
 
 /// Number of components of a gradient measure (and of the corresponding stress).
@@ -105,23 +106,46 @@ inline int giveGradientSize(GradientMeasure m)
 {
     switch ( m ) {
     case GradientMeasure::SmallStrain3d: return 6;
+    case GradientMeasure::PlaneStress: return 3;
     }
     return 0;
+}
+
+/// Name of a gradient measure (for messages and the registration keys of the material kernels).
+inline const char *giveGradientMeasureName(GradientMeasure m)
+{
+    switch ( m ) {
+    case GradientMeasure::SmallStrain3d: return "SmallStrain3d";
+    case GradientMeasure::PlaneStress: return "PlaneStress";
+    }
+    return "";
+}
+
+
+/**
+ * Key under which the kernel of a material class for a gradient measure is registered (REGISTER_MaterialKernel): the
+ * class name of the material (as giveClassName gives it) for SmallStrain3d, "<class name>:<measure name>" for the
+ * other measures, e.g. "MisesMat:PlaneStress". A material has one kernel per gradient measure; the BatchManager looks
+ * up the kernel for the measure of the element kernel.
+ */
+inline std::string giveMaterialKernelKey(const char *materialClassName, GradientMeasure m)
+{
+    if ( m == GradientMeasure::SmallStrain3d ) {
+        return materialClassName;
+    }
+    return std::string(materialClassName) + ":" + giveGradientMeasureName(m);
 }
 
 
 /**
  * Key under which the generic material kernel of a gradient measure is registered (REGISTER_MaterialKernel): the
- * kernel that evaluates the object oriented material at the integration points (for SmallStrain3d
- * StructuralMaterialKernel). The BatchManager takes it for a material without a kernel of its own, or whose kernel
- * refuses the element. The key is not a class name, so it is not taken for the kernel of a material.
+ * kernel that evaluates the object oriented material at the integration points (StructuralMaterialKernel). The
+ * BatchManager takes it for a material without a kernel of its own for the measure, or whose kernel refuses the
+ * element. The key is not a class name, so it is not taken for the kernel of a material.
  */
-inline const char *giveGenericMaterialKernelKey(GradientMeasure m)
+inline std::string giveGenericMaterialKernelKey(GradientMeasure m)
 {
-    switch ( m ) {
-    case GradientMeasure::SmallStrain3d: return "<object oriented material, SmallStrain3d>";
-    }
-    return "";
+    return std::string("<object oriented material, ") + giveGradientMeasureName(m) + ">";
 }
 
 

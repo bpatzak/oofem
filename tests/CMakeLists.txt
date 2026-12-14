@@ -106,6 +106,45 @@ endfunction()
 if (USE_SM)
     oofem_regression_ctest(sm "sm" BARE_CMD "adapt02.in" EXCLUDE "jsonoutput01.in" "jsonexport01.in")
     oofem_regression_ctest(sm/NAFEMS "sm")
+    # The batched decks take their reference values from the object oriented path, so they would also pass with
+    # their elements left on that path. These tests run a deck once more and require the lines of the split between
+    # the batches and the object oriented path that the run prints (each argument after the case one line, as a
+    # fixed string), and a successful run. RESOURCE_LOCK: the deck and this test write the same output file.
+    if (UNIX)
+        function(oofem_batch_split_ctest case)
+            string(JOIN " " cmd ${oofem_cmd})
+            set(script "out=$(${cmd} -f ${case} 2>&1) || { printf '%s\\n' \"$out\"; exit 1; }")
+            foreach(line ${ARGN})
+                string(APPEND script "; grep -qxF '${line}' <<< \"$out\" || { printf '%s\\n' \"$out\"; echo 'missing line: ${line}'; exit 1; }")
+            endforeach()
+            set(name "tests/regression/sm/${case}:split")
+            add_test(NAME ${name} WORKING_DIRECTORY "${oofem_SOURCE_DIR}/tests/regression/sm" COMMAND bash -c "${script}")
+            set_tests_properties(${name} PROPERTIES LABELS "sm" RESOURCE_LOCK ${case})
+            set_tests_properties("tests/regression/sm/${case}" PROPERTIES RESOURCE_LOCK ${case})
+        endfunction()
+        oofem_batch_split_ctest(batch14.in
+            "Batched elements (domain 1): 27 of 27"
+            "  batch PlaneStress2d + IsotropicLinearElasticMaterial (plane stress): 5 elements, 20 integration points"
+            "  batch Q9PlaneStress2d + IsotropicLinearElasticMaterial (plane stress): 5 elements, 20 integration points"
+            "  batch QPlaneStress2d + IsotropicLinearElasticMaterial (plane stress): 5 elements, 20 integration points"
+            "  batch QTrPlaneStress2d + IsotropicLinearElasticMaterial (plane stress): 6 elements, 24 integration points"
+            "  batch TrPlaneStress2d + IsotropicLinearElasticMaterial (plane stress): 6 elements, 6 integration points")
+        oofem_batch_split_ctest(batch15.in
+            "Batched elements (domain 1): 5 of 10"
+            "  batch PlaneStress2d + OrthotropicLinearElasticMaterial (object oriented material): 1 elements, 4 integration points"
+            "  batch TrPlaneStress2d + OrthotropicLinearElasticMaterial (object oriented material): 1 elements, 1 integration points"
+            "  object oriented path: 1 elements, PlaneStress2d: material orientation"
+            "  object oriented path: 1 elements, Q9PlaneStress2d: material orientation")
+        oofem_batch_split_ctest(batch16.in
+            "Batched elements (domain 1): 27 of 27"
+            "  batch PlaneStress2d + IsotropicDamageMaterial1 (object oriented material): 5 elements, 20 integration points"
+            "  batch QTrPlaneStress2d + IsotropicDamageMaterial1 (object oriented material): 6 elements, 24 integration points")
+        oofem_batch_split_ctest(batch20.in
+            "Batched elements (domain 1): 27 of 27"
+            "  batch PlaneStress2d + IsotropicLinearElasticMaterial (object oriented material): 5 elements, 20 integration points, stored geometry"
+            "  batch Q9PlaneStress2d + IsotropicLinearElasticMaterial (object oriented material): 5 elements, 20 integration points, stored geometry"
+            "  object oriented material: 27 elements, IsotropicLinearElasticMaterial: cross section other than SimpleCrossSection")
+    endif()
     if (USE_PETSC)
         # PETSc-only inputs live below the general SM directory so builds
         # without PETSc do not discover solvers and matrix types they lack.

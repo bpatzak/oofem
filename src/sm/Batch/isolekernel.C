@@ -47,27 +47,38 @@
 
 namespace oofem {
 REGISTER_MaterialKernel(IsotropicLinearElasticKernel, "IsotropicLinearElasticMaterial")
+REGISTER_MaterialKernel(IsotropicLinearElasticPlaneStressKernel,
+                        giveMaterialKernelKey("IsotropicLinearElasticMaterial", GradientMeasure::PlaneStress).c_str() )
 
-IsotropicLinearElasticKernel :: IsotropicLinearElasticKernel() :
-    variables { { "strain", IST_StrainTensor, 6, T_Strain }, { "stress", IST_StressTensor, 6, T_Stress } }
+template< GradientMeasure M >
+IsotropicLinearElasticKernelFor< M > :: IsotropicLinearElasticKernelFor() :
+    variables { { "strain", IST_StrainTensor, N, T_Strain }, { "stress", IST_StressTensor, N, T_Stress } }
 { }
 
 
+template< GradientMeasure M >
 void
-IsotropicLinearElasticKernel :: initialize(Material *m)
+IsotropicLinearElasticKernelFor< M > :: initialize(Material *m)
 {
     this->mat = static_cast< LinearElasticMaterial * >( m );
-    const auto &t = this->mat->giveTangent();
-    for ( int i = 0; i < 6; i++ ) {
-        for ( int j = 0; j < 6; j++ ) {
-            this->D [ 6 * i + j ] = t(i, j);
+    // the stiffness of giveRealStressVector_3d, _PlaneStress in the total formulation (accepts refuses a casting time)
+    const FloatMatrixF< N, N > *t;
+    if constexpr ( M == GradientMeasure::SmallStrain3d ) {
+        t = & this->mat->giveTangent();
+    } else {
+        t = & this->mat->giveTangentPlaneStress();
+    }
+    for ( int i = 0; i < N; i++ ) {
+        for ( int j = 0; j < N; j++ ) {
+            this->D [ N * i + j ] = ( * t )(i, j);
         }
     }
 }
 
 
+template< GradientMeasure M >
 bool
-IsotropicLinearElasticKernel :: accepts(Element &e, std::string &reason) const
+IsotropicLinearElasticKernelFor< M > :: accepts(Element &e, std::string &reason) const
 {
     // the kernel is registered by class name: a derived material keeping the name would be taken for this one
     if ( typeid( * this->mat ) != typeid( IsotropicLinearElasticMaterial ) ) {
@@ -82,10 +93,11 @@ IsotropicLinearElasticKernel :: accepts(Element &e, std::string &reason) const
         reason = "casting time (incremental formulation)";
         return false;
     }
+    const MaterialMode mode = M == GradientMeasure::SmallStrain3d ? _3dMat : _PlaneStress;
     IntegrationRule *ir = e.giveDefaultIntegrationRulePtr();
     for ( int i = 0; i < ir->giveNumberOfIntegrationPoints(); i++ ) {
-        if ( ir->getIntegrationPoint(i)->giveMaterialMode() != _3dMat ) {
-            reason = "material mode other than 3D";
+        if ( ir->getIntegrationPoint(i)->giveMaterialMode() != mode ) {
+            reason = M == GradientMeasure::SmallStrain3d ? "material mode other than 3D" : "material mode other than plane stress";
             return false;
         }
     }
@@ -93,28 +105,31 @@ IsotropicLinearElasticKernel :: accepts(Element &e, std::string &reason) const
 }
 
 
+template< GradientMeasure M >
 bool
-IsotropicLinearElasticKernel :: isApplicable(TimeStep * /*tStep*/) const
+IsotropicLinearElasticKernelFor< M > :: isApplicable(TimeStep * /*tStep*/) const
 {
     return !hasStressIndependentStrainField(this->mat->giveDomain() );
 }
 
 
+template< GradientMeasure M >
 void
-IsotropicLinearElasticKernel :: integrate(int nblocks, const double *grad, const double * /*stateC*/, double *stateT,
-                                          double *stress, TimeStep * /*tStep*/, const BatchGroupLanes & /*lanes*/) const
+IsotropicLinearElasticKernelFor< M > :: integrate(int nblocks, const double *grad, const double * /*stateC*/,
+                                                  double *stateT, double *stress, TimeStep * /*tStep*/,
+                                                  const BatchGroupLanes & /*lanes*/) const
 {
-    // the total formulation of LinearElasticMaterial::giveRealStressVector_3d (without stress independent strain), in
-    // each lane: sigma_i = sum_k D_ik eps_k summed from k = 0
+    // the total formulation of LinearElasticMaterial::giveRealStressVector_3d, _PlaneStress (without stress
+    // independent strain), in each lane: sigma_i = sum_k D_ik eps_k summed from k = 0
     const int W = BatchLanes;
     for ( int b = 0; b < nblocks; b++ ) {
-        const double *eps = grad + 6 * W * b;
-        double *sig = stress + 6 * W * b;
+        const double *eps = grad + N * W * b;
+        double *sig = stress + N * W * b;
         double *st = stateT + T_Size * W * b;
-        for ( int i = 0; i < 6; i++ ) {
+        for ( int i = 0; i < N; i++ ) {
             double s [ W ] = { };
-            for ( int k = 0; k < 6; k++ ) {
-                const double d = this->D [ 6 * i + k ];
+            for ( int k = 0; k < N; k++ ) {
+                const double d = this->D [ N * i + k ];
                 for ( int l = 0; l < W; l++ ) {
                     s [ l ] += d * eps [ k * W + l ];
                 }
@@ -123,8 +138,8 @@ IsotropicLinearElasticKernel :: integrate(int nblocks, const double *grad, const
                 sig [ i * W + l ] = s [ l ];
             }
         }
-        // the 6 strain and 6 stress values of all lanes, block by block
-        for ( int k = 0; k < 6 * W; k++ ) {
+        // the N strain and N stress values of all lanes, block by block
+        for ( int k = 0; k < N * W; k++ ) {
             st [ T_Strain * W + k ] = eps [ k ];
             st [ T_Stress * W + k ] = sig [ k ];
         }
@@ -132,16 +147,18 @@ IsotropicLinearElasticKernel :: integrate(int nblocks, const double *grad, const
 }
 
 
+template< GradientMeasure M >
 bool
-IsotropicLinearElasticKernel :: computeStiffness(int nblocks, const double * /*stateC*/, const double * /*stateT*/,
-                                                 double *Dout, MatResponseMode rmode, TimeStep * /*tStep*/,
-                                                 const BatchGroupLanes & /*lanes*/) const
+IsotropicLinearElasticKernelFor< M > :: computeStiffness(int nblocks, const double * /*stateC*/,
+                                                         const double * /*stateT*/, double *Dout,
+                                                         MatResponseMode rmode, TimeStep * /*tStep*/,
+                                                         const BatchGroupLanes & /*lanes*/) const
 {
     const int W = BatchLanes;
     for ( int b = 0; b < nblocks; b++ ) {
-        for ( int i = 0; i < 36; i++ ) {
+        for ( int i = 0; i < N * N; i++ ) {
             for ( int l = 0; l < W; l++ ) {
-                Dout [ ( 36 * b + i ) * W + l ] = this->D [ i ];
+                Dout [ ( N * N * b + i ) * W + l ] = this->D [ i ];
             }
         }
     }
@@ -150,17 +167,22 @@ IsotropicLinearElasticKernel :: computeStiffness(int nblocks, const double * /*s
 }
 
 
+template< GradientMeasure M >
 void
-IsotropicLinearElasticKernel :: pushToStatus(GaussPoint *gp, const double *stateT, int stride) const
+IsotropicLinearElasticKernelFor< M > :: pushToStatus(GaussPoint *gp, const double *stateT, int stride) const
 {
     auto status = static_cast< StructuralMaterialStatus * >( this->mat->giveStatus(gp) );
     const Temp< const double >t { stateT, stride };
-    FloatArrayF< 6 >strain, stress;
-    for ( int k = 0; k < 6; k++ ) {
+    FloatArrayF< N >strain, stress;
+    for ( int k = 0; k < N; k++ ) {
         strain [ k ] = t.strain(k);
         stress [ k ] = t.stress(k);
     }
     status->letTempStrainVectorBe(strain);
     status->letTempStressVectorBe(stress);
 }
+
+
+template class IsotropicLinearElasticKernelFor< GradientMeasure::SmallStrain3d >;
+template class IsotropicLinearElasticKernelFor< GradientMeasure::PlaneStress >;
 } // end namespace oofem

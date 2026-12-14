@@ -84,6 +84,8 @@ public:
     void giveInputRecord(DynamicInputRecord &input) override;
 
     const FloatMatrixF<6,6> &giveTangent() const { return tangent; }
+    /// Plane stress tangent (xx, yy, xy) computed from the 3D tangent by computesSubTangents.
+    const FloatMatrixF<3,3> &giveTangentPlaneStress() const { return tangentPlaneStress; }
     const FloatArrayF<6> &giveAlpha() const { return alpha; }
     
     /**

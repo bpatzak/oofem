@@ -23,7 +23,8 @@ A batch combines two independent halves, the *kernels*:
 - An **element kernel** (``ElementKernel``, ``src/core/batch/batchkernels.h``)
   implements the kinematics of one element type with its integration rule.
   It reports the gradient measure it produces at the integration points
-  (``GradientMeasure``, e.g. ``SmallStrain3d`` with 6 components), the
+  (``GradientMeasure``: ``SmallStrain3d`` with 6 components, ``PlaneStress``
+  with 3), the
   number of integration points, the number of element dofs and the size of
   its geometry data. It computes the geometry data of an element (e.g. the
   inverse Jacobian and ``dV`` at the integration points, from which ``dN/dx``
@@ -94,7 +95,8 @@ and the version is chosen when the library is loaded.
 The ``BatchManager`` (one per ``Domain``, ``Domain::giveBatchManager``) is
 built in ``EngngModel::postInitialize``. It offers each candidate element to
 the element kernel registered for its class and to the material kernel
-registered for its material, groups the accepted elements by element class,
+registered for its material and the gradient measure of the element kernel,
+groups the accepted elements by element class,
 material, cross section and number of integration points into batches, and
 prints the split with the reasons of the refusals. It is not used in
 parallel (MPI) analyses.
@@ -102,16 +104,24 @@ parallel (MPI) analyses.
 Writing a kernel
 ----------------
 
-A kernel is registered for the class name of the element or material it
-evaluates (as returned by ``giveClassName``):
+An element kernel is registered for the class name of the element it
+evaluates (as returned by ``giveClassName``), a material kernel for the class
+name of the material and a gradient measure: under
+``giveMaterialKernelKey(className, measure)``, which is the class name for
+``SmallStrain3d`` and ``"<class name>:<measure name>"`` for the other
+measures. A material has one kernel class per measure it supports:
 
 .. code-block:: cpp
 
     REGISTER_ElementKernel(LSpaceKernel, "LSpace")
     REGISTER_MaterialKernel(IsotropicLinearElasticKernel, "IsotropicLinearElasticMaterial")
+    REGISTER_MaterialKernel(IsotropicLinearElasticPlaneStressKernel,
+                            giveMaterialKernelKey("IsotropicLinearElasticMaterial", GradientMeasure::PlaneStress).c_str() )
 
-(``src/sm/Batch/solid3dkernels.C``, ``src/sm/Batch/isolekernel.C``,
-``src/sm/Batch/misesmatkernel.C``, which serve as examples). The element kernels of the 3D solid elements are instances
+(``src/sm/Batch/solid3dkernels.C``, ``solid2dkernels.C``,
+``src/sm/Batch/isolekernel.C``, ``src/sm/Batch/misesmatkernel.C``, which serve
+as examples; ``IsotropicLinearElasticKernelFor<M>`` is one class template for
+both measures). The element kernels of the 3D solid elements are instances
 of one class template, ``Solid3dKernel<Elem, Interp, G, NIP>``
 (``src/sm/Batch/solid3dkernel.h``): the element class, its interpolation (for
 ``dN/dxi`` at the integration points), its geometry (see below) and the number
@@ -126,6 +136,15 @@ class with its name and the registration, e.g.
         QSpaceKernel() : Solid3dKernel("QSpace") { }
     };
     REGISTER_ElementKernel(QSpaceKernel, "QSpace")
+
+The plane stress elements have the 2D counterpart,
+``Solid2dKernel<Elem, Interp, G, NIP, ReducedShear>``
+(``src/sm/Batch/solid2dkernel.h``, instances in ``solid2dkernels.C``), with
+the gradient measure ``PlaneStress``. The ``dV`` of its geometry data includes
+the thickness at the integration points (read once,
+``CrossSection::give(CS_Thickness, gp)``), and with ``ReducedShear``
+(``PlaneStress2d``) the geometry data include the element center, from which
+the shear rows of ``B`` take ``dN/dx``.
 
 The kinematics of an element kernel are not written for the batch: they are
 the point-wise kinematics in ``src/sm/Elements/elementtraits.h``, templates on
@@ -162,9 +181,10 @@ instantiate them:
   ``Q9PlaneStress2d``); ``PlaneStress2d`` integrates the shear term reduced
   (the shear row of ``B`` at the element center), which the loop takes as
   ``dN/dx`` evaluated once at the center (``ReducedShear``);
-- the batch ``Solid3dBatch<G, NIP>`` (``src/sm/Batch/solid3dbatch.h``) with
-  ``Lanes<BatchLanes>``, called by the element kernels from drivers marked
-  ``OOFEM_BATCH_CLONES``.
+- the batches ``Solid3dBatch<G, NIP>`` (``src/sm/Batch/solid3dbatch.h``) and
+  ``Solid2dBatch<G, NS, NIP, ReducedShear>`` (``src/sm/Batch/solid2dbatch.h``)
+  with ``Lanes<BatchLanes>``, called by the element kernels from drivers
+  marked ``OOFEM_BATCH_CLONES``.
 
 So the object oriented and the batched evaluation of an element give the same
 results (bitwise on one thread), and both differ from the generic loops only
@@ -254,7 +274,10 @@ oriented and the batched results of an element are the same:
      - ``Solid3dBatch<G, NIP>``, ``Solid3dKernel<Elem, Interp, G, NIP>``
        (``src/sm/Batch/solid3dbatch.h``, ``solid3dkernel.h``,
        ``solid3dkernels.C``)
-     - not yet
+     - plane stress: ``Solid2dBatch<G, 3, NIP, ReducedShear>``,
+       ``Solid2dKernel<Elem, Interp, G, NIP, ReducedShear>``
+       (``src/sm/Batch/solid2dbatch.h``, ``solid2dkernel.h``,
+       ``solid2dkernels.C``); plane strain not yet
 
 An element of a family that has all three layers needs only a few lines
 (case A). A new family needs the three layers first (case B); its elements
@@ -346,7 +369,13 @@ same way with its own names.
      ``batched 0``, and two or more elements of the type, so that a group is
      partly filled; see ``tests/regression/sm/batch06.in``. The scatter into
      compressed column matrices is tested by ``batch07.in`` (``SymCompCol``)
-     and ``batch08.in`` (``CompCol``), with the IML solver.
+     and ``batch08.in`` (``CompCol``), with the IML solver. Since the
+     reference values are those of the object oriented path, register also a
+     check of the split that the run prints (``oofem_batch_split_ctest`` in
+     ``tests/CMakeLists.txt``, test name ``<deck>:split``), so that the deck
+     fails if its elements fall back to the object oriented path. A thickness
+     or other cross section value that varies over the integration points is
+     tested by ``batch20.in`` (``VariableCS``, with ``batchgeometry 1``).
    - In a Debug build, the loop compares ``dN/dx`` and ``dV`` with
      ``computeBmatrixAt`` and ``computeVolumeAround`` at every integration
      point (exactly), so the regression decks also check the choice of the
@@ -432,15 +461,19 @@ point (with a thickness or a radius for 2D families). Its layers follow the
 5. **Batch**, following ``src/sm/Batch``:
 
    - a ``GradientMeasure`` for the family's gradient, with its size in
-     ``giveGradientSize`` (``src/core/batch/batchkernels.h``);
+     ``giveGradientSize`` and its name in ``giveGradientMeasureName``
+     (``src/core/batch/batchkernels.h``);
    - a driver ``FamilyBatch<G, NIP>``, which views the interleaved arrays as
      arrays of ``Lanes<BatchLanes>`` (``asLanes``) and calls the kinematics;
    - a kernel template like ``Solid3dKernel`` (``accepts`` with the
      conditions of the loop, ``initialize`` with the node coordinates and the
      integration rule, the drivers marked ``OOFEM_BATCH_CLONES``), and the
      instances and registrations of the family's elements;
-   - material kernels for the new gradient measure: a batch is built only
-     for an element kernel and a material kernel of the same measure.
+   - material kernels for the new gradient measure, registered under
+     ``giveMaterialKernelKey(className, measure)``, and the generic kernel of
+     the measure (see `The object oriented material kernel`_): a batch is
+     built only for an element kernel and a material kernel of the same
+     measure.
 
 6. **Engineering model.** A batch replaces only the contributions of
    assemblers that report a ``BatchOperation``
@@ -601,7 +634,11 @@ evaluates any structural material at small strains in 3D through its object
 oriented model: for each active lane and integration point it calls the cross
 section of the element (``StructuralCrossSection::giveRealStress_3d`` and
 ``giveStiffnessMatrix_3d``) with the integration point of the element, as the
-object oriented loop of the element does (``Solid3dLoop``). The element side
+object oriented loop of the element does (``Solid3dLoop``).
+``StructuralMaterialPlaneStressKernel`` does the same in plane stress
+(``giveRealStress_PlaneStress``, ``giveStiffnessMatrix_PlaneStress``, as
+``Solid2dLoop``); both are classes derived from instances of
+``StructuralMaterialKernelFor<M>``. The element side
 (geometry, strains, element forces and stiffness) is that of the element
 kernel, so the results are bitwise identical to the object oriented path at
 one thread. The batch gains the evaluation of the kinematics and the direct
@@ -609,8 +646,7 @@ gather and scatter; the material costs what it costs on the object oriented
 path.
 
 - It is registered under the key of its gradient measure
-  (``giveGenericMaterialKernelKey(GradientMeasure::SmallStrain3d)``, not a
-  class name). ``BatchManager::build`` takes it for a material without a
+  (``giveGenericMaterialKernelKey(measure)``, not a class name). ``BatchManager::build`` takes it for a material without a
   kernel of its own, and for the elements the kernel of the material refuses
   (e.g. ``MisesMat`` with a temperature load). The batches are separate (the
   group key records the generic kernel), and the log names the material with
@@ -636,7 +672,8 @@ path.
   (``ElementBatch::WorkScope``), so a batched RVE does not overwrite the
   arrays of the macro group that calls it (``fe2structuralmaterial4``).
 
-To support another gradient measure, write its generic kernel the same way
+To support another gradient measure, add an instance of
+``StructuralMaterialKernelFor`` (with the cross section calls of the measure)
 and register it under the key of the measure.
 
 The status contract
