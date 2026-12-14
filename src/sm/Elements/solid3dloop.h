@@ -189,6 +189,9 @@ struct Solid3dLoop {
             if ( useUpdatedGpRecord == 1 ) {
                 auto status = static_cast< StructuralMaterialStatus * >( cs->giveMaterial(gp)->giveStatus(gp) );
                 const FloatArray &s = status->giveStressVector();
+                if ( s.giveSize() == 0 ) {
+                    break; // as the generic loop (no stress yet)
+                }
                 for ( int k = 0; k < 6; k++ ) {
                     sig [ k ] = s [ k ];
                 }
