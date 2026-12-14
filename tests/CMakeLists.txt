@@ -139,6 +139,16 @@ if (USE_SM)
             "Batched elements (domain 1): 27 of 27"
             "  batch PlaneStress2d + IsotropicDamageMaterial1 (object oriented material): 5 elements, 20 integration points"
             "  batch QTrPlaneStress2d + IsotropicDamageMaterial1 (object oriented material): 6 elements, 24 integration points")
+        oofem_batch_split_ctest(batch17.in
+            "Batched elements (domain 1): 6 of 6"
+            "  batch PlaneStress2d + MisesMat (plane stress): 6 elements, 24 integration points")
+        oofem_batch_split_ctest(batch18.in
+            "Batched elements (domain 1): 6 of 6"
+            "  batch PlaneStress2d + MisesMat (plane stress): 6 elements, 24 integration points")
+        oofem_batch_split_ctest(batch19.in
+            "Batched elements (domain 1): 2 of 2"
+            "  batch PlaneStress2d + MisesMat (object oriented material): 2 elements, 8 integration points"
+            "  object oriented material: 2 elements, MisesMat: temperature or eigenstrain load")
         oofem_batch_split_ctest(batch20.in
             "Batched elements (domain 1): 27 of 27"
             "  batch PlaneStress2d + IsotropicLinearElasticMaterial (object oriented material): 5 elements, 20 integration points, stored geometry"

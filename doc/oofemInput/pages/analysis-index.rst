@@ -136,8 +136,8 @@ meta-step records in meta-step syntax.
     (4), with these numbers of integration points, at small strains, without
     material orientation, local coordinate systems of the dofs or activity
     time function.  ``IsoLE`` (3D and plane stress, without casting time,
-    temperature or eigenstrain loads and fields) and ``MisesMat`` (3D
-    material mode, with :param:`sig0` a number, not an expression or a
+    temperature or eigenstrain loads and fields) and ``MisesMat`` (3D and
+    plane stress material mode, with :param:`sig0` a number, not an expression or a
     function, without casting time, temperature or eigenstrain loads and
     fields) have their own batched material evaluation; any other structural
     material in 3D or plane stress material mode, and these two in the cases

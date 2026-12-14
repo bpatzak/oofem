@@ -46,26 +46,19 @@
 
 namespace oofem {
 REGISTER_MaterialKernel(MisesMatKernel, "MisesMat")
-
-MisesMatKernel :: MisesMatKernel() :
-    variables { { "strain", IST_StrainTensor, 6, T_Strain }, { "stress", IST_StressTensor, 6, T_Stress },
-                { "plastic strain", IST_PlasticStrainTensor, 6, T_PlasticStrain },
-                { "kappa", IST_MaxEquivalentStrainLevel, 1, T_Kappa }, { "damage", IST_DamageScalar, 1, T_Damage } }
-{ }
+REGISTER_MaterialKernel(MisesMatPlaneStressKernel, giveMaterialKernelKey("MisesMat", GradientMeasure::PlaneStress).c_str() )
 
 
 void
-MisesMatKernel :: initialize(Material *m)
+MisesMatKernelBase :: initialize(Material *m)
 {
     this->mat = static_cast< MisesMat * >( m );
-    // the elastic stiffness of the total formulation (accepts refuses a casting time)
-    this->De = this->mat->giveLinearElasticMaterial().giveTangent();
     this->sig0 = this->mat->hasConstantYieldStress() ? this->mat->giveConstantInitialYieldStress() : 0.;
 }
 
 
 bool
-MisesMatKernel :: accepts(Element &e, std::string &reason) const
+MisesMatKernelBase :: acceptsMode(Element &e, MaterialMode mode, const char *modeName, std::string &reason) const
 {
     // the kernel is registered by class name: a derived material keeping the name would be taken for this one
     if ( typeid( * this->mat ) != typeid( MisesMat ) ) {
@@ -86,8 +79,8 @@ MisesMatKernel :: accepts(Element &e, std::string &reason) const
     }
     IntegrationRule *ir = e.giveDefaultIntegrationRulePtr();
     for ( int i = 0; i < ir->giveNumberOfIntegrationPoints(); i++ ) {
-        if ( ir->getIntegrationPoint(i)->giveMaterialMode() != _3dMat ) {
-            reason = "material mode other than 3D";
+        if ( ir->getIntegrationPoint(i)->giveMaterialMode() != mode ) {
+            reason = std::string("material mode other than ") + modeName;
             return false;
         }
     }
@@ -96,14 +89,14 @@ MisesMatKernel :: accepts(Element &e, std::string &reason) const
 
 
 bool
-MisesMatKernel :: isApplicable(TimeStep * /*tStep*/) const
+MisesMatKernelBase :: isApplicable(TimeStep * /*tStep*/) const
 {
     return !hasStressIndependentStrainField(this->mat->giveDomain() );
 }
 
 
 void
-MisesMatKernel :: raiseFailure(int code) const
+MisesMatKernelBase :: raiseFailure(int code) const
 {
     if ( code == MisesMatCore::KappaOutOfRange ) {
         OOFEM_ERROR("kappa outside range of specified hardening law (batched MisesMat)");
@@ -113,8 +106,47 @@ MisesMatKernel :: raiseFailure(int code) const
 
 
 void
+MisesMatKernelBase :: pullFromStatus(GaussPoint *gp, double *stateC, int stride) const
+{
+    auto status = static_cast< MisesMatStatus * >( this->mat->giveStatus(gp) );
+    const Committed< double >c { stateC, stride };
+    const FloatArray &p = status->givePlasticStrain();
+    for ( int k = 0; k < 6; k++ ) {
+        c.plasticStrain(k) = p [ k ];
+    }
+    c.kappa() = status->giveCumulativePlasticStrain();
+    c.damage() = status->giveDamage();
+}
+
+
+// --- 3D ---
+
+MisesMatKernel :: MisesMatKernel() :
+    MisesMatKernelBase({ { "strain", IST_StrainTensor, 6, T_Strain }, { "stress", IST_StressTensor, 6, T_Stress },
+                         { "plastic strain", IST_PlasticStrainTensor, 6, T_PlasticStrain },
+                         { "kappa", IST_MaxEquivalentStrainLevel, 1, T_Kappa }, { "damage", IST_DamageScalar, 1, T_Damage } })
+{ }
+
+
+void
+MisesMatKernel :: initialize(Material *m)
+{
+    MisesMatKernelBase :: initialize(m);
+    // the elastic stiffness of the total formulation (accepts refuses a casting time)
+    this->De = this->mat->giveLinearElasticMaterial().giveTangent();
+}
+
+
+bool
+MisesMatKernel :: accepts(Element &e, std::string &reason) const
+{
+    return this->acceptsMode(e, _3dMat, "3D", reason);
+}
+
+
+void
 MisesMatKernel :: integrate(int nblocks, const double *grad, const double *stateC, double *stateT, double *stress,
-                            TimeStep * /*tStep*/, const BatchGroupLanes & /*lanes*/) const
+                            TimeStep * /*tStep*/, const BatchGroupLanes &lanes) const
 {
     // MisesMat::giveRealStressVector_3d without stress independent strain, lane by lane
     const int W = BatchLanes;
@@ -134,7 +166,8 @@ MisesMatKernel :: integrate(int nblocks, const double *grad, const double *state
                 plasticStrain [ k ] = c.plasticStrain(k);
             }
             auto r = core.computeReturn3d(strain, plasticStrain, c.kappa(), this->sig0);
-            if ( r.error ) {
+            // the lanes not evaluated (padding, inactive elements) are computed but not used: no failure from them
+            if ( r.error && lanes.active [ l ] ) {
                 this->recordFailure(r.error);
             }
             double omega = core.computeDamage(r.kappa, c.damage() );
@@ -157,7 +190,7 @@ MisesMatKernel :: integrate(int nblocks, const double *grad, const double *state
 
 bool
 MisesMatKernel :: computeStiffness(int nblocks, const double *stateC, const double *stateT, double *D,
-                                   MatResponseMode rmode, TimeStep * /*tStep*/, const BatchGroupLanes & /*lanes*/) const
+                                   MatResponseMode rmode, TimeStep * /*tStep*/, const BatchGroupLanes &lanes) const
 {
     // MisesMat::give3dMaterialStiffnessMatrix, lane by lane
     const int W = BatchLanes;
@@ -177,7 +210,7 @@ MisesMatKernel :: computeStiffness(int nblocks, const double *stateC, const doub
             int error = MisesMatCore::Ok;
             auto dt = core.computeTangent3d(rmode, this->De, c.kappa(), t.kappa(), trialStressDev, effStress, t.damage(),
                                             this->sig0, error);
-            if ( error ) {
+            if ( error && lanes.active [ l ] ) {
                 this->recordFailure(error);
             }
             for ( int i = 0; i < 6; i++ ) {
@@ -189,20 +222,6 @@ MisesMatKernel :: computeStiffness(int nblocks, const double *stateC, const doub
     }
     // the flag of the material, as the object oriented path takes it (Solid3dLoop::isSymmetric)
     return this->mat->isCharacteristicMtrxSymmetric(rmode);
-}
-
-
-void
-MisesMatKernel :: pullFromStatus(GaussPoint *gp, double *stateC, int stride) const
-{
-    auto status = static_cast< MisesMatStatus * >( this->mat->giveStatus(gp) );
-    const Committed< double >c { stateC, stride };
-    const FloatArray &p = status->givePlasticStrain();
-    for ( int k = 0; k < 6; k++ ) {
-        c.plasticStrain(k) = p [ k ];
-    }
-    c.kappa() = status->giveCumulativePlasticStrain();
-    c.damage() = status->giveDamage();
 }
 
 
@@ -249,6 +268,178 @@ MisesMatKernel :: pushToStatus(GaussPoint *gp, const double *stateT, int stride)
 
 void
 MisesMatKernel :: commit(const double *stateT, double *stateC, int stride) const
+{
+    const Temp< const double >t { stateT, stride };
+    const Committed< double >c { stateC, stride };
+    for ( int k = 0; k < 6; k++ ) {
+        c.plasticStrain(k) = t.plasticStrain(k);
+    }
+    c.kappa() = t.kappa();
+    c.damage() = t.damage();
+}
+
+
+// --- plane stress ---
+
+MisesMatPlaneStressKernel :: MisesMatPlaneStressKernel() :
+    MisesMatKernelBase({ { "strain", IST_StrainTensor, 3, T_Strain }, { "stress", IST_StressTensor, 3, T_Stress },
+                         { "plastic strain", IST_PlasticStrainTensor, 6, T_PlasticStrain },
+                         { "kappa", IST_MaxEquivalentStrainLevel, 1, T_Kappa }, { "damage", IST_DamageScalar, 1, T_Damage } })
+{ }
+
+
+void
+MisesMatPlaneStressKernel :: initialize(Material *m)
+{
+    MisesMatKernelBase :: initialize(m);
+    // the elastic plane stress stiffness of the total formulation (givePlaneStressStiffMtrx without casting time)
+    this->De = this->mat->giveLinearElasticMaterial().giveTangentPlaneStress();
+}
+
+
+bool
+MisesMatPlaneStressKernel :: accepts(Element &e, std::string &reason) const
+{
+    return this->acceptsMode(e, _PlaneStress, "plane stress", reason);
+}
+
+
+void
+MisesMatPlaneStressKernel :: integrate(int nblocks, const double *grad, const double *stateC, double *stateT,
+                                       double *stress, TimeStep * /*tStep*/, const BatchGroupLanes &lanes) const
+{
+    // MisesMat::giveRealStressVector_PlaneStress without stress independent strain, lane by lane
+    const int W = BatchLanes;
+    const MisesMatCore &core = this->mat->giveCore();
+    for ( int b = 0; b < nblocks; b++ ) {
+        const double *eps = grad + 3 * W * b;
+        const double *sc = stateC + C_Size * W * b;
+        double *st = stateT + T_Size * W * b;
+        double *sig = stress + 3 * W * b;
+        for ( int l = 0; l < W; l++ ) {
+            const Committed< const double >c { sc + l, W };
+            const Temp< double >t { st + l, W };
+            FloatArrayF< 3 >strain;
+            FloatArrayF< 6 >plasticStrain;
+            for ( int k = 0; k < 3; k++ ) {
+                strain [ k ] = eps [ k * W + l ];
+            }
+            for ( int k = 0; k < 6; k++ ) {
+                plasticStrain [ k ] = c.plasticStrain(k);
+            }
+            auto r = core.computeReturnPlaneStress(strain, plasticStrain, c.kappa(), this->sig0);
+            // the lanes not evaluated (padding, inactive elements) are computed but not used: no warning or failure
+            // from them
+            if ( lanes.active [ l ] ) {
+                if ( !r.converged ) {
+                    // as MisesMat::performPlasticityReturn_PlaneStress (a warning, also from the threads there)
+                    OOFEM_WARNING("No convergence of the stress return algorithm in MisesMat :: performPlasticityReturn_PlaneStress\n");
+                }
+                if ( r.error ) {
+                    this->recordFailure(r.error);
+                }
+            }
+            double omega = core.computeDamage(r.kappa, c.damage() );
+            auto s = r.effStress * ( 1 - omega );
+            for ( int k = 0; k < 3; k++ ) {
+                sig [ k * W + l ] = s [ k ];
+                t.strain(k) = strain [ k ];
+                t.stress(k) = s [ k ];
+                t.effStress(k) = r.effStress [ k ];
+            }
+            for ( int k = 0; k < 6; k++ ) {
+                t.plasticStrain(k) = r.plasticStrain [ k ];
+            }
+            t.kappa() = r.kappa;
+            t.damage() = omega;
+        }
+    }
+}
+
+
+bool
+MisesMatPlaneStressKernel :: computeStiffness(int nblocks, const double *stateC, const double *stateT, double *D,
+                                              MatResponseMode rmode, TimeStep * /*tStep*/,
+                                              const BatchGroupLanes &lanes) const
+{
+    // MisesMat::givePlaneStressStiffMtrx, lane by lane
+    const int W = BatchLanes;
+    const MisesMatCore &core = this->mat->giveCore();
+    for ( int b = 0; b < nblocks; b++ ) {
+        const double *sc = stateC + C_Size * W * b;
+        const double *st = stateT + T_Size * W * b;
+        double *d = D + 9 * W * b;
+        for ( int l = 0; l < W; l++ ) {
+            const Committed< const double >c { sc + l, W };
+            const Temp< const double >t { st + l, W };
+            // the temporary effective stress is read only after a plastic return
+            FloatArrayF< 3 >effStress;
+            if ( rmode == TangentStiffness && t.kappa() - c.kappa() > 0.0 ) {
+                for ( int k = 0; k < 3; k++ ) {
+                    effStress [ k ] = t.effStress(k);
+                }
+            }
+            int error = MisesMatCore::Ok;
+            auto dt = core.computeTangentPlaneStress(rmode, this->De, c.kappa(), t.kappa(), effStress, t.damage(), error);
+            if ( error && lanes.active [ l ] ) {
+                this->recordFailure(error);
+            }
+            for ( int i = 0; i < 3; i++ ) {
+                for ( int j = 0; j < 3; j++ ) {
+                    d [ ( 3 * i + j ) * W + l ] = dt(i, j);
+                }
+            }
+        }
+    }
+    // the flag of the material, as the object oriented path takes it (Solid2dLoop::isSymmetric)
+    return this->mat->isCharacteristicMtrxSymmetric(rmode);
+}
+
+
+void
+MisesMatPlaneStressKernel :: initTempState(const double *stateC, double *stateT, int stride) const
+{
+    // as MisesMatStatus::initTempStatus: the temp plastic strain, kappa and damage are the committed ones
+    const Committed< const double >c { stateC, stride };
+    const Temp< double >t { stateT, stride };
+    for ( int k = 0; k < T_Size; k++ ) {
+        stateT [ k * stride ] = 0.;
+    }
+    for ( int k = 0; k < 6; k++ ) {
+        t.plasticStrain(k) = c.plasticStrain(k);
+    }
+    t.kappa() = c.kappa();
+    t.damage() = c.damage();
+}
+
+
+void
+MisesMatPlaneStressKernel :: pushToStatus(GaussPoint *gp, const double *stateT, int stride) const
+{
+    // the temp values MisesMat::giveRealStressVector_PlaneStress sets
+    auto status = static_cast< MisesMatStatus * >( this->mat->giveStatus(gp) );
+    const Temp< const double >t { stateT, stride };
+    FloatArrayF< 3 >strain, stress, effStress;
+    FloatArrayF< 6 >plasticStrain;
+    for ( int k = 0; k < 3; k++ ) {
+        strain [ k ] = t.strain(k);
+        stress [ k ] = t.stress(k);
+        effStress [ k ] = t.effStress(k);
+    }
+    for ( int k = 0; k < 6; k++ ) {
+        plasticStrain [ k ] = t.plasticStrain(k);
+    }
+    status->letTempStrainVectorBe(strain);
+    status->letTempStressVectorBe(stress);
+    status->letTempEffectiveStressBe(effStress);
+    status->letTempPlasticStrainBe(plasticStrain);
+    status->setTempCumulativePlasticStrain(t.kappa() );
+    status->setTempDamage(t.damage() );
+}
+
+
+void
+MisesMatPlaneStressKernel :: commit(const double *stateT, double *stateC, int stride) const
 {
     const Temp< const double >t { stateT, stride };
     const Committed< double >c { stateC, stride };

@@ -583,10 +583,13 @@ the example (``src/sm/Materials/misesmatcore.h``):
   call the core and store the result in the status. The status and its context
   format are unchanged, so derived materials (``MisesMatNl``,
   ``MisesMatGrad``) keep working.
-- The material kernel (``MisesMatKernel``, ``src/sm/Batch/misesmatkernel.C``)
-  keeps the committed and temp state in the batch arrays (8 and 33 values per
-  integration point), copies the values of each lane into the arguments of the
-  core, calls the same functions and writes the results back. The return
+- The material kernels (``MisesMatKernel`` in 3D, ``MisesMatPlaneStressKernel``
+  in plane stress, ``src/sm/Batch/misesmatkernel.C``; their common part,
+  the committed state and the conditions of acceptance, in
+  ``MisesMatKernelBase``) keep the committed and temp state in the batch
+  arrays (8 committed values per integration point; 33 temp values in 3D, 17
+  in plane stress), copy the values of each lane into the arguments of the
+  core, call the same functions and write the results back. The return
   branches per point (elastic or plastic, iterations), so the core runs on
   ``double`` lane by lane, not on ``Lanes``.
 
@@ -621,10 +624,14 @@ To give a material a batch kernel this way:
    (``MaterialKernel::recordFailure``), and the batch raises it after the
    region (``MaterialKernel::raiseFailures``, message from ``raiseFailure``).
 #. Tests: the material decks once more with ``batched 1`` (references of the
-   object oriented path), with a partly filled group.
+   object oriented path), with a partly filled group (``batch09``,
+   ``batch10`` in 3D; ``batch17``, ``batch18`` in plane stress), and a deck
+   whose elements the kernel refuses (``batch12``, ``batch19``: a temperature
+   load, evaluated by the generic kernel).
 
-The plane stress core of ``MisesMat`` has no batch kernel yet: it needs the
-element kernels of the plane stress families.
+The plane stress kernel reports a return mapping that stops at its iteration
+limit by a warning, as the object oriented method does (also from the
+threads); it is not an error there either.
 
 The object oriented material kernel
 -----------------------------------
