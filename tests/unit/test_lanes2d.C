@@ -54,6 +54,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iomanip>
 #include <random>
 #include <utility>
 #include <vector>
@@ -404,8 +405,24 @@ void checkAll()
 }
 
 /**
- * The geometry of the element is that of its fixed size interpolation kernel (exactly), dV = |det J| t w, at the
- * integration points and at the natural coordinates (0, 0), where PlaneStress2d evaluates its shear row.
+ * Whether a geometry value of the traits (a) is that of the interpolation (b). The library, where the interpolation
+ * computes it, is compiled with the default floating point contraction, this test with -ffp-contract=off (for the
+ * bitwise comparisons of Lanes and double). Where the compiler can contract a * b + c into a fused multiply-add
+ * (__FMA__, e.g. -march=x86-64-v3 or a compiler targeting it by default, or aarch64), the two may differ in the last
+ * bits: there within a few rounding errors (a wrong geometry differs by order 1), elsewhere exactly.
+ */
+bool sameGeometryValue(double a, double b)
+{
+#if defined( __FMA__ ) || defined( __aarch64__ ) || defined( __ARM_FEATURE_FMA )
+    return std::fabs(a - b) <= 1e-14 * ( 1. + std::fabs(b) );
+#else
+    return a == b;
+#endif
+}
+
+/**
+ * The geometry of the element is that of its fixed size interpolation kernel (see sameGeometryValue), dV = |det J| t w,
+ * at the integration points and at the natural coordinates (0, 0), where PlaneStress2d evaluates its shear row.
  */
 template< class E >
 void checkGeometry()
@@ -424,10 +441,12 @@ void checkGeometry()
             double g [ G :: NGEO ], d [ 2 ] [ NN ];
             G :: geometry(t.dNdxi [ ip ], t.w [ ip ], t.t [ e ] [ ip ], t.x [ e ], g);
             G :: dNdx(t.dNdxi [ ip ], g, d);
-            REQUIRE(G :: dV(g) == std::fabs(jd.first) * t.t [ e ] [ ip ] * t.w [ ip ]);
+            INFO(std::setprecision(17) << "dV " << G :: dV(g) << " " << std::fabs(jd.first) * t.t [ e ] [ ip ] * t.w [ ip ]);
+            REQUIRE(sameGeometryValue(G :: dV(g), std::fabs(jd.first) * t.t [ e ] [ ip ] * t.w [ ip ]) );
             for ( int i = 0; i < 2; i++ ) {
                 for ( int a = 0; a < NN; a++ ) {
-                    REQUIRE(d [ i ] [ a ] == jd.second(i, a) );
+                    INFO(std::setprecision(17) << "dN/dx(" << i << ", " << a << ") " << d [ i ] [ a ] << " " << jd.second(i, a) );
+                    REQUIRE(sameGeometryValue(d [ i ] [ a ], jd.second(i, a) ) );
                 }
             }
         }
@@ -439,7 +458,8 @@ void checkGeometry()
         G :: dNdx(nc, gc, dc);
         for ( int i = 0; i < 2; i++ ) {
             for ( int a = 0; a < NN; a++ ) {
-                REQUIRE(dc [ i ] [ a ] == jc.second(i, a) );
+                INFO(std::setprecision(17) << "center dN/dx(" << i << ", " << a << ") " << dc [ i ] [ a ] << " " << jc.second(i, a) );
+                REQUIRE(sameGeometryValue(dc [ i ] [ a ], jc.second(i, a) ) );
             }
         }
     }
