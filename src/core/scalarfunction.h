@@ -138,6 +138,8 @@ public:
      * True if receiver is defined.
      */
     bool isDefined() const;
+    /// True if the receiver is a constant value (not an expression or a function reference).
+    bool isConstant() const { return this->dvType == DV_ValueType; }
 
     friend std :: ostream &operator << ( std :: ostream & out, const ScalarFunction & s );
     void saveContext(DataStream &stream, ContextMode mode) ;

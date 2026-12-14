@@ -233,12 +233,14 @@ ElementBatch :: recordFailure(FailureKind kind, int elNum, int index)
 void
 ElementBatch :: raiseFailures()
 {
+    // take and clear the element failure first, so that none stays behind if the material kernel raises
     const int elNum = this->failure.element.load();
+    const int kind = this->failure.kind.load(), index = this->failure.index.load();
+    this->failure.element.store(0);
+    this->mk->raiseFailures();
     if ( !elNum ) {
         return;
     }
-    const int kind = this->failure.kind.load(), index = this->failure.index.load();
-    this->failure.element.store(0);
     if ( kind == FK_NumberOfUnknowns ) {
         OOFEM_ERROR("batch %s: element %d has %d unknowns, the element kernel %d", this->giveDescription().c_str(), elNum,
                     index, this->ndofe);

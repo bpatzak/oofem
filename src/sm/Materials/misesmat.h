@@ -151,6 +151,12 @@ public:
     double giveS(GaussPoint *gp, TimeStep *tStep) const;
     /// Point-wise core shared by the object oriented methods and the batched kernel.
     const MisesMatCore &giveCore() const { return core; }
+    /// Elastic part of the model.
+    const IsotropicLinearElasticMaterial &giveLinearElasticMaterial() const { return linearElasticMaterial; }
+    /// Whether the yield stress does not depend on the time or the temperature (sig0 a number, or htype 1).
+    bool hasConstantYieldStress() const { return hType == 1 || sig0.isConstant(); }
+    /// Initial yield stress sig0 [stress], if constant (see hasConstantYieldStress; 0 for htype 1).
+    double giveConstantInitialYieldStress() const { return hType == 0 ? sig0.eval({}, this->giveDomain() ) : 0.; }
     double giveTemperature(GaussPoint *gp, TimeStep *tStep) const;
 
 protected:

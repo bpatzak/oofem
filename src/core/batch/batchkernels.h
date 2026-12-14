@@ -38,7 +38,9 @@
 #include "oofemenv.h"
 #include "internalstatetype.h"
 #include "matresponsemode.h"
+#include "error.h"
 
+#include <atomic>
 #include <string>
 #include <vector>
 
@@ -181,8 +183,39 @@ public:
  */
 class OOFEM_EXPORT MaterialKernel
 {
+protected:
+    /// First failure code recorded by integrate or computeStiffness (0: none), see recordFailure.
+    mutable std::atomic< int >failure { 0 };
+
+    /**
+     * Records a failure of the constitutive update (e.g. a state outside the range of the model) from a thread of a
+     * parallel region, where the program cannot stop with a message; the first one is kept and raised by
+     * raiseFailures after the region.
+     * @param code Kernel specific nonzero code, passed to raiseFailure.
+     */
+    void recordFailure(int code) const
+    {
+        int none = 0;
+        this->failure.compare_exchange_strong(none, code);
+    }
+
+    /// Raises the error of a failure code (the default: a generic message).
+    virtual void raiseFailure(int code) const
+    {
+        OOFEM_ERROR("material kernel %s: constitutive update failed (code %d)", this->giveName(), code);
+    }
+
 public:
     virtual ~MaterialKernel() { }
+
+    /// Raises the failure recorded since the last call, if any (called after the parallel regions of the batch).
+    void raiseFailures() const
+    {
+        int code = this->failure.exchange(0);
+        if ( code ) {
+            this->raiseFailure(code);
+        }
+    }
 
     /// Name for messages.
     virtual const char *giveName() const = 0;

@@ -218,6 +218,8 @@ BatchManager :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeS
     for ( auto &b : this->batches ) {
         b->assembleTangent(answer, rmode, tStep, ma, s);
     }
+    // failures of the material kernels in the parallel regions of the assembly
+    this->raiseFailures();
 }
 
 
