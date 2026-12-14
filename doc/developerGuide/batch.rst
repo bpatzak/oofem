@@ -372,6 +372,14 @@ point (with a thickness or a radius for 2D families). Its layers follow the
    - ``dNdx(n, g, d)``: ``dN/dx`` from them;
    - ``dV(g)``: the volume of the integration point.
 
+   Inside these functions, access the values through a named view of the
+   array (``Data<R>``, a pointer with accessors such as ``g.invJT(i, j)`` and
+   ``g.dV()``; see ``IsoGeometry3d``) rather than by index arithmetic. The
+   view compiles to the same code as the indexing (checked by comparing the
+   disassembly of the drivers); a struct with the values as members would be
+   more natural, but the compiler then generates different code for the
+   kernels.
+
    Write the expressions of the interpolation's fixed size ``evaldNdx``
    literally (the same operations in the same order), so that the results
    are those of the generic loops exactly. A 2D family includes the

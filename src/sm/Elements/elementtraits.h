@@ -61,14 +61,28 @@ struct IsoGeometry3d {
     typedef double DNdxi[ 3 ] [ NN ];
 
     /**
+     * Named view of the geometry data of an integration point (NGEO values of the number type R, const R to read):
+     * with double those of one element, with Lanes those of the lanes of a group of the batch (interleaved).
+     */
+    template< class R >
+    struct Data {
+        R *v;
+        /// Inverse of the transposed Jacobian, J^-T (row i, column j).
+        OOFEM_FORCE_INLINE R &invJT(int i, int j) const { return v [ 3 * i + j ]; }
+        /// Volume of the integration point, |det J| w.
+        OOFEM_FORCE_INLINE R &dV() const { return v [ 9 ]; }
+    };
+
+    /**
      * Geometry data g (NGEO values) at an integration point.
      * @param n dN/dxi at the point.
      * @param w Integration weight.
      * @param x Node coordinates (x, y, z of node 1, node 2, ...).
      */
     template< class R >
-    static OOFEM_FORCE_INLINE void geometry(const DNdxi &n, double w, const R *x, R *g)
+    static OOFEM_FORCE_INLINE void geometry(const DNdxi &n, double w, const R *x, R *gv)
     {
+        const Data< R >g { gv };
         R m [ 3 ] [ 3 ];
         for ( int i = 0; i < 3; i++ ) {
             for ( int j = 0; j < 3; j++ ) {
@@ -89,27 +103,28 @@ struct IsoGeometry3d {
         const R d = m00 * m11 * m22 + m01 * m12 * m20 +
                     m02 * m10 * m21 - m02 * m11 * m20 -
                     m12 * m21 * m00 - m22 * m01 * m10;
-        g [ 0 ] = ( m11 * m22 - m12 * m21 ) / d;
-        g [ 3 ] = ( m12 * m20 - m10 * m22 ) / d;
-        g [ 6 ] = ( m10 * m21 - m11 * m20 ) / d;
-        g [ 1 ] = ( m02 * m21 - m01 * m22 ) / d;
-        g [ 4 ] = ( m00 * m22 - m02 * m20 ) / d;
-        g [ 7 ] = ( m01 * m20 - m00 * m21 ) / d;
-        g [ 2 ] = ( m01 * m12 - m02 * m11 ) / d;
-        g [ 5 ] = ( m02 * m10 - m00 * m12 ) / d;
-        g [ 8 ] = ( m00 * m11 - m01 * m10 ) / d;
-        g [ 9 ] = fabs(d) * w;
+        g.invJT(0, 0) = ( m11 * m22 - m12 * m21 ) / d;
+        g.invJT(1, 0) = ( m12 * m20 - m10 * m22 ) / d;
+        g.invJT(2, 0) = ( m10 * m21 - m11 * m20 ) / d;
+        g.invJT(0, 1) = ( m02 * m21 - m01 * m22 ) / d;
+        g.invJT(1, 1) = ( m00 * m22 - m02 * m20 ) / d;
+        g.invJT(2, 1) = ( m01 * m20 - m00 * m21 ) / d;
+        g.invJT(0, 2) = ( m01 * m12 - m02 * m11 ) / d;
+        g.invJT(1, 2) = ( m02 * m10 - m00 * m12 ) / d;
+        g.invJT(2, 2) = ( m00 * m11 - m01 * m10 ) / d;
+        g.dV() = fabs(d) * w;
     }
 
     /// dN/dx (rows d/dx, d/dy, d/dz) at an integration point from dN/dxi there and its geometry data g.
     template< class R >
-    static OOFEM_FORCE_INLINE void dNdx(const DNdxi &n, const R *g, R d [ 3 ] [ NN ])
+    static OOFEM_FORCE_INLINE void dNdx(const DNdxi &n, const R *gv, R d [ 3 ] [ NN ])
     {
+        const Data< const R >g { gv };
         for ( int i = 0; i < 3; i++ ) {
             for ( int a = 0; a < NN; a++ ) {
                 R c = 0.;
                 for ( int k = 0; k < 3; k++ ) {
-                    c += g [ 3 * i + k ] * n [ k ] [ a ];
+                    c += g.invJT(i, k) * n [ k ] [ a ];
                 }
                 d [ i ] [ a ] = c;
             }
@@ -118,7 +133,7 @@ struct IsoGeometry3d {
 
     /// The volume dV of an integration point from its geometry data.
     template< class R >
-    static OOFEM_FORCE_INLINE const R &dV(const R *g) { return g [ 9 ]; }
+    static OOFEM_FORCE_INLINE const R &dV(const R *g) { return Data< const R > { g }.dV(); }
 };
 
 
@@ -134,6 +149,16 @@ struct Tet4Geometry {
     /// dN/dxi (not used: constant, the closed form does not need it).
     typedef double DNdxi[ 3 ] [ NN ];
 
+    /// Named view of the geometry data of an integration point (see IsoGeometry3d::Data).
+    template< class R >
+    struct Data {
+        R *v;
+        /// dN/dx of node a, derivative i (d/dx, d/dy, d/dz).
+        OOFEM_FORCE_INLINE R &dNdx(int a, int i) const { return v [ 3 * a + i ]; }
+        /// Volume of the integration point, |det J| w.
+        OOFEM_FORCE_INLINE R &dV() const { return v [ 12 ]; }
+    };
+
     /// det J of the closed form of FEI3dTetLin::evaldNdx from the node coordinates x.
     template< class R >
     static OOFEM_FORCE_INLINE R detJ(const R *x)
@@ -147,42 +172,44 @@ struct Tet4Geometry {
 
     /// Geometry data g (NGEO values) at an integration point of weight w from the node coordinates x.
     template< class R >
-    static OOFEM_FORCE_INLINE void geometry(const DNdxi & /*n*/, double w, const R *x, R *g)
+    static OOFEM_FORCE_INLINE void geometry(const DNdxi & /*n*/, double w, const R *x, R *gv)
     {
+        const Data< R >g { gv };
         const R &x1 = x [ 0 ], &y1 = x [ 1 ], &z1 = x [ 2 ], &x2 = x [ 3 ], &y2 = x [ 4 ], &z2 = x [ 5 ];
         const R &x3 = x [ 6 ], &y3 = x [ 7 ], &z3 = x [ 8 ], &x4 = x [ 9 ], &y4 = x [ 10 ], &z4 = x [ 11 ];
         const R d = detJ(x);
         // ans * (1. / detJ) of FEI3dTetLin::evaldNdx
         const R s = 1. / d;
-        g [ 0 ] = -( ( y3 - y2 ) * ( z4 - z2 ) - ( y4 - y2 ) * ( z3 - z2 ) ) * s;
-        g [ 1 ] = -( ( x4 - x2 ) * ( z3 - z2 ) - ( x3 - x2 ) * ( z4 - z2 ) ) * s;
-        g [ 2 ] = -( ( x3 - x2 ) * ( y4 - y2 ) - ( x4 - x2 ) * ( y3 - y2 ) ) * s;
-        g [ 3 ] = ( ( y4 - y3 ) * ( z1 - z3 ) - ( y1 - y3 ) * ( z4 - z3 ) ) * s;
-        g [ 4 ] = ( ( x1 - x3 ) * ( z4 - z3 ) - ( x4 - x3 ) * ( z1 - z3 ) ) * s;
-        g [ 5 ] = ( ( x4 - x3 ) * ( y1 - y3 ) - ( x1 - x3 ) * ( y4 - y3 ) ) * s;
-        g [ 6 ] = -( ( y1 - y4 ) * ( z2 - z4 ) - ( y2 - y4 ) * ( z1 - z4 ) ) * s;
-        g [ 7 ] = -( ( x2 - x4 ) * ( z1 - z4 ) - ( x1 - x4 ) * ( z2 - z4 ) ) * s;
-        g [ 8 ] = -( ( x1 - x4 ) * ( y2 - y4 ) - ( x2 - x4 ) * ( y1 - y4 ) ) * s;
-        g [ 9 ] = ( ( y2 - y1 ) * ( z3 - z1 ) - ( y3 - y1 ) * ( z2 - z1 ) ) * s;
-        g [ 10 ] = ( ( x3 - x1 ) * ( z2 - z1 ) - ( x2 - x1 ) * ( z3 - z1 ) ) * s;
-        g [ 11 ] = ( ( x2 - x1 ) * ( y3 - y1 ) - ( x3 - x1 ) * ( y2 - y1 ) ) * s;
-        g [ 12 ] = fabs(d) * w;
+        g.dNdx(0, 0) = -( ( y3 - y2 ) * ( z4 - z2 ) - ( y4 - y2 ) * ( z3 - z2 ) ) * s;
+        g.dNdx(0, 1) = -( ( x4 - x2 ) * ( z3 - z2 ) - ( x3 - x2 ) * ( z4 - z2 ) ) * s;
+        g.dNdx(0, 2) = -( ( x3 - x2 ) * ( y4 - y2 ) - ( x4 - x2 ) * ( y3 - y2 ) ) * s;
+        g.dNdx(1, 0) = ( ( y4 - y3 ) * ( z1 - z3 ) - ( y1 - y3 ) * ( z4 - z3 ) ) * s;
+        g.dNdx(1, 1) = ( ( x1 - x3 ) * ( z4 - z3 ) - ( x4 - x3 ) * ( z1 - z3 ) ) * s;
+        g.dNdx(1, 2) = ( ( x4 - x3 ) * ( y1 - y3 ) - ( x1 - x3 ) * ( y4 - y3 ) ) * s;
+        g.dNdx(2, 0) = -( ( y1 - y4 ) * ( z2 - z4 ) - ( y2 - y4 ) * ( z1 - z4 ) ) * s;
+        g.dNdx(2, 1) = -( ( x2 - x4 ) * ( z1 - z4 ) - ( x1 - x4 ) * ( z2 - z4 ) ) * s;
+        g.dNdx(2, 2) = -( ( x1 - x4 ) * ( y2 - y4 ) - ( x2 - x4 ) * ( y1 - y4 ) ) * s;
+        g.dNdx(3, 0) = ( ( y2 - y1 ) * ( z3 - z1 ) - ( y3 - y1 ) * ( z2 - z1 ) ) * s;
+        g.dNdx(3, 1) = ( ( x3 - x1 ) * ( z2 - z1 ) - ( x2 - x1 ) * ( z3 - z1 ) ) * s;
+        g.dNdx(3, 2) = ( ( x2 - x1 ) * ( y3 - y1 ) - ( x3 - x1 ) * ( y2 - y1 ) ) * s;
+        g.dV() = fabs(d) * w;
     }
 
     /// dN/dx (rows d/dx, d/dy, d/dz) from the geometry data g.
     template< class R >
-    static OOFEM_FORCE_INLINE void dNdx(const DNdxi & /*n*/, const R *g, R d [ 3 ] [ NN ])
+    static OOFEM_FORCE_INLINE void dNdx(const DNdxi & /*n*/, const R *gv, R d [ 3 ] [ NN ])
     {
+        const Data< const R >g { gv };
         for ( int a = 0; a < NN; a++ ) {
             for ( int i = 0; i < 3; i++ ) {
-                d [ i ] [ a ] = g [ 3 * a + i ];
+                d [ i ] [ a ] = g.dNdx(a, i);
             }
         }
     }
 
     /// The volume dV of an integration point from its geometry data.
     template< class R >
-    static OOFEM_FORCE_INLINE const R &dV(const R *g) { return g [ 12 ]; }
+    static OOFEM_FORCE_INLINE const R &dV(const R *g) { return Data< const R > { g }.dV(); }
 };
 
 
