@@ -1,0 +1,64 @@
+fe2structuralmaterial3.out
+Multiscale modeling with structfe2material in 3D: LSpace macro elements in uniaxial tension, an LSpace RVE
+StaticStructural nsteps 1 rtolv 1e-8 nmodules 1
+errorcheck
+domain 3d
+OutputManager tstep_all dofman_all element_all
+ndofman 12 nelem 2 ncrosssect 1 nmat 1 nbc 4 nic 0 nltf 1 nset 5
+node 1  coords 3 0 0 0
+node 2  coords 3 1 0 0
+node 3  coords 3 2 0 0
+node 4  coords 3 0 1 0
+node 5  coords 3 1 1 0
+node 6  coords 3 2 1 0
+node 7  coords 3 0 0 1
+node 8  coords 3 1 0 1
+node 9  coords 3 2 0 1
+node 10 coords 3 0 1 1
+node 11 coords 3 1 1 1
+node 12 coords 3 2 1 1
+lspace 1 nodes 8 7 8 11 10 1 2 5 4
+lspace 2 nodes 8 8 9 12 11 2 3 6 5
+Set 1 elementranges {(1 2)}
+Set 2 nodes 4 1 4 7 10
+Set 3 nodes 4 3 6 9 12
+Set 4 nodes 2 1 4
+Set 5 nodes 2 1 7
+SimpleCS 1 material 1 set 1
+structfe2material 1 d 1.0 filename fe2structuralmaterial3.in.rve use_num_tangent
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 1 values 1 0.0 set 2
+BoundaryCondition 2 loadTimeFunction 1 dofs 1 1 values 1 1.0e-3 set 3
+BoundaryCondition 3 loadTimeFunction 1 dofs 1 3 values 1 0.0 set 4
+BoundaryCondition 4 loadTimeFunction 1 dofs 1 2 values 1 0.0 set 5
+ConstantFunction 1 f(t) 1.0
+#%BEGIN_CHECK%
+## The RVE is one LSpace cube of the same linear elastic material as the macro problem would have, so the results are
+## the analytic ones: eps_xx = 5e-4, eps_yy = eps_zz = -nu eps_xx, sig_xx = E eps_xx. The macro and the RVE elements
+## share the fixed size loop: every integration point must have the same strain (the macro unknowns must not be
+## overwritten by the RVE, evaluated inside the material call; the last points check that).
+#NODE tStep 1 number 2 dof 1 unknown d value 5.00000000e-04 tolerance 1.e-10
+#NODE tStep 1 number 12 dof 1 unknown d value 1.00000000e-03 tolerance 1.e-10
+#NODE tStep 1 number 12 dof 2 unknown d value -1.25000000e-04 tolerance 1.e-10
+#NODE tStep 1 number 12 dof 3 unknown d value -1.25000000e-04 tolerance 1.e-10
+#NODE tStep 1 number 4 dof 2 unknown d value -1.25000000e-04 tolerance 1.e-10
+#ELEMENT tStep 1 number 1 gp 1 keyword 4 component 1 value 5.00000000e-04 tolerance 1.e-10
+#ELEMENT tStep 1 number 1 gp 1 keyword 4 component 2 value -1.25000000e-04 tolerance 1.e-10
+#ELEMENT tStep 1 number 1 gp 1 keyword 1 component 1 value 5.00000000e+06 tolerance 1.e-1
+#ELEMENT tStep 1 number 1 gp 8 keyword 4 component 1 value 5.00000000e-04 tolerance 1.e-10
+#ELEMENT tStep 1 number 1 gp 8 keyword 4 component 2 value -1.25000000e-04 tolerance 1.e-10
+#ELEMENT tStep 1 number 1 gp 8 keyword 1 component 1 value 5.00000000e+06 tolerance 1.e-1
+#ELEMENT tStep 1 number 2 gp 1 keyword 4 component 1 value 5.00000000e-04 tolerance 1.e-10
+#ELEMENT tStep 1 number 2 gp 1 keyword 4 component 2 value -1.25000000e-04 tolerance 1.e-10
+#ELEMENT tStep 1 number 2 gp 1 keyword 1 component 1 value 5.00000000e+06 tolerance 1.e-1
+#ELEMENT tStep 1 number 2 gp 8 keyword 4 component 1 value 5.00000000e-04 tolerance 1.e-10
+#ELEMENT tStep 1 number 2 gp 8 keyword 4 component 2 value -1.25000000e-04 tolerance 1.e-10
+#ELEMENT tStep 1 number 2 gp 8 keyword 1 component 1 value 5.00000000e+06 tolerance 1.e-1
+#REACTION tStep 1 number 1 dof 1 value -1.25000000e+06 tolerance 1.e-1
+#REACTION tStep 1 number 4 dof 1 value -1.25000000e+06 tolerance 1.e-1
+#REACTION tStep 1 number 7 dof 1 value -1.25000000e+06 tolerance 1.e-1
+#REACTION tStep 1 number 10 dof 1 value -1.25000000e+06 tolerance 1.e-1
+#REACTION tStep 1 number 3 dof 1 value 1.25000000e+06 tolerance 1.e-1
+#REACTION tStep 1 number 6 dof 1 value 1.25000000e+06 tolerance 1.e-1
+#REACTION tStep 1 number 9 dof 1 value 1.25000000e+06 tolerance 1.e-1
+#REACTION tStep 1 number 12 dof 1 value 1.25000000e+06 tolerance 1.e-1
+#%END_CHECK%

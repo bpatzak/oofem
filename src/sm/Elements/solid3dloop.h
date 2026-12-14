@@ -136,8 +136,8 @@ struct Solid3dLoop {
                 sig [ k ] = s [ k ];
             }
         } else {
-            // reused by the thread (rare case)
-            static thread_local FloatArray ea(6), sa;
+            // local (rare case): the material may evaluate other elements with this loop on the same thread (FE2)
+            FloatArray ea(6), sa;
             for ( int k = 0; k < 6; k++ ) {
                 ea [ k ] = eps [ k ];
             }
@@ -152,7 +152,8 @@ struct Solid3dLoop {
      * Internal forces f = sum B^T sigma dV.
      * @param e Element.
      * @param answer Internal forces (NDOF).
-     * @param u Element unknowns (NDOF; initial displacements already subtracted).
+     * @param u Element unknowns (NDOF; initial displacements already subtracted). Owned by the caller and not
+     * shared: a material may evaluate other elements with this loop on the same thread (FE2: the RVE).
      * @param x Node coordinates (see nodeCoordinates).
      * @param tStep Time step.
      * @param useUpdatedGpRecord If 1, the stresses of the material statuses are used.
@@ -162,7 +163,7 @@ struct Solid3dLoop {
      * only in Debug builds (see check).
      */
     template< class DNdxiAt, class CheckAt >
-    static void internalForces(Structural3DElement &e, FloatArray &answer, const FloatArray &u, const double *x,
+    static void internalForces(Structural3DElement &e, FloatArray &answer, const double *u, const double *x,
                                TimeStep *tStep, int useUpdatedGpRecord, bool matRotation, DNdxiAt dNdxiAt,
                                CheckAt checkAt)
     {
@@ -197,7 +198,7 @@ struct Solid3dLoop {
                 }
             } else {
                 double eps [ 6 ];
-                K :: strain(d, u.givePointer(), eps);
+                K :: strain(d, u, eps);
                 stress(e, cs, eps, gp, tStep, matRotation, sig);
             }
             K :: addForces(d, sig, G :: dV(g), f);
@@ -217,7 +218,7 @@ struct Solid3dLoop {
      * @see internalForces for the other parameters.
      */
     template< class DNdxiAt >
-    static void updateInternalState(Structural3DElement &e, const FloatArray &u, const double *x, TimeStep *tStep,
+    static void updateInternalState(Structural3DElement &e, const double *u, const double *x, TimeStep *tStep,
                                     bool active, bool matRotation, DNdxiAt dNdxiAt)
     {
         StructuralCrossSection *cs = e.giveStructuralCrossSection();
@@ -228,7 +229,7 @@ struct Solid3dLoop {
             G :: geometry(n, gp->giveWeight(), x, g);
             G :: dNdx(n, g, d);
             if ( active ) {
-                K :: strain(d, u.givePointer(), eps);
+                K :: strain(d, u, eps);
             } else {
                 for ( int k = 0; k < 6; k++ ) {
                     eps [ k ] = 0.;
@@ -281,7 +282,7 @@ struct Solid3dLoop {
                     }
                 }
             } else {
-                static thread_local FloatMatrix Dg;
+                FloatMatrix Dg; // local: see stress
                 e.computeConstitutiveMatrixAt(Dg, rMode, gp, tStep);
                 for ( int i = 0; i < 6; i++ ) {
                     for ( int j = 0; j < 6; j++ ) {
@@ -353,15 +354,24 @@ class Solid3dLoopFor : public Solid3dSmallStrainLoop
         }
     }
 
-    /// The element unknowns minus the initial displacements (reused by the thread).
-    static const FloatArray &unknowns(Structural3DElement &e, TimeStep *tStep)
+    /**
+     * The element unknowns minus the initial displacements into u (NDOF values). A local copy for each call: the
+     * material may evaluate other elements with this loop on the same thread (FE2: the RVE), which would overwrite a
+     * shared buffer between the integration points.
+     */
+    static void unknowns(Structural3DElement &e, TimeStep *tStep, double *u)
     {
-        static thread_local FloatArray u;
-        e.computeVectorOf(VM_Total, tStep, u);
+        static thread_local FloatArray v; // only until the copy (no material call in between)
+        e.computeVectorOf(VM_Total, tStep, v);
         if ( e.initialDisplacements ) {
-            u.subtract(* e.initialDisplacements);
+            v.subtract(* e.initialDisplacements);
         }
-        return u;
+        if ( v.giveSize() != L :: NDOF ) {
+            OOFEM_ERROR("element %d has %d unknowns, %d expected", e.giveNumber(), v.giveSize(), L :: NDOF);
+        }
+        for ( int k = 0; k < L :: NDOF; k++ ) {
+            u [ k ] = v [ k ];
+        }
     }
 
     /// The generic B matrix and volume at gp (for the Debug check of Solid3dLoop).
@@ -377,7 +387,8 @@ public:
     void internalForces(Structural3DElement &e, FloatArray &answer, TimeStep *tStep,
                         int useUpdatedGpRecord) const override
     {
-        const FloatArray &u = unknowns(e, tStep);
+        double u [ L :: NDOF ];
+        unknowns(e, tStep, u);
         double x [ 3 * L :: NN ];
         coordinates(e, x);
         L :: internalForces(e, answer, u, x, tStep, useUpdatedGpRecord, e.matRotation, dNdxiAt, checkAt(e) );
@@ -393,8 +404,10 @@ public:
     void updateInternalState(Structural3DElement &e, TimeStep *tStep) const override
     {
         const bool active = e.isActivated(tStep);
-        static thread_local FloatArray none;
-        const FloatArray &u = active ? unknowns(e, tStep) : none;
+        double u [ L :: NDOF ];
+        if ( active ) {
+            unknowns(e, tStep, u);
+        }
         double x [ 3 * L :: NN ];
         coordinates(e, x);
         L :: updateInternalState(e, u, x, tStep, active, e.matRotation, dNdxiAt);

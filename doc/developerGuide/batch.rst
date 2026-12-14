@@ -187,7 +187,10 @@ The rules a kernel has to follow:
   from it.
 - The kernels are ``const`` in the evaluation and are called by several
   threads at the same time: no state outside the arrays passed to them.
-  Scratch arrays are local or ``thread_local``.
+  Scratch arrays are local or ``thread_local``; a ``thread_local`` array must
+  not be live across a material call, since a material may evaluate elements
+  itself on the same thread (``StructuralFE2Material`` solves its RVE there,
+  whose elements run the same code).
 - They evaluate a group of ``BatchLanes`` elements (the material kernel
   blocks of ``BatchLanes`` integration points) with the lanes interleaved.
   Each lane must make exactly the operations of the evaluation of one
