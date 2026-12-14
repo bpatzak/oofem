@@ -65,7 +65,9 @@ class Domain;
  *   element kernel: stresses -> element forces, stiffness at the IPs -> element stiffness
  *
  * so that a new material works with all element kernels of its gradient measure without code for the combination.
- * Elements or materials a kernel does not accept stay on the object oriented path.
+ * A material without a kernel of its own, or whose kernel refuses an element, is evaluated by the generic kernel of the
+ * gradient measure (the object oriented material at the integration points, see giveGenericMaterialKernelKey); other
+ * elements or materials the kernels do not accept stay on the object oriented path.
  *
  * The kernels evaluate BatchLanes elements together, one per SIMD lane: the arrays passed between them interleave
  * the lanes, value k of lane l at [k * BatchLanes + l], so that the loops over the lanes (innermost, of a fixed
@@ -109,9 +111,25 @@ inline int giveGradientSize(GradientMeasure m)
 
 
 /**
+ * Key under which the generic material kernel of a gradient measure is registered (REGISTER_MaterialKernel): the
+ * kernel that evaluates the object oriented material at the integration points (for SmallStrain3d
+ * StructuralMaterialKernel). The BatchManager takes it for a material without a kernel of its own, or whose kernel
+ * refuses the element. The key is not a class name, so it is not taken for the kernel of a material.
+ */
+inline const char *giveGenericMaterialKernelKey(GradientMeasure m)
+{
+    switch ( m ) {
+    case GradientMeasure::SmallStrain3d: return "<object oriented material, SmallStrain3d>";
+    }
+    return "";
+}
+
+
+/**
  * The elements of the lanes of a group, passed to the material kernel (MaterialKernel::integrate, computeStiffness).
  * Kernels that keep the state in the batch arrays do not need them; a kernel that evaluates the material through the
- * integration points of the elements takes the integration points from them.
+ * integration points of the elements (the object oriented material, see StructuralMaterialKernel) takes the
+ * integration points from them.
  */
 struct BatchGroupLanes {
     /// Element of each lane; nullptr for the lanes past the last element of the batch.
@@ -191,7 +209,9 @@ public:
  * The state of an IP is kept in two arrays: the committed state (of the last converged step, giveCommittedStateSize
  * values) and the temp state (of the current iteration, giveTempStateSize values, including the variables reported
  * by giveVariables). While the object oriented statuses exist, they hold the committed state: pullFromStatus reads
- * it, pushToStatus writes the temp state into the temp values of the status, which the status then commits.
+ * it, pushToStatus writes the temp state into the temp values of the status, which the status then commits. A kernel
+ * that evaluates the object oriented material (updatesStatuses, e.g. StructuralMaterialKernel) keeps no state in the
+ * arrays: the statuses are the storage, updated by the material in integrate.
  *
  * The evaluation (integrate, computeStiffness) works on blocks of BatchLanes IPs (the same IP of the elements of a
  * group) with the lanes interleaved: value k of lane l at [k * BatchLanes + l] of the block. The methods for a single
@@ -286,8 +306,13 @@ public:
      * without committed state).
      */
     virtual void initTempState(const double * /*stateC*/, double * /*stateT*/, int /*stride*/) const { }
-    /// Writes the temp state of an IP (value k at stateT[k * stride]) into its status.
+    /// Writes the temp state of an IP (value k at stateT[k * stride]) into its status (not called if updatesStatuses).
     virtual void pushToStatus(GaussPoint *gp, const double *stateT, int stride) const = 0;
+    /**
+     * Whether the kernel updates the statuses itself in integrate (it evaluates the object oriented material): then
+     * the batch neither pushes the temp state into the statuses nor commits it (pushToStatus, commit).
+     */
+    virtual bool updatesStatuses() const { return false; }
     /// The committed state that results from committing the temp state of an IP (the default: nothing to keep).
     virtual void commit(const double * /*stateT*/, double * /*stateC*/, int /*stride*/) const { }
 };

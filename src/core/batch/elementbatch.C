@@ -706,6 +706,11 @@ ElementBatch :: pushToStatuses()
     if ( !this->evaluated.load(std::memory_order_relaxed) ) {
         return;
     }
+    if ( this->mk->updatesStatuses() ) {
+        // the kernel (e.g. the object oriented material) updated the statuses itself
+        this->evaluated.store(false, std::memory_order_relaxed);
+        return;
+    }
     const int W = BatchLanes;
     const int n = ( int ) this->elements.size();
 #ifdef _OPENMP

@@ -43,7 +43,10 @@ A batch combines two independent halves, the *kernels*:
 Each kernel is written once. The ``BatchManager`` combines an element kernel
 with any material kernel of the same gradient measure, so a new material
 kernel works with all element kernels of its measure, and the reverse,
-without code for the combination.
+without code for the combination. A material without a kernel of its own, or
+whose kernel refuses an element, is evaluated by the generic material kernel
+of the gradient measure, which calls the object oriented material at the
+integration points (see `The object oriented material kernel`_).
 
 ``ElementBatch`` is the generic driver of one batch (one element kernel, one
 material kernel, its elements). It keeps the integration point state in two
@@ -198,7 +201,9 @@ The rules a kernel has to follow:
   (``EngngModel::isElementActivated``) are not assembled by the driver: in a
   group with active elements they are evaluated with zero unknowns and their
   temp state is restored afterwards, so the kernel must accept any input in a
-  lane (results of such lanes are discarded).
+  lane (results of such lanes are discarded). The material kernel gets the
+  elements of the lanes and which of them are active (``BatchGroupLanes``);
+  a kernel that updates the statuses itself must skip the inactive lanes.
 
 Adapting elements
 -----------------
@@ -559,6 +564,48 @@ To give a material a batch kernel this way:
 The plane stress core of ``MisesMat`` has no batch kernel yet: it needs the
 element kernels of the plane stress families.
 
+The object oriented material kernel
+-----------------------------------
+
+``StructuralMaterialKernel`` (``src/sm/Batch/structuralmaterialkernel.C``)
+evaluates any structural material at small strains in 3D through its object
+oriented model: for each active lane and integration point it calls the cross
+section of the element (``StructuralCrossSection::giveRealStress_3d`` and
+``giveStiffnessMatrix_3d``) with the integration point of the element, as the
+object oriented loop of the element does (``Solid3dLoop``). The element side
+(geometry, strains, element forces and stiffness) is that of the element
+kernel, so the results are bitwise identical to the object oriented path at
+one thread. The batch gains the evaluation of the kinematics and the direct
+gather and scatter; the material costs what it costs on the object oriented
+path.
+
+- It is registered under the key of its gradient measure
+  (``giveGenericMaterialKernelKey(GradientMeasure::SmallStrain3d)``, not a
+  class name). ``BatchManager::build`` takes it for a material without a
+  kernel of its own, and for the elements the kernel of the material refuses
+  (e.g. ``MisesMat`` with a temperature load). The batches are separate (the
+  group key records the generic kernel), and the log names the material with
+  ``(object oriented material)`` and gives the reasons for which its own
+  kernel refused elements.
+- It keeps no state in the batch (``giveTempStateSize`` 0): the statuses are
+  the storage, updated by the material in each evaluation as on the object
+  oriented path (``updatesStatuses``: the batch does not push or commit). The material reads
+  whatever it needs from the integration point (e.g. the element size for a
+  crack band).
+- It needs the integration points, which the batch passes with the group
+  (``BatchGroupLanes``: the elements of the lanes and whether they are
+  active); it evaluates only the active lanes, so an inactive element keeps
+  its status.
+- It refuses nonlocal materials (``NonlocalMaterialExtensionInterfaceType``:
+  the averaging needs a pass over all elements before the stresses) and
+  materials whose evaluations do not run concurrently
+  (``Material::supportsConcurrentEvaluation``, the python materials). The
+  materials are called from the threads of the parallel regions of the batch,
+  as by the parallel assembly of the object oriented path.
+
+To support another gradient measure, write its generic kernel the same way
+and register it under the key of the measure.
+
 The status contract
 -------------------
 
@@ -579,7 +626,8 @@ work unchanged:
   state of the batch from the temp state.
 - Between these points the statuses of batched integration points are not
   updated: an export module that writes during the iterations sees their
-  committed values.
+  committed values. (Not so with the object oriented material kernel, whose
+  statuses are updated in every evaluation.)
 - ``StructuralEngngModel::updateInternalState`` evaluates batched elements by
   their batches (``ElementBatch::updateInternalState``), e.g. after the
   solution of a ``LinearStatic`` problem.

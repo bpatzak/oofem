@@ -100,13 +100,19 @@ meta-step records in meta-step syntax.
     (27), ``QTRSpace`` (4), ``LWedge`` (6) and ``QWedge`` (9), with these
     numbers of integration points, at small strains, without material
     orientation, local coordinate systems of the dofs or activity time
-    function, with ``IsoLE`` (without casting time, temperature or
-    eigenstrain loads and fields) or ``MisesMat`` (3D material mode, with
-    :param:`sig0` a number, not an expression or a function, without
-    casting time, temperature or eigenstrain loads and fields).  The path is not used in parallel (MPI)
-    runs; if a batch cannot be used in some evaluation (e.g. a temperature
-    field appears), it is switched off for the rest of the analysis.  It is
-    defined in the analysis record, not in meta-step records.
+    function.  ``IsoLE`` (without casting time, temperature or eigenstrain
+    loads and fields) and ``MisesMat`` (3D material mode, with :param:`sig0`
+    a number, not an expression or a function, without casting time,
+    temperature or eigenstrain loads and fields) have their own batched
+    material evaluation; any other structural material in 3D material mode,
+    and these two in the cases they exclude, is evaluated by its usual
+    material model at each integration point of the batched elements
+    (printed as ``(object oriented material)``), except nonlocal materials
+    and materials implemented in python, whose elements stay on the usual
+    path.  The path is not used in parallel (MPI) runs; if a batch cannot be
+    used in some evaluation (e.g. a temperature field appears), it is
+    switched off for the rest of the analysis.  It is defined in the
+    analysis record, not in meta-step records.
 
 :optparam:`batchsets{ia}`
     Sets of the elements of the batched path with ``batched 2``.

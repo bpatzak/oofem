@@ -97,6 +97,7 @@ set (sm_unsorted
     stressstrainbasevector.C stressvector.C strainvector.C
     mappers/primvarmapper.C
     Batch/solid3dkernels.C Batch/isolekernel.C Batch/misesmatkernel.C Batch/smbatchutil.C
+    Batch/structuralmaterialkernel.C
     )
 
 set (sm_parallel

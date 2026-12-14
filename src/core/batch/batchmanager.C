@@ -84,11 +84,15 @@ BatchManager :: build()
     // kernels used to check the elements (one per element class and per material)
     std::map< std::string, std::unique_ptr< ElementKernel > >elementKernels;
     std::map< Material *, std::unique_ptr< MaterialKernel > >materialKernels;
-    // elements of each batch: (element class, material, cross section, number of IPs)
-    typedef std::tuple< std::string, int, int, int >GroupKey;
+    // the generic material kernels (the object oriented material at the IPs), per material and gradient measure
+    std::map< std::pair< Material *, GradientMeasure >, std::unique_ptr< MaterialKernel > >genericKernels;
+    // elements of each batch: (element class, material, cross section, number of IPs, generic material kernel)
+    typedef std::tuple< std::string, int, int, int, bool >GroupKey;
     std::map< GroupKey, std::pair< Material *, std::vector< Element * > > >groups;
     // number of elements left on the object oriented path, by reason
     std::map< std::string, int >refusals;
+    // number of batched elements whose material kernel refused them (evaluated by the generic kernel), by reason
+    std::map< std::string, int >fallbacks;
 
     for ( int i = 1; i <= nelem; i++ ) {
         if ( !candidate [ i - 1 ] ) {
@@ -127,6 +131,7 @@ BatchManager :: build()
             continue;
         }
 
+        // the kernel of the material
         auto mkIt = materialKernels.find(mat);
         if ( mkIt == materialKernels.end() ) {
             mkIt = materialKernels.emplace(mat, classFactory.createMaterialKernel( mat->giveClassName() ) ).first;
@@ -135,21 +140,45 @@ BatchManager :: build()
             }
         }
         MaterialKernel *mk = mkIt->second.get();
+        std::string mreason;
         if ( !mk ) {
-            refusals [ std::string( mat->giveClassName() ) + ": no material kernel" ]++;
-            continue;
+            mreason = "no material kernel";
+        } else if ( !mk->accepts(* e, reason) ) {
+            mreason = reason;
+            mk = nullptr;
+        } else if ( ek->giveGradientMeasure() != mk->giveGradientMeasure() ) {
+            mreason = std::string("different gradient measures of ") + className + " and the material kernel";
+            mk = nullptr;
         }
-        if ( !mk->accepts(* e, reason) ) {
-            refusals [ std::string( mat->giveClassName() ) + ": " + reason ]++;
-            continue;
-        }
-        if ( ek->giveGradientMeasure() != mk->giveGradientMeasure() ) {
-            refusals [ className + " with " + mat->giveClassName() + ": different gradient measures" ]++;
-            continue;
+        // otherwise the generic kernel of the gradient measure of the element (the object oriented material at
+        // the integration points, e.g. StructuralMaterialKernel)
+        const bool generic = mk == nullptr;
+        if ( generic ) {
+            const GradientMeasure gm = ek->giveGradientMeasure();
+            auto gkIt = genericKernels.find({ mat, gm });
+            if ( gkIt == genericKernels.end() ) {
+                gkIt = genericKernels.emplace(std::make_pair(mat, gm),
+                                              classFactory.createMaterialKernel( giveGenericMaterialKernelKey(gm) ) ).first;
+                if ( gkIt->second ) {
+                    gkIt->second->initialize(mat);
+                }
+            }
+            mk = gkIt->second.get();
+            if ( !mk ) {
+                refusals [ std::string( mat->giveClassName() ) + ": " + mreason ]++;
+                continue;
+            }
+            if ( !mk->accepts(* e, reason) ) {
+                refusals [ std::string( mat->giveClassName() ) + ": " + mreason + "; object oriented material: " + reason ]++;
+                continue;
+            }
+            if ( mkIt->second ) {
+                fallbacks [ std::string( mat->giveClassName() ) + ": " + mreason ]++;
+            }
         }
 
         auto &group = groups [ GroupKey(className, mat->giveNumber(), e->giveCrossSection()->giveNumber(),
-                                        ir->giveNumberOfIntegrationPoints() ) ];
+                                        ir->giveNumberOfIntegrationPoints(), generic) ];
         group.first = mat;
         group.second.push_back(e);
     }
@@ -159,7 +188,9 @@ BatchManager :: build()
         Material *mat = g.second.first;
         auto &elems = g.second.second;
         auto ek = classFactory.createElementKernel( std::get< 0 >(g.first).c_str() );
-        auto mk = classFactory.createMaterialKernel( mat->giveClassName() );
+        auto mk = classFactory.createMaterialKernel( std::get< 4 >(g.first) ?
+                                                     giveGenericMaterialKernelKey( ek->giveGradientMeasure() ) :
+                                                     mat->giveClassName() );
         mk->initialize(mat);
         ek->initialize(elems);
         for ( Element *e : elems ) {
@@ -176,6 +207,9 @@ BatchManager :: build()
     OOFEM_LOG_INFO("Batched elements (domain %d): %d of %d\n", this->domain->giveNumber(), nbatched, nelem);
     for ( auto &b : this->batches ) {
         OOFEM_LOG_INFO("  batch %s\n", b->giveDescription().c_str() );
+    }
+    for ( auto &f : fallbacks ) {
+        OOFEM_LOG_INFO("  object oriented material: %d elements, %s\n", f.second, f.first.c_str() );
     }
     for ( auto &r : refusals ) {
         OOFEM_LOG_INFO("  object oriented path: %d elements, %s\n", r.second, r.first.c_str() );
