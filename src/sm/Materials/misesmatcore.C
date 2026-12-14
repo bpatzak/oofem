@@ -80,6 +80,44 @@ MisesMatCore::computeYieldStressPrime(double kappa, int &error) const
 }
 
 
+int
+MisesMatCore::giveHardeningSegment(double kappa) const
+{
+    for ( int i = 1; i < hEps.giveSize(); i++ ) {
+        if ( kappa >= hEps.at(i) && kappa < hEps.at(i + 1) ) {
+            return i;
+        }
+    }
+    return 0;
+}
+
+
+double
+MisesMatCore::computeMultilinearReturn(double kappa, double q, int &error) const
+{
+    int first = giveHardeningSegment(kappa);
+    if ( first == 0 ) {
+        error = KappaOutOfRange;
+        return 0.;
+    }
+    // in the segment of kappa, the closed form of the linear hardening
+    double dKappa = ( q - computeYieldStress(kappa, 0., error) ) / ( computeYieldStressPrime(kappa, error) + 3. * G );
+    if ( kappa + dKappa < hEps.at(first + 1) ) {
+        return dKappa;
+    }
+    // beyond: in segment i, sigma_y = hSig(i) + slope (kappa + dKappa - hEps(i))
+    for ( int i = first + 1; i < hEps.giveSize(); i++ ) {
+        double slope = ( hSig.at(i + 1) - hSig.at(i) ) / ( hEps.at(i + 1) - hEps.at(i) );
+        dKappa = ( q - hSig.at(i) - slope * ( kappa - hEps.at(i) ) ) / ( 3. * G + slope );
+        if ( kappa + dKappa < hEps.at(i + 1) ) {
+            return dKappa;
+        }
+    }
+    error = KappaOutOfRange;
+    return 0.;
+}
+
+
 double
 MisesMatCore::computeDamageParam(double kappa) const
 {
@@ -132,7 +170,9 @@ MisesMatCore::computeReturn3d(const FloatArrayF< 6 > &strain, const FloatArrayF<
     double yieldValue = std::sqrt(3. / 2.) * trialS - ( computeYieldStress(kappa, sig0, r.error) );
     if ( yieldValue > 0. ) {
         // increment of the cumulative plastic strain
-        double dKappa = yieldValue / ( computeYieldStressPrime(kappa, r.error) + 3. * G );
+        double dKappa = hType == 1 ?
+                        computeMultilinearReturn(kappa, std::sqrt(3. / 2.) * trialS, r.error) :
+                        yieldValue / ( computeYieldStressPrime(kappa, r.error) + 3. * G );
         r.kappa += dKappa;
         // equivalent to the multiplication by the scaling matrix P
         auto dPlStrain = StructuralMaterial::applyDeviatoricElasticCompliance(trialStressDev, 0.5);
@@ -163,13 +203,22 @@ MisesMatCore::computeTangent3d(MatResponseMode mode, const FloatMatrixF< 6, 6 > 
         return d;
     }
 
-    // yield stress at the beginning of the step
-    double sigmaY = computeYieldStress(kappa, sig0, error);
+    // yield stress at the beginning of the step and the hardening slope; with linear hardening
+    // sigmaY = sigma_y(tempKappa) - H' dKappa
+    double sigmaY, hPrime;
+    if ( hType == 1 && giveHardeningSegment(tempKappa) != giveHardeningSegment(kappa) ) {
+        // a kink of the multilinear hardening was crossed: the slope at the end of the step
+        hPrime = computeYieldStressPrime(tempKappa, error);
+        sigmaY = computeYieldStress(tempKappa, sig0, error) - hPrime * dKappa;
+    } else {
+        sigmaY = computeYieldStress(kappa, sig0, error);
+        hPrime = computeYieldStressPrime(kappa, error);
+    }
     double trialS = StructuralMaterial::computeStressNorm(trialStressDev);
 
     // first correction term
     double factor = -2. * std::sqrt(6.) * G * G / trialS;
-    double factor1 = factor * sigmaY / ( ( computeYieldStressPrime(kappa, error) + 3. * G ) * trialS * trialS );
+    double factor1 = factor * sigmaY / ( ( hPrime + 3. * G ) * trialS * trialS );
     d += factor1 * dyad(trialStressDev, trialStressDev);
 
     // second correction term
@@ -179,7 +228,7 @@ MisesMatCore::computeTangent3d(MatResponseMode mode, const FloatMatrixF< 6, 6 > 
     // damage
     d *= 1. - tempDamage;
     double omegaPrime = computeDamageParamPrime(tempKappa);
-    double scalar = -omegaPrime * std::sqrt(6.) * G / ( 3. * G + computeYieldStressPrime(kappa, error) ) / trialS;
+    double scalar = -omegaPrime * std::sqrt(6.) * G / ( 3. * G + hPrime ) / trialS;
     d += scalar * dyad(effStress, trialStressDev);
     return d;
 }

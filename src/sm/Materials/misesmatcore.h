@@ -130,6 +130,23 @@ public:
      * @return Hardening slope [stress].
      */
     double computeYieldStressPrime(double kappa, int &error) const;
+    /**
+     * Index of the segment of the hardening table (htype 1) that contains kappa.
+     * @param kappa Cumulative plastic strain [-].
+     * @return i (1-based) with hEps(i) <= kappa < hEps(i+1), or 0 if kappa is outside the table.
+     */
+    int giveHardeningSegment(double kappa) const;
+    /**
+     * Increment of the cumulative plastic strain of the 3D radial return for the
+     * multilinear hardening (htype 1): the solution of
+     * q - 3 G dKappa = sigma_y(kappa + dKappa), sought segment by segment from the
+     * segment of kappa on (exact for the piecewise linear sigma_y).
+     * @param kappa Committed cumulative plastic strain [-].
+     * @param q Mises equivalent trial stress sqrt(3/2) |s_trial| [stress].
+     * @param error Set to KappaOutOfRange if the solution is beyond the hardening table.
+     * @return dKappa [-].
+     */
+    double computeMultilinearReturn(double kappa, double q, int &error) const;
     /// Damage omega(kappa) = omega_crit (1 - exp(-a kappa)) for kappa > 0, else 0 [-].
     double computeDamageParam(double kappa) const;
     /// Derivative d omega / d kappa for kappa >= 0, else 0 [-].
@@ -144,8 +161,9 @@ public:
 
     /**
      * 3D radial return (Simo and Hughes, Box 3.1): elastic predictor, and if the trial state
-     * violates the Mises condition, one plastic corrector step
-     * dKappa = f_trial / (H'(kappa) + 3G), exact for linear hardening.
+     * violates the Mises condition, the plastic corrector with
+     * dKappa = f_trial / (H'(kappa) + 3G) for linear hardening (htype 0), and the solution of
+     * computeMultilinearReturn for the multilinear hardening (htype 1).
      * @param strain Stress-dependent part of the total strain, engineering shears [-].
      * @param plasticStrain Committed plastic strain [-].
      * @param kappa Committed cumulative plastic strain [-].
@@ -160,6 +178,8 @@ public:
      * (tempKappa > kappa), the consistent tangent of the radial return (Simo and Hughes,
      * Box 3.2) scaled by (1 - omega), plus the damage term
      * -omega' d kappa / d eps (x) effStress; otherwise the elastic stiffness De.
+     * If kappa crossed a kink of the multilinear hardening (htype 1) in the step, the
+     * tangent takes the slope H' at tempKappa and sigma_y(tempKappa) - H' dKappa.
      * @param mode Response mode; anything else than TangentStiffness gives De.
      * @param De Elastic stiffness of the current time step [stress].
      * @param kappa Committed cumulative plastic strain [-].

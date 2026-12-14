@@ -233,3 +233,80 @@ TEST_CASE("MisesMatCore: plane stress tangent with damage equals finite differen
     REQUIRE(plastic > 50);
     REQUIRE(elastic > 20);
 }
+
+namespace {
+/// Core with the multilinear hardening table 0 -> 20, 0.0005 -> 26, 0.002 -> 29, 1 -> 40 (htype 1).
+MisesMatCore
+makeMultilinearCore()
+{
+    auto c = makeCore(0.);
+    c.hType = 1;
+    c.hEps = FloatArray(FloatArrayF< 4 > { 0., 0.0005, 0.002, 1. });
+    c.hSig = FloatArray(FloatArrayF< 4 > { 20., 26., 29., 40. });
+    return c;
+}
+} // namespace
+
+TEST_CASE("MisesMatCore: 3D return with multilinear hardening crossing kinks gives the uniaxial solution", "[MisesMatCore]")
+{
+    auto c = makeMultilinearCore();
+    // uniaxial stress in z reaching kappa in the third segment in one step from the virgin state
+    for ( double kappa : { 0.0003, 0.001, 0.004, 0.01 } ) {
+        int error = MisesMatCore::Ok;
+        double sy = c.computeYieldStress(kappa, 0., error);
+        FloatArrayF< 6 >eps;
+        eps [ 2 ] = sy / c.E + kappa;
+        eps [ 0 ] = eps [ 1 ] = -c.nu * sy / c.E - 0.5 * kappa;
+        auto r = c.computeReturn3d(eps, FloatArrayF< 6 >(), 0., 20.);
+        REQUIRE(r.error == MisesMatCore::Ok);
+        REQUIRE(std::fabs(r.kappa - kappa) < 1.e-14);
+        REQUIRE(std::fabs(r.effStress [ 2 ] - sy) < 1.e-10);
+        for ( int i : { 0, 1, 3, 4, 5 } ) {
+            REQUIRE(std::fabs(r.effStress [ i ]) < 1.e-10);
+        }
+        REQUIRE(std::fabs(r.plasticStrain [ 2 ] - kappa) < 1.e-14);
+        REQUIRE(std::fabs(r.plasticStrain [ 0 ] + 0.5 * kappa) < 1.e-14);
+    }
+}
+
+TEST_CASE("MisesMatCore: 3D tangent with multilinear hardening equals finite differences", "[MisesMatCore]")
+{
+    auto c = makeMultilinearCore();
+    auto de = elastic3d(c);
+    std::mt19937 gen(17);
+    std::uniform_real_distribution< double >u(-1., 1.);
+    int crossed = 0;
+    for ( int k = 0; k < 300; k++ ) {
+        State st;
+        st.kappa = 1.e-3 * ( 1. + u(gen) );
+        FloatArrayF< 6 >eps;
+        for ( int i = 0; i < 6; i++ ) {
+            eps [ i ] = 4.e-3 * u(gen);
+        }
+        auto r = c.computeReturn3d(eps, st.plasticStrain, st.kappa, 20.);
+        REQUIRE(r.error == MisesMatCore::Ok);
+        if ( r.kappa <= st.kappa ) {
+            continue;
+        }
+        int segment = c.giveHardeningSegment(r.kappa);
+        crossed += segment != c.giveHardeningSegment(st.kappa);
+        int error = MisesMatCore::Ok;
+        auto d = c.computeTangent3d(TangentStiffness, de, st.kappa, r.kappa, r.trialStressDev, r.effStress, 0., 20., error);
+        double h = 1.e-9;
+        for ( int j = 0; j < 6; j++ ) {
+            auto ep = eps, em = eps;
+            ep [ j ] += h;
+            em [ j ] -= h;
+            auto rp = c.computeReturn3d(ep, st.plasticStrain, st.kappa, 20.);
+            auto rm = c.computeReturn3d(em, st.plasticStrain, st.kappa, 20.);
+            if ( c.giveHardeningSegment(rp.kappa) != segment || c.giveHardeningSegment(rm.kappa) != segment ) {
+                continue; // the perturbation moves kappa over a kink
+            }
+            for ( int i = 0; i < 6; i++ ) {
+                double fd = ( rp.effStress [ i ] - rm.effStress [ i ] ) / ( 2. * h );
+                REQUIRE(std::fabs(fd - d(i, j) ) < 1.e-5 * c.E);
+            }
+        }
+    }
+    REQUIRE(crossed > 20);
+}
