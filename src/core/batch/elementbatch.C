@@ -76,10 +76,34 @@ struct ElementBatch :: Work {
 };
 
 
-ElementBatch :: Work &ElementBatch :: giveWork()
+struct ElementBatch :: WorkScope :: Pool {
+    /// The arrays of depth 0, 1, ... (kept for the life of the thread; stable addresses).
+    std::vector< std::unique_ptr< Work > >depths;
+    /// The number of scopes alive on the thread.
+    int depth = 0;
+};
+
+
+ElementBatch :: WorkScope :: Pool &ElementBatch :: WorkScope :: pool()
 {
-    static thread_local Work work;
-    return work;
+    static thread_local Pool p;
+    return p;
+}
+
+
+ElementBatch :: WorkScope :: WorkScope()
+{
+    Pool &p = pool();
+    if ( p.depth == ( int ) p.depths.size() ) {
+        p.depths.push_back(std::make_unique< Work >() );
+    }
+    this->w = p.depths [ p.depth++ ].get();
+}
+
+
+ElementBatch :: WorkScope :: ~WorkScope()
+{
+    pool().depth--;
 }
 
 
@@ -367,11 +391,12 @@ ElementBatch :: assembleInternalForces(FloatArray &answer, FloatArray *eNorms, T
  #pragma omp for schedule(static) nowait
 #endif
     for ( int g = 0; g < this->ngroups; g++ ) {
-        Work &w = giveWork();
         bool active [ BatchLanes ];
         if ( !this->giveActiveLanes(g, active) ) {
             continue;
         }
+        WorkScope ws;
+        Work &w = ws.work();
         const double *geo = this->evaluate(g, active, tStep, gc, w);
         w.fe.resize( ( std::size_t ) this->ndofe * W );
         this->ek->computeForces(geo, w.stress.data(), w.fe.data() );
@@ -602,7 +627,8 @@ ElementBatch :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeS
             answer.beginConcurrentAssembly();
  #pragma omp parallel
             {
-                Work &w = giveWork();
+                WorkScope ws;
+                Work &w = ws.work();
                 for ( const IntArray &c : cols ) {
  #pragma omp for schedule(static)
                     for ( int k = 0; k < c.giveSize(); k++ ) {
@@ -622,7 +648,8 @@ ElementBatch :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeS
             answer.beginConcurrentAssembly();
  #pragma omp parallel for schedule(static)
             for ( int g = 0; g < this->ngroups; g++ ) {
-                Work &w = giveWork();
+                WorkScope ws;
+                Work &w = ws.work();
                 bool active [ BatchLanes ];
                 if ( this->giveActiveLanes(g, active) ) {
                     this->computeGroupTangent(g, active, rmode, tStep, ma, s, w);
@@ -642,7 +669,8 @@ ElementBatch :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeS
 #endif
     // the direct additions do not change the version of the matrix: it is changed once at the end
     answer.beginConcurrentAssembly();
-    Work &w = giveWork();
+    WorkScope ws;
+    Work &w = ws.work();
     for ( int g = 0; g < this->ngroups; g++ ) {
         bool active [ BatchLanes ];
         if ( this->giveActiveLanes(g, active) ) {
@@ -667,7 +695,8 @@ ElementBatch :: updateInternalState(TimeStep *tStep)
     for ( int g = 0; g < this->ngroups; g++ ) {
         bool active [ BatchLanes ];
         if ( this->giveActiveLanes(g, active) ) {
-            this->evaluate(g, active, tStep, gc, giveWork() );
+            WorkScope ws;
+            this->evaluate(g, active, tStep, gc, ws.work() );
         }
     }
     this->raiseFailures();

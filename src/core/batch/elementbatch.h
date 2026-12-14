@@ -115,7 +115,7 @@ protected:
         std::vector< int >index;
     } scatter;
 
-    /// Work arrays of a thread.
+    /// Work arrays of a thread at one nesting depth (see WorkScope).
     struct Work;
 
     /// The scatter map for the matrix (nullptr if it is not CompCol or SymCompCol).
@@ -162,7 +162,24 @@ protected:
     /// Records a failure of element number elNum (the first one is kept; thread safe).
     void recordFailure(FailureKind kind, int elNum, int index);
 
-    static Work &giveWork();
+    /**
+     * The work arrays of the calling thread at the current nesting depth, held while the object lives. A batch
+     * evaluated inside a material call of another batch on the same thread (StructuralFE2Material solves its RVE
+     * there) takes the next depth, so it does not overwrite the arrays of the outer group, which are still in use.
+     */
+    class WorkScope
+    {
+        /// The work arrays of a thread, one per nesting depth.
+        struct Pool;
+        static Pool &pool();
+        Work *w;
+    public:
+        WorkScope();
+        ~WorkScope();
+        WorkScope(const WorkScope &) = delete;
+        WorkScope &operator=(const WorkScope &) = delete;
+        Work &work() { return * w; }
+    };
     /// Whether the engineering model assembles the element (EngngModel::isElementActivated).
     bool isElementActive(Element *el) const;
     /**

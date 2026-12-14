@@ -630,7 +630,11 @@ path.
   materials whose evaluations do not run concurrently
   (``Material::supportsConcurrentEvaluation``, the python materials). The
   materials are called from the threads of the parallel regions of the batch,
-  as by the parallel assembly of the object oriented path.
+  as by the parallel assembly of the object oriented path. A material may
+  evaluate elements itself (``StructuralFE2Material`` solves its RVE in the
+  call): the group arrays of a thread are kept per nesting depth
+  (``ElementBatch::WorkScope``), so a batched RVE does not overwrite the
+  arrays of the macro group that calls it (``fe2structuralmaterial4``).
 
 To support another gradient measure, write its generic kernel the same way
 and register it under the key of the measure.
