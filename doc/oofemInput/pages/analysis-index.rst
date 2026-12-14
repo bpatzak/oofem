@@ -101,7 +101,9 @@ meta-step records in meta-step syntax.
     numbers of integration points, at small strains, without material
     orientation, local coordinate systems of the dofs or activity time
     function, with ``IsoLE`` (without casting time, temperature or
-    eigenstrain loads and fields).  The path is not used in parallel (MPI)
+    eigenstrain loads and fields) or ``MisesMat`` (3D material mode, with
+    :param:`sig0` a number, not an expression or a function, without
+    casting time, temperature or eigenstrain loads and fields).  The path is not used in parallel (MPI)
     runs; if a batch cannot be used in some evaluation (e.g. a temperature
     field appears), it is switched off for the rest of the analysis.  It is
     defined in the analysis record, not in meta-step records.

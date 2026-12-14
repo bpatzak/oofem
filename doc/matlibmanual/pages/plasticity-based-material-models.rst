@@ -327,7 +327,7 @@ The model description and parameters are summarized in :numref:`misesMat_table`.
    | Record Format      | :descitem:`MisesMat` :elemparam:`in` :elemparam:`d{rn}` :elemparam:`E{rn}`                   |
    |                    | :elemparam:`n{rn}` :elemparam:`sig0{rn}` :elemparam:`H{rn}` :optelemparam:`htype{in}`        |
    |                    | :optelemparam:`h_eps{ra}` :optelemparam:`h(eps){ra}`                                         |
-   |                    | :elemparam:`omega_crit{rn}`:elemparam:`a{rn}`                                                |
+   |                    | :elemparam:`omega_crit{rn}` :elemparam:`a{rn}` :optelemparam:`yieldtol{rn}`                  |
    +--------------------+----------------------------------------------------------------------------------------------+
    | Parameters         | - material number                                                                            |
    |                    | - :param:`d` material density                                                                |
@@ -342,16 +342,36 @@ The model description and parameters are summarized in :numref:`misesMat_table`.
    |                    | - :param:`h(eps)` array of yield stresses (Required if htype = 1)                            |
    |                    | - :param:`omega_crit` critical damage in damage law (:eq:`damagelawmp`)                      |
    |                    | - :param:`a` exponent in damage law (:eq:`damagelawmp`)                                      |
+   |                    | - :param:`yieldtol` relative tolerance of the yield condition in the plane stress return     |
+   |                    |   (Optional parameter. Default = 1e-6)                                                       |
    +--------------------+----------------------------------------------------------------------------------------------+
-   | Supported modes    | 1dMat, PlaneStrain, 3dMat, 3dMatF                                                            |
+   | Supported modes    | 1dMat, PlaneStress, PlaneStrain, 3dMat, 3dMatF                                               |
    +--------------------+----------------------------------------------------------------------------------------------+
    | Tests/Examples     | `sm/Mises01.in <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/Mises01.in>`_, |
    |                    | `sm/Mises02.in <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/Mises02.in>`_, |
    |                    | `sm/bond_link_2.in                                                                           |
    |                    | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/bond_link_2.in>`_,            |
    |                    | `sm/libeam3dboundary.in                                                                      |
-   |                    | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/libeam3dboundary.in>`_        |
+   |                    | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/libeam3dboundary.in>`_,       |
+   |                    | `sm/mises3d01.in                                                                             |
+   |                    | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/mises3d01.in>`_,              |
+   |                    | `sm/mises3d02.in                                                                             |
+   |                    | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/mises3d02.in>`_,              |
+   |                    | `sm/mises3d03.in                                                                             |
+   |                    | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/mises3d03.in>`_,              |
+   |                    | `sm/misesps01.in                                                                             |
+   |                    | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/misesps01.in>`_,              |
+   |                    | `sm/misesps02.in                                                                             |
+   |                    | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/misesps02.in>`_,              |
+   |                    | `sm/misesps03.in                                                                             |
+   |                    | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/misesps03.in>`_,              |
+   |                    | `sm/batch09.in                                                                               |
+   |                    | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/batch09.in>`_,                |
+   |                    | `sm/batch10.in                                                                               |
+   |                    | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/batch10.in>`_                 |
    +--------------------+----------------------------------------------------------------------------------------------+
+
+In 3D (and in plane strain, which uses the 3D algorithm) the stress is evaluated by the radial return [SimoHughes]_; with the multilinear hardening (:param:`htype` = 1) the return is solved segment by segment of the hardening law, so a load step may cross its kinks. In plane stress the stress is evaluated by the plane-stress-projected return of de Souza Neto, Peric and Owen (Computational Methods for Plasticity, 2008, Box 9.5), with :math:`\sigma_{zz} = 0` exactly, and the consistent tangent of Box 9.6 including the damage term. In all modes the stress independent strains (thermal strains) are subtracted before the return. With :param:`batched` 1 (see the input manual), 3D elements with this material are evaluated by the batched path (``MisesMatKernel``) if :param:`sig0` is a number (not an expression or a function), the elastic part has no casting time, and no stress independent strain acts.
 
 VTKxml output can report Mises stress, which equals to :math:`\sqrt{3J_2}`. When no hardening/softening exists, Mises stress reaches values up to given uniaxial yield stress :param:`sig0`.
 

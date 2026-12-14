@@ -1,3 +1,9 @@
+2026-12-14 Borek Patzak <Borek.Patzak@fsv.cvut.cz>
+	* sm: MisesMat physics in a point-wise core (MisesMatCore) shared by the object oriented path and the batched path (MisesMatKernel, 3D)
+	* Changed results: MisesMat in plane stress subtracts the stress independent (thermal, eigen) strains, as in 3D (before ignored)
+	* Changed results: MisesMat in 3D and plane strain with htype 1 solves the return segment by segment of the hardening law (before one linear step, wrong when a step crossed a kink)
+	* Changed convergence: MisesMat plane stress tangent with the effective stress and the damage term (results unchanged within tolerances)
+
 2026-12-02 Peter Grassl
 	* lm: lattice2d as 2d Timoshenko frame, latticelink2d, ContinuumFrameNode on triangles
 	* Changed defaults: latticeslip a2 and a3 default to a1 (before 1); LatticeCS shape 1 with area and without shearcoeff uses 0.9A as shear area (before A)

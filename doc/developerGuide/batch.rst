@@ -107,8 +107,8 @@ evaluates (as returned by ``giveClassName``):
     REGISTER_ElementKernel(LSpaceKernel, "LSpace")
     REGISTER_MaterialKernel(IsotropicLinearElasticKernel, "IsotropicLinearElasticMaterial")
 
-(``src/sm/Batch/solid3dkernels.C``, ``src/sm/Batch/isolekernel.C``, which
-serve as examples). The element kernels of the 3D solid elements are instances
+(``src/sm/Batch/solid3dkernels.C``, ``src/sm/Batch/isolekernel.C``,
+``src/sm/Batch/misesmatkernel.C``, which serve as examples). The element kernels of the 3D solid elements are instances
 of one class template, ``Solid3dKernel<Elem, Interp, G, NIP>``
 (``src/sm/Batch/solid3dkernel.h``): the element class, its interpolation (for
 ``dN/dxi`` at the integration points), its geometry (see below) and the number
@@ -496,6 +496,68 @@ batch driver does the same with ``Lanes<BatchLanes>`` on the views of the
 batch arrays, exactly as ``Solid3dLoop`` and ``Solid3dBatch`` do with
 ``Solid3d``. A capacity or mass matrix additionally needs the shape function
 values ``N`` at the integration points in the geometry data.
+
+Material point-wise cores
+-------------------------
+
+A material kernel computes exactly what the material computes, so the
+constitutive physics should exist once. A material with internal variables is
+therefore split into a *point-wise core* and two thin callers. ``MisesMat`` is
+the example (``src/sm/Materials/misesmatcore.h``):
+
+- The core (``MisesMatCore``) holds the constants of the model (set in
+  ``MisesMat::initializeFrom``) and computes from values only, without a
+  ``GaussPoint``, status or time step: the 3D return mapping
+  (``computeReturn3d``), the plane stress return (``computeReturnPlaneStress``),
+  their consistent tangents and the damage. What may depend on the time or on
+  the integration point is an argument: the initial yield stress ``sig0`` and
+  the elastic stiffness. The result of a return is a struct with the temporary
+  state (stress, plastic strain, kappa, the trial stress the tangent needs).
+- The object oriented methods (``MisesMat::giveRealStressVector_3d``,
+  ``give3dMaterialStiffnessMatrix``, the plane stress pair) unpack the status,
+  call the core and store the result in the status. The status and its context
+  format are unchanged, so derived materials (``MisesMatNl``,
+  ``MisesMatGrad``) keep working.
+- The material kernel (``MisesMatKernel``, ``src/sm/Batch/misesmatkernel.C``)
+  keeps the committed and temp state in the batch arrays (8 and 33 values per
+  integration point), copies the values of each lane into the arguments of the
+  core, calls the same functions and writes the results back. The return
+  branches per point (elastic or plastic, iterations), so the core runs on
+  ``double`` lane by lane, not on ``Lanes``.
+
+Both paths call the same compiled functions with the same arguments, so their
+results are bitwise identical (at one thread; with more threads the assembly
+sums in a different order on both paths). The core can also be tested
+directly: ``tests/unit/test_misesmatcore.C`` compares the consistent tangents
+with finite differences of the returns and the returns with analytic
+solutions.
+
+To give a material a batch kernel this way:
+
+#. Move the arithmetic of the constitutive update and of the tangent into
+   const functions of a core class (constants as members, everything that
+   depends on the point or the time step as arguments, the temporary state as
+   a returned struct). Keep the order of the operations, and compare the
+   results of all its regression tests bitwise before and after (the json
+   export module writes them at full precision).
+#. Let the object oriented methods call the core; keep the status, its
+   accessors and its context format.
+#. Write the kernel: the state layout (``giveCommittedStateSize``,
+   ``giveTempStateSize``), ``pullFromStatus``, ``initTempState``,
+   ``pushToStatus`` and ``commit`` (see the status contract below),
+   ``integrate`` and ``computeStiffness`` lane by lane on the core, and
+   ``accepts``/``isApplicable`` refusing everything the core does not see
+   (derived classes, other cross sections, material modes, stress independent
+   strains, parameters given as functions of time or temperature).
+#. Errors: a kernel cannot stop the program inside the parallel regions. The
+   core returns an error code; the kernel records it
+   (``MaterialKernel::recordFailure``), and the batch raises it after the
+   region (``MaterialKernel::raiseFailures``, message from ``raiseFailure``).
+#. Tests: the material decks once more with ``batched 1`` (references of the
+   object oriented path), with a partly filled group.
+
+The plane stress core of ``MisesMat`` has no batch kernel yet: it needs the
+element kernels of the plane stress families.
 
 The status contract
 -------------------
