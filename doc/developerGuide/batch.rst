@@ -556,7 +556,9 @@ To give a material a batch kernel this way:
 #. Let the object oriented methods call the core; keep the status, its
    accessors and its context format.
 #. Write the kernel: the state layout (``giveCommittedStateSize``,
-   ``giveTempStateSize``), ``pullFromStatus``, ``initTempState``,
+   ``giveTempStateSize``; the offsets as an enum, read and written through
+   named views of the state of an integration point, see
+   ``MisesMatKernel::Committed`` and ``Temp``), ``pullFromStatus``, ``initTempState``,
    ``pushToStatus`` and ``commit`` (see the status contract below),
    ``integrate`` and ``computeStiffness`` lane by lane on the core, and
    ``accepts``/``isApplicable`` refusing everything the core does not see

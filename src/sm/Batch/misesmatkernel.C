@@ -125,28 +125,31 @@ MisesMatKernel :: integrate(int nblocks, const double *grad, const double *state
         double *st = stateT + T_Size * W * b;
         double *sig = stress + 6 * W * b;
         for ( int l = 0; l < W; l++ ) {
+            // the state of the IP of lane l in the block
+            const Committed< const double >c { sc + l, W };
+            const Temp< double >t { st + l, W };
             FloatArrayF< 6 >strain, plasticStrain;
             for ( int k = 0; k < 6; k++ ) {
                 strain [ k ] = eps [ k * W + l ];
-                plasticStrain [ k ] = sc [ ( C_PlasticStrain + k ) * W + l ];
+                plasticStrain [ k ] = c.plasticStrain(k);
             }
-            auto r = core.computeReturn3d(strain, plasticStrain, sc [ C_Kappa * W + l ], this->sig0);
+            auto r = core.computeReturn3d(strain, plasticStrain, c.kappa(), this->sig0);
             if ( r.error ) {
                 this->recordFailure(r.error);
             }
-            double omega = core.computeDamage(r.kappa, sc [ C_Damage * W + l ]);
+            double omega = core.computeDamage(r.kappa, c.damage() );
             auto s = r.effStress * ( 1 - omega );
             for ( int k = 0; k < 6; k++ ) {
                 sig [ k * W + l ] = s [ k ];
-                st [ ( T_Strain + k ) * W + l ] = strain [ k ];
-                st [ ( T_Stress + k ) * W + l ] = s [ k ];
-                st [ ( T_EffStress + k ) * W + l ] = r.effStress [ k ];
-                st [ ( T_PlasticStrain + k ) * W + l ] = r.plasticStrain [ k ];
-                st [ ( T_TrialStressDev + k ) * W + l ] = r.trialStressDev [ k ];
+                t.strain(k) = strain [ k ];
+                t.stress(k) = s [ k ];
+                t.effStress(k) = r.effStress [ k ];
+                t.plasticStrain(k) = r.plasticStrain [ k ];
+                t.trialStressDev(k) = r.trialStressDev [ k ];
             }
-            st [ T_TrialStressVol * W + l ] = r.trialStressVol;
-            st [ T_Kappa * W + l ] = r.kappa;
-            st [ T_Damage * W + l ] = omega;
+            t.trialStressVol() = r.trialStressVol;
+            t.kappa() = r.kappa;
+            t.damage() = omega;
         }
     }
 }
@@ -164,20 +167,22 @@ MisesMatKernel :: computeStiffness(int nblocks, const double *stateC, const doub
         const double *st = stateT + T_Size * W * b;
         double *d = D + 36 * W * b;
         for ( int l = 0; l < W; l++ ) {
+            const Committed< const double >c { sc + l, W };
+            const Temp< const double >t { st + l, W };
             FloatArrayF< 6 >trialStressDev, effStress;
             for ( int k = 0; k < 6; k++ ) {
-                trialStressDev [ k ] = st [ ( T_TrialStressDev + k ) * W + l ];
-                effStress [ k ] = st [ ( T_EffStress + k ) * W + l ];
+                trialStressDev [ k ] = t.trialStressDev(k);
+                effStress [ k ] = t.effStress(k);
             }
             int error = MisesMatCore::Ok;
-            auto t = core.computeTangent3d(rmode, this->De, sc [ C_Kappa * W + l ], st [ T_Kappa * W + l ], trialStressDev,
-                                           effStress, st [ T_Damage * W + l ], this->sig0, error);
+            auto dt = core.computeTangent3d(rmode, this->De, c.kappa(), t.kappa(), trialStressDev, effStress, t.damage(),
+                                            this->sig0, error);
             if ( error ) {
                 this->recordFailure(error);
             }
             for ( int i = 0; i < 6; i++ ) {
                 for ( int j = 0; j < 6; j++ ) {
-                    d [ ( 6 * i + j ) * W + l ] = t(i, j);
+                    d [ ( 6 * i + j ) * W + l ] = dt(i, j);
                 }
             }
         }
@@ -191,12 +196,13 @@ void
 MisesMatKernel :: pullFromStatus(GaussPoint *gp, double *stateC, int stride) const
 {
     auto status = static_cast< MisesMatStatus * >( this->mat->giveStatus(gp) );
+    const Committed< double >c { stateC, stride };
     const FloatArray &p = status->givePlasticStrain();
     for ( int k = 0; k < 6; k++ ) {
-        stateC [ ( C_PlasticStrain + k ) * stride ] = p [ k ];
+        c.plasticStrain(k) = p [ k ];
     }
-    stateC [ C_Kappa * stride ] = status->giveCumulativePlasticStrain();
-    stateC [ C_Damage * stride ] = status->giveDamage();
+    c.kappa() = status->giveCumulativePlasticStrain();
+    c.damage() = status->giveDamage();
 }
 
 
@@ -204,14 +210,16 @@ void
 MisesMatKernel :: initTempState(const double *stateC, double *stateT, int stride) const
 {
     // as MisesMatStatus::initTempStatus: the temp plastic strain, kappa and damage are the committed ones
+    const Committed< const double >c { stateC, stride };
+    const Temp< double >t { stateT, stride };
     for ( int k = 0; k < T_Size; k++ ) {
         stateT [ k * stride ] = 0.;
     }
     for ( int k = 0; k < 6; k++ ) {
-        stateT [ ( T_PlasticStrain + k ) * stride ] = stateC [ ( C_PlasticStrain + k ) * stride ];
+        t.plasticStrain(k) = c.plasticStrain(k);
     }
-    stateT [ T_Kappa * stride ] = stateC [ C_Kappa * stride ];
-    stateT [ T_Damage * stride ] = stateC [ C_Damage * stride ];
+    t.kappa() = c.kappa();
+    t.damage() = c.damage();
 }
 
 
@@ -219,32 +227,35 @@ void
 MisesMatKernel :: pushToStatus(GaussPoint *gp, const double *stateT, int stride) const
 {
     auto status = static_cast< MisesMatStatus * >( this->mat->giveStatus(gp) );
+    const Temp< const double >t { stateT, stride };
     FloatArrayF< 6 >strain, stress, effStress, plasticStrain, trialStressDev;
     for ( int k = 0; k < 6; k++ ) {
-        strain [ k ] = stateT [ ( T_Strain + k ) * stride ];
-        stress [ k ] = stateT [ ( T_Stress + k ) * stride ];
-        effStress [ k ] = stateT [ ( T_EffStress + k ) * stride ];
-        plasticStrain [ k ] = stateT [ ( T_PlasticStrain + k ) * stride ];
-        trialStressDev [ k ] = stateT [ ( T_TrialStressDev + k ) * stride ];
+        strain [ k ] = t.strain(k);
+        stress [ k ] = t.stress(k);
+        effStress [ k ] = t.effStress(k);
+        plasticStrain [ k ] = t.plasticStrain(k);
+        trialStressDev [ k ] = t.trialStressDev(k);
     }
     status->letTempStrainVectorBe(strain);
     status->letTempStressVectorBe(stress);
     status->letTempEffectiveStressBe(effStress);
     status->letTempPlasticStrainBe(plasticStrain);
     status->letTrialStressDevBe(trialStressDev);
-    status->setTrialStressVol(stateT [ T_TrialStressVol * stride ]);
-    status->setTempCumulativePlasticStrain(stateT [ T_Kappa * stride ]);
-    status->setTempDamage(stateT [ T_Damage * stride ]);
+    status->setTrialStressVol(t.trialStressVol() );
+    status->setTempCumulativePlasticStrain(t.kappa() );
+    status->setTempDamage(t.damage() );
 }
 
 
 void
 MisesMatKernel :: commit(const double *stateT, double *stateC, int stride) const
 {
+    const Temp< const double >t { stateT, stride };
+    const Committed< double >c { stateC, stride };
     for ( int k = 0; k < 6; k++ ) {
-        stateC [ ( C_PlasticStrain + k ) * stride ] = stateT [ ( T_PlasticStrain + k ) * stride ];
+        c.plasticStrain(k) = t.plasticStrain(k);
     }
-    stateC [ C_Kappa * stride ] = stateT [ T_Kappa * stride ];
-    stateC [ C_Damage * stride ] = stateT [ T_Damage * stride ];
+    c.kappa() = t.kappa();
+    c.damage() = t.damage();
 }
 } // end namespace oofem

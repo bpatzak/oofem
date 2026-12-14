@@ -79,6 +79,33 @@ public:
         T_Kappa = 31, T_Damage = 32, T_Size = 33
     };
 
+    /**
+     * Named view of the committed state of an IP in a batch array (value k at p[k * stride]; within a block the IP of
+     * lane l starts at l with stride BatchLanes). T is double or const double.
+     */
+    template< class T >
+    struct Committed {
+        T *p;
+        int stride;
+        T &plasticStrain(int k) const { return p [ ( C_PlasticStrain + k ) * stride ]; }
+        T &kappa() const { return p [ C_Kappa * stride ]; }
+        T &damage() const { return p [ C_Damage * stride ]; }
+    };
+    /// Named view of the temp state of an IP in a batch array (see Committed).
+    template< class T >
+    struct Temp {
+        T *p;
+        int stride;
+        T &strain(int k) const { return p [ ( T_Strain + k ) * stride ]; }
+        T &stress(int k) const { return p [ ( T_Stress + k ) * stride ]; }
+        T &effStress(int k) const { return p [ ( T_EffStress + k ) * stride ]; }
+        T &plasticStrain(int k) const { return p [ ( T_PlasticStrain + k ) * stride ]; }
+        T &trialStressDev(int k) const { return p [ ( T_TrialStressDev + k ) * stride ]; }
+        T &trialStressVol() const { return p [ T_TrialStressVol * stride ]; }
+        T &kappa() const { return p [ T_Kappa * stride ]; }
+        T &damage() const { return p [ T_Damage * stride ]; }
+    };
+
     MisesMatKernel();
 
     const char *giveName() const override { return "MisesMat"; }

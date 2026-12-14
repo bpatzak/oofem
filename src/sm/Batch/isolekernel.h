@@ -60,11 +60,22 @@ protected:
     std::vector< BatchVariable >variables;
 
 public:
+    /// Offsets of the temp state of an IP.
+    enum TempState { T_Strain = 0, T_Stress = 6, T_Size = 12 };
+    /// Named view of the temp state of an IP in a batch array (value k at p[k * stride]; T double or const double).
+    template< class T >
+    struct Temp {
+        T *p;
+        int stride;
+        T &strain(int k) const { return p [ ( T_Strain + k ) * stride ]; }
+        T &stress(int k) const { return p [ ( T_Stress + k ) * stride ]; }
+    };
+
     IsotropicLinearElasticKernel();
 
     const char *giveName() const override { return "IsotropicLinearElasticMaterial"; }
     GradientMeasure giveGradientMeasure() const override { return GradientMeasure::SmallStrain3d; }
-    int giveTempStateSize() const override { return 12; }
+    int giveTempStateSize() const override { return T_Size; }
     const std::vector< BatchVariable > &giveVariables() const override { return variables; }
 
     bool accepts(Element &e, std::string &reason) const override;

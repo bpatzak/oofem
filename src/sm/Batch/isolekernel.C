@@ -49,7 +49,7 @@ namespace oofem {
 REGISTER_MaterialKernel(IsotropicLinearElasticKernel, "IsotropicLinearElasticMaterial")
 
 IsotropicLinearElasticKernel :: IsotropicLinearElasticKernel() :
-    variables { { "strain", IST_StrainTensor, 6, 0 }, { "stress", IST_StressTensor, 6, 6 } }
+    variables { { "strain", IST_StrainTensor, 6, T_Strain }, { "stress", IST_StressTensor, 6, T_Stress } }
 { }
 
 
@@ -110,7 +110,7 @@ IsotropicLinearElasticKernel :: integrate(int nblocks, const double *grad, const
     for ( int b = 0; b < nblocks; b++ ) {
         const double *eps = grad + 6 * W * b;
         double *sig = stress + 6 * W * b;
-        double *st = stateT + 12 * W * b;
+        double *st = stateT + T_Size * W * b;
         for ( int i = 0; i < 6; i++ ) {
             double s [ W ] = { };
             for ( int k = 0; k < 6; k++ ) {
@@ -123,9 +123,10 @@ IsotropicLinearElasticKernel :: integrate(int nblocks, const double *grad, const
                 sig [ i * W + l ] = s [ l ];
             }
         }
+        // the 6 strain and 6 stress values of all lanes, block by block
         for ( int k = 0; k < 6 * W; k++ ) {
-            st [ k ] = eps [ k ];
-            st [ 6 * W + k ] = sig [ k ];
+            st [ T_Strain * W + k ] = eps [ k ];
+            st [ T_Stress * W + k ] = sig [ k ];
         }
     }
 }
@@ -153,10 +154,11 @@ void
 IsotropicLinearElasticKernel :: pushToStatus(GaussPoint *gp, const double *stateT, int stride) const
 {
     auto status = static_cast< StructuralMaterialStatus * >( this->mat->giveStatus(gp) );
+    const Temp< const double >t { stateT, stride };
     FloatArrayF< 6 >strain, stress;
     for ( int k = 0; k < 6; k++ ) {
-        strain [ k ] = stateT [ k * stride ];
-        stress [ k ] = stateT [ ( 6 + k ) * stride ];
+        strain [ k ] = t.strain(k);
+        stress [ k ] = t.stress(k);
     }
     status->letTempStrainVectorBe(strain);
     status->letTempStressVectorBe(stress);
