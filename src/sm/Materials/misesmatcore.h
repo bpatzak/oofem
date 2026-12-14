@@ -177,10 +177,11 @@ public:
      * 3D material stiffness. For mode TangentStiffness and plastic loading
      * (tempKappa > kappa), the consistent tangent of the radial return (Simo and Hughes,
      * Box 3.2) scaled by (1 - omega), plus the damage term
-     * -omega' d kappa / d eps (x) effStress; otherwise the elastic stiffness De.
+     * -omega' d kappa / d eps (x) effStress; for elastic loading and the secant mode the
+     * damaged elastic stiffness (1 - omega) De; for the elastic mode the undamaged De.
      * If kappa crossed a kink of the multilinear hardening (htype 1) in the step, the
      * tangent takes the slope H' at tempKappa and sigma_y(tempKappa) - H' dKappa.
-     * @param mode Response mode; anything else than TangentStiffness gives De.
+     * @param mode Response mode; SecantStiffness gives (1 - omega) De, ElasticStiffness De.
      * @param De Elastic stiffness of the current time step [stress].
      * @param kappa Committed cumulative plastic strain [-].
      * @param tempKappa Temporary cumulative plastic strain [-].
@@ -230,7 +231,7 @@ public:
      * (tempKappa > kappa), the consistent tangent of the plane stress return
      * (de Souza Neto et al., Box 9.6) of the effective stress, scaled by (1 - omega), plus
      * the damage term -omega'(tempKappa) effStress (x) d kappa / d eps; for elastic loading and
-     * for the other modes De (1 - omega).
+     * the secant mode De (1 - omega); for the elastic mode the undamaged De.
      * @param mode Response mode.
      * @param De Elastic plane stress stiffness of the current time step [stress].
      * @param kappa Committed cumulative plastic strain [-].

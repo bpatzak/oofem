@@ -192,16 +192,22 @@ MisesMatCore::computeTangent3d(MatResponseMode mode, const FloatMatrixF< 6, 6 > 
                                const FloatArrayF< 6 > &trialStressDev, const FloatArrayF< 6 > &effStress,
                                double tempDamage, double sig0, int &error) const
 {
-    auto d = De;
+    // the elastic mode is the undamaged stiffness (the initial and fallback matrix, as in the other
+    // damage models); the secant mode and elastic loading the damaged elastic stiffness
+    if ( mode == ElasticStiffness ) {
+        return De;
+    }
     if ( mode != TangentStiffness ) {
-        return d;
+        return De * ( 1. - tempDamage );
     }
 
     // the increment of the cumulative plastic strain indicates plastic loading
     double dKappa = tempKappa - kappa;
-    if ( dKappa <= 0.0 ) { // elastic loading: the elastic stiffness is the tangent
-        return d;
+    if ( dKappa <= 0.0 ) { // elastic loading: the damaged elastic stiffness is the tangent
+        return De * ( 1. - tempDamage );
     }
+
+    auto d = De;
 
     // yield stress at the beginning of the step and the hardening slope; with linear hardening
     // sigmaY = sigma_y(tempKappa) - H' dKappa
@@ -332,6 +338,10 @@ MisesMatCore::computeTangentPlaneStress(MatResponseMode mode, const FloatMatrixF
                                         double tempKappa, const FloatArrayF< 3 > &effStress, double tempDamage,
                                         int &error) const
 {
+    // as computeTangent3d: the elastic mode undamaged, the secant mode damaged
+    if ( mode == ElasticStiffness ) {
+        return De;
+    }
     if ( mode != TangentStiffness ) {
         return De * ( 1. - tempDamage );
     }

@@ -419,8 +419,12 @@ MisesMat::give1dStressStiffMtrx(MatResponseMode mode,
     double omega = status->giveTempDamage();
     auto elastic = this->linearElasticMaterial.give1dStressStiffMtrx(mode, gp, tStep);
     double E = elastic.at(1, 1);
-    if ( mode != TangentStiffness ) {
+    // the elastic mode is undamaged, the secant mode damaged (as in 3D and plane stress)
+    if ( mode == ElasticStiffness ) {
         return elastic;
+    }
+    if ( mode != TangentStiffness ) {
+        return elastic * ( 1 - omega );
     }
 
     if ( tempKappa <= kappa ) { // elastic loading - elastic stiffness plays the role of tangent stiffness

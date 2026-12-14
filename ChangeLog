@@ -3,6 +3,7 @@
 	* Changed results: MisesMat in plane stress subtracts the stress independent (thermal, eigen) strains, as in 3D (before ignored)
 	* Changed results: MisesMat in 3D and plane strain with htype 1 solves the return segment by segment of the hardening law (before one linear step, wrong when a step crossed a kink)
 	* Changed convergence: MisesMat plane stress tangent with the effective stress and the damage term (results unchanged within tolerances)
+	* Changed convergence: MisesMat in 3D and plane strain, tangent stiffness for elastic loading scaled by (1 - damage), as in 1D and plane stress; in all modes the secant stiffness is damaged and the elastic stiffness undamaged (results unchanged within tolerances)
 
 2026-12-02 Peter Grassl
 	* lm: lattice2d as 2d Timoshenko frame, latticelink2d, ContinuumFrameNode on triangles

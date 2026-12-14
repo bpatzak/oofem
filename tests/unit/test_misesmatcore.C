@@ -149,7 +149,7 @@ TEST_CASE("MisesMatCore: 3D consistent tangent with damage equals finite differe
         double omega;
         stress3d(c, eps, st, r, omega);
         if ( r.kappa <= st.kappa ) {
-            continue; // plastic states only: the elastic 3D tangent ignores the damage (known, not checked here)
+            continue; // plastic states only: the elastic tangent is checked in a separate test case
         }
         plastic++;
         int error = MisesMatCore::Ok;
@@ -171,6 +171,64 @@ TEST_CASE("MisesMatCore: 3D consistent tangent with damage equals finite differe
         }
     }
     REQUIRE(plastic > 50);
+}
+
+TEST_CASE("MisesMatCore: tangent for elastic loading and secant stiffness damaged, elastic stiffness undamaged", "[MisesMatCore]")
+{
+    auto c = makeCore(0.3);
+    auto de = elastic3d(c);
+    std::mt19937 gen(17);
+    std::uniform_real_distribution< double >u(-1., 1.);
+    int elastic = 0;
+    for ( int k = 0; k < 100; k++ ) {
+        State st = randomState(gen, false);
+        // strains close to the plastic strain: elastic states of a damaged point
+        auto eps = st.plasticStrain;
+        for ( int i = 0; i < 6; i++ ) {
+            eps [ i ] += 5.e-4 * u(gen);
+        }
+        MisesMatCore::Return3d r;
+        double omega;
+        stress3d(c, eps, st, r, omega);
+        if ( r.kappa > st.kappa ) {
+            continue;
+        }
+        elastic++;
+        REQUIRE(omega > 0.);
+        int error = MisesMatCore::Ok;
+        auto d = c.computeTangent3d(TangentStiffness, de, st.kappa, r.kappa, r.trialStressDev, r.effStress, omega, 20., error);
+        auto ds = c.computeTangent3d(SecantStiffness, de, st.kappa, r.kappa, r.trialStressDev, r.effStress, omega, 20., error);
+        // the elastic mode stays undamaged (initial and fallback stiffness), in 3D and plane stress
+        auto dElastic = c.computeTangent3d(ElasticStiffness, de, st.kappa, r.kappa, r.trialStressDev, r.effStress, omega, 20., error);
+        auto dePs = elasticPlaneStress(c);
+        FloatArrayF< 3 >effPs;
+        auto dsPs = c.computeTangentPlaneStress(SecantStiffness, dePs, st.kappa, r.kappa, effPs, omega, error);
+        auto dElasticPs = c.computeTangentPlaneStress(ElasticStiffness, dePs, st.kappa, r.kappa, effPs, omega, error);
+        REQUIRE(error == MisesMatCore::Ok);
+        for ( int i = 0; i < 3; i++ ) {
+            for ( int j = 0; j < 3; j++ ) {
+                REQUIRE(dElasticPs(i, j) == dePs(i, j) );
+                REQUIRE(std::fabs(dsPs(i, j) - ( 1. - omega ) * dePs(i, j) ) < 1.e-12 * c.E);
+            }
+        }
+        double h = 1.e-8;
+        for ( int j = 0; j < 6; j++ ) {
+            auto ep = eps, em = eps;
+            ep [ j ] += h;
+            em [ j ] -= h;
+            MisesMatCore::Return3d rp, rm;
+            double op, om;
+            auto sp = stress3d(c, ep, st, rp, op);
+            auto sm = stress3d(c, em, st, rm, om);
+            for ( int i = 0; i < 6; i++ ) {
+                double fd = ( sp [ i ] - sm [ i ] ) / ( 2. * h );
+                REQUIRE(std::fabs(fd - d(i, j) ) < 1.e-6 * c.E);
+                REQUIRE(std::fabs(ds(i, j) - ( 1. - omega ) * de(i, j) ) < 1.e-12 * c.E);
+                REQUIRE(dElastic(i, j) == de(i, j) );
+            }
+        }
+    }
+    REQUIRE(elastic > 50);
 }
 
 TEST_CASE("MisesMatCore: plane stress return keeps sigma_zz = 0 and the plastic strain incompressible", "[MisesMatCore]")
