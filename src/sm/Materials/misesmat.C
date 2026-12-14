@@ -169,7 +169,10 @@ MisesMat::giveRealStressVector_PlaneStress(const FloatArrayF< 3 > &totalStrain,
     auto status = static_cast< MisesMatStatus * >( this->giveStatus(gp) );
     // initialization
     const_cast< MisesMat * >( this )->initTempStatus(gp);
-    this->performPlasticityReturn_PlaneStress(totalStrain, gp, tStep);
+    // subtract the stress independent part (e.g. thermal strain), as in 3D
+    FloatArray strainR;
+    this->giveStressDependentPartOfStrainVector(strainR, gp, totalStrain, tStep, VM_Total);
+    this->performPlasticityReturn_PlaneStress(FloatArrayF< 3 >(strainR), gp, tStep);
     double omega = computeDamage(gp, tStep);
     FloatArrayF< 3 >stress = status->giveTempEffectiveStress() * ( 1 - omega );
     status->setTempDamage(omega);
