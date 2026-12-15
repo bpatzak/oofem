@@ -39,6 +39,7 @@
 #include "batch/batchkernels.h"
 #include "sm/Batch/solid2dbatch.h"
 #include "sm/Elements/structural2delement.h"
+#include "sm/Elements/solid2dloop.h"
 #include "domain.h"
 #include "engngm.h"
 #include "crosssection.h"
@@ -57,10 +58,12 @@ namespace oofem {
  * Element kernel of the batched path (see ElementKernel) for a 2D solid element class Elem with the interpolation
  * Interp (its static evaldNdxi gives dN/dxi at the integration points), the geometry G (IsoGeometry2d, Tri3Geometry),
  * NS strain components and NIP integration points, at small strains: plane stress (NS = 3,
- * GradientMeasure::PlaneStress) or plane strain (NS = 4, GradientMeasure::PlaneStrain; the strain zz is zero, the
- * material gives the stress zz): the 2D counterpart of Solid3dKernel. ReducedShear: the shear rows of B take dN/dx at
- * the element center (PlaneStress2d with PlaneStress2d_reducedShearIntegration, Quad1PlaneStrain with
- * Quad1PlaneStrain_reducedShearIntegration), as the object oriented loop of the element.
+ * GradientMeasure::PlaneStress), plane strain (NS = 4, GradientMeasure::PlaneStrain; the strain zz is zero, the
+ * material gives the stress zz) or axisymmetry (NS = 6 with G = AxiGeometry2d, GradientMeasure::SmallStrain3d: the 3D
+ * material kernels apply): the 2D counterpart of Solid3dKernel. ReducedShear: the shear rows of B take dN/dx at the
+ * element center (PlaneStress2d with PlaneStress2d_reducedShearIntegration, Quad1PlaneStrain with
+ * Quad1PlaneStrain_reducedShearIntegration; the hoop and shear rows of L4Axisymm and Q4Axisymm), as the object
+ * oriented loop of the element.
  *
  * It accepts the elements whose object oriented evaluation is the fixed size loop of the element
  * (Structural2DElement::giveSmallStrainLoop, which also refuses derived classes): small strains, one integration rule
@@ -69,7 +72,7 @@ namespace oofem {
  *
  * The geometry and kinematics are those of the object oriented loop (Solid2dLoop), evaluated with the number type
  * Lanes<BatchLanes> by Solid2dBatch, so the results are the same on both paths. The thickness at the integration
- * points (CrossSection::give(CS_Thickness, gp), independent of time) is read once, in initialize.
+ * points (CrossSection::give(CS_Thickness, gp), independent of time) is read once, in initialize (not in axisymmetry).
  *
  * An element type gets a kernel by a class derived from an instance of the template (with its name) and the
  * registration REGISTER_ElementKernel, see src/sm/Batch/solid2dkernels.C.
@@ -77,11 +80,11 @@ namespace oofem {
 template< class Elem, class Interp, class G, int NS, int NIP_, bool ReducedShear = false >
 class Solid2dKernel : public ElementKernel
 {
-    static_assert(NS == 3 || NS == 4, "plane stress (3) or plane strain (4) strain components");
+    static_assert(NS == 3 || NS == 4 || NS == 6, "plane stress (3), plane strain (4) or axisymmetric (6) strains");
 
 public:
     typedef Solid2dBatch< G, NS, NIP_, ReducedShear >Batch;
-    static constexpr int NN = G :: NN, NIP = NIP_, NDOF = 2 * NN;
+    static constexpr int NN = G :: NN, ND = G :: ND, NIP = NIP_, NDOF = 2 * NN;
 
 protected:
     /// Name of the element class (for messages).
@@ -109,13 +112,22 @@ protected:
                                                    bool symmetric, double *Ke)
     { Batch :: stiffness(n, geo, D, symmetric, Ke); }
 
-    /// dN/dxi of the interpolation at the natural coordinates xi, eta into n (not used by Tri3Geometry).
-    static void dNdxiAt(double xi, double eta, double n [ 2 ] [ NN ])
+    /**
+     * Shape data of the interpolation at the natural coordinates xi, eta into n: dN/dxi (not used by Tri3Geometry), in
+     * axisymmetry also the shape functions N (as Solid2dLoopFor::dNdxiAtCoords).
+     */
+    static void dNdxiAt(double xi, double eta, double n [ ND ] [ NN ])
     {
         auto d = Interp :: evaldNdxi(FloatArrayF< 2 > { xi, eta });
         for ( int i = 0; i < 2; i++ ) {
             for ( int a = 0; a < NN; a++ ) {
                 n [ i ] [ a ] = d(i, a);
+            }
+        }
+        if constexpr ( ND == 3 ) {
+            auto N = Interp :: evalN(FloatArrayF< 2 > { xi, eta });
+            for ( int a = 0; a < NN; a++ ) {
+                n [ 2 ] [ a ] = N [ a ];
             }
         }
     }
@@ -125,7 +137,10 @@ public:
 
     const char *giveName() const override { return this->name; }
     GradientMeasure giveGradientMeasure() const override
-    { return NS == 3 ? GradientMeasure::PlaneStress : GradientMeasure::PlaneStrain; }
+    {
+        return NS == 3 ? GradientMeasure::PlaneStress :
+               ( NS == 4 ? GradientMeasure::PlaneStrain : GradientMeasure::SmallStrain3d );
+    }
     int giveNumberOfIPs() const override { return NIP; }
     int giveNumberOfDofs() const override { return NDOF; }
     int giveGeometrySize() const override { return Batch :: GEO_SIZE; }
@@ -141,8 +156,14 @@ public:
             reason = "nonlinear geometry";
             return false;
         }
-        if ( !el.giveSmallStrainLoop() ) {
+        const Solid2dSmallStrainLoop *loop = el.giveSmallStrainLoop();
+        if ( !loop ) {
             reason = "element variant without the fixed size loop";
+            return false;
+        }
+        if ( loop->hasReducedShear() != ReducedShear ) {
+            // e.g. Q4Axisymm with NIPfish other than 1: the kernel evaluates the other variant of B
+            reason = "other integration of the shear terms";
             return false;
         }
         if ( el.hasMaterialOrientation() ) {
@@ -184,7 +205,9 @@ public:
             }
             IntegrationRule *ir = el->giveDefaultIntegrationRulePtr();
             for ( int ip = 0; ip < NIP; ip++ ) {
-                this->thickness [ e * NIP + ip ] = el->giveCrossSection()->give(CS_Thickness, ir->getIntegrationPoint(ip) );
+                // axisymmetry: no thickness (the geometry takes the radius)
+                this->thickness [ e * NIP + ip ] = NS == 6 ? 1. :
+                                                   el->giveCrossSection()->give(CS_Thickness, ir->getIntegrationPoint(ip) );
             }
         }
         // the integration points (the same rule in all elements, see accepts)

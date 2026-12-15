@@ -40,30 +40,35 @@
 #include "batch/lanes.h"
 #include "sm/Elements/elementtraits.h"
 
+#include <type_traits>
+
 namespace oofem {
 /**
- * The evaluation of a group of BatchLanes 2D solid elements with the geometry G (IsoGeometry2d, Tri3Geometry), NS
- * strain components (3: plane stress) and NIP integration points (an element kernel, see ElementKernel), built from
- * the geometry and the kinematics Solid2d<G::NN, NS> with the number type Lanes<BatchLanes>: the 2D counterpart of
+ * The evaluation of a group of BatchLanes 2D solid elements with the geometry G (IsoGeometry2d, Tri3Geometry;
+ * AxiGeometry2d in axisymmetry), NS strain components (3: plane stress, 4: plane strain, 6: axisymmetry) and NIP
+ * integration points (an element kernel, see ElementKernel), built from the geometry and the kinematics of
+ * Solid2dLoop (Solid2d<G::NN, NS>, Axisym2d<G::NN>) with the number type Lanes<BatchLanes>: the 2D counterpart of
  * Solid3dBatch. Every lane computes what Solid2dLoop computes with double for one element.
  *
- * Geometry data of an element: NIP x NGEO values (G::Data, with the thickness in dV), and with ReducedShear (the
- * reduced integration of the shear term of PlaneStress2d) NGEO more, the geometry at the element center, of which the
- * shear rows take dN/dx (as Solid2dLoopFor::shearDerivatives).
+ * Geometry data of an element: NIP x NGEO values (G::Data, with the thickness or the radius in dV), and with
+ * ReducedShear (the reduced integration of the shear term of PlaneStress2d, of the hoop and shear terms of L4Axisymm
+ * and Q4Axisymm) NGEO more, the geometry at the element center, of which these rows take their values (as
+ * Solid2dLoopFor::shearDerivatives).
  *
  * The functions are inlined into the drivers of an element kernel, which are marked OOFEM_BATCH_CLONES (see
  * Solid2dKernel).
  */
 template< class G, int NS, int NIP, bool ReducedShear >
 struct Solid2dBatch {
-    static constexpr int NN = G :: NN;
-    typedef Solid2d< NN, NS >K;
+    static constexpr int NN = G :: NN, ND = G :: ND;
+    /// The kinematics of Solid2dLoop.
+    typedef std :: conditional_t< NS == 6, Axisym2d< NN >, Solid2d< NN, NS > >K;
     typedef Lanes< BatchLanes >R;
     static constexpr int NDOF = K :: NDOF, NGEO = G :: NGEO;
     /// Number of geometry values of an element (per lane).
     static constexpr int GEO_SIZE = ( NIP + ( ReducedShear ? 1 : 0 ) ) * NGEO;
-    /// dN/dxi at the integration points, and with ReducedShear at the center (the last one).
-    typedef double DNdxi[ NIP + 1 ] [ 2 ] [ NN ];
+    /// Shape data (G::DNdxi) at the integration points, and with ReducedShear at the center (the last one).
+    typedef double DNdxi[ NIP + 1 ] [ ND ] [ NN ];
 
     /**
      * Geometry data (GEO_SIZE per lane) from the node coordinates x (2 NN per lane) and the thickness t at the
@@ -83,8 +88,8 @@ struct Solid2dBatch {
         }
     }
 
-    /// dN/dx of the shear rows into s with ReducedShear (at the center); nothing otherwise.
-    static OOFEM_FORCE_INLINE void shearRows(const DNdxi &dNdxi, const R *g, R s [ 2 ] [ NN ])
+    /// dN/dx (and N / r) of the shear (and hoop) rows into s with ReducedShear (at the center); nothing otherwise.
+    static OOFEM_FORCE_INLINE void shearRows(const DNdxi &dNdxi, const R *g, R s [ ND ] [ NN ])
     {
         if constexpr ( ReducedShear ) {
             G :: dNdx(dNdxi [ NIP ], g + NIP * NGEO, s);
@@ -100,10 +105,10 @@ struct Solid2dBatch {
     {
         const R *g = asLanes< BatchLanes >(geo), *u = asLanes< BatchLanes >(ue);
         R *eps = asLanes< BatchLanes >(grad);
-        R s [ 2 ] [ NN ];
+        R s [ ND ] [ NN ];
         shearRows(dNdxi, g, s);
         for ( int ip = 0; ip < NIP; ip++ ) {
-            R d [ 2 ] [ NN ];
+            R d [ ND ] [ NN ];
             G :: dNdx(dNdxi [ ip ], g + ip * NGEO, d);
             K :: strain(d, ReducedShear ? s : d, u, eps + NS * ip);
         }
@@ -117,10 +122,10 @@ struct Solid2dBatch {
         for ( int i = 0; i < NDOF; i++ ) {
             f [ i ] = 0.;
         }
-        R s [ 2 ] [ NN ];
+        R s [ ND ] [ NN ];
         shearRows(dNdxi, g, s);
         for ( int ip = 0; ip < NIP; ip++ ) {
-            R d [ 2 ] [ NN ];
+            R d [ ND ] [ NN ];
             G :: dNdx(dNdxi [ ip ], g + ip * NGEO, d);
             K :: addForces(d, ReducedShear ? s : d, sig + NS * ip, G :: dV(g + ip * NGEO), f);
         }
@@ -131,13 +136,13 @@ struct Solid2dBatch {
                                              double *Ke)
     {
         const R *g = asLanes< BatchLanes >(geo);
-        R dN [ NIP ] [ 2 ] [ NN ], dV [ NIP ];
+        R dN [ NIP ] [ ND ] [ NN ], dV [ NIP ];
         for ( int ip = 0; ip < NIP; ip++ ) {
             G :: dNdx(dNdxi [ ip ], g + ip * NGEO, dN [ ip ]);
             dV [ ip ] = G :: dV(g + ip * NGEO);
         }
         if constexpr ( ReducedShear ) {
-            R s [ 1 ] [ 2 ] [ NN ];
+            R s [ 1 ] [ ND ] [ NN ];
             shearRows(dNdxi, g, s [ 0 ]);
             K :: template stiffness< NIP, true >(NIP, dN, s, dV, asLanes< BatchLanes >(D), symmetric,
                                                  asLanes< BatchLanes >(Ke) );

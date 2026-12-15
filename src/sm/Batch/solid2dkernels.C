@@ -34,8 +34,8 @@
 
 
 /*
- * The element kernels of the batched path for the plane stress and plane strain elements: instances of Solid2dKernel,
- * registered for the element classes, with the geometry and interpolation of their fixed size loops
+ * The element kernels of the batched path for the plane stress, plane strain and axisymmetric elements: instances of
+ * Solid2dKernel, registered for the element classes, with the geometry and interpolation of their fixed size loops
  * (giveSmallStrainLoop). The number of integration points is that of the default rule of the element (elements with
  * another one stay on the object oriented path).
  */
@@ -49,6 +49,9 @@
 #include "sm/Elements/PlaneStrain/trplanestrain.h"
 #include "sm/Elements/PlaneStrain/qplanestrain.h"
 #include "sm/Elements/PlaneStrain/qtrplanestrain.h"
+#include "sm/Elements/Axisymmetry/axisymm3d.h"
+#include "sm/Elements/Axisymmetry/l4axisymm.h"
+#include "sm/Elements/Axisymmetry/q4axisymm.h"
 #include "fei2dquadlin.h"
 #include "fei2dtrlin.h"
 #include "fei2dquadquad.h"
@@ -135,6 +138,29 @@ public:
     QTrPlaneStrainKernel() : Solid2dKernel("QTrPlaneStrain") { }
 };
 
+/// Axisymm3d: linear triangle, 1 integration point (the default rule; elements with nip 4 or 7 stay on the object
+/// oriented path).
+class Axisymm3dKernel : public Solid2dKernel< Axisymm3d, FEI2dTrLin, AxiGeometry2d< Tri3Geometry >, 6, 1 >
+{
+public:
+    Axisymm3dKernel() : Solid2dKernel("Axisymm3d") { }
+};
+
+/// L4Axisymm: 4-node quadrilateral, 2x2 integration points, the hoop and shear rows at the element center.
+class L4AxisymmKernel : public Solid2dKernel< L4Axisymm, FEI2dQuadLin, AxiGeometry2d< IsoGeometry2d< 4 > >, 6, 4, true >
+{
+public:
+    L4AxisymmKernel() : Solid2dKernel("L4Axisymm") { }
+};
+
+/// Q4Axisymm: 8-node quadrilateral, 2x2 integration points, the hoop and shear rows at the element center (the only
+/// variant with a fixed size loop, see Q4Axisymm::giveSmallStrainLoop).
+class Q4AxisymmKernel : public Solid2dKernel< Q4Axisymm, FEI2dQuadQuad, AxiGeometry2d< IsoGeometry2d< 8 > >, 6, 4, true >
+{
+public:
+    Q4AxisymmKernel() : Solid2dKernel("Q4Axisymm") { }
+};
+
 REGISTER_ElementKernel(PlaneStress2dKernel, "PlaneStress2d")
 REGISTER_ElementKernel(TrPlaneStress2dKernel, "TrPlaneStress2d")
 REGISTER_ElementKernel(QPlaneStress2dKernel, "QPlaneStress2d")
@@ -144,4 +170,7 @@ REGISTER_ElementKernel(Quad1PlaneStrainKernel, "Quad1PlaneStrain")
 REGISTER_ElementKernel(TrPlaneStrainKernel, "TrPlaneStrain")
 REGISTER_ElementKernel(QPlaneStrainKernel, "QPlaneStrain")
 REGISTER_ElementKernel(QTrPlaneStrainKernel, "QTrPlaneStrain")
+REGISTER_ElementKernel(Axisymm3dKernel, "Axisymm3d")
+REGISTER_ElementKernel(L4AxisymmKernel, "L4Axisymm")
+REGISTER_ElementKernel(Q4AxisymmKernel, "Q4Axisymm")
 } // end namespace oofem

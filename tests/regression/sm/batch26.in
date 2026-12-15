@@ -1,0 +1,94 @@
+batch26.out
+Batched element path (batched 1) with MisesMat on axisymmetric elements: its own 3D kernel (MisesMatKernel; axisymmetry has the gradient measure SmallStrain3d), the mesh and load path of batch23 moved by 1 in r (6 distorted L4Axisymm elements, a full group of 4 and a partly filled one; plasticity, reverse yielding, reloading, linear hardening); the reference values are those of the object oriented path (13 steps)
+NonLinearStatic nsteps 13 controlmode 1 stiffmode 0 rtolv 1e-10 maxiter 50 manrmsteps 1 batched 1 nmodules 1
+errorcheck
+domain 3dAxisymm
+OutputManager tstep_all dofman_all element_all
+ndofman 12 nelem 6 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 2 nset 3
+node 1 coords 3 1 0 0
+node 2 coords 3 41 0 0
+node 3 coords 3 91 0 0
+node 4 coords 3 151 0 0
+node 5 coords 3 1 50 0
+node 6 coords 3 48 56 0
+node 7 coords 3 98 62 0
+node 8 coords 3 151 59 0
+node 9 coords 3 1 100 0
+node 10 coords 3 41 100 0
+node 11 coords 3 91 100 0
+node 12 coords 3 151 100 0
+L4Axisymm 1 nodes 4 1 2 6 5 mat 1 crossSect 1
+L4Axisymm 2 nodes 4 2 3 7 6 mat 1 crossSect 1
+L4Axisymm 3 nodes 4 3 4 8 7 mat 1 crossSect 1
+L4Axisymm 4 nodes 4 5 6 10 9 mat 1 crossSect 1
+L4Axisymm 5 nodes 4 6 7 11 10 mat 1 crossSect 1
+L4Axisymm 6 nodes 4 7 8 12 11 mat 1 crossSect 1
+SimpleCS 1
+MisesMat 1 d 0. E 30000. n 0.2 sig0 20. H 3000. tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 2 1 2 values 2 0. 0. set 2
+BoundaryCondition 2 loadTimeFunction 2 dofs 2 1 2 values 2 0.2 -0.06 set 3
+ConstantFunction 1 f(t) 1.0
+PiecewiseLinFunction 2 nPoints 7 t 7 0. 2. 4. 6. 8. 10. 12. f(t) 7 0. 0.5 1. 0.4 -0.3 0.5 1.4
+Set 1 elementranges {(1 6)}
+Set 2 nodes 4 1 2 3 4
+Set 3 nodes 4 9 10 11 12
+#%BEGIN_CHECK% tolerance 1.e-8
+#NODE tStep 9 number 6 dof 1 unknown d value -1.95698243e-02 tolerance 1e-09
+#NODE tStep 9 number 6 dof 2 unknown d value -3.96541601e-03 tolerance 1e-10
+#NODE tStep 9 number 7 dof 1 unknown d value -4.24066353e-02 tolerance 1e-09
+#NODE tStep 9 number 7 dof 2 unknown d value 1.40224462e-03 tolerance 1e-10
+#NODE tStep 9 number 8 dof 1 unknown d value -4.28191780e-02 tolerance 1e-09
+#NODE tStep 9 number 8 dof 2 unknown d value 3.42590949e-02 tolerance 1e-09
+#REACTION tStep 9 number 1 dof 1 value 2.86399595e+02 tolerance 1e-05
+#REACTION tStep 9 number 1 dof 2 value 2.96121467e+03 tolerance 1e-04
+#REACTION tStep 9 number 2 dof 1 value 2.02409453e+03 tolerance 1e-04
+#REACTION tStep 9 number 3 dof 2 value 6.34921143e+02 tolerance 1e-05
+#REACTION tStep 9 number 4 dof 1 value 1.77841211e+04 tolerance 1e-03
+#ELEMENT tStep 9 number 2 gp 1 keyword 1 component 1 value -1.20688587e+01 tolerance 1e-06
+#ELEMENT tStep 9 number 2 gp 1 keyword 1 component 2 value -4.57951156e+00 tolerance 1e-07
+#ELEMENT tStep 9 number 2 gp 1 keyword 1 component 3 value -1.00177812e+01 tolerance 1e-06
+#ELEMENT tStep 9 number 2 gp 1 keyword 1 component 6 value -5.57908803e+00 tolerance 1e-07
+#ELEMENT tStep 9 number 2 gp 1 keyword 27 component 1 value 0. tolerance 1e-12
+#ELEMENT tStep 9 number 2 gp 1 keyword 27 component 2 value 0. tolerance 1e-12
+#ELEMENT tStep 9 number 2 gp 1 keyword 27 component 3 value 0. tolerance 1e-12
+#ELEMENT tStep 9 number 2 gp 1 keyword 27 component 6 value 0. tolerance 1e-12
+#ELEMENT tStep 9 number 2 gp 1 keyword 31 component 1 value 0. tolerance 1e-12
+#ELEMENT tStep 9 number 5 gp 4 keyword 1 component 1 value -8.68103266e+00 tolerance 1e-07
+#ELEMENT tStep 9 number 5 gp 4 keyword 1 component 2 value 6.05907988e+00 tolerance 1e-07
+#ELEMENT tStep 9 number 5 gp 4 keyword 1 component 3 value -1.92760898e+01 tolerance 1e-06
+#ELEMENT tStep 9 number 5 gp 4 keyword 1 component 6 value -1.47560066e+01 tolerance 1e-06
+#ELEMENT tStep 9 number 5 gp 4 keyword 27 component 1 value -7.58121513e-05 tolerance 1e-12
+#ELEMENT tStep 9 number 5 gp 4 keyword 27 component 2 value 1.05347092e-04 tolerance 1e-11
+#ELEMENT tStep 9 number 5 gp 4 keyword 27 component 3 value -2.95349410e-05 tolerance 1e-12
+#ELEMENT tStep 9 number 5 gp 4 keyword 27 component 6 value 4.66658674e-04 tolerance 1e-11
+#ELEMENT tStep 9 number 5 gp 4 keyword 31 component 1 value 4.58261815e-03 tolerance 1e-10
+#NODE tStep 13 number 6 dof 1 unknown d value 7.57882112e-03 tolerance 1e-10
+#NODE tStep 13 number 6 dof 2 unknown d value 1.18921771e-02 tolerance 1e-09
+#NODE tStep 13 number 7 dof 1 unknown d value 5.86163870e-02 tolerance 1e-09
+#NODE tStep 13 number 7 dof 2 unknown d value -7.69667713e-03 tolerance 1e-10
+#NODE tStep 13 number 8 dof 1 unknown d value 6.77568430e-02 tolerance 1e-09
+#NODE tStep 13 number 8 dof 2 unknown d value -5.74876896e-02 tolerance 1e-09
+#REACTION tStep 13 number 1 dof 1 value 2.95810244e+03 tolerance 1e-04
+#REACTION tStep 13 number 1 dof 2 value -3.98352345e+03 tolerance 1e-04
+#REACTION tStep 13 number 2 dof 1 value -1.08449562e+03 tolerance 1e-04
+#REACTION tStep 13 number 3 dof 2 value -1.42596855e+03 tolerance 1e-04
+#REACTION tStep 13 number 4 dof 1 value -2.30603464e+04 tolerance 1e-03
+#ELEMENT tStep 13 number 2 gp 1 keyword 1 component 1 value 2.64095592e+01 tolerance 1e-06
+#ELEMENT tStep 13 number 2 gp 1 keyword 1 component 2 value 7.36530148e+00 tolerance 1e-07
+#ELEMENT tStep 13 number 2 gp 1 keyword 1 component 3 value 1.38983399e+01 tolerance 1e-06
+#ELEMENT tStep 13 number 2 gp 1 keyword 1 component 6 value 3.80711964e+00 tolerance 1e-07
+#ELEMENT tStep 13 number 2 gp 1 keyword 27 component 1 value 0. tolerance 1e-12
+#ELEMENT tStep 13 number 2 gp 1 keyword 27 component 2 value 0. tolerance 1e-12
+#ELEMENT tStep 13 number 2 gp 1 keyword 27 component 3 value 0. tolerance 1e-12
+#ELEMENT tStep 13 number 2 gp 1 keyword 27 component 6 value 0. tolerance 1e-12
+#ELEMENT tStep 13 number 2 gp 1 keyword 31 component 1 value 0. tolerance 1e-12
+#ELEMENT tStep 13 number 5 gp 4 keyword 1 component 1 value 6.33907300e+00 tolerance 1e-07
+#ELEMENT tStep 13 number 5 gp 4 keyword 1 component 2 value -1.04643000e+01 tolerance 1e-06
+#ELEMENT tStep 13 number 5 gp 4 keyword 1 component 3 value 1.96460341e+01 tolerance 1e-06
+#ELEMENT tStep 13 number 5 gp 4 keyword 1 component 6 value 1.95224077e+01 tolerance 1e-06
+#ELEMENT tStep 13 number 5 gp 4 keyword 27 component 1 value 7.20475652e-05 tolerance 1e-12
+#ELEMENT tStep 13 number 5 gp 4 keyword 27 component 2 value -1.64217900e-03 tolerance 1e-10
+#ELEMENT tStep 13 number 5 gp 4 keyword 27 component 3 value 1.57013143e-03 tolerance 1e-10
+#ELEMENT tStep 13 number 5 gp 4 keyword 27 component 6 value 4.41622429e-03 tolerance 1e-10
+#ELEMENT tStep 13 number 5 gp 4 keyword 31 component 1 value 7.57881447e-03 tolerance 1e-10
+#%END_CHECK%

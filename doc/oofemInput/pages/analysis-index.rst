@@ -133,13 +133,16 @@ meta-step records in meta-step syntax.
     (27), ``QTRSpace`` (4), ``LWedge`` (6) and ``QWedge`` (9), the plane
     stress elements ``PlaneStress2d`` (4), ``TrPlaneStress2d`` (1),
     ``QPlaneStress2d`` (4), ``QTrPlaneStress2d`` (4) and ``Q9PlaneStress2d``
-    (4), and the plane strain elements ``Quad1PlaneStrain`` (4),
+    (4), the plane strain elements ``Quad1PlaneStrain`` (4),
     ``TrPlaneStrain`` (1), ``QPlaneStrain`` (4) and ``QTrPlaneStrain`` (4),
-    with these numbers of integration points, at small strains, without
+    and the axisymmetric elements ``Axisymm3d`` (1), ``L4Axisymm`` (4) and
+    ``Q4Axisymm`` (4, with :param:`NIPfish` 1), with these numbers of
+    integration points, at small strains, without
     material orientation, local coordinate systems of the dofs or activity
-    time function.  ``IsoLE`` (3D, plane stress and plane strain, without
-    casting time, temperature or eigenstrain loads and fields) and
-    ``MisesMat`` (3D and plane stress material mode, with :param:`sig0` a
+    time function.  ``IsoLE`` (3D, also axisymmetric, plane stress and plane
+    strain, without casting time, temperature or eigenstrain loads and
+    fields) and ``MisesMat`` (3D, also axisymmetric, and plane stress
+    material mode, with :param:`sig0` a
     number, not an expression or a function, without casting time,
     temperature or eigenstrain loads and fields) have their own batched
     material evaluation; any other structural material in 3D, plane stress or
@@ -158,14 +161,17 @@ meta-step records in meta-step syntax.
 
 :optparam:`batchgeometry{in}`
     Geometry data of the batched elements (the inverse Jacobian and the
-    volume of each integration point, for ``LTRSpace``, ``TrPlaneStress2d``
-    and ``TrPlaneStrain`` the shape function derivatives and the volume):
+    volume of each integration point, for ``LTRSpace``, ``TrPlaneStress2d``,
+    ``TrPlaneStrain`` and ``Axisymm3d`` the shape function derivatives and
+    the volume, for the axisymmetric elements also the radius):
     ``0`` (the default) computed in each evaluation from the node
     coordinates, ``1`` computed once and stored, which costs memory (13
     values per integration point for ``LTRSpace``, 10 for the other 3D
-    elements, 7 for ``TrPlaneStress2d`` and ``TrPlaneStrain``, 5 for the
-    other 2D elements, and for ``PlaneStress2d`` 5 more per element for the
-    reduced shear integration) but saves part of the computation.
+    elements, 7 for ``TrPlaneStress2d`` and ``TrPlaneStrain``, 8 for
+    ``Axisymm3d``, 6 for ``L4Axisymm`` and ``Q4Axisymm``, 5 for the other 2D
+    elements, and for ``PlaneStress2d``, ``L4Axisymm`` and ``Q4Axisymm`` as
+    many more per element for the reduced integration at the element center)
+    but saves part of the computation.
 
 :param:`attributes{s}`
     The analysis and solver attributes valid for the solution steps of the

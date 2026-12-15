@@ -137,15 +137,21 @@ class with its name and the registration, e.g.
     };
     REGISTER_ElementKernel(QSpaceKernel, "QSpace")
 
-The plane stress and plane strain elements have the 2D counterpart,
-``Solid2dKernel<Elem, Interp, G, NS, NIP, ReducedShear>``
+The plane stress, plane strain and axisymmetric elements have the 2D
+counterpart, ``Solid2dKernel<Elem, Interp, G, NS, NIP, ReducedShear>``
 (``src/sm/Batch/solid2dkernel.h``, instances in ``solid2dkernels.C``), with
-the gradient measure ``PlaneStress`` (``NS = 3``) or ``PlaneStrain``
-(``NS = 4``: the strain ``zz`` is zero, the material gives the stress ``zz``).
+the gradient measure ``PlaneStress`` (``NS = 3``), ``PlaneStrain``
+(``NS = 4``: the strain ``zz`` is zero, the material gives the stress ``zz``)
+or ``SmallStrain3d`` (``NS = 6``, axisymmetry with ``G = AxiGeometry2d<P>``:
+the strains are in the 3D order, so all 3D material kernels apply, e.g.
+``MisesMatKernel``; the geometry data hold the radius, the hoop row is
+``N / r``).
 The ``dV`` of its geometry data includes the thickness at the integration
-points (read once, ``CrossSection::give(CS_Thickness, gp)``), and with
-``ReducedShear`` (``PlaneStress2d``) the geometry data include the element
-center, from which the shear rows of ``B`` take ``dN/dx``.
+points (read once, ``CrossSection::give(CS_Thickness, gp)``; in
+axisymmetry the radius instead), and with ``ReducedShear`` (``PlaneStress2d``;
+``L4Axisymm``, ``Q4Axisymm`` for the hoop and shear rows) the geometry data
+include the element center, from which these rows of ``B`` take their
+values.
 
 In plane strain the object oriented ``IsoLE`` evaluates its 3D model
 (``StructuralMaterial::giveRealStressVector_PlaneStrain``) and keeps the 3D
