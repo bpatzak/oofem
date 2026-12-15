@@ -1012,7 +1012,7 @@ StructuralElement :: updateBeforeNonlocalAverage(TimeStep *tStep)
      * and then to cast this Material pointer into NonlocalMaterial pointer type,
      * because it is possible to cast only the pointer of derived class to pointer to base class.
      */
-    FloatArray epsilon;
+    FloatArray epsilon, rotated;
 
     if ( this->giveParallelMode() == Element_remote ) {
         return;
@@ -1033,7 +1033,9 @@ StructuralElement :: updateBeforeNonlocalAverage(TimeStep *tStep)
             if ( !materialExt ) {
                 return;             //_error("updateBeforeNonlocalAverage: material with no StructuralNonlocalMaterial support");
             }
-            materialExt->updateBeforeNonlocAverage(epsilon, gp, tStep);
+            // the material is evaluated in its axes (matcs), as in computeStressVector
+            const bool inMaterialAxes = this->giveStrainInMaterialAxes(rotated, epsilon, gp);
+            materialExt->updateBeforeNonlocAverage(inMaterialAxes ? rotated : epsilon, gp, tStep);
         }
     }
 }

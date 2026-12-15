@@ -276,6 +276,16 @@ public:
      */
     void updateBeforeNonlocalAverage(TimeStep *tStep) override;
     /**
+     * The strain at gp in the axes in which the material is evaluated, for the services that pass a strain to the
+     * material outside computeStressVector (e.g. the update before the nonlocal average). Elements with a material
+     * orientation (matcs) rotate it as computeStressVector does.
+     * @param answer The strain in the material axes; set only when the method returns true.
+     * @param strain The strain in the element axes (as computeStrainVector gives it).
+     * @param gp Integration point.
+     * @return False if the material axes are the element axes (the default; answer is not set).
+     */
+    virtual bool giveStrainInMaterialAxes(FloatArray &answer, const FloatArray &strain, GaussPoint *gp) { return false; }
+    /**
      * Returns the "nonlocal" location array of receiver. This is necessary, when stiffness matrix
      * of nonlocal model is assembled. Since model is nonlocal, the value at given IP depends on
      * other IP (generally belonging to different elements) and as a consequence leads to

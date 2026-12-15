@@ -345,11 +345,7 @@ PlaneStressElement::computeStressVector(FloatArray &answer, const FloatArray &e,
         FloatArray x, y;
         this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
         // Transform to material c.s.
-        FloatArrayF< 3 >rotStrain = {
-            e [ 0 ] * x [ 0 ] * x [ 0 ] + e [ 2 ] * x [ 0 ] * x [ 1 ] + e [ 1 ] * x [ 1 ] * x [ 1 ],
-            e [ 0 ] * y [ 0 ] * y [ 0 ] + e [ 2 ] * y [ 0 ] * y [ 1 ] + e [ 1 ] * y [ 1 ] * y [ 1 ],
-            2 * e [ 0 ] * x [ 0 ] * y [ 0 ] + 2 * e [ 1 ] * x [ 1 ] * y [ 1 ] + e [ 2 ] * ( x [ 1 ] * y [ 0 ] + x [ 0 ] * y [ 1 ] )
-        };
+        FloatArrayF< 3 >rotStrain = computeStrainInMaterialAxes(e, x, y);
 
         auto s = this->giveStructuralCrossSection()->giveRealStress_PlaneStress(rotStrain, gp, tStep);
 
@@ -357,6 +353,30 @@ PlaneStressElement::computeStressVector(FloatArray &answer, const FloatArray &e,
     } else {
         answer = this->giveStructuralCrossSection()->giveRealStress_PlaneStress(e, gp, tStep);
     }
+}
+
+
+FloatArrayF< 3 >
+PlaneStressElement::computeStrainInMaterialAxes(const FloatArray &e, const FloatArray &x, const FloatArray &y)
+{
+    return {
+        e [ 0 ] * x [ 0 ] * x [ 0 ] + e [ 2 ] * x [ 0 ] * x [ 1 ] + e [ 1 ] * x [ 1 ] * x [ 1 ],
+        e [ 0 ] * y [ 0 ] * y [ 0 ] + e [ 2 ] * y [ 0 ] * y [ 1 ] + e [ 1 ] * y [ 1 ] * y [ 1 ],
+        2 * e [ 0 ] * x [ 0 ] * y [ 0 ] + 2 * e [ 1 ] * x [ 1 ] * y [ 1 ] + e [ 2 ] * ( x [ 1 ] * y [ 0 ] + x [ 0 ] * y [ 1 ] )
+    };
+}
+
+
+bool
+PlaneStressElement::giveStrainInMaterialAxes(FloatArray &answer, const FloatArray &strain, GaussPoint *gp)
+{
+    if ( !this->matRotation ) {
+        return false;
+    }
+    FloatArray x, y;
+    this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
+    answer = computeStrainInMaterialAxes(strain, x, y);
+    return true;
 }
 
 
@@ -495,17 +515,37 @@ PlaneStrainElement::computeStressVector(FloatArray &answer, const FloatArray &e,
 
         this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
         // Transform to material c.s.
-        FloatArrayF< 4 >rotStrain = {
-            e [ 0 ] * x [ 0 ] * x [ 0 ] + e [ 3 ] * x [ 0 ] * x [ 1 ] + e [ 1 ] * x [ 1 ] * x [ 1 ],
-            e [ 0 ] * y [ 0 ] * y [ 0 ] + e [ 3 ] * y [ 0 ] * y [ 1 ] + e [ 1 ] * y [ 1 ] * y [ 1 ],
-            e [ 2 ],
-            2 * e [ 0 ] * x [ 0 ] * y [ 0 ] + 2 * e [ 1 ] * x [ 1 ] * y [ 1 ] + e [ 3 ] * ( x [ 1 ] * y [ 0 ] + x [ 0 ] * y [ 1 ] )
-        };
+        FloatArrayF< 4 >rotStrain = computeStrainInMaterialAxes(e, x, y);
         auto s = this->giveStructuralCrossSection()->giveRealStress_PlaneStrain(rotStrain, gp, tStep);
         answer = computeStressInElementAxes(s, x, y);
     } else {
         answer = this->giveStructuralCrossSection()->giveRealStress_PlaneStrain(e, gp, tStep);
     }
+}
+
+
+FloatArrayF< 4 >
+PlaneStrainElement::computeStrainInMaterialAxes(const FloatArray &e, const FloatArray &x, const FloatArray &y)
+{
+    return {
+        e [ 0 ] * x [ 0 ] * x [ 0 ] + e [ 3 ] * x [ 0 ] * x [ 1 ] + e [ 1 ] * x [ 1 ] * x [ 1 ],
+        e [ 0 ] * y [ 0 ] * y [ 0 ] + e [ 3 ] * y [ 0 ] * y [ 1 ] + e [ 1 ] * y [ 1 ] * y [ 1 ],
+        e [ 2 ],
+        2 * e [ 0 ] * x [ 0 ] * y [ 0 ] + 2 * e [ 1 ] * x [ 1 ] * y [ 1 ] + e [ 3 ] * ( x [ 1 ] * y [ 0 ] + x [ 0 ] * y [ 1 ] )
+    };
+}
+
+
+bool
+PlaneStrainElement::giveStrainInMaterialAxes(FloatArray &answer, const FloatArray &strain, GaussPoint *gp)
+{
+    if ( !this->matRotation ) {
+        return false;
+    }
+    FloatArray x, y;
+    this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
+    answer = computeStrainInMaterialAxes(strain, x, y);
+    return true;
 }
 
 
@@ -726,19 +766,39 @@ AxisymElement::computeStressVector(FloatArray &answer, const FloatArray &e, Gaus
 
         this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
         // Transform to material c.s.
-        FloatArrayF< 6 >rotStrain = {
-            e [ 0 ] * x [ 0 ] * x [ 0 ] + e [ 5 ] * x [ 0 ] * x [ 1 ] + e [ 1 ] * x [ 1 ] * x [ 1 ],
-            e [ 0 ] * y [ 0 ] * y [ 0 ] + e [ 5 ] * y [ 0 ] * y [ 1 ] + e [ 1 ] * y [ 1 ] * y [ 1 ],
-            e [ 2 ],
-            e [ 4 ] * y [ 0 ] + e [ 3 ] * y [ 1 ],
-            e [ 4 ] * x [ 0 ] + e [ 3 ] * x [ 1 ],
-            2 * e [ 0 ] * x [ 0 ] * y [ 0 ] + 2 * e [ 1 ] * x [ 1 ] * y [ 1 ] + e [ 5 ] * ( x [ 1 ] * y [ 0 ] + x [ 0 ] * y [ 1 ] )
-        };
+        FloatArrayF< 6 >rotStrain = computeStrainInMaterialAxes(e, x, y);
         auto s = this->giveStructuralCrossSection()->giveRealStress_3d(rotStrain, gp, tStep);
         answer = computeStressInElementAxes(s, x, y);
     } else {
         answer = this->giveStructuralCrossSection()->giveRealStress_3d(e, gp, tStep);
     }
+}
+
+
+FloatArrayF< 6 >
+AxisymElement::computeStrainInMaterialAxes(const FloatArray &e, const FloatArray &x, const FloatArray &y)
+{
+    return {
+        e [ 0 ] * x [ 0 ] * x [ 0 ] + e [ 5 ] * x [ 0 ] * x [ 1 ] + e [ 1 ] * x [ 1 ] * x [ 1 ],
+        e [ 0 ] * y [ 0 ] * y [ 0 ] + e [ 5 ] * y [ 0 ] * y [ 1 ] + e [ 1 ] * y [ 1 ] * y [ 1 ],
+        e [ 2 ],
+        e [ 4 ] * y [ 0 ] + e [ 3 ] * y [ 1 ],
+        e [ 4 ] * x [ 0 ] + e [ 3 ] * x [ 1 ],
+        2 * e [ 0 ] * x [ 0 ] * y [ 0 ] + 2 * e [ 1 ] * x [ 1 ] * y [ 1 ] + e [ 5 ] * ( x [ 1 ] * y [ 0 ] + x [ 0 ] * y [ 1 ] )
+    };
+}
+
+
+bool
+AxisymElement::giveStrainInMaterialAxes(FloatArray &answer, const FloatArray &strain, GaussPoint *gp)
+{
+    if ( !this->matRotation ) {
+        return false;
+    }
+    FloatArray x, y;
+    this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
+    answer = computeStrainInMaterialAxes(strain, x, y);
+    return true;
 }
 
 

@@ -94,6 +94,14 @@ public:
      * (matcs; see NLStructuralElement::giveStatusStressVector), the stress of the status otherwise.
      */
     void giveStatusStressVector(FloatArray &answer, GaussPoint *gp) override;
+    /**
+     * The strain in the material axes with a material orientation (matcs), as computeStressVector rotates it (see
+     * StructuralElement::giveStrainInMaterialAxes).
+     */
+    bool giveStrainInMaterialAxes(FloatArray &answer, const FloatArray &strain, GaussPoint *gp) override;
+    /// The strain e (6 components, Voigt order; element axes) in the material axes x, y, z (unit vectors).
+    static FloatArrayF< 6 >computeStrainInMaterialAxes(const FloatArray &e, const FloatArray &x, const FloatArray &y,
+                                                       const FloatArray &z);
     /// The stress s (6 components, Voigt order) in the material axes x, y, z (unit vectors) in the element axes.
     static FloatArrayF< 6 >computeStressInElementAxes(const FloatArrayF< 6 > &s, const FloatArray &x, const FloatArray &y,
                                                        const FloatArray &z);
