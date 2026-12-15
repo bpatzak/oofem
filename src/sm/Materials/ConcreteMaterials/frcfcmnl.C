@@ -63,6 +63,9 @@ FRCFCMNL :: FRCFCMNL(int n, Domain *d) : FRCFCM(n, d), StructuralNonlocalMateria
 void
 FRCFCMNL :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
 {
+    // obsolete: the averaged fiber stress depends on the element numbering (see the class documentation)
+    OOFEM_WARNING("FRCFCMNL is obsolete: its nonlocal averages depend on the element numbering (material %d)",
+                  this->giveNumber() );
     FRCFCM :: initializeFrom(ir);
     StructuralNonlocalMaterialExtensionInterface :: initializeFrom(ir);
     //    IR_GIVE_FIELD(ir, participAngle, _IFT_FRCFCMNL_participAngle);

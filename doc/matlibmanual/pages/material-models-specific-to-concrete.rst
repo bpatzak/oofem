@@ -2419,7 +2419,20 @@ Sample syntax for a fixed crack model reinforced with fibers with volume density
 
 .. _frcfcmnl_table:
 
-Nonlocal fixed crack model for fiber reinforced concrete -- summary.
+**Obsolete.** The nonlocal fixed crack model FRCFCMNL is obsolete and
+prints a warning at the input: its averaged values depend on the element
+numbering. The stress in the fibers at an integration point is averaged
+from the temporary crack state (number of cracks, crack openings) of the
+neighbouring integration points, which is not updated before the average:
+a neighbour evaluated earlier in the same iteration contributes its new
+state, one evaluated later its old state. The results therefore depend on
+the order in which the elements are evaluated, i.e. on the element
+numbering in a serial run, and on the thread scheduling in a parallel
+(OpenMP) run, where they are not even reproducible. Its regression test
+(``frcfcmnl_tension``), which differed by more than its tolerance with
+two or more threads, was removed. The local model FRCFCM is not affected.
+
+Nonlocal fixed crack model for fiber reinforced concrete -- summary (obsolete).
 
 .. list-table:: Nonlocal fixed crack model for FRC
    :header-rows: 1

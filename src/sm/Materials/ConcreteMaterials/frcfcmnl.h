@@ -96,6 +96,16 @@ public:
 };
 
 
+/**
+ * Nonlocal fixed crack model for fiber reinforced concrete.
+ * @deprecated Obsolete: the averaged values depend on the element numbering. The stress in the fibers at an
+ * integration point is averaged from the temporary crack state (number of cracks, crack openings) of the
+ * neighbouring integration points (computeNonlocalStressInFibers, computeNonlocalStressInFibersInUncracked), which
+ * is not updated before the average: a neighbour evaluated earlier in the same iteration contributes its new state,
+ * one evaluated later its old state. The result therefore depends on the order in which the elements are evaluated,
+ * i.e. on their numbering in a serial run, and on the thread scheduling in a parallel (OpenMP) run, where it is not
+ * reproducible. The material prints a warning at the input.
+ */
 class FRCFCMNL : public FRCFCM, public StructuralNonlocalMaterialExtensionInterface
 {
 public:
