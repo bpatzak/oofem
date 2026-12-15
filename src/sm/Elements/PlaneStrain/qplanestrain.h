@@ -57,6 +57,11 @@ public:
     virtual ~QPlaneStrain() { }
 
     FEInterpolation *giveInterpolation() const override;
+    /**
+     * The fixed size small strain loops of the element (see Structural2DElement::giveSmallStrainLoop), for exactly
+     * this class (derived elements may compute B differently).
+     */
+    const Solid2dSmallStrainLoop *giveSmallStrainLoop() const override;
 
     // definition & identification
     const char *giveInputRecordName() const override { return _IFT_QPlaneStrain_Name; }

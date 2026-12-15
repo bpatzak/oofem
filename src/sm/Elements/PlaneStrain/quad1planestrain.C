@@ -43,6 +43,9 @@
 #include "intarray.h"
 #include "mathfem.h"
 #include "classfactory.h"
+#include "sm/Elements/solid2dloop.h"
+
+#include <typeinfo>
 
 #ifdef __OOFEG
  #include "oofeggraphiccontext.h"
@@ -70,6 +73,25 @@ Quad1PlaneStrain :: ~Quad1PlaneStrain()
 
 
 FEInterpolation *Quad1PlaneStrain :: giveInterpolation() const { return & interp; }
+
+
+const Solid2dSmallStrainLoop *
+Quad1PlaneStrain :: giveSmallStrainLoop() const
+{
+#ifdef Quad1PlaneStrain_reducedVolumetricIntegration
+    // computeBmatrixAt mixes the normal rows with those at the element center: no fixed size loop
+    return nullptr;
+#else
+ #ifdef Quad1PlaneStrain_reducedShearIntegration
+    // the shear row of B at the element center, as computeBmatrixAt
+    static const Solid2dLoopFor< IsoGeometry2d< 4 >, 4, FEI2dQuadLin, true >loop;
+ #else
+    static const Solid2dLoopFor< IsoGeometry2d< 4 >, 4, FEI2dQuadLin >loop;
+ #endif
+    // derived elements (gradient damage, phase field, ...) may compute B differently: they use the generic loops
+    return typeid( * this ) == typeid( Quad1PlaneStrain ) ? & loop : nullptr;
+#endif
+}
 
 
 void

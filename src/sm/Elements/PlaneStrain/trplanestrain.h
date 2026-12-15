@@ -69,6 +69,11 @@ public:
     virtual ~TrPlaneStrain() { }
 
     FEInterpolation *giveInterpolation() const override;
+    /**
+     * The fixed size small strain loops of the element (see Structural2DElement::giveSmallStrainLoop), for exactly
+     * this class (derived elements may compute B differently).
+     */
+    const Solid2dSmallStrainLoop *giveSmallStrainLoop() const override;
     Interface *giveInterface(InterfaceType it) override;
 
     void NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,

@@ -43,6 +43,9 @@
 #include "intarray.h"
 #include "mathfem.h"
 #include "classfactory.h"
+#include "sm/Elements/solid2dloop.h"
+
+#include <typeinfo>
 
 #ifdef __OOFEG
  #include "oofeggraphiccontext.h"
@@ -68,6 +71,15 @@ TrPlaneStrain :: TrPlaneStrain(int n, Domain *aDomain) :
 
 
 FEInterpolation *TrPlaneStrain :: giveInterpolation() const { return & interp; }
+
+
+const Solid2dSmallStrainLoop *
+TrPlaneStrain :: giveSmallStrainLoop() const
+{
+    static const Solid2dLoopFor< Tri3Geometry, 4, FEI2dTrLin >loop;
+    // derived elements (gradient damage, ...) may compute B differently: they use the generic loops
+    return typeid( * this ) == typeid( TrPlaneStrain ) ? & loop : nullptr;
+}
 
 
 Interface *

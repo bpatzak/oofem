@@ -67,6 +67,13 @@ public:
     virtual ~Quad1PlaneStrain();
 
     FEInterpolation *giveInterpolation() const override;
+    /**
+     * The fixed size small strain loops of the element (see Structural2DElement::giveSmallStrainLoop), for exactly
+     * this class (derived elements may compute B differently); with Quad1PlaneStrain_reducedShearIntegration the
+     * shear row of B at the element center, as computeBmatrixAt; none with
+     * Quad1PlaneStrain_reducedVolumetricIntegration (the generic loops).
+     */
+    const Solid2dSmallStrainLoop *giveSmallStrainLoop() const override;
     Interface *giveInterface(InterfaceType it) override;
 
     void SPRNodalRecoveryMI_giveSPRAssemblyPoints(IntArray &pap) override;

@@ -35,6 +35,9 @@
 #include "sm/Elements/PlaneStrain/qplanestrain.h"
 #include "fei2dquadquad.h"
 #include "classfactory.h"
+#include "sm/Elements/solid2dloop.h"
+
+#include <typeinfo>
 
 #ifdef __OOFEG
  #include "oofeggraphiccontext.h"
@@ -55,6 +58,15 @@ QPlaneStrain :: QPlaneStrain(int n, Domain *aDomain) :
 
 FEInterpolation *
 QPlaneStrain :: giveInterpolation() const { return & interpolation; }
+
+
+const Solid2dSmallStrainLoop *
+QPlaneStrain :: giveSmallStrainLoop() const
+{
+    static const Solid2dLoopFor< IsoGeometry2d< 8 >, 4, FEI2dQuadQuad >loop;
+    // derived elements (gradient damage, ...) may compute B differently: they use the generic loops
+    return typeid( * this ) == typeid( QPlaneStrain ) ? & loop : nullptr;
+}
 
 Interface *
 QPlaneStrain :: giveInterface(InterfaceType interface)

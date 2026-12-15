@@ -38,6 +38,9 @@
 #include "floatarray.h"
 #include "intarray.h"
 #include "classfactory.h"
+#include "sm/Elements/solid2dloop.h"
+
+#include <typeinfo>
 
 #ifdef __OOFEG
  #include "oofeggraphiccontext.h"
@@ -62,6 +65,15 @@ QTrPlaneStrain :: QTrPlaneStrain(int n, Domain *aDomain) :
 
 FEInterpolation *
 QTrPlaneStrain :: giveInterpolation() const { return & interpolation; }
+
+
+const Solid2dSmallStrainLoop *
+QTrPlaneStrain :: giveSmallStrainLoop() const
+{
+    static const Solid2dLoopFor< IsoGeometry2d< 6 >, 4, FEI2dTrQuad >loop;
+    // derived elements (gradient damage, ...) may compute B differently: they use the generic loops
+    return typeid( * this ) == typeid( QTrPlaneStrain ) ? & loop : nullptr;
+}
 
 Interface *
 QTrPlaneStrain :: giveInterface(InterfaceType interface)

@@ -178,9 +178,15 @@ instantiate them:
   used by ``Structural2DElement`` in the same way for the plane stress
   elements (``Solid2dLoopFor<G, 3, Interp>``: ``PlaneStress2d``,
   ``TrPlaneStress2d``, ``QPlaneStress2d``, ``QTrPlaneStress2d``,
-  ``Q9PlaneStress2d``); ``PlaneStress2d`` integrates the shear term reduced
-  (the shear row of ``B`` at the element center), which the loop takes as
-  ``dN/dx`` evaluated once at the center (``ReducedShear``);
+  ``Q9PlaneStress2d``) and the plane strain elements
+  (``Solid2dLoopFor<G, 4, Interp>``: ``Quad1PlaneStrain``, ``TrPlaneStrain``,
+  ``QPlaneStrain``, ``QTrPlaneStrain``; the strain ``zz`` is zero, the
+  material gives the stress ``zz``); ``PlaneStress2d`` integrates the shear
+  term reduced (the shear row of ``B`` at the element center), which the loop
+  takes as ``dN/dx`` evaluated once at the center (``ReducedShear``), as
+  ``Quad1PlaneStrain`` built with ``Quad1PlaneStrain_reducedShearIntegration``
+  (off by default; with ``Quad1PlaneStrain_reducedVolumetricIntegration`` it
+  has no loop);
 - the batches ``Solid3dBatch<G, NIP>`` (``src/sm/Batch/solid3dbatch.h``) and
   ``Solid2dBatch<G, NS, NIP, ReducedShear>`` (``src/sm/Batch/solid2dbatch.h``)
   with ``Lanes<BatchLanes>``, called by the element kernels from drivers
