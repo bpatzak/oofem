@@ -1,0 +1,109 @@
+axisymm_nlgeo_2.out
+Displacement gradient (BH) of the axisymmetric elements at large deformations (nlgeo 1, AxisymElement::computeBHmatrixAt) with r-z shear: one element of each of Axisymm3d, L4Axisymm and Q4Axisymm, all nodes prescribed with u_r = 0.1 r + 0.03 z, u_z = 0.08 r - 0.05 z (F_rz = 0.03 differs from F_zr = 0.08, so rows or columns of BH swapped would change the result); analytic Green-Lagrange strains rr, zz and the shear rz at half and full load
+NonLinearStatic nsteps 2 controlmode 1 stiffmode 0 rtolv 1e-12 maxiter 50 manrmsteps 1 nmodules 1
+errorcheck
+domain 3dAxisymm
+OutputManager tstep_all dofman_all element_all
+ndofman 15 nelem 3 ncrosssect 1 nmat 1 nbc 30 nic 0 nltf 1 nset 31
+node 1 coords 3 1 0 0.
+node 2 coords 3 2 0.1 0.
+node 3 coords 3 1.4 1 0.
+node 4 coords 3 1 2 0.
+node 5 coords 3 2 2.1 0.
+node 6 coords 3 1.9 3 0.
+node 7 coords 3 1.1 2.9 0.
+node 8 coords 3 1 4 0.
+node 9 coords 3 2 4.1 0.
+node 10 coords 3 1.9 5 0.
+node 11 coords 3 1.1 4.9 0.
+node 12 coords 3 1.5 4.05 0.
+node 13 coords 3 1.95 4.55 0.
+node 14 coords 3 1.5 4.95 0.
+node 15 coords 3 1.05 4.45 0.
+Axisymm3d 1 nodes 3 1 2 3 mat 1 crossSect 1 nlgeo 1
+L4Axisymm 2 nodes 4 4 5 6 7 mat 1 crossSect 1 nlgeo 1
+Q4Axisymm 3 nodes 8 8 9 10 11 12 13 14 15 mat 1 crossSect 1 nlgeo 1
+SimpleCS 1
+IsoLE 1 d 0. E 1000. n 0.25 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 1 values 1 0.1 set 2
+BoundaryCondition 2 loadTimeFunction 1 dofs 1 2 values 1 0.08 set 3
+BoundaryCondition 3 loadTimeFunction 1 dofs 1 1 values 1 0.203 set 4
+BoundaryCondition 4 loadTimeFunction 1 dofs 1 2 values 1 0.155 set 5
+BoundaryCondition 5 loadTimeFunction 1 dofs 1 1 values 1 0.17 set 6
+BoundaryCondition 6 loadTimeFunction 1 dofs 1 2 values 1 0.062 set 7
+BoundaryCondition 7 loadTimeFunction 1 dofs 1 1 values 1 0.16 set 8
+BoundaryCondition 8 loadTimeFunction 1 dofs 1 2 values 1 -0.02 set 9
+BoundaryCondition 9 loadTimeFunction 1 dofs 1 1 values 1 0.263 set 10
+BoundaryCondition 10 loadTimeFunction 1 dofs 1 2 values 1 0.055 set 11
+BoundaryCondition 11 loadTimeFunction 1 dofs 1 1 values 1 0.28 set 12
+BoundaryCondition 12 loadTimeFunction 1 dofs 1 2 values 1 0.002 set 13
+BoundaryCondition 13 loadTimeFunction 1 dofs 1 1 values 1 0.197 set 14
+BoundaryCondition 14 loadTimeFunction 1 dofs 1 2 values 1 -0.057 set 15
+BoundaryCondition 15 loadTimeFunction 1 dofs 1 1 values 1 0.22 set 16
+BoundaryCondition 16 loadTimeFunction 1 dofs 1 2 values 1 -0.12 set 17
+BoundaryCondition 17 loadTimeFunction 1 dofs 1 1 values 1 0.323 set 18
+BoundaryCondition 18 loadTimeFunction 1 dofs 1 2 values 1 -0.045 set 19
+BoundaryCondition 19 loadTimeFunction 1 dofs 1 1 values 1 0.34 set 20
+BoundaryCondition 20 loadTimeFunction 1 dofs 1 2 values 1 -0.098 set 21
+BoundaryCondition 21 loadTimeFunction 1 dofs 1 1 values 1 0.257 set 22
+BoundaryCondition 22 loadTimeFunction 1 dofs 1 2 values 1 -0.157 set 23
+BoundaryCondition 23 loadTimeFunction 1 dofs 1 1 values 1 0.2715 set 24
+BoundaryCondition 24 loadTimeFunction 1 dofs 1 2 values 1 -0.0825 set 25
+BoundaryCondition 25 loadTimeFunction 1 dofs 1 1 values 1 0.3315 set 26
+BoundaryCondition 26 loadTimeFunction 1 dofs 1 2 values 1 -0.0715 set 27
+BoundaryCondition 27 loadTimeFunction 1 dofs 1 1 values 1 0.2985 set 28
+BoundaryCondition 28 loadTimeFunction 1 dofs 1 2 values 1 -0.1275 set 29
+BoundaryCondition 29 loadTimeFunction 1 dofs 1 1 values 1 0.2385 set 30
+BoundaryCondition 30 loadTimeFunction 1 dofs 1 2 values 1 -0.1385 set 31
+PiecewiseLinFunction 1 nPoints 2 t 2 0. 1. f(t) 2 0.5 1.
+Set 1 elementranges {(1 3)}
+Set 2 nodes 1 1
+Set 3 nodes 1 1
+Set 4 nodes 1 2
+Set 5 nodes 1 2
+Set 6 nodes 1 3
+Set 7 nodes 1 3
+Set 8 nodes 1 4
+Set 9 nodes 1 4
+Set 10 nodes 1 5
+Set 11 nodes 1 5
+Set 12 nodes 1 6
+Set 13 nodes 1 6
+Set 14 nodes 1 7
+Set 15 nodes 1 7
+Set 16 nodes 1 8
+Set 17 nodes 1 8
+Set 18 nodes 1 9
+Set 19 nodes 1 9
+Set 20 nodes 1 10
+Set 21 nodes 1 10
+Set 22 nodes 1 11
+Set 23 nodes 1 11
+Set 24 nodes 1 12
+Set 25 nodes 1 12
+Set 26 nodes 1 13
+Set 27 nodes 1 13
+Set 28 nodes 1 14
+Set 29 nodes 1 14
+Set 30 nodes 1 15
+Set 31 nodes 1 15
+#%BEGIN_CHECK% tolerance 1.e-8
+#ELEMENT tStep 1 number 1 gp 1 keyword 4 component 1 value 5.205000000000e-02 tolerance 1e-11
+#ELEMENT tStep 1 number 1 gp 1 keyword 4 component 2 value -2.457500000000e-02 tolerance 1e-11
+#ELEMENT tStep 1 number 1 gp 1 keyword 4 component 6 value 5.475000000000e-02 tolerance 1e-11
+#ELEMENT tStep 1 number 2 gp 1 keyword 4 component 1 value 5.205000000000e-02 tolerance 1e-11
+#ELEMENT tStep 1 number 2 gp 1 keyword 4 component 2 value -2.457500000000e-02 tolerance 1e-11
+#ELEMENT tStep 1 number 2 gp 1 keyword 4 component 6 value 5.475000000000e-02 tolerance 1e-11
+#ELEMENT tStep 1 number 3 gp 1 keyword 4 component 1 value 5.205000000000e-02 tolerance 1e-11
+#ELEMENT tStep 1 number 3 gp 1 keyword 4 component 2 value -2.457500000000e-02 tolerance 1e-11
+#ELEMENT tStep 1 number 3 gp 1 keyword 4 component 6 value 5.475000000000e-02 tolerance 1e-11
+#ELEMENT tStep 2 number 1 gp 1 keyword 4 component 1 value 1.082000000000e-01 tolerance 1e-11
+#ELEMENT tStep 2 number 1 gp 1 keyword 4 component 2 value -4.830000000000e-02 tolerance 1e-11
+#ELEMENT tStep 2 number 1 gp 1 keyword 4 component 6 value 1.090000000000e-01 tolerance 1e-11
+#ELEMENT tStep 2 number 2 gp 1 keyword 4 component 1 value 1.082000000000e-01 tolerance 1e-11
+#ELEMENT tStep 2 number 2 gp 1 keyword 4 component 2 value -4.830000000000e-02 tolerance 1e-11
+#ELEMENT tStep 2 number 2 gp 1 keyword 4 component 6 value 1.090000000000e-01 tolerance 1e-11
+#ELEMENT tStep 2 number 3 gp 1 keyword 4 component 1 value 1.082000000000e-01 tolerance 1e-11
+#ELEMENT tStep 2 number 3 gp 1 keyword 4 component 2 value -4.830000000000e-02 tolerance 1e-11
+#ELEMENT tStep 2 number 3 gp 1 keyword 4 component 6 value 1.090000000000e-01 tolerance 1e-11
+#%END_CHECK%

@@ -109,9 +109,8 @@ Axisymm3d :: giveArea()
 void
 Axisymm3d :: initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority)
 {
-    StructuralElement :: initializeFrom(ir, priority);
-
-    
+    // NLStructuralElement reads nlgeo (as L4Axisymm)
+    NLStructuralElement :: initializeFrom(ir, priority);
 }
 
 void Axisymm3d :: postInitialize()

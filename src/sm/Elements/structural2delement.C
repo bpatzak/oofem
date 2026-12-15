@@ -433,13 +433,13 @@ void
 PlaneStrainElement::computeBHmatrixAt(GaussPoint *gp, FloatMatrix &answer)
 {
     // Returns the [ 5 x (nno*2) ] displacement gradient matrix {BH} of the receiver,
-    // evaluated at gp.
-    /// @todo not checked if correct
+    // evaluated at gp: the rows of the plane strain deformation gradient (StructuralMaterial::giveVoigtVectorMask,
+    // xx, yy, zz, xy, yx); the row zz (dw/dz) is zero.
 
     FloatMatrix dNdx;
     this->giveInterpolation()->evaldNdx(dNdx, gp->giveNaturalCoordinates(), * this->giveCellGeometryWrapper() );
 
-    answer.resize(4, dNdx.giveNumberOfRows() * 2);
+    answer.resize(5, dNdx.giveNumberOfRows() * 2);
     answer.zero();
 
     for ( int i = 1; i <= dNdx.giveNumberOfRows(); i++ ) {
@@ -594,7 +594,7 @@ AxisymElement::computeBHmatrixAt(GaussPoint *gp, FloatMatrix &answer)
 // Returns the [ 9 x (nno*2) ] displacement gradient matrix {BH} of the receiver,
 // evaluated at gp.
 // BH matrix  -  9 rows : du/dx, dv/dy, dw/dz = u/r, 0, 0, du/dy,  0, 0, dv/dx
-///@todo not checked if correct, is dw/dz = u/r for large deformations? /JB
+// (dw/dz = u/r also for large deformations: the hoop stretch is (r + u) / r)
 {
     FloatArray n;
     FloatMatrix dnx;
@@ -615,12 +615,13 @@ AxisymElement::computeBHmatrixAt(GaussPoint *gp, FloatMatrix &answer)
     }
 
 
-    // mode is _3dMat !!!!!! answer.at(4,*), answer.at(5,*), answer.at(7,*), and answer.at(8,*) is zero
-    for ( int i = 1; i <= nRows * 2; i++ ) {
-        answer.at(1, 2 * i - 2) = dnx.at(i, 1);     // du/dx
-        answer.at(2, 2 * i - 1) = dnx.at(i, 2);     // dv/dy
-        answer.at(6, 2 * i - 2) = dnx.at(i, 2);     // du/dy
-        answer.at(9, 2 * i - 1) = dnx.at(i, 1);     // dv/dx
+    // mode is _3dMat (rows xx, yy, zz, yz, xz, xy, zy, zx, yx): rows 4, 5, 7 and 8 are zero; node i has the
+    // columns 2i-1 (u, radial) and 2i (v, axial)
+    for ( int i = 1; i <= nRows; i++ ) {
+        answer.at(1, 2 * i - 1) = dnx.at(i, 1);     // du/dx
+        answer.at(2, 2 * i - 0) = dnx.at(i, 2);     // dv/dy
+        answer.at(6, 2 * i - 1) = dnx.at(i, 2);     // du/dy
+        answer.at(9, 2 * i - 0) = dnx.at(i, 1);     // dv/dx
     }
 
     for ( int i = 0; i < this->giveNumberOfDofManagers(); i++ ) {

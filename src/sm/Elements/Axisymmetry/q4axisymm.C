@@ -89,7 +89,8 @@ Q4Axisymm :: initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority
     // The default value of priority is 0.
 {
     ParameterManager &ppm = domain->elementPPM;
-    StructuralElement :: initializeFrom(ir, priority);
+    // NLStructuralElement reads nlgeo (as L4Axisymm)
+    NLStructuralElement :: initializeFrom(ir, priority);
     PM_UPDATE_PARAMETER(numberOfFiAndShGaussPoints, ppm, ir, this->number, IPK_Q4Axisymm_nipfish, priority) ;
 }
 

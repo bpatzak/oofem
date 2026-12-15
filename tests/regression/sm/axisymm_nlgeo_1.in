@@ -1,0 +1,282 @@
+axisymm_nlgeo_1.out
+Displacement gradient (BH) of the axisymmetric elements at large deformations (nlgeo 1, AxisymElement::computeBHmatrixAt): a patch of each of Axisymm3d, L4Axisymm and Q4Axisymm at radii 1 to 2 with the homogeneous deformation u_r = 0.1 r, u_z = -0.05 z (hoop stretch u_r / r = 0.1) prescribed on the boundary and the interior nodes free; IsoLE as St. Venant-Kirchhoff; analytic Green-Lagrange strain, second and first Piola-Kirchhoff stress and displacements, at half and full load
+NonLinearStatic nsteps 2 controlmode 1 stiffmode 0 rtolv 1e-12 maxiter 50 manrmsteps 1 nmodules 1
+errorcheck
+domain 3dAxisymm
+OutputManager tstep_all dofman_all element_all
+ndofman 39 nelem 16 ncrosssect 1 nmat 1 nbc 64 nic 0 nltf 1 nset 65
+node 1 coords 3 1 0 0.
+node 2 coords 3 1 0.5 0.
+node 3 coords 3 1 1 0.
+node 4 coords 3 1.5 0 0.
+node 5 coords 3 1.56 0.46 0.
+node 6 coords 3 1.5 1 0.
+node 7 coords 3 2 0 0.
+node 8 coords 3 2 0.5 0.
+node 9 coords 3 2 1 0.
+node 10 coords 3 1 2 0.
+node 11 coords 3 1 2.5 0.
+node 12 coords 3 1 3 0.
+node 13 coords 3 1.5 2 0.
+node 14 coords 3 1.56 2.46 0.
+node 15 coords 3 1.5 3 0.
+node 16 coords 3 2 2 0.
+node 17 coords 3 2 2.5 0.
+node 18 coords 3 2 3 0.
+node 19 coords 3 1 4 0.
+node 20 coords 3 1 4.5 0.
+node 21 coords 3 1 5 0.
+node 22 coords 3 1.5 4 0.
+node 23 coords 3 1.56 4.46 0.
+node 24 coords 3 1.5 5 0.
+node 25 coords 3 2 4 0.
+node 26 coords 3 2 4.5 0.
+node 27 coords 3 2 5 0.
+node 28 coords 3 1.25 4 0.
+node 29 coords 3 1.53 4.23 0.
+node 30 coords 3 1.28 4.48 0.
+node 31 coords 3 1 4.25 0.
+node 32 coords 3 1.53 4.73 0.
+node 33 coords 3 1.25 5 0.
+node 34 coords 3 1 4.75 0.
+node 35 coords 3 1.75 4 0.
+node 36 coords 3 2 4.25 0.
+node 37 coords 3 1.78 4.48 0.
+node 38 coords 3 2 4.75 0.
+node 39 coords 3 1.75 5 0.
+Axisymm3d 1 nodes 3 1 4 5 mat 1 crossSect 1 nlgeo 1
+Axisymm3d 2 nodes 3 1 5 2 mat 1 crossSect 1 nlgeo 1
+Axisymm3d 3 nodes 3 2 5 6 mat 1 crossSect 1 nlgeo 1
+Axisymm3d 4 nodes 3 2 6 3 mat 1 crossSect 1 nlgeo 1
+Axisymm3d 5 nodes 3 4 7 8 mat 1 crossSect 1 nlgeo 1
+Axisymm3d 6 nodes 3 4 8 5 mat 1 crossSect 1 nlgeo 1
+Axisymm3d 7 nodes 3 5 8 9 mat 1 crossSect 1 nlgeo 1
+Axisymm3d 8 nodes 3 5 9 6 mat 1 crossSect 1 nlgeo 1
+L4Axisymm 9 nodes 4 10 13 14 11 mat 1 crossSect 1 nlgeo 1
+L4Axisymm 10 nodes 4 11 14 15 12 mat 1 crossSect 1 nlgeo 1
+L4Axisymm 11 nodes 4 13 16 17 14 mat 1 crossSect 1 nlgeo 1
+L4Axisymm 12 nodes 4 14 17 18 15 mat 1 crossSect 1 nlgeo 1
+Q4Axisymm 13 nodes 8 19 22 23 20 28 29 30 31 mat 1 crossSect 1 nlgeo 1
+Q4Axisymm 14 nodes 8 20 23 24 21 30 32 33 34 mat 1 crossSect 1 nlgeo 1
+Q4Axisymm 15 nodes 8 22 25 26 23 35 36 37 29 mat 1 crossSect 1 nlgeo 1
+Q4Axisymm 16 nodes 8 23 26 27 24 37 38 39 32 mat 1 crossSect 1 nlgeo 1
+SimpleCS 1 thick 0.5
+IsoLE 1 d 0. E 1000 n 0.25 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 1 values 1 0.1 set 2
+BoundaryCondition 2 loadTimeFunction 1 dofs 1 2 values 1 0 set 3
+BoundaryCondition 3 loadTimeFunction 1 dofs 1 1 values 1 0.1 set 4
+BoundaryCondition 4 loadTimeFunction 1 dofs 1 2 values 1 -0.025 set 5
+BoundaryCondition 5 loadTimeFunction 1 dofs 1 1 values 1 0.1 set 6
+BoundaryCondition 6 loadTimeFunction 1 dofs 1 2 values 1 -0.05 set 7
+BoundaryCondition 7 loadTimeFunction 1 dofs 1 1 values 1 0.15 set 8
+BoundaryCondition 8 loadTimeFunction 1 dofs 1 2 values 1 0 set 9
+BoundaryCondition 9 loadTimeFunction 1 dofs 1 1 values 1 0.15 set 10
+BoundaryCondition 10 loadTimeFunction 1 dofs 1 2 values 1 -0.05 set 11
+BoundaryCondition 11 loadTimeFunction 1 dofs 1 1 values 1 0.2 set 12
+BoundaryCondition 12 loadTimeFunction 1 dofs 1 2 values 1 0 set 13
+BoundaryCondition 13 loadTimeFunction 1 dofs 1 1 values 1 0.2 set 14
+BoundaryCondition 14 loadTimeFunction 1 dofs 1 2 values 1 -0.025 set 15
+BoundaryCondition 15 loadTimeFunction 1 dofs 1 1 values 1 0.2 set 16
+BoundaryCondition 16 loadTimeFunction 1 dofs 1 2 values 1 -0.05 set 17
+BoundaryCondition 17 loadTimeFunction 1 dofs 1 1 values 1 0.1 set 18
+BoundaryCondition 18 loadTimeFunction 1 dofs 1 2 values 1 -0.1 set 19
+BoundaryCondition 19 loadTimeFunction 1 dofs 1 1 values 1 0.1 set 20
+BoundaryCondition 20 loadTimeFunction 1 dofs 1 2 values 1 -0.125 set 21
+BoundaryCondition 21 loadTimeFunction 1 dofs 1 1 values 1 0.1 set 22
+BoundaryCondition 22 loadTimeFunction 1 dofs 1 2 values 1 -0.15 set 23
+BoundaryCondition 23 loadTimeFunction 1 dofs 1 1 values 1 0.15 set 24
+BoundaryCondition 24 loadTimeFunction 1 dofs 1 2 values 1 -0.1 set 25
+BoundaryCondition 25 loadTimeFunction 1 dofs 1 1 values 1 0.15 set 26
+BoundaryCondition 26 loadTimeFunction 1 dofs 1 2 values 1 -0.15 set 27
+BoundaryCondition 27 loadTimeFunction 1 dofs 1 1 values 1 0.2 set 28
+BoundaryCondition 28 loadTimeFunction 1 dofs 1 2 values 1 -0.1 set 29
+BoundaryCondition 29 loadTimeFunction 1 dofs 1 1 values 1 0.2 set 30
+BoundaryCondition 30 loadTimeFunction 1 dofs 1 2 values 1 -0.125 set 31
+BoundaryCondition 31 loadTimeFunction 1 dofs 1 1 values 1 0.2 set 32
+BoundaryCondition 32 loadTimeFunction 1 dofs 1 2 values 1 -0.15 set 33
+BoundaryCondition 33 loadTimeFunction 1 dofs 1 1 values 1 0.1 set 34
+BoundaryCondition 34 loadTimeFunction 1 dofs 1 2 values 1 -0.2 set 35
+BoundaryCondition 35 loadTimeFunction 1 dofs 1 1 values 1 0.1 set 36
+BoundaryCondition 36 loadTimeFunction 1 dofs 1 2 values 1 -0.225 set 37
+BoundaryCondition 37 loadTimeFunction 1 dofs 1 1 values 1 0.1 set 38
+BoundaryCondition 38 loadTimeFunction 1 dofs 1 2 values 1 -0.25 set 39
+BoundaryCondition 39 loadTimeFunction 1 dofs 1 1 values 1 0.15 set 40
+BoundaryCondition 40 loadTimeFunction 1 dofs 1 2 values 1 -0.2 set 41
+BoundaryCondition 41 loadTimeFunction 1 dofs 1 1 values 1 0.15 set 42
+BoundaryCondition 42 loadTimeFunction 1 dofs 1 2 values 1 -0.25 set 43
+BoundaryCondition 43 loadTimeFunction 1 dofs 1 1 values 1 0.2 set 44
+BoundaryCondition 44 loadTimeFunction 1 dofs 1 2 values 1 -0.2 set 45
+BoundaryCondition 45 loadTimeFunction 1 dofs 1 1 values 1 0.2 set 46
+BoundaryCondition 46 loadTimeFunction 1 dofs 1 2 values 1 -0.225 set 47
+BoundaryCondition 47 loadTimeFunction 1 dofs 1 1 values 1 0.2 set 48
+BoundaryCondition 48 loadTimeFunction 1 dofs 1 2 values 1 -0.25 set 49
+BoundaryCondition 49 loadTimeFunction 1 dofs 1 1 values 1 0.125 set 50
+BoundaryCondition 50 loadTimeFunction 1 dofs 1 2 values 1 -0.2 set 51
+BoundaryCondition 51 loadTimeFunction 1 dofs 1 1 values 1 0.1 set 52
+BoundaryCondition 52 loadTimeFunction 1 dofs 1 2 values 1 -0.2125 set 53
+BoundaryCondition 53 loadTimeFunction 1 dofs 1 1 values 1 0.125 set 54
+BoundaryCondition 54 loadTimeFunction 1 dofs 1 2 values 1 -0.25 set 55
+BoundaryCondition 55 loadTimeFunction 1 dofs 1 1 values 1 0.1 set 56
+BoundaryCondition 56 loadTimeFunction 1 dofs 1 2 values 1 -0.2375 set 57
+BoundaryCondition 57 loadTimeFunction 1 dofs 1 1 values 1 0.175 set 58
+BoundaryCondition 58 loadTimeFunction 1 dofs 1 2 values 1 -0.2 set 59
+BoundaryCondition 59 loadTimeFunction 1 dofs 1 1 values 1 0.2 set 60
+BoundaryCondition 60 loadTimeFunction 1 dofs 1 2 values 1 -0.2125 set 61
+BoundaryCondition 61 loadTimeFunction 1 dofs 1 1 values 1 0.2 set 62
+BoundaryCondition 62 loadTimeFunction 1 dofs 1 2 values 1 -0.2375 set 63
+BoundaryCondition 63 loadTimeFunction 1 dofs 1 1 values 1 0.175 set 64
+BoundaryCondition 64 loadTimeFunction 1 dofs 1 2 values 1 -0.25 set 65
+PiecewiseLinFunction 1 nPoints 2 t 2 0. 1. f(t) 2 0.5 1.
+Set 1 elementranges {(1 16)}
+Set 2 nodes 1 1
+Set 3 nodes 1 1
+Set 4 nodes 1 2
+Set 5 nodes 1 2
+Set 6 nodes 1 3
+Set 7 nodes 1 3
+Set 8 nodes 1 4
+Set 9 nodes 1 4
+Set 10 nodes 1 6
+Set 11 nodes 1 6
+Set 12 nodes 1 7
+Set 13 nodes 1 7
+Set 14 nodes 1 8
+Set 15 nodes 1 8
+Set 16 nodes 1 9
+Set 17 nodes 1 9
+Set 18 nodes 1 10
+Set 19 nodes 1 10
+Set 20 nodes 1 11
+Set 21 nodes 1 11
+Set 22 nodes 1 12
+Set 23 nodes 1 12
+Set 24 nodes 1 13
+Set 25 nodes 1 13
+Set 26 nodes 1 15
+Set 27 nodes 1 15
+Set 28 nodes 1 16
+Set 29 nodes 1 16
+Set 30 nodes 1 17
+Set 31 nodes 1 17
+Set 32 nodes 1 18
+Set 33 nodes 1 18
+Set 34 nodes 1 19
+Set 35 nodes 1 19
+Set 36 nodes 1 20
+Set 37 nodes 1 20
+Set 38 nodes 1 21
+Set 39 nodes 1 21
+Set 40 nodes 1 22
+Set 41 nodes 1 22
+Set 42 nodes 1 24
+Set 43 nodes 1 24
+Set 44 nodes 1 25
+Set 45 nodes 1 25
+Set 46 nodes 1 26
+Set 47 nodes 1 26
+Set 48 nodes 1 27
+Set 49 nodes 1 27
+Set 50 nodes 1 28
+Set 51 nodes 1 28
+Set 52 nodes 1 31
+Set 53 nodes 1 31
+Set 54 nodes 1 33
+Set 55 nodes 1 33
+Set 56 nodes 1 34
+Set 57 nodes 1 34
+Set 58 nodes 1 35
+Set 59 nodes 1 35
+Set 60 nodes 1 36
+Set 61 nodes 1 36
+Set 62 nodes 1 38
+Set 63 nodes 1 38
+Set 64 nodes 1 39
+Set 65 nodes 1 39
+#%BEGIN_CHECK% tolerance 1.e-8
+#NODE tStep 1 number 5 dof 1 unknown d value 7.800000000000e-02 tolerance 1e-10
+#NODE tStep 1 number 5 dof 2 unknown d value -1.150000000000e-02 tolerance 1e-10
+#NODE tStep 1 number 37 dof 1 unknown d value 8.900000000000e-02 tolerance 1e-10
+#NODE tStep 1 number 37 dof 2 unknown d value -1.120000000000e-01 tolerance 1e-10
+#ELEMENT tStep 1 number 1 gp 1 keyword 1 component 1 value 7.212500000000e+01 tolerance 1e-8
+#ELEMENT tStep 1 number 1 gp 1 keyword 1 component 2 value 1.137500000000e+01 tolerance 1e-8
+#ELEMENT tStep 1 number 1 gp 1 keyword 1 component 3 value 7.212500000000e+01 tolerance 1e-8
+#ELEMENT tStep 1 number 1 gp 1 keyword 1 component 6 value 0.000000000000e+00 tolerance 1e-8
+#ELEMENT tStep 1 number 1 gp 1 keyword 4 component 1 value 5.125000000000e-02 tolerance 1e-11
+#ELEMENT tStep 1 number 1 gp 1 keyword 4 component 2 value -2.468750000000e-02 tolerance 1e-11
+#ELEMENT tStep 1 number 1 gp 1 keyword 4 component 3 value 5.125000000000e-02 tolerance 1e-11
+#ELEMENT tStep 1 number 1 gp 1 keyword 4 component 6 value 0.000000000000e+00 tolerance 1e-11
+#ELEMENT tStep 1 number 1 gp 1 keyword 92 component 1 value 7.573125000000e+01 tolerance 1e-8
+#ELEMENT tStep 1 number 1 gp 1 keyword 92 component 2 value 1.109062500000e+01 tolerance 1e-8
+#ELEMENT tStep 1 number 1 gp 1 keyword 92 component 3 value 7.573125000000e+01 tolerance 1e-8
+#ELEMENT tStep 1 number 1 gp 1 keyword 92 component 6 value 0.000000000000e+00 tolerance 1e-8
+#ELEMENT tStep 1 number 1 gp 1 keyword 92 component 9 value 0.000000000000e+00 tolerance 1e-8
+#ELEMENT tStep 1 number 9 gp 1 keyword 1 component 1 value 7.212500000000e+01 tolerance 1e-8
+#ELEMENT tStep 1 number 9 gp 1 keyword 1 component 2 value 1.137500000000e+01 tolerance 1e-8
+#ELEMENT tStep 1 number 9 gp 1 keyword 1 component 3 value 7.212500000000e+01 tolerance 1e-8
+#ELEMENT tStep 1 number 9 gp 1 keyword 1 component 6 value 0.000000000000e+00 tolerance 1e-8
+#ELEMENT tStep 1 number 9 gp 1 keyword 4 component 1 value 5.125000000000e-02 tolerance 1e-11
+#ELEMENT tStep 1 number 9 gp 1 keyword 4 component 2 value -2.468750000000e-02 tolerance 1e-11
+#ELEMENT tStep 1 number 9 gp 1 keyword 4 component 3 value 5.125000000000e-02 tolerance 1e-11
+#ELEMENT tStep 1 number 9 gp 1 keyword 4 component 6 value 0.000000000000e+00 tolerance 1e-11
+#ELEMENT tStep 1 number 9 gp 1 keyword 92 component 1 value 7.573125000000e+01 tolerance 1e-8
+#ELEMENT tStep 1 number 9 gp 1 keyword 92 component 2 value 1.109062500000e+01 tolerance 1e-8
+#ELEMENT tStep 1 number 9 gp 1 keyword 92 component 3 value 7.573125000000e+01 tolerance 1e-8
+#ELEMENT tStep 1 number 9 gp 1 keyword 92 component 6 value 0.000000000000e+00 tolerance 1e-8
+#ELEMENT tStep 1 number 9 gp 1 keyword 92 component 9 value 0.000000000000e+00 tolerance 1e-8
+#ELEMENT tStep 1 number 13 gp 1 keyword 1 component 1 value 7.212500000000e+01 tolerance 1e-8
+#ELEMENT tStep 1 number 13 gp 1 keyword 1 component 2 value 1.137500000000e+01 tolerance 1e-8
+#ELEMENT tStep 1 number 13 gp 1 keyword 1 component 3 value 7.212500000000e+01 tolerance 1e-8
+#ELEMENT tStep 1 number 13 gp 1 keyword 1 component 6 value 0.000000000000e+00 tolerance 1e-8
+#ELEMENT tStep 1 number 13 gp 1 keyword 4 component 1 value 5.125000000000e-02 tolerance 1e-11
+#ELEMENT tStep 1 number 13 gp 1 keyword 4 component 2 value -2.468750000000e-02 tolerance 1e-11
+#ELEMENT tStep 1 number 13 gp 1 keyword 4 component 3 value 5.125000000000e-02 tolerance 1e-11
+#ELEMENT tStep 1 number 13 gp 1 keyword 4 component 6 value 0.000000000000e+00 tolerance 1e-11
+#ELEMENT tStep 1 number 13 gp 1 keyword 92 component 1 value 7.573125000000e+01 tolerance 1e-8
+#ELEMENT tStep 1 number 13 gp 1 keyword 92 component 2 value 1.109062500000e+01 tolerance 1e-8
+#ELEMENT tStep 1 number 13 gp 1 keyword 92 component 3 value 7.573125000000e+01 tolerance 1e-8
+#ELEMENT tStep 1 number 13 gp 1 keyword 92 component 6 value 0.000000000000e+00 tolerance 1e-8
+#ELEMENT tStep 1 number 13 gp 1 keyword 92 component 9 value 0.000000000000e+00 tolerance 1e-8
+#NODE tStep 2 number 5 dof 1 unknown d value 1.560000000000e-01 tolerance 1e-10
+#NODE tStep 2 number 5 dof 2 unknown d value -2.300000000000e-02 tolerance 1e-10
+#NODE tStep 2 number 37 dof 1 unknown d value 1.780000000000e-01 tolerance 1e-10
+#NODE tStep 2 number 37 dof 2 unknown d value -2.240000000000e-01 tolerance 1e-10
+#ELEMENT tStep 2 number 1 gp 1 keyword 1 component 1 value 1.485000000000e+02 tolerance 1e-8
+#ELEMENT tStep 2 number 1 gp 1 keyword 1 component 2 value 2.550000000000e+01 tolerance 1e-8
+#ELEMENT tStep 2 number 1 gp 1 keyword 1 component 3 value 1.485000000000e+02 tolerance 1e-8
+#ELEMENT tStep 2 number 1 gp 1 keyword 1 component 6 value 0.000000000000e+00 tolerance 1e-8
+#ELEMENT tStep 2 number 1 gp 1 keyword 4 component 1 value 1.050000000000e-01 tolerance 1e-11
+#ELEMENT tStep 2 number 1 gp 1 keyword 4 component 2 value -4.875000000000e-02 tolerance 1e-11
+#ELEMENT tStep 2 number 1 gp 1 keyword 4 component 3 value 1.050000000000e-01 tolerance 1e-11
+#ELEMENT tStep 2 number 1 gp 1 keyword 4 component 6 value 0.000000000000e+00 tolerance 1e-11
+#ELEMENT tStep 2 number 1 gp 1 keyword 92 component 1 value 1.633500000000e+02 tolerance 1e-8
+#ELEMENT tStep 2 number 1 gp 1 keyword 92 component 2 value 2.422500000000e+01 tolerance 1e-8
+#ELEMENT tStep 2 number 1 gp 1 keyword 92 component 3 value 1.633500000000e+02 tolerance 1e-8
+#ELEMENT tStep 2 number 1 gp 1 keyword 92 component 6 value 0.000000000000e+00 tolerance 1e-8
+#ELEMENT tStep 2 number 1 gp 1 keyword 92 component 9 value 0.000000000000e+00 tolerance 1e-8
+#ELEMENT tStep 2 number 9 gp 1 keyword 1 component 1 value 1.485000000000e+02 tolerance 1e-8
+#ELEMENT tStep 2 number 9 gp 1 keyword 1 component 2 value 2.550000000000e+01 tolerance 1e-8
+#ELEMENT tStep 2 number 9 gp 1 keyword 1 component 3 value 1.485000000000e+02 tolerance 1e-8
+#ELEMENT tStep 2 number 9 gp 1 keyword 1 component 6 value 0.000000000000e+00 tolerance 1e-8
+#ELEMENT tStep 2 number 9 gp 1 keyword 4 component 1 value 1.050000000000e-01 tolerance 1e-11
+#ELEMENT tStep 2 number 9 gp 1 keyword 4 component 2 value -4.875000000000e-02 tolerance 1e-11
+#ELEMENT tStep 2 number 9 gp 1 keyword 4 component 3 value 1.050000000000e-01 tolerance 1e-11
+#ELEMENT tStep 2 number 9 gp 1 keyword 4 component 6 value 0.000000000000e+00 tolerance 1e-11
+#ELEMENT tStep 2 number 9 gp 1 keyword 92 component 1 value 1.633500000000e+02 tolerance 1e-8
+#ELEMENT tStep 2 number 9 gp 1 keyword 92 component 2 value 2.422500000000e+01 tolerance 1e-8
+#ELEMENT tStep 2 number 9 gp 1 keyword 92 component 3 value 1.633500000000e+02 tolerance 1e-8
+#ELEMENT tStep 2 number 9 gp 1 keyword 92 component 6 value 0.000000000000e+00 tolerance 1e-8
+#ELEMENT tStep 2 number 9 gp 1 keyword 92 component 9 value 0.000000000000e+00 tolerance 1e-8
+#ELEMENT tStep 2 number 13 gp 1 keyword 1 component 1 value 1.485000000000e+02 tolerance 1e-8
+#ELEMENT tStep 2 number 13 gp 1 keyword 1 component 2 value 2.550000000000e+01 tolerance 1e-8
+#ELEMENT tStep 2 number 13 gp 1 keyword 1 component 3 value 1.485000000000e+02 tolerance 1e-8
+#ELEMENT tStep 2 number 13 gp 1 keyword 1 component 6 value 0.000000000000e+00 tolerance 1e-8
+#ELEMENT tStep 2 number 13 gp 1 keyword 4 component 1 value 1.050000000000e-01 tolerance 1e-11
+#ELEMENT tStep 2 number 13 gp 1 keyword 4 component 2 value -4.875000000000e-02 tolerance 1e-11
+#ELEMENT tStep 2 number 13 gp 1 keyword 4 component 3 value 1.050000000000e-01 tolerance 1e-11
+#ELEMENT tStep 2 number 13 gp 1 keyword 4 component 6 value 0.000000000000e+00 tolerance 1e-11
+#ELEMENT tStep 2 number 13 gp 1 keyword 92 component 1 value 1.633500000000e+02 tolerance 1e-8
+#ELEMENT tStep 2 number 13 gp 1 keyword 92 component 2 value 2.422500000000e+01 tolerance 1e-8
+#ELEMENT tStep 2 number 13 gp 1 keyword 92 component 3 value 1.633500000000e+02 tolerance 1e-8
+#ELEMENT tStep 2 number 13 gp 1 keyword 92 component 6 value 0.000000000000e+00 tolerance 1e-8
+#ELEMENT tStep 2 number 13 gp 1 keyword 92 component 9 value 0.000000000000e+00 tolerance 1e-8
+#%END_CHECK%

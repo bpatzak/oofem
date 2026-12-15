@@ -65,12 +65,16 @@ node has 2 degrees of freedom.  Node numbering and edge position is the same as 
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Loads                    | Boundary and body loads are supported.                                                       |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Nlgeo                    | 0.                                                                                           |
+   | Nlgeo                    | 0, 1.                                                                                        |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Status                   | \-                                                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Tests/Examples           | `sm/axisymm06.in                                                                             |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/axisymm06.in>`_,              |
+   |                          | `sm/axisymm_nlgeo_1.in                                                                       |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/axisymm_nlgeo_1.in>`_,        |
+   |                          | `sm/axisymm_nlgeo_2.in                                                                       |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/axisymm_nlgeo_2.in>`_,        |
    |                          | `sm/axisymm04.in                                                                             |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/axisymm04.in>`_,              |
    |                          | `sm/axisymm05.in                                                                             |
@@ -117,9 +121,15 @@ summarized in :numref:`q4axisymmsummary`.
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Loads                    | No boundary and body loads are supported.                                                    |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Nlgeo                    | 0.                                                                                           |
+   | Nlgeo                    | 0, 1 (with nlgeo 1 all terms are integrated with :param:`NIP`; :param:`NIPfish` applies      |
+   |                          | to nlgeo 0 only).                                                                            |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Status                   | \-                                                                                           |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Tests/Examples           | `sm/axisymm_nlgeo_1.in                                                                       |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/axisymm_nlgeo_1.in>`_,        |
+   |                          | `sm/axisymm_nlgeo_2.in                                                                       |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/axisymm_nlgeo_2.in>`_         |
    +--------------------------+----------------------------------------------------------------------------------------------+
 
 L4axisymm element
@@ -160,12 +170,17 @@ the same as in Fig. :ref:`Planestress2dfig`. The element features are summarized
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Loads                    | Boundary and body loads supported.                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Nlgeo                    | 0.                                                                                           |
+   | Nlgeo                    | 0, 1 (with nlgeo 1 all terms are integrated with :param:`NIP`; :param:`NIPfish` applies      |
+   |                          | to nlgeo 0 only).                                                                            |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Status                   | \-                                                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Tests/Examples           | `sm/axisymm03.in                                                                             |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/axisymm03.in>`_,              |
+   |                          | `sm/axisymm_nlgeo_1.in                                                                       |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/axisymm_nlgeo_1.in>`_,        |
+   |                          | `sm/axisymm_nlgeo_2.in                                                                       |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/axisymm_nlgeo_2.in>`_,        |
    |                          | `sm/axisymm01.in                                                                             |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/axisymm01.in>`_,              |
    |                          | `sm/axisymm02.in                                                                             |

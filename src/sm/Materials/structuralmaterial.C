@@ -740,7 +740,17 @@ StructuralMaterial::give3dMaterialStiffnessMatrix_dPdF(MatResponseMode mode,
 {
     auto status = static_cast< StructuralMaterialStatus * >( this->giveStatus(gp) );
     const auto &vF = status->giveTempFVector();
-    const auto &vS = status->giveTempStressVector();
+    const auto &tS = status->giveTempStressVector();
+    FloatArrayF< 6 >vS;
+    if ( tS.giveSize() == 6 ) {
+        vS = FloatArrayF< 6 >(tS);
+    } else {
+        // until the first stress evaluation the status keeps the stress of the material mode (e.g. 4 components in
+        // plane strain, whose stiffness is that of the 3D material): its full form
+        FloatArray full;
+        StructuralMaterial::giveFullSymVectorForm(full, tS, gp->giveMaterialMode() );
+        vS = FloatArrayF< 6 >(full);
+    }
     auto dSdE = this->give3dMaterialStiffnessMatrix(mode, gp, tStep);
     return convert_dSdE_2_dPdF_3D(dSdE, vS, vF);
 }

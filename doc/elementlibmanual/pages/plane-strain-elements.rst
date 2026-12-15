@@ -76,12 +76,14 @@ summarized in :numref:`quad1planestrainsummary`.
    |                          | The local positive edge x-axis coincides with side direction, the positive local edge y-axis |
    |                          | is rotated 90 degrees anti-clockwise (see fig. (:ref:`Quad1PlaneStrainfig`)).                |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Nlgeo                    | 0.                                                                                           |
+   | Nlgeo                    | 0, 1.                                                                                        |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Status                   | Reliable                                                                                     |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Tests/Examples           | `sm/DruckerPrager_01.in                                                                      |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/DruckerPrager_01.in>`_,       |
+   |                          | `sm/planestrain_nlgeo_1.in                                                                   |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/planestrain_nlgeo_1.in>`_,    |
    |                          | `sm/ogden1.in <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/ogden1.in>`_,   |
    |                          | `sm/ogden2.in <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/ogden2.in>`_,   |
    |                          | `sm/mooneyrivlin1.in                                                                         |
@@ -160,10 +162,12 @@ features are summarized in :numref:`trplanestrainsummary`.
    |                          | The local positive edge x-axis coincides with side direction, the positive local edge y-axis |
    |                          | is rotated 90 degrees anti-clockwise (see fig. (:ref:`TrplaneStrain`)).                      |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Nlgeo                    | 0.                                                                                           |
+   | Nlgeo                    | 0, 1.                                                                                        |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Status                   | Reliable                                                                                     |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Tests/Examples           | `sm/patch107.in                                                                              |
-   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/patch107.in>`_                |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/patch107.in>`_,               |
+   |                          | `sm/planestrain_nlgeo_1.in                                                                   |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/planestrain_nlgeo_1.in>`_     |
    +--------------------------+----------------------------------------------------------------------------------------------+
