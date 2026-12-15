@@ -58,8 +58,6 @@ class QSpace : public Structural3DElement, public SPRNodalRecoveryModelInterface
 protected:
     static FEI3dHexaQuad interpolation;
 
-    bool matRotation;
-
 public:
     QSpace(int n, Domain * d);
     virtual ~QSpace() { }
