@@ -40,6 +40,7 @@
 
 // unique_ptrs need the base 
 #include "engngm.h"
+#include "equationnumberingstrategy.h"
 #include "masterdof.h"
 #include "slavedof.h"
 #include "simpleslavedof.h"
@@ -308,6 +309,16 @@ std::unique_ptr<Monitor> ClassFactory :: createMonitor(const char *name, int num
 bool ClassFactory :: registerMonitor( const char *name, std::unique_ptr<Monitor> ( *creator )( int ) )
 {
     return cf_store(monitorList, name, creator);
+}
+
+std::unique_ptr<EquationNumberingStrategy> ClassFactory :: createEquationNumberingStrategy(const char *name)
+{
+    return cf_create<EquationNumberingStrategy>(eqNumberingList, name);
+}
+
+bool ClassFactory :: registerEquationNumberingStrategy( const char *name, std::unique_ptr<EquationNumberingStrategy> ( *creator )() )
+{
+    return cf_store(eqNumberingList, name, creator);
 }
 
 std::unique_ptr<SparseNonLinearSystemNM>ClassFactory :: createNonLinearSolver(const char *name, Domain *domain, EngngModel *emodel)
@@ -583,6 +594,7 @@ std::map<std::string,std::list<std::string>> ClassFactory :: getRegisteredNames 
        N(NonlocalBarrier,nlbList);
        N(ExportModule,exportList);
        N(Monitor,monitorList);
+       N(EquationNumberingStrategy,eqNumberingList);
        N(SparseNonLinearSystemNM,nonlinList);
        N(InitModule,initList);
        N(TopologyDescription,topologyList);

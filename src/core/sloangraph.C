@@ -578,6 +578,17 @@ SloanGraph :: askNewOptimalNumbering(TimeStep *tStep)
 
 
 void
+SloanGraph :: giveOptimalOrder(std::vector< DofManager * > &order) const
+{
+    order.clear();
+    order.reserve( OptimalRenumberingTable.giveSize() );
+    for ( int dmanNum: OptimalRenumberingTable ) {
+        order.push_back( dmans [ dmanNum - 1 ] );
+    }
+}
+
+
+void
 SloanGraph :: writeRenumberingTable(FILE *file)
 {
     int nnodes = (int)nodes.size();

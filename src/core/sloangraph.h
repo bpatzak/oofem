@@ -176,6 +176,11 @@ public:
     int computeProfileSize();
     /// Numbers all the DOFs according to the optimal renumbering found.
     void askNewOptimalNumbering(TimeStep *tStep);
+    /**
+     * The dof managers of the graph (the dof managers of the domain and the internal dof managers of the elements)
+     * in the optimal order found, without the internal dof managers of the boundary conditions (SloanNumbering).
+     */
+    void giveOptimalOrder(std::vector< DofManager * > &order) const;
     /// Returns the optimal reverse renumbering table
     IntArray &giveOptimalRenumberingTable() { return OptimalRenumberingTable; }
     void writeRenumberingTable(FILE *file);

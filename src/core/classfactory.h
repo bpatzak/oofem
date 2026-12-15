@@ -68,6 +68,7 @@ class SparseNonLinearSystemNM;
 class InitModule;
 class TopologyDescription;
 class Monitor;
+class EquationNumberingStrategy;
 class Field;
 
 class Dof;
@@ -147,6 +148,7 @@ template< typename T > Dof *dofCreator(DofIDItem dofid, DofManager *dman) { retu
 #define REGISTER_LoadBalancerMonitor(class) static bool __dummy_ ## class OOFEM_ATTR_UNUSED = GiveClassFactory().registerLoadBalancerMonitor(_IFT_ ## class ## _Name, CTOR< LoadBalancerMonitor, class, EngngModel* > );
 #define REGISTER_LoadBalancer(class) static bool __dummy_ ## class OOFEM_ATTR_UNUSED = GiveClassFactory().registerLoadBalancer(_IFT_ ## class ## _Name, CTOR< LoadBalancer, class, EngngModel* > );
 #define REGISTER_Monitor(class) static bool __dummy_ ## class OOFEM_ATTR_UNUSED = GiveClassFactory().registerMonitor(_IFT_ ## class ## _Name, CTOR< Monitor, class, int > );
+#define REGISTER_EquationNumberingStrategy(class) static bool __dummy_ ## class OOFEM_ATTR_UNUSED = GiveClassFactory().registerEquationNumberingStrategy(_IFT_ ## class ## _Name, CTOR< EquationNumberingStrategy, class > );
 
 // These should be converted to use strings.
 #define REGISTER_SparseMtrx(class, type) static bool __dummy_ ## class OOFEM_ATTR_UNUSED = GiveClassFactory().registerSparseMtrx(type, CTOR< SparseMtrx, class > );
@@ -221,6 +223,8 @@ private:
     std :: map < std :: string, std::unique_ptr<ExportModule> ( * )(int, EngngModel *) > exportList;
     /// Associative container containing monitor creators.
     std :: map < std :: string, std::unique_ptr<Monitor> ( * )(int) > monitorList;
+    /// Associative container containing equation numbering strategy creators.
+    std :: map < std :: string, std::unique_ptr<EquationNumberingStrategy> ( * )() > eqNumberingList;
     /// Associative container containing nonlinear solver creators.
     std :: map < std :: string, std::unique_ptr<SparseNonLinearSystemNM> ( * )(Domain *, EngngModel *) > nonlinList;
     /// Associative container containing init module creators.
@@ -423,6 +427,18 @@ public:
      * @param name Keyword string.
      */
     bool registerMonitor( const char *name, std::unique_ptr<Monitor> ( *creator )( int ) );
+
+    /**
+     * Creates new instance of the equation numbering strategy corresponding to given keyword.
+     * @param name Keyword string determining the type of new instance (the value of eqnumbering).
+     * @return Newly allocated object of requested type, null if keyword not supported.
+     */
+    std::unique_ptr<EquationNumberingStrategy> createEquationNumberingStrategy(const char *name);
+    /**
+     * Registers a new equation numbering strategy in the class factory.
+     * @param name Keyword string.
+     */
+    bool registerEquationNumberingStrategy( const char *name, std::unique_ptr<EquationNumberingStrategy> ( *creator )() );
 
     /**
      * Creates new instance of nonlinear solver corresponding to given keyword.

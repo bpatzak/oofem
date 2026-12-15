@@ -122,6 +122,9 @@
 #include "logger.h"
 
 #include "classfactory.h"
+#include "equationnumberingstrategy.h"
+#include "inputordernumbering.h"
+#include "sloannumbering.h"
 
 #include "chartype.h"
 #include "elementgeometrytype.h"
@@ -1245,6 +1248,12 @@ PYBIND11_MODULE(oofempy, m) {
         .def("updateYourself", &oofem::EngngModel::updateYourself)
         .def("postInitialize", &oofem::EngngModel::postInitialize)
         .def("setRenumberFlag", &oofem::EngngModel::setRenumberFlag)
+        .def("setProfileOptimization", &oofem::EngngModel::setProfileOptimization)
+        // keep_alive: a strategy written in Python must outlive the model that calls it (pybind11: as long as the
+        // Python object of the model exists; every strategy set is kept until then)
+        .def("setEquationNumbering", &oofem::EngngModel::setEquationNumbering, py::keep_alive<1, 2>())
+        // returns the shared holder: a Python handle stays valid after the model changes its strategy
+        .def("giveEquationNumbering", &oofem::EngngModel::giveEquationNumbering)
         .def("giveContext", &oofem::EngngModel::giveContext, py::return_value_policy::reference)
         .def("forceEquationNumbering", py::overload_cast<int>(&oofem::EngngModel::forceEquationNumbering))
         .def("forceEquationNumbering", py::overload_cast<>(&oofem::EngngModel::forceEquationNumbering))
@@ -1528,6 +1537,41 @@ PYBIND11_MODULE(oofempy, m) {
         .def("setEdgeList", &oofem::Set::setEdgeList, "Sets edge list")
     ;
 
+
+    // Equation numbering strategies; a Python subclass overrides giveNumberingOrder only (its names are fixed here:
+    // a const char* returned from Python would not outlive the call).
+    struct PyEquationNumberingStrategy : public oofem::EquationNumberingStrategy {
+        NB_TRAMPOLINE(oofem::EquationNumberingStrategy, 1);
+        PY_USING(oofem::EquationNumberingStrategy::EquationNumberingStrategy);
+        std::vector<oofem::DofManager*> giveNumberingOrder(oofem::Domain *d, oofem::TimeStep *tStep) override {
+            PYBIND11_OVERLOAD_PURE(
+                std::vector<oofem::DofManager*>,
+                oofem::EquationNumberingStrategy,
+                giveNumberingOrder,
+                d, tStep
+            );
+        }
+        const char *giveClassName() const override { return "PythonEquationNumberingStrategy"; }
+        const char *giveInputRecordName() const override { return "python"; }
+    };
+
+    py::class_<oofem::EquationNumberingStrategy, PyEquationNumberingStrategy SHARED_PTR_HOLDER(oofem::EquationNumberingStrategy)>(m, "EquationNumberingStrategy")
+        .def(py::init<>())
+        .def("giveNumberingOrder", &oofem::EquationNumberingStrategy::giveNumberingOrder, py::return_value_policy::reference)
+        .def("giveClassName", &oofem::EquationNumberingStrategy::giveClassName)
+        .def("giveInputRecordName", &oofem::EquationNumberingStrategy::giveInputRecordName)
+        .def_static("giveInputOrder", &oofem::EquationNumberingStrategy::giveInputOrder, py::return_value_policy::reference)
+        .def_static("giveBoundaryConditionDofManagers", &oofem::EquationNumberingStrategy::giveBoundaryConditionDofManagers, py::return_value_policy::reference)
+    ;
+
+    py::class_<oofem::InputOrderNumbering, oofem::EquationNumberingStrategy SHARED_PTR_HOLDER(oofem::InputOrderNumbering)>(m, "InputOrderNumbering")
+        .def(py::init<>())
+    ;
+
+    py::class_<oofem::SloanNumbering, oofem::EquationNumberingStrategy SHARED_PTR_HOLDER(oofem::SloanNumbering)>(m, "SloanNumbering")
+        .def(py::init<>())
+        .def_static("giveSloanOrder", &oofem::SloanNumbering::giveSloanOrder, py::return_value_policy::reference)
+    ;
 
     py::class_<oofem::UnknownNumberingScheme>(m, "UnknownNumberingScheme")
         .def("init", &oofem::UnknownNumberingScheme::init)

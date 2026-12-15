@@ -1,4 +1,5 @@
 2026-12-14 Borek Patzak <Borek.Patzak@fsv.cvut.cz>
+	* Equation numbering strategies (EquationNumberingStrategy): the order of the dof managers in the equation numbering is given by a strategy selected in the analysis record (eqnumbering input|sloan, registered by REGISTER_EquationNumberingStrategy, settable from Python by EngngModel.setEquationNumbering); without eqnumbering, profileopt selects sloan or input as before; numbering unchanged
 	* sm: MisesMat physics in a point-wise core (MisesMatCore) shared by the object oriented path and the batched path (MisesMatKernel, 3D)
 	* Batched element path: any local structural material in 3D material mode is evaluated by its object oriented model at the integration points of the batched elements (StructuralMaterialKernel), when it has no batched kernel of its own or that refuses the element; nonlocal and python materials stay on the object oriented path
 	* sm: plane stress elements (PlaneStress2d, TrPlaneStress2d, QPlaneStress2d, QTrPlaneStress2d, Q9PlaneStress2d) at small strains through a fixed size loop (Solid2dLoopFor), as the 3D solids; results unchanged up to rounding

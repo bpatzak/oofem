@@ -79,6 +79,7 @@
 #define _IFT_EngngModel_contextoutputstep "contextoutputstep"
 #define _IFT_EngngModel_renumberFlag "renumber"
 #define _IFT_EngngModel_profileOpt "profileopt"
+#define _IFT_EngngModel_eqNumbering "eqnumbering" ///< Equation numbering strategy by its registered name (EquationNumberingStrategy)
 #define _IFT_EngngModel_nmsteps "nmsteps"
 #define _IFT_EngngModel_nonLinFormulation "nonlinform"
 #define _IFT_EngngModel_eetype "eetype"
@@ -126,6 +127,7 @@ class ProcessCommunicatorBuff;
 class CommunicatorBuff;
 class ProcessCommunicator;
 class UnknownNumberingScheme;
+class EquationNumberingStrategy;
 
 
 /**
@@ -236,6 +238,8 @@ protected:
     bool renumberFlag;
     /// Profile optimization (Sloan) of the equation numbering: 1 on, 0 off, -1 not given = on unless parallel.
     int profileOpt;
+    /// Strategy of the equation numbering (the order of the dof managers); null: the default after profileOpt.
+    std :: shared_ptr< EquationNumberingStrategy >equationNumbering;
     /// Batched element path (see BatchManager): 0 off, 1 all elements, 2 elements of batchSets.
     int batchedMode = 0;
     /// Sets of the elements of the batched path (batchedMode 2).
@@ -466,8 +470,19 @@ public:
     virtual void setRenumberFlag() { this->renumberFlag = true; }
     /// Sets the renumber flag to false.
     virtual void resetRenumberFlag() { this->renumberFlag = false; }
-    /// Sets the profile optimization of the equation numbering (Sloan): 1 on, 0 off, -1 default (on unless parallel).
-    void setProfileOptimization(int flag) { this->profileOpt = flag; }
+    /**
+     * Sets the profile optimization of the equation numbering (Sloan): 1 on, 0 off, -1 default (on unless parallel).
+     * Replaces the equation numbering strategy by the default one for the flag (SloanNumbering or
+     * InputOrderNumbering).
+     */
+    void setProfileOptimization(int flag);
+    /**
+     * Sets the strategy of the equation numbering (the order of the dof managers, see EquationNumberingStrategy),
+     * used from the next numbering (forceEquationNumbering).
+     */
+    void setEquationNumbering(std :: shared_ptr< EquationNumberingStrategy >strategy) { equationNumbering = std :: move(strategy); }
+    /// Returns the strategy of the equation numbering (the default one after profileopt if none was set).
+    const std :: shared_ptr< EquationNumberingStrategy > &giveEquationNumbering();
     /**
      * Whether a matrix is to be assembled by colours of elements (without locks, see
      * ConnectivityTable::giveAssemblyColors) rather than in element order with a lock: when the
@@ -916,6 +931,7 @@ public:
      * Should be used at startup to force equation numbering and therefore sets numberOfEquations.
      * Must be used if model supports changes of static system to assign new valid equation numbers
      * to dofManagers.
+     * The dof managers are numbered in the order given by the equation numbering strategy (giveEquationNumbering).
      */
     virtual int forceEquationNumbering(int i);
     /**

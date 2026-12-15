@@ -31,6 +31,7 @@ solution steps.
 
    :descitem:`EngngModelType` :elemparam:`nsteps{in}`
    :optelemparam:`renumber{in}` :optelemparam:`profileopt{in}`
+   :optelemparam:`eqnumbering{s}`
    :optelemparam:`batched{in}` :optelemparam:`batchsets{ia}`
    :optelemparam:`batchgeometry{in}`
    :elemparam:`attributes{s}` :optelemparam:`ninitmodules{in}`
@@ -83,7 +84,23 @@ meta-step records in meta-step syntax.
     using Sloan's algorithm.  Profile optimisation is on by default in serial
     runs (it costs little, and solvers with a profile storage such as the
     skyline gain much); ``profileopt 0`` turns it off.  It does not work in
-    parallel mode, where it is off unless requested.
+    parallel mode, where it is off unless requested.  The flag selects the
+    default equation numbering strategy (``sloan`` or ``input``, see
+    ``eqnumbering``); it is ignored when ``eqnumbering`` is given.
+
+:optparam:`eqnumbering{s}`
+    The equation numbering strategy, by its name: the order in which the
+    nodes, the internal nodes of the elements and of the boundary conditions
+    (Lagrange multipliers) get their equation numbers.  ``input``: the input
+    order (nodes, element internal nodes, boundary condition nodes);
+    ``sloan``: Sloan's profile reduction of the nodes and element internal
+    nodes, the boundary condition nodes after them.  The parameters of a
+    strategy are given in the analysis record too.  Without ``eqnumbering``
+    the strategy follows ``profileopt``.  Further strategies can be
+    registered in C++ (``REGISTER_EquationNumberingStrategy``) or set from
+    Python (``EngngModel.setEquationNumbering``).  Fluid analyses
+    (``StokesFlow``, ``SUPG``, ``CBS``) and ``PFEM`` number their equations
+    themselves and do not use it.
 
 :optparam:`batched{in}`
     Batched element path: groups of identical elements (the same element type,

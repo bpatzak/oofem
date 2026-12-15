@@ -28,6 +28,7 @@ set (core_unsorted
     # Semi sorted:
     errorestimator.C meshqualityerrorestimator.C remeshingcrit.C
     sloangraph.C sloangraphnode.C sloanlevelstruct.C
+    equationnumberingstrategy.C inputordernumbering.C sloannumbering.C
     eleminterpunknownmapper.C primaryunknownmapper.C materialmappingalgorithm.C
     nonlocalmaterialext.C randommaterialext.C
     inputrecord.C oofemtxtinputrecord.C dynamicinputrecord.C

@@ -62,7 +62,7 @@
 #include "verbose.h"
 #include "datastream.h"
 #include "oofemtxtdatareader.h"
-#include "sloangraph.h"
+#include "equationnumberingstrategy.h"
 #include "logger.h"
 #include "errorestimator.h"
 #include "contextioerr.h"
@@ -94,6 +94,7 @@
 #endif
 
 #include <cstdio>
+#include <algorithm>
 #include <cstdarg>
 #include <cstdlib>
 #include <ctime>
@@ -351,6 +352,19 @@ EngngModel :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
     IR_GIVE_OPTIONAL_FIELD(ir, parallelFlag, _IFT_EngngModel_parallelflag);
     // fprintf (stderr, "Parallel mode is %d\n", parallelFlag);
 
+    // equation numbering strategy: by name, or the default after profileopt (needs the parallel flag)
+    std :: string eqNumbering;
+    IR_GIVE_OPTIONAL_FIELD(ir, eqNumbering, _IFT_EngngModel_eqNumbering);
+    if ( !eqNumbering.empty() ) {
+        equationNumbering = classFactory.createEquationNumberingStrategy( eqNumbering.c_str() );
+        if ( !equationNumbering ) {
+            throw ValueInputException(ir, _IFT_EngngModel_eqNumbering, "unknown equation numbering strategy");
+        }
+    } else {
+        equationNumbering = nullptr;
+    }
+    this->giveEquationNumbering()->initializeFrom(ir);
+
 #ifdef __MPI_PARALLEL_MODE
     /* Load balancing support */
     _val = 0;
@@ -498,56 +512,51 @@ EngngModel :: forceEquationNumbering(int id)
     this->domainNeqs.at(id) = 0;
     this->domainPrescribedNeqs.at(id) = 0;
 
-    // Sloan's profile reduction is the default (it costs little and the skyline solvers gain much);
-    // it does not work in parallel mode, where it is used only on request.
-    bool useSloan = this->profileOpt > 0 || ( this->profileOpt < 0 && !this->isParallel() );
-    if ( !useSloan ) {
-        for ( auto &node : domain->giveDofManagers() ) {
-            node->askNewEquationNumbers(currStep);
+    auto order = this->giveEquationNumbering()->giveNumberingOrder(domain, currStep);
+    // a strategy must give every dof manager exactly once: a missing one would keep stale equation numbers, a
+    // repeated one would skip numbers (cheap next to the numbering itself; strategies may be written in Python)
+    {
+        auto all = EquationNumberingStrategy :: giveInputOrder(domain);
+        auto bcDmans = EquationNumberingStrategy :: giveBoundaryConditionDofManagers(domain);
+        all.insert( all.end(), bcDmans.begin(), bcDmans.end() );
+        auto sorted = order;
+        std :: sort( all.begin(), all.end() );
+        std :: sort( sorted.begin(), sorted.end() );
+        if ( sorted != all ) {
+            OOFEM_ERROR( "equation numbering strategy %s does not give every dof manager exactly once",
+                         this->giveEquationNumbering()->giveClassName() );
         }
-
-        for ( auto &elem : domain->giveElements() ) {
-            int nnodes = elem->giveNumberOfInternalDofManagers();
-            for ( int k = 1; k <= nnodes; k++ ) {
-                elem->giveInternalDofManager(k)->askNewEquationNumbers(currStep);
-            }
-        }
-
-        // For special boundary conditions;
-        for ( auto &bc : domain->giveBcs() ) {
-            int nnodes = bc->giveNumberOfInternalDofManagers();
-            for ( int k = 1; k <= nnodes; k++ ) {
-                bc->giveInternalDofManager(k)->askNewEquationNumbers(currStep);
-            }
-        }
-    } else {
-        // invoke profile reduction
-        int initialProfile, optimalProfile;
-        Timer timer;
-        OOFEM_LOG_INFO("\nRenumbering DOFs with Sloan's algorithm...\n");
-        timer.startTimer();
-
-        SloanGraph graph(domain);
-        graph.initialize();
-        graph.tryParameters(0, 0);
-        initialProfile = graph.giveOptimalProfileSize();
-        graph.tryParameters(2, 1);
-        graph.tryParameters(1, 0);
-        graph.tryParameters(5, 1);
-        graph.tryParameters(10, 1);
-        optimalProfile = graph.giveOptimalProfileSize();
-
-        timer.stopTimer();
-
-        OOFEM_LOG_DEBUG( "Sloan's algorithm done in %.2fs\n", timer.getUtime() );
-        OOFEM_LOG_DEBUG("Nominal profile %d (old) %d (new)\n", initialProfile, optimalProfile);
-
-        //FILE* renTableFile = fopen ("rentab.dat","w");
-        //graph.writeOptimalRenumberingTable (renTableFile);
-        graph.askNewOptimalNumbering(currStep);
+    }
+    for ( DofManager *dman : order ) {
+        dman->askNewEquationNumbers(currStep);
     }
 
     return domainNeqs.at(id);
+}
+
+
+const std :: shared_ptr< EquationNumberingStrategy > &
+EngngModel :: giveEquationNumbering()
+{
+    if ( !equationNumbering ) {
+        // Sloan's profile reduction is the default (it costs little and the skyline solvers gain much);
+        // it does not work in parallel mode, where it is used only on request.
+        bool useSloan = this->profileOpt > 0 || ( this->profileOpt < 0 && !this->isParallel() );
+        equationNumbering = classFactory.createEquationNumberingStrategy(useSloan ? "sloan" : "input");
+        if ( !equationNumbering ) {
+            OOFEM_ERROR("the equation numbering strategies are not registered");
+        }
+    }
+    return equationNumbering;
+}
+
+
+void
+EngngModel :: setProfileOptimization(int flag)
+{
+    this->profileOpt = flag;
+    this->equationNumbering = nullptr;
+    this->giveEquationNumbering(); // the default for the flag
 }
 
 

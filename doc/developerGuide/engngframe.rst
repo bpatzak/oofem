@@ -211,6 +211,26 @@ but it can also evaluate the element contribution.
 The `UnknownNumberingScheme` class instance determines the unknown numbering and thus determines the code numbers of the unknowns. 
 The `SparseMtrx` class instance is used to store the assembled matrix. 
 
+Equation numbering
+------------------
+The equation numbers of the DOFs are assigned by `EngngModel::forceEquationNumbering`, at the start and whenever the
+static system changes (`renumber`). Each dof manager numbers its free and prescribed DOFs in turn
+(`DofManager::askNewEquationNumbers`), so the numbering is determined by the order of the dof managers. The order comes
+from an `EquationNumberingStrategy` (src/core/equationnumberingstrategy.h): its `giveNumberingOrder(domain, tStep)`
+returns all dof managers of the domain (the nodes, the internal dof managers of the elements and of the boundary
+conditions, such as Lagrange multipliers) exactly once, in numbering order; `forceEquationNumbering` checks that.
+
+The strategy is selected in the analysis record by its registered name (`eqnumbering`) and reads its parameters from
+the same record (`initializeFrom`); without `eqnumbering` the analysis takes `SloanNumbering` (`sloan`, the default in
+serial runs) or `InputOrderNumbering` (`input`) after `profileopt`. `EngngModel::setEquationNumbering` sets a strategy
+from code or from Python (a Python subclass of `EquationNumberingStrategy` overrides `giveNumberingOrder`). A new
+strategy derives from `EquationNumberingStrategy`, implements `giveNumberingOrder`, `giveClassName` and
+`giveInputRecordName`, defines `_IFT_<Class>_Name` and is registered by `REGISTER_EquationNumberingStrategy(<Class>)`;
+the static helpers `giveInputOrder` and `giveBoundaryConditionDofManagers` give the input order of the dof managers.
+The order matters for solvers with a profile storage (the skyline: profile size) and for solvers without pivoting
+(zero diagonal entries of Lagrange multipliers). Analyses that number their equations differently override
+`forceEquationNumbering` (`FluidModel`, `PFEM`).
+
 Numerial Method Interface
 -------------------------
 The `EngngModel` needs to solve the underlying discrete problem. This is done by the suitable instance of `NumericalMethod` class.

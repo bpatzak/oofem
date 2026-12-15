@@ -163,3 +163,35 @@ Each matteril model must define its material status contatining its internal sta
 
 You can follow https://github.com/oofem/oofem/blob/master/bindings/python/tests/test_4.py for a complete illustration.
 
+Custom equation numbering
+-------------------------
+The equation numbering of a problem follows the order in which its dof managers get their equation numbers. The order
+comes from an equation numbering strategy: the built-in ones are ``InputOrderNumbering`` (``eqnumbering='input'``) and
+``SloanNumbering`` (``eqnumbering='sloan'``, the default in serial runs), selected by the ``eqnumbering`` keyword of the
+problem. A strategy written in Python derives from ``EquationNumberingStrategy`` and overrides
+``giveNumberingOrder(domain, tStep)``, which returns all dof managers of the domain exactly once: the nodes, the internal
+dof managers of the elements and those of the boundary conditions (Lagrange multipliers). The static helpers
+``giveInputOrder(domain)`` (nodes and element internal dof managers) and ``giveBoundaryConditionDofManagers(domain)``
+give the dof managers in the input order. The class name of a Python strategy is fixed
+(``PythonEquationNumberingStrategy``); ``giveClassName`` cannot be overridden.
+
+.. code-block:: python3
+
+    class ReversedInputOrder(oofempy.EquationNumberingStrategy):
+        def __init__(self):
+            oofempy.EquationNumberingStrategy.__init__(self)
+
+        def giveNumberingOrder(self, domain, tStep):
+            order = list(oofempy.EquationNumberingStrategy.giveInputOrder(domain))[::-1]
+            return order + list(oofempy.EquationNumberingStrategy.giveBoundaryConditionDofManagers(domain))
+
+The strategy is set on the problem before ``init()``; set later, it takes effect at the next renumbering. The problem
+keeps the Python object alive while the problem's Python object exists.
+
+.. code-block:: python3
+
+    problem.setEquationNumbering(ReversedInputOrder())
+    problem.init()
+
+A strategy that misses or repeats a dof manager is an error (checked at every numbering). You can follow
+https://github.com/oofem/oofem/blob/master/bindings/python/tests/test_eqnumbering.py for a complete illustration.
