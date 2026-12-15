@@ -1,0 +1,19 @@
+matcs_nlgeo_set.out
+Negative test: an element with a material orientation (matcs) in its own record that gets nlgeo 1 from the element properties of a set (elemprops) stops with the error of matcs at large deformations (the set, of a lower priority, no longer clears the matcs flag)
+NonLinearStatic nsteps 1 controlmode 1 rtolv 1e-8 nmodules 0
+domain 2dPlaneStress
+OutputManager tstep_all dofman_all element_all
+ndofman 4 nelem 1 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 1 nset 3
+node 1 coords 3 0. 0. 0.
+node 2 coords 3 1. 0. 0.
+node 3 coords 3 1. 1. 0.
+node 4 coords 3 0. 1. 0.
+PlaneStress2d 1 nodes 4 1 2 3 4 mat 1 crossSect 1 matcs
+SimpleCS 1 thick 1.
+IsoLE 1 d 0. E 1000. n 0.25 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 2 1 2 values 2 0. 0. set 1
+NodalLoad 2 loadTimeFunction 1 dofs 2 1 2 components 2 0.1 0. set 2
+ConstantFunction 1 f(t) 1.
+Set 1 nodes 2 1 4
+Set 2 nodes 2 2 3
+Set 3 elements 1 1 elemprops "nlgeo 1"

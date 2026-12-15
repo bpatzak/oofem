@@ -58,21 +58,31 @@ assigned to an individual element, by which it is referenced.
     aligned with the global :math:`xx` component.
 
 :optparam:`matcs{}`
-    Material orientation of the 2D and 3D solid elements (plane stress,
-    plane strain, axisymmetric and 3D continuum elements): the material is
-    evaluated in material axes that follow the element, the local *x*-axis
-    along :math:`dx/d\xi` of the element (in 2D in the element plane), or
-    along the first axis of :param:`lcs` if given.  In 2D the *y*-axis is the
-    *x*-axis rotated by 90 degrees in the element plane; in 3D the *y*- and
-    *z*-axes are the second and third axes of :param:`lcs`, or without it the
-    *z*-axis is normal to the :math:`\xi`-:math:`\eta` plane and the *y*-axis
-    lies in it.  Useful for orthotropic
-    and other anisotropic materials.  The strains and stresses kept by the
-    material (and the output of the integration points) are in these axes;
-    the internal forces, reactions and stiffness are rotated back to the
-    element axes.  Small strains only: with :param:`nlgeo` other than 0 the
-    analysis stops with an error (the first Piola-Kirchhoff stress is not
-    rotated).
+    Material orientation: the material is evaluated in material axes given
+    by the element, so that orthotropic and other anisotropic materials
+    follow the element.  Supported by the 2D and 3D solid elements (plane
+    stress, plane strain, axisymmetric and 3D continuum elements).  The
+    material *x*-axis is the first axis of :param:`lcs` if given (in 2D
+    projected to the element plane), otherwise it follows :math:`dx/d\xi`
+    of the element (in 2D in the element plane).
+    In 2D the *y*-axis is the *x*-axis rotated by 90 degrees in the element
+    plane and the *z*-axis is normal to it (the hoop direction in
+    axisymmetry); in 3D the *y*- and *z*-axes are the second and third axes
+    of :param:`lcs`, or without it the *z*-axis is normal to the
+    :math:`\xi`-:math:`\eta` plane and the *y*-axis lies in it.  The element
+    rotates the strain to the material axes and the stress and stiffness
+    back (material axes, global axes, element axes).  The strains and
+    stresses kept by the material (and the output of the integration
+    points) are in the material axes; the internal forces, reactions and
+    stiffness are in the element axes.  Small strains only: with :param:`nlgeo` other than 0 the analysis
+    stops with an error (the first Piola-Kirchhoff stress is not rotated).
+    The other elements refuse :param:`matcs` with an error, among them the
+    gradient damage elements (2D and 3D), the mixed pressure elements
+    ``Quad1PlaneStrainP1`` and ``QTrPlaneStrainP1``, the XFEM and slip plane
+    stress elements, ``TrPlaneStrRot``, ``TrPlaneStrRot3d``,
+    ``TrPlanestressRotAllman3d``, ``LinQuad3DPlaneStress``, the phase field
+    elements, ``LTRSpaceBoundary`` (and its variants),
+    ``MacroLSpace``, the shells, plates, beams and trusses.
 
 Loads
 -----

@@ -60,6 +60,7 @@
 #include "materialmapperinterface.h"
 #include "unknownnumberingscheme.h"
 #include "set.h"
+#include "parametermanager.h"
 
 #ifdef __OOFEG
  #include "oofeggraphiccontext.h"
@@ -75,6 +76,142 @@ namespace oofem {
 
 StructuralElement :: ~StructuralElement()
 {}
+
+
+ParamKey StructuralElement::IPK_StructuralElement_materialCoordinateSystem(_IFT_StructuralElement_materialCoordinateSystem);
+
+
+void
+StructuralElement :: initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority)
+{
+    Element :: initializeFrom(ir, priority);
+    // a flag is only set: a record of a lower priority without it (e.g. the elemprops of a set) keeps it
+    ParameterManager &ppm = this->domain->elementPPM;
+    bool found = false;
+    PM_CHECK_FLAG_AND_REPORT(ppm, ir, this->number, IPK_StructuralElement_materialCoordinateSystem, priority, found);
+    if ( found ) {
+        this->matRotation = true;
+        if ( !this->supportsMaterialOrientation() ) {
+            OOFEM_ERROR("material orientation (matcs) is not supported by %s (element %d)", this->giveClassName(), this->giveNumber() );
+        }
+    }
+}
+
+
+FloatMatrixF< 3, 3 >
+StructuralElement :: giveMaterialAxesAt(GaussPoint *gp)
+{
+    if ( this->elemLocalCS.isNotEmpty() ) {
+        return FloatMatrixF< 3, 3 >(this->elemLocalCS); // the columns are the axes (Element::initializeFrom)
+    }
+    OOFEM_ERROR("material orientation (matcs) of %s needs the axes given by lcs (element %d)", this->giveClassName(), this->giveNumber() );
+    return FloatMatrixF< 3, 3 >();
+}
+
+
+bool
+StructuralElement :: giveMaterialRotationAt(FloatMatrixF< 3, 3 > &answer, GaussPoint *gp)
+{
+    if ( !this->matRotation ) {
+        return false;
+    }
+    // material axes -> global axes -> element axes
+    FloatMatrixF< 3, 3 >E;
+    answer = this->giveMaterialAxesAt(gp);
+    if ( this->giveElementAxesAt(E, gp) ) {
+        answer = dot(E, answer);
+    }
+    return true;
+}
+
+
+FloatMatrix
+StructuralElement :: giveStrainTransformationToMaterialAxes(const FloatMatrixF< 3, 3 > &Q, MaterialMode mode)
+{
+    // the full transformation: strain_m = T strain_e, Voigt order, engineering shear strains
+    auto T6 = StructuralMaterial :: giveStrainVectorTranformationMtrx(Q);
+    if ( mode == _3dMat ) {
+        return FloatMatrix(T6);
+    }
+    if ( mode != _PlaneStress && mode != _PlaneStrain ) {
+        OOFEM_ERROR("material orientation (matcs) is not supported for material mode %s", __MaterialModeToString(mode) );
+    }
+    // the reduced strain vector is closed under the rotation only for a rotation about the z axis
+    const double tol = 1.e-12;
+    if ( fabs( Q.at(1, 3) ) > tol || fabs( Q.at(2, 3) ) > tol || fabs( Q.at(3, 1) ) > tol || fabs( Q.at(3, 2) ) > tol ) {
+        OOFEM_ERROR("material orientation (matcs) in material mode %s needs material axes rotated about the z axis of the element",
+                    __MaterialModeToString(mode) );
+    }
+    IntArray indx;
+    StructuralMaterial :: giveVoigtSymVectorMask(indx, mode);
+    FloatMatrix answer(indx.giveSize(), indx.giveSize() );
+    for ( int i = 1; i <= indx.giveSize(); i++ ) {
+        for ( int j = 1; j <= indx.giveSize(); j++ ) {
+            answer.at(i, j) = T6.at(indx.at(i), indx.at(j) );
+        }
+    }
+    return answer;
+}
+
+
+bool
+StructuralElement :: giveStrainTransformationToMaterialAxesAt(FloatMatrix &answer, GaussPoint *gp)
+{
+    FloatMatrixF< 3, 3 >Q;
+    if ( !this->giveMaterialRotationAt(Q, gp) ) {
+        return false;
+    }
+    answer = giveStrainTransformationToMaterialAxes(Q, gp->giveMaterialMode() );
+    return true;
+}
+
+
+bool
+StructuralElement :: giveStrainInMaterialAxes(FloatArray &answer, const FloatArray &strain, GaussPoint *gp)
+{
+    FloatMatrix T;
+    if ( !this->giveStrainTransformationToMaterialAxesAt(T, gp) ) {
+        return false;
+    }
+    answer.beProductOf(T, strain);
+    return true;
+}
+
+
+void
+StructuralElement :: giveStatusStressVector(FloatArray &answer, GaussPoint *gp)
+{
+    answer = static_cast< StructuralMaterialStatus * >( this->giveCrossSection()->giveMaterial(gp)->giveStatus(gp) )->giveStressVector();
+    FloatMatrix T;
+    if ( answer.giveSize() > 0 && this->giveStrainTransformationToMaterialAxesAt(T, gp) ) {
+        // the status keeps the stress in the material axes
+        if ( answer.giveSize() == 6 && T.giveNumberOfRows() != 6 ) {
+            // a material evaluated by its 3D implementation keeps the full stress: that of the material mode
+            FloatArray full = std :: move(answer);
+            StructuralMaterial :: giveReducedSymVectorForm(answer, full, gp->giveMaterialMode() );
+        }
+        if ( answer.giveSize() != T.giveNumberOfRows() ) {
+            OOFEM_ERROR("stress of the material status has %d components, %d expected (element %d)", answer.giveSize(),
+                        T.giveNumberOfRows(), this->giveNumber() );
+        }
+        FloatArray s = std :: move(answer);
+        answer.beTProductOf(T, s);
+    }
+}
+
+
+void
+StructuralElement :: checkMaterialOrientation()
+{
+    if ( !this->matRotation ) {
+        return;
+    }
+    auto rule = this->giveDefaultIntegrationRulePtr();
+    if ( rule && rule->giveNumberOfIntegrationPoints() > 0 ) {
+        FloatMatrix T;
+        this->giveStrainTransformationToMaterialAxesAt(T, rule->getIntegrationPoint(0) );
+    }
+}
 
 #if 0
 void
@@ -1261,6 +1398,9 @@ StructuralElement :: adaptiveUpdate(TimeStep *tStep)
 void StructuralElement :: giveInputRecord(DynamicInputRecord &input)
 {
     Element :: giveInputRecord(input);
+    if ( this->matRotation ) {
+        input.setField(_IFT_StructuralElement_materialCoordinateSystem);
+    }
 
     /// TODO: Should initialDisplacements be stored? /ES
 }

@@ -488,20 +488,13 @@ point (with a thickness or a radius for 2D families). Its layers follow the
      displacements, material orientation, ``computeBmatrixAt``);
    - with a material orientation (``matcs``) the material is evaluated in
      the material axes and its status keeps the strains and stresses in
-     these axes: the loop takes the stress of the status
-     (``useUpdatedGpRecord``, the reactions) through the element's
-     ``NLStructuralElement::giveStatusStressVector``, which the family's
-     element base class overrides to rotate it back to the element axes, as
-     ``computeStressVector`` does with the stress the material returns (see
-     ``PlaneStressElement``, ``PlaneStrainElement``, ``AxisymElement``,
-     ``Structural3DElement``; the generic loops call it too). Likewise
-     ``StructuralElement::giveStrainInMaterialAxes`` gives the strain in the
-     material axes to the services that pass it to the material outside
-     ``computeStressVector`` (the update before the nonlocal average).
-     A material orientation at large deformations is refused
-     (``Structural2DElement::postInitialize``,
-     ``Structural3DElement::postInitialize``): the first Piola-Kirchhoff
-     stress is not rotated;
+     these axes (see the material orientation in the element framework):
+     the loop calls the material through the element's
+     ``computeStressVector`` and ``computeConstitutiveMatrixAt``, which
+     rotate the strain, stress and stiffness, and takes the stress of the
+     status (``useUpdatedGpRecord``, the reactions) through
+     ``StructuralElement::giveStatusStressVector``, which rotates it back to
+     the element axes; the batched path refuses such elements;
    - in the family's element base class: a virtual hook returning
      ``nullptr`` by default, and the overrides of the internal forces,
      stiffness and internal state update that use the loop under its

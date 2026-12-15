@@ -63,7 +63,7 @@ namespace oofem {
  * loops (checked in Debug builds).
  *
  * The material is called through the cross section with fixed size arrays (giveRealStress_3d, giveStiffnessMatrix_3d);
- * with a material orientation (Structural3DElement::matRotation) through the element (computeStressVector,
+ * with a material orientation (StructuralElement::hasMaterialOrientation) through the element (computeStressVector,
  * computeConstitutiveMatrixAt), which rotates the strains, stresses and stiffness.
  *
  * An element uses them for the cases they cover (small strains, one integration rule for the stiffness, the B matrix of
@@ -396,14 +396,14 @@ public:
         unknowns(e, tStep, u);
         double x [ 3 * L :: NN ];
         coordinates(e, x);
-        L :: internalForces(e, answer, u, x, tStep, useUpdatedGpRecord, e.matRotation, dNdxiAt, checkAt(e) );
+        L :: internalForces(e, answer, u, x, tStep, useUpdatedGpRecord, e.hasMaterialOrientation(), dNdxiAt, checkAt(e) );
     }
 
     bool stiffness(Structural3DElement &e, FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep) const override
     {
         double x [ 3 * L :: NN ];
         coordinates(e, x);
-        return L :: stiffness(e, answer, rMode, tStep, x, e.matRotation, dNdxiAt, checkAt(e) );
+        return L :: stiffness(e, answer, rMode, tStep, x, e.hasMaterialOrientation(), dNdxiAt, checkAt(e) );
     }
 
     void updateInternalState(Structural3DElement &e, TimeStep *tStep) const override
@@ -415,7 +415,7 @@ public:
         }
         double x [ 3 * L :: NN ];
         coordinates(e, x);
-        L :: updateInternalState(e, u, x, tStep, active, e.matRotation, dNdxiAt);
+        L :: updateInternalState(e, u, x, tStep, active, e.hasMaterialOrientation(), dNdxiAt);
     }
 };
 } // end namespace oofem

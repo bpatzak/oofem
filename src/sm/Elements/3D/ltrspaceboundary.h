@@ -95,6 +95,8 @@ public:
     void postInitialize() override;
     const char *giveInputRecordName() const override { return _IFT_LTRSpaceBoundary_Name; }
     const char *giveClassName() const override { return "LTRSpaceBoundary"; }
+    /// No material orientation (matcs, refused at the input): the reactions read the stress of the status unrotated, and the orientation uses the unshifted node coordinates of the periodic cell.
+    bool supportsMaterialOrientation() const override { return false; }
     Element_Geometry_Type giveGeometryType() const override {return EGT_tetra_1;}
 
 

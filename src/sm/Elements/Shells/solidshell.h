@@ -82,6 +82,8 @@ public:
     // definition & identification
     const char *giveInputRecordName() const override { return _IFT_LSpace_Name; }
     const char *giveClassName() const override { return "SolidShell"; }
+    /// No material orientation (matcs, refused at the input): the EAS stresses are evaluated in the element axes, unlike the stiffness.
+    bool supportsMaterialOrientation() const override { return false; }
     void initializeFrom(const std::shared_ptr<InputRecord> &ir) override;
 
     // variables associated with EAS

@@ -71,6 +71,8 @@ public:
 
     const char *giveInputRecordName() const override { return _IFT_QTrPlaneStress2dXFEM_Name; }
     const char *giveClassName() const override { return "QTrPlaneStress2dXFEM"; }
+    /// No material orientation (matcs, refused at the input): the XFEM stress and stiffness evaluation does not rotate to the material axes.
+    bool supportsMaterialOrientation() const override { return false; }
 
     int computeNumberOfDofs() override;
     void computeGaussPoints() override;

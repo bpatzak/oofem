@@ -68,7 +68,7 @@ namespace oofem {
  * (sc, its center) instead of the integration point, as the element's computeBmatrixAt.
  *
  * The material is called through the cross section with fixed size arrays (giveRealStress_PlaneStress or
- * giveRealStress_PlaneStrain, giveRealStress_3d in axisymmetry, and the stiffness); with a material orientation (Structural2DElement::matRotation)
+ * giveRealStress_PlaneStrain, giveRealStress_3d in axisymmetry, and the stiffness); with a material orientation (StructuralElement::hasMaterialOrientation)
  * through the element (computeStressVector, computeConstitutiveMatrixAt), which rotates them.
  */
 template< class G, int NS, bool ReducedShear = false >
@@ -510,7 +510,7 @@ public:
         double x [ 2 * L :: NN ];
         L :: nodeCoordinates(e, x);
         ShearDerivatives sc;
-        L :: internalForces(e, answer, u, x, tStep, useUpdatedGpRecord, e.matRotation, shearDerivatives(x, sc),
+        L :: internalForces(e, answer, u, x, tStep, useUpdatedGpRecord, e.hasMaterialOrientation(), shearDerivatives(x, sc),
                             dNdxiAt, checkAt(e) );
     }
 
@@ -519,7 +519,7 @@ public:
         double x [ 2 * L :: NN ];
         L :: nodeCoordinates(e, x);
         ShearDerivatives sc;
-        return L :: stiffness(e, answer, rMode, tStep, x, e.matRotation, shearDerivatives(x, sc), dNdxiAt, checkAt(e) );
+        return L :: stiffness(e, answer, rMode, tStep, x, e.hasMaterialOrientation(), shearDerivatives(x, sc), dNdxiAt, checkAt(e) );
     }
 
     void updateInternalState(Structural2DElement &e, TimeStep *tStep) const override
@@ -532,7 +532,7 @@ public:
         double x [ 2 * L :: NN ];
         L :: nodeCoordinates(e, x);
         ShearDerivatives sc;
-        L :: updateInternalState(e, u, x, tStep, active, e.matRotation, shearDerivatives(x, sc), dNdxiAt);
+        L :: updateInternalState(e, u, x, tStep, active, e.hasMaterialOrientation(), shearDerivatives(x, sc), dNdxiAt);
     }
 };
 } // end namespace oofem

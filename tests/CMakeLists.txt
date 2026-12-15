@@ -219,10 +219,16 @@ if (USE_SM)
 
         # Negative tests (tests/regression/sm/errors, not discovered as regression decks): the input is refused with the
         # expected message. Run through a pipe, as the mpms_err tests: the exit status is that of the grep.
-        foreach (case matcs_nlgeo_planestress matcs_nlgeo_3d matcs_nlgeo_axisym)
+        foreach (case matcs_nlgeo_planestress matcs_nlgeo_3d matcs_nlgeo_axisym matcs_nlgeo_set)
             add_test (NAME "${test_rel_dir}/errors/${case}.in"
                       WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/errors
                       COMMAND bash -c "$<TARGET_FILE:oofem> -f ${case}.in 2>&1 | grep -q 'material orientation (matcs) is not supported at large deformations'")
+            set_tests_properties ("${test_rel_dir}/errors/${case}.in" PROPERTIES LABELS "sm")
+        endforeach ()
+        foreach (case matcs_unsupported matcs_unsupported_3d matcs_unsupported_set matcs_unsupported_truss)
+            add_test (NAME "${test_rel_dir}/errors/${case}.in"
+                      WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/errors
+                      COMMAND bash -c "$<TARGET_FILE:oofem> -f ${case}.in 2>&1 | grep -q 'material orientation (matcs) is not supported by'")
             set_tests_properties ("${test_rel_dir}/errors/${case}.in" PROPERTIES LABELS "sm")
         endforeach ()
 

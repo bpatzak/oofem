@@ -45,21 +45,10 @@
 
 namespace oofem {
 
-ParamKey Structural3DElement::IPK_Structural3DElement_materialCoordinateSystem("matcs");
 
 Structural3DElement::Structural3DElement(int n, Domain *aDomain) :
-    NLStructuralElement(n, aDomain),
-    matRotation(false)
+    NLStructuralElement(n, aDomain)
 {}
-
-
-void
-Structural3DElement::initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority)
-{
-    ParameterManager &ppm = giveDomain()->elementPPM;
-    NLStructuralElement::initializeFrom(ir, priority);
-    PM_CHECK_FLAG_AND_REPORT(ppm, ir, this->number, IPK_Structural3DElement_materialCoordinateSystem, priority, matRotation) ;
-}
 
 
 void
@@ -72,6 +61,7 @@ Structural3DElement::postInitialize()
         OOFEM_ERROR("material orientation (matcs) is not supported at large deformations (nlgeo): the first Piola-Kirchhoff stress is not rotated to the material axes (element %d)",
                     this->giveNumber() );
     }
+    this->checkMaterialOrientation();
 }
 
 
@@ -210,123 +200,49 @@ Structural3DElement::giveMaterialMode()
 }
 
 
-void
-Structural3DElement::giveMaterialOrientationAt(FloatArray &x, FloatArray &y, FloatArray &z, const FloatArray &lcoords)
+FloatMatrixF< 3, 3 >
+Structural3DElement::giveMaterialAxesAt(GaussPoint *gp)
 {
-    if ( this->elemLocalCS.isNotEmpty() ) { // User specified orientation
-        x.beColumnOf(this->elemLocalCS, 1);
-        y.beColumnOf(this->elemLocalCS, 2);
-        z.beColumnOf(this->elemLocalCS, 3);
-    } else {
-        ///@todo This is subject to change. I'm not sure which is the best way to define a local c.s.
-        FloatMatrix jac;
-        FloatArray help;
-        this->giveInterpolation()->giveJacobianMatrixAt(jac, lcoords, FEIElementGeometryWrapper(this) );
-        x.beColumnOf(jac, 1); // This is {dx/dxi, dy/dxi, dz/dxi}
-        x.normalize();
-        help.beColumnOf(jac, 2);
-        z.beVectorProductOf(x, help); // Normal to the xi-eta plane.
-        z.normalize();
-        y.beVectorProductOf(z, x);
+    if ( this->elemLocalCS.isNotEmpty() ) { // User specified orientation (columns: the axes)
+        return FloatMatrixF< 3, 3 >(this->elemLocalCS);
     }
+    ///@todo This is subject to change. I'm not sure which is the best way to define a local c.s.
+    FloatMatrix jac;
+    this->giveInterpolation()->giveJacobianMatrixAt(jac, gp->giveNaturalCoordinates(), FEIElementGeometryWrapper(this) );
+    FloatArrayF< 3 >x = { jac.at(1, 1), jac.at(2, 1), jac.at(3, 1) }; // {dx/dxi, dy/dxi, dz/dxi}
+    FloatArrayF< 3 >help = { jac.at(1, 2), jac.at(2, 2), jac.at(3, 2) };
+    x /= norm(x);
+    auto z = cross(x, help); // Normal to the xi-eta plane.
+    z /= norm(z);
+    auto y = cross(z, x);
+    return FloatMatrixF< 3, 3 >{ x [ 0 ], x [ 1 ], x [ 2 ],  y [ 0 ], y [ 1 ], y [ 2 ],  z [ 0 ], z [ 1 ], z [ 2 ] };
 }
 
 
 void
 Structural3DElement::computeStressVector(FloatArray &answer, const FloatArray &e, GaussPoint *gp, TimeStep *tStep)
 {
-    if ( this->matRotation ) {
-        // the stress kept by the status is in the material axes (see giveStatusStressVector)
-        FloatArray x, y, z;
-
-        this->giveMaterialOrientationAt(x, y, z, gp->giveNaturalCoordinates() );
-        // Transform from global c.s. to material c.s.
-        FloatArrayF< 6 >rotStrain = computeStrainInMaterialAxes(e, x, y, z);
-        auto s = this->giveStructuralCrossSection()->giveRealStress_3d(rotStrain, gp, tStep);
-        answer = computeStressInElementAxes(s, x, y, z);
+    FloatMatrix T;
+    if ( this->giveStrainTransformationToMaterialAxesAt(T, gp) ) {
+        // material orientation (matcs): the material is evaluated in the material axes, the stress kept by the status
+        // is in the material axes (see giveStatusStressVector)
+        FloatArray em;
+        em.beProductOf(T, e);
+        FloatArray s = this->giveStructuralCrossSection()->giveRealStress_3d(em, gp, tStep);
+        answer.beTProductOf(T, s);
     } else {
         answer = this->giveStructuralCrossSection()->giveRealStress_3d(e, gp, tStep);
     }
 }
 
 
-FloatArrayF< 6 >
-Structural3DElement::computeStrainInMaterialAxes(const FloatArray &e, const FloatArray &x, const FloatArray &y, const FloatArray &z)
-{
-    return {
-        e [ 0 ] * x [ 0 ] * x [ 0 ] + e [ 5 ] * x [ 0 ] * x [ 1 ] + e [ 1 ] * x [ 1 ] * x [ 1 ] + e [ 4 ] * x [ 0 ] * x [ 2 ] + e [ 3 ] * x [ 1 ] * x [ 2 ] + e [ 2 ] * x [ 2 ] * x [ 2 ],
-        e [ 0 ] * y [ 0 ] * y [ 0 ] + e [ 5 ] * y [ 0 ] * y [ 1 ] + e [ 1 ] * y [ 1 ] * y [ 1 ] + e [ 4 ] * y [ 0 ] * y [ 2 ] + e [ 3 ] * y [ 1 ] * y [ 2 ] + e [ 2 ] * y [ 2 ] * y [ 2 ],
-        e [ 0 ] * z [ 0 ] * z [ 0 ] + e [ 5 ] * z [ 0 ] * z [ 1 ] + e [ 1 ] * z [ 1 ] * z [ 1 ] + e [ 4 ] * z [ 0 ] * z [ 2 ] + e [ 3 ] * z [ 1 ] * z [ 2 ] + e [ 2 ] * z [ 2 ] * z [ 2 ],
-        2 * e [ 0 ] * y [ 0 ] * z [ 0 ] + e [ 4 ] * y [ 2 ] * z [ 0 ] + 2 * e [ 1 ] * y [ 1 ] * z [ 1 ] + e [ 3 ] * y [ 2 ] * z [ 1 ] + e [ 5 ] * ( y [ 1 ] * z [ 0 ] + y [ 0 ] * z [ 1 ] ) + ( e [ 4 ] * y [ 0 ] + e [ 3 ] * y [ 1 ] + 2 * e [ 2 ] * y [ 2 ] ) * z [ 2 ],
-        2 * e [ 0 ] * x [ 0 ] * z [ 0 ] + e [ 4 ] * x [ 2 ] * z [ 0 ] + 2 * e [ 1 ] * x [ 1 ] * z [ 1 ] + e [ 3 ] * x [ 2 ] * z [ 1 ] + e [ 5 ] * ( x [ 1 ] * z [ 0 ] + x [ 0 ] * z [ 1 ] ) + ( e [ 4 ] * x [ 0 ] + e [ 3 ] * x [ 1 ] + 2 * e [ 2 ] * x [ 2 ] ) * z [ 2 ],
-        2 * e [ 0 ] * x [ 0 ] * y [ 0 ] + e [ 4 ] * x [ 2 ] * y [ 0 ] + 2 * e [ 1 ] * x [ 1 ] * y [ 1 ] + e [ 3 ] * x [ 2 ] * y [ 1 ] + e [ 5 ] * ( x [ 1 ] * y [ 0 ] + x [ 0 ] * y [ 1 ] ) + ( e [ 4 ] * x [ 0 ] + e [ 3 ] * x [ 1 ] + 2 * e [ 2 ] * x [ 2 ] ) * y [ 2 ]
-    };
-}
-
-
-bool
-Structural3DElement::giveStrainInMaterialAxes(FloatArray &answer, const FloatArray &strain, GaussPoint *gp)
-{
-    if ( !this->matRotation ) {
-        return false;
-    }
-    FloatArray x, y, z;
-    this->giveMaterialOrientationAt(x, y, z, gp->giveNaturalCoordinates() );
-    answer = computeStrainInMaterialAxes(strain, x, y, z);
-    return true;
-}
-
-
-FloatArrayF< 6 >
-Structural3DElement::computeStressInElementAxes(const FloatArrayF< 6 > &s, const FloatArray &x, const FloatArray &y,
-                                               const FloatArray &z)
-{
-    return {
-        s [ 0 ] * x [ 0 ] * x [ 0 ] + 2 * s [ 5 ] * x [ 0 ] * y [ 0 ] + s [ 1 ] * y [ 0 ] * y [ 0 ] + 2 * ( s [ 4 ] * x [ 0 ] + s [ 3 ] * y [ 0 ] ) * z [ 0 ] + s [ 2 ] * z [ 0 ] * z [ 0 ],
-        s [ 0 ] * x [ 1 ] * x [ 1 ] + 2 * s [ 5 ] * x [ 1 ] * y [ 1 ] + s [ 1 ] * y [ 1 ] * y [ 1 ] + 2 * ( s [ 4 ] * x [ 1 ] + s [ 3 ] * y [ 1 ] ) * z [ 1 ] + s [ 2 ] * z [ 1 ] * z [ 1 ],
-        s [ 0 ] * x [ 2 ] * x [ 2 ] + 2 * s [ 5 ] * x [ 2 ] * y [ 2 ] + s [ 1 ] * y [ 2 ] * y [ 2 ] + 2 * ( s [ 4 ] * x [ 2 ] + s [ 3 ] * y [ 2 ] ) * z [ 2 ] + s [ 2 ] * z [ 2 ] * z [ 2 ],
-        y [ 2 ] * ( s [ 5 ] * x [ 1 ] + s [ 1 ] * y [ 1 ] + s [ 3 ] * z [ 1 ] ) + x [ 2 ] * ( s [ 0 ] * x [ 1 ] + s [ 5 ] * y [ 1 ] + s [ 4 ] * z [ 1 ] ) + ( s [ 4 ] * x [ 1 ] + s [ 3 ] * y [ 1 ] + s [ 2 ] * z [ 1 ] ) * z [ 2 ],
-        y [ 2 ] * ( s [ 5 ] * x [ 0 ] + s [ 1 ] * y [ 0 ] + s [ 3 ] * z [ 0 ] ) + x [ 2 ] * ( s [ 0 ] * x [ 0 ] + s [ 5 ] * y [ 0 ] + s [ 4 ] * z [ 0 ] ) + ( s [ 4 ] * x [ 0 ] + s [ 3 ] * y [ 0 ] + s [ 2 ] * z [ 0 ] ) * z [ 2 ],
-        y [ 1 ] * ( s [ 5 ] * x [ 0 ] + s [ 1 ] * y [ 0 ] + s [ 3 ] * z [ 0 ] ) + x [ 1 ] * ( s [ 0 ] * x [ 0 ] + s [ 5 ] * y [ 0 ] + s [ 4 ] * z [ 0 ] ) + ( s [ 4 ] * x [ 0 ] + s [ 3 ] * y [ 0 ] + s [ 2 ] * z [ 0 ] ) * z [ 1 ]
-    };
-}
-
-
-void
-Structural3DElement::giveStatusStressVector(FloatArray &answer, GaussPoint *gp)
-{
-    NLStructuralElement::giveStatusStressVector(answer, gp);
-    if ( this->matRotation && answer.giveSize() > 0 ) {
-        // the status keeps the stress in the material axes
-        if ( answer.giveSize() != 6 ) {
-            OOFEM_ERROR("stress of the material status has %d components, 6 expected (element %d)", answer.giveSize(),
-                        this->giveNumber() );
-        }
-        FloatArray x, y, z;
-        this->giveMaterialOrientationAt(x, y, z, gp->giveNaturalCoordinates() );
-        answer = computeStressInElementAxes(FloatArrayF< 6 >(answer), x, y, z);
-    }
-}
-
 void
 Structural3DElement::computeConstitutiveMatrixAt(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep)
 {
     answer = this->giveStructuralCrossSection()->giveStiffnessMatrix_3d(rMode, gp, tStep);
-    if ( this->matRotation ) {
-        FloatArray x, y, z;
-        FloatMatrix Q;
-
-        this->giveMaterialOrientationAt(x, y, z, gp->giveNaturalCoordinates() );
-
-        Q = FloatMatrix::fromIniList({
-            { x(0) * x(0), x(1) * x(1), x(2) * x(2), x(1) * x(2), x(0) * x(2), x(0) * x(1) },
-            { y(0) * y(0), y(1) * y(1), y(2) * y(2), y(1) * y(2), y(0) * y(2), y(0) * y(1) },
-            { z(0) * z(0), z(1) * z(1), z(2) * z(2), z(1) * z(2), z(0) * z(2), z(0) * z(1) },
-            { 2 * y(0) * z(0), 2 * y(1) * z(1), 2 * y(2) * z(2), y(2) * z(1) + y(1) * z(2), y(2) * z(0) + y(0) * z(2), y(1) * z(0) + y(0) * z(1) },
-            { 2 * x(0) * z(0), 2 * x(1) * z(1), 2 * x(2) * z(2), x(2) * z(1) + x(1) * z(2), x(2) * z(0) + x(0) * z(2), x(1) * z(0) + x(0) * z(1) },
-            { 2 * x(0) * y(0), 2 * x(1) * y(1), 2 * x(2) * y(2), x(2) * y(1) + x(1) * y(2), x(2) * y(0) + x(0) * y(2), x(1) * y(0) + x(0) * y(1) }
-        });
-        answer.rotatedWith(Q, 't');
+    FloatMatrix T;
+    if ( this->giveStrainTransformationToMaterialAxesAt(T, gp) ) {
+        answer.rotatedWith(T, 'n'); // T^T D T
     }
 }
 
@@ -334,24 +250,8 @@ Structural3DElement::computeConstitutiveMatrixAt(FloatMatrix &answer, MatRespons
 void
 Structural3DElement::computeConstitutiveMatrix_dPdF_At(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep)
 {
+    // a material orientation (matcs) at large deformations is refused (Structural3DElement::postInitialize)
     answer = this->giveStructuralCrossSection()->giveStiffnessMatrix_dPdF_3d(rMode, gp, tStep);
-    if ( this->matRotation ) {
-        FloatArray x, y, z;
-        FloatMatrix Q;
-        this->giveMaterialOrientationAt(x, y, z, gp->giveNaturalCoordinates() );
-        Q = FloatMatrix::fromIniList({
-            { x(0) * x(0), x(1) * x(1), x(2) * x(2), x(1) * x(2), x(0) * x(2), x(0) * x(1), x(2) * x(1), x(2) * x(0), x(1) * x(0) },
-            { y(0) * y(0), y(1) * y(1), y(2) * y(2), y(1) * y(2), y(0) * y(2), y(0) * y(1), y(2) * y(1), y(2) * y(0), y(1) * y(0) },
-            { z(0) * z(0), z(1) * z(1), z(2) * z(2), z(1) * z(2), z(0) * z(2), z(0) * z(1), z(2) * z(1), z(2) * z(0), z(1) * z(0) },
-            { y(0) * z(0), y(1) * z(1), y(2) * z(2), y(1) * z(2), y(0) * z(2), y(0) * z(1), y(2) * z(1), y(2) * z(0), y(1) * z(0) },
-            { x(0) * z(0), x(1) * z(1), x(2) * z(2), x(1) * z(2), x(0) * z(2), x(0) * z(1), x(2) * z(1), x(2) * z(0), x(1) * z(0) },
-            { x(0) * y(0), x(1) * y(1), x(2) * y(2), x(1) * y(2), x(0) * y(2), x(0) * y(1), x(2) * y(1), x(2) * y(0), x(1) * y(0) },
-            { z(0) * y(0), z(1) * y(1), z(2) * y(2), z(1) * y(2), z(0) * y(2), z(0) * y(1), z(2) * y(1), z(2) * y(0), z(1) * y(0) },
-            { z(0) * x(0), z(1) * x(1), z(2) * x(2), z(1) * x(2), z(0) * x(2), z(0) * x(1), z(2) * x(1), z(2) * x(0), z(1) * x(0) },
-            { y(0) * x(0), y(1) * x(1), y(2) * x(2), y(1) * x(2), y(0) * x(2), y(0) * x(1), y(2) * x(1), y(2) * x(0), y(1) * x(0) },
-        });
-        answer.rotatedWith(Q, 't');
-    }
 }
 
 

@@ -148,12 +148,6 @@ NLStructuralElement::computeCauchyStressVector(FloatArray &answer, GaussPoint *g
     cs->giveCauchyStresses(answer, gp, vF, tStep);
 }
 
-void
-NLStructuralElement::giveStatusStressVector(FloatArray &answer, GaussPoint *gp)
-{
-    answer = static_cast< StructuralMaterialStatus * >( this->giveCrossSection()->giveMaterial(gp)->giveStatus(gp) )->giveStressVector();
-}
-
 
 void
 NLStructuralElement::giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord)

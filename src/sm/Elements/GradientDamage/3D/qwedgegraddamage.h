@@ -63,6 +63,8 @@ public:
     // definition & identification
     const char *giveInputRecordName() const override { return _IFT_QWedgeGradDamage_Name; }
     const char *giveClassName() const override { return "QWedgeGradDamage"; }
+    /// No material orientation (matcs, refused at the input): the gradient damage formulation evaluates the material in the element axes (stress, stiffness, damage driving strain).
+    bool supportsMaterialOrientation() const override { return false; }
     int computeNumberOfDofs() override { return 51; }
     MaterialMode giveMaterialMode() override { return _3dMat; }
 

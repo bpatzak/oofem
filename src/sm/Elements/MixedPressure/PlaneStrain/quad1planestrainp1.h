@@ -58,6 +58,8 @@ protected:
 public:
     const char *giveInputRecordName() const override { return _IFT_Quad1PlaneStrainP1_Name; }
     const char *giveClassName() const override { return "Quad1PlaneStrainP0"; }
+    /// No material orientation (matcs, refused at the input): the mixed formulation evaluates the deviatoric material response in the element axes.
+    bool supportsMaterialOrientation() const override { return false; }
 
     void giveDofManDofIDMask(int inode, IntArray &answer) const override;
     void giveDofManDofIDMask_u(IntArray &answer) override;

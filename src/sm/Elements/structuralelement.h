@@ -41,8 +41,16 @@
 #include "integrationdomain.h"
 #include "dofmantransftype.h"
 #include "floatarray.h"
+#include "floatmatrixf.h"
+#include "materialmode.h"
+#include "paramkey.h"
 
 #include <memory>
+
+///@name Input fields for StructuralElement
+//@{
+#define _IFT_StructuralElement_materialCoordinateSystem "matcs" ///< [optional] Material orientation (flag)
+//@}
 
 namespace oofem {
 #define ALL_STRAINS -1
@@ -97,6 +105,10 @@ class OOFEM_EXPORT StructuralElement : public Element
 protected:
     /// Initial displacement vector, describes the initial nodal displacements when element has been casted.
     std::unique_ptr< FloatArray >initialDisplacements;
+    /// Material orientation (input flag matcs): the material is evaluated in the material axes (giveMaterialAxesAt).
+    bool matRotation = false;
+
+    static ParamKey IPK_StructuralElement_materialCoordinateSystem; ///< [optional] Material orientation (matcs).
 
 public:
     /**
@@ -107,6 +119,9 @@ public:
     StructuralElement(int n, Domain *d);
     /// Destructor.
     virtual ~StructuralElement();
+
+    /// Reads the material orientation (matcs) and refuses it for elements that do not support it.
+    void initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority) override;
 
     void giveCharacteristicMatrix(FloatMatrix &answer, CharType, TimeStep *tStep) override;
     void giveCharacteristicVector(FloatArray &answer, CharType type, ValueModeType mode, TimeStep *tStep) override;
@@ -275,16 +290,82 @@ public:
      * @param tStep Time step.
      */
     void updateBeforeNonlocalAverage(TimeStep *tStep) override;
+
+    /**
+     * @name Material orientation (matcs)
+     * With the input flag matcs the material is evaluated in material axes given by the element, so that orthotropic
+     * and other anisotropic materials follow the element. The element computes its strains in its element axes
+     * (giveElementAxesAt; the global axes for continuum elements); the strain is rotated to the material axes
+     * (giveMaterialAxesAt) on the path material axes -> global axes -> element axes, the stress and the stiffness the
+     * material returns are rotated back. The material status keeps strains and stresses in the material axes.
+     * Element families that support it return true from supportsMaterialOrientation and evaluate their material
+     * through giveStrainTransformationToMaterialAxesAt (or the helpers below); the others refuse matcs at the input.
+     */
+    //@{
+    /// Whether the material is evaluated in material axes given by the element (the input flag matcs).
+    bool hasMaterialOrientation() const { return matRotation; }
+    /**
+     * Whether the element supports a material orientation (matcs): its material evaluation goes through the
+     * rotations of the material orientation. False by default; elements that return false refuse matcs at the input.
+     */
+    virtual bool supportsMaterialOrientation() const { return false; }
+    /**
+     * The material axes at gp: the columns are the unit vectors of the material x, y, z axes in global components.
+     * By default the axes of the lcs record of the element (an error without it); continuum families take an
+     * orientation of the element as default.
+     */
+    virtual FloatMatrixF< 3, 3 >giveMaterialAxesAt(GaussPoint *gp);
+    /**
+     * The axes in which the element computes its strains at gp (element axes): the rows are the unit vectors of the
+     * element axes in global components.
+     * @return False if the element axes are the global axes (the default; answer is not set).
+     */
+    virtual bool giveElementAxesAt(FloatMatrixF< 3, 3 > &answer, GaussPoint *gp) { return false; }
+    /**
+     * The rotation of the material orientation at gp: the columns are the unit vectors of the material axes in the
+     * components of the element axes (the material axes rotated from the global to the element axes).
+     * @return False without a material orientation (answer is not set).
+     */
+    bool giveMaterialRotationAt(FloatMatrixF< 3, 3 > &answer, GaussPoint *gp);
+    /**
+     * The transformation of the strain vector of the material mode from the element axes to the material axes, for
+     * the rotation Q (columns: the material axes in element axes): strain_m = T strain_e. As the strain energy is
+     * invariant, the stress and the stiffness are rotated back by stress_e = T^T stress_m and D_e = T^T D_m T.
+     * Supported modes: _3dMat, _PlaneStrain and _PlaneStress (the latter two need a rotation about the z axis).
+     * @param mode Material mode of the strain vector (engineering shear strains, Voigt order of the mode).
+     */
+    static FloatMatrix giveStrainTransformationToMaterialAxes(const FloatMatrixF< 3, 3 > &Q, MaterialMode mode);
+    /**
+     * The strain transformation to the material axes at gp for its material mode (see
+     * giveStrainTransformationToMaterialAxes).
+     * @return False without a material orientation (answer is not set).
+     */
+    bool giveStrainTransformationToMaterialAxesAt(FloatMatrix &answer, GaussPoint *gp);
     /**
      * The strain at gp in the axes in which the material is evaluated, for the services that pass a strain to the
-     * material outside computeStressVector (e.g. the update before the nonlocal average). Elements with a material
-     * orientation (matcs) rotate it as computeStressVector does.
+     * material outside computeStressVector (e.g. the update before the nonlocal average): rotated to the material axes
+     * with a material orientation (matcs), as computeStressVector does.
      * @param answer The strain in the material axes; set only when the method returns true.
      * @param strain The strain in the element axes (as computeStrainVector gives it).
      * @param gp Integration point.
-     * @return False if the material axes are the element axes (the default; answer is not set).
+     * @return False if the material axes are the element axes (answer is not set).
      */
-    virtual bool giveStrainInMaterialAxes(FloatArray &answer, const FloatArray &strain, GaussPoint *gp) { return false; }
+    virtual bool giveStrainInMaterialAxes(FloatArray &answer, const FloatArray &strain, GaussPoint *gp);
+    /**
+     * The small strain stress of the material status at gp (the last one computed, as the internal forces with
+     * useUpdatedGpRecord take it) in the axes of the element: rotated back from the material axes with a material
+     * orientation (matcs), as computeStressVector does with the stress the material returns.
+     * @param answer The stress (in the components of the status; with matcs reduced to the material mode).
+     * @param gp Integration point.
+     */
+    virtual void giveStatusStressVector(FloatArray &answer, GaussPoint *gp);
+    /**
+     * Checks a material orientation (matcs) at the first integration point of the default rule, so that an invalid
+     * orientation stops at the input and not in the (possibly parallel) evaluation. Called by postInitialize of the
+     * families that support it.
+     */
+    void checkMaterialOrientation();
+    //@}
     /**
      * Returns the "nonlocal" location array of receiver. This is necessary, when stiffness matrix
      * of nonlocal model is assembled. Since model is nonlocal, the value at given IP depends on

@@ -66,6 +66,8 @@ public:
     // definition & identification
     const char *giveInputRecordName() const override { return _IFT_QTrPlaneStress2dSlip_Name; }
     const char *giveClassName() const override { return "QTrPlaneStress2dSlip"; }
+    /// No material orientation (matcs, refused at the input): the homogenised slip fields are evaluated in the element axes.
+    bool supportsMaterialOrientation() const override { return false; }
 
     void computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep) override;
     void giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord) override;

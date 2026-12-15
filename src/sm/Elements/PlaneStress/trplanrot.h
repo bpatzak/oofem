@@ -80,6 +80,8 @@ public:
     // definition & identification
     const char *giveInputRecordName() const override { return _IFT_TrPlaneStrRot_Name; }
     const char *giveClassName() const override { return "TrPlaneStrRot"; }
+    /// No material orientation (matcs, refused at the input): the drilling (membrane rotation) stress and stiffness are evaluated in the element axes.
+    bool supportsMaterialOrientation() const override { return false; }
     void initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority) override;
     void postInitialize() override;
     MaterialMode giveMaterialMode() override { return _PlaneStressRot; }

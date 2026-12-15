@@ -56,6 +56,8 @@ public:
 
     const char *giveInputRecordName() const override { return _IFT_QPlaneStrainGrad_Name; }
     const char *giveClassName() const override { return "QPlaneStrainGrad"; }
+    /// The material is evaluated through the gradient interface in the element axes: no material orientation (matcs).
+    bool supportsMaterialOrientation() const override { return false; }
 
     MaterialMode giveMaterialMode() override { return _PlaneStrain; }
     int computeNumberOfDofs() override { return 20; }

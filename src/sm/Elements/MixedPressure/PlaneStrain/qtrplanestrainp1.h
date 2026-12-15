@@ -59,6 +59,8 @@ protected:
     NLStructuralElement *giveElement() override { return this; }
 public:
     const char *giveClassName() const override { return "QTrPlaneStrainP1"; }
+    /// No material orientation (matcs, refused at the input): the mixed formulation evaluates the deviatoric material response in the element axes.
+    bool supportsMaterialOrientation() const override { return false; }
     const char *giveInputRecordName() const override { return _IFT_QTrPlaneStrainP1_Name; }
 
 

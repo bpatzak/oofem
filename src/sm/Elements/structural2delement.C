@@ -45,11 +45,8 @@
 
 namespace oofem {
 
-ParamKey Structural2DElement::IPK_Structural2DElement_materialCoordinateSystem("matcs");
-
 Structural2DElement::Structural2DElement(int n, Domain *aDomain) :
-    NLStructuralElement(n, aDomain),
-    matRotation(false)
+    NLStructuralElement(n, aDomain)
 {
     cellGeometryWrapper = NULL;
 }
@@ -59,15 +56,6 @@ Structural2DElement::~Structural2DElement()
     if ( cellGeometryWrapper ) {
         delete cellGeometryWrapper;
     }
-}
-
-
-void
-Structural2DElement::initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority)
-{
-    ParameterManager &ppm = domain->elementPPM;
-    NLStructuralElement::initializeFrom(ir, priority);
-    PM_CHECK_FLAG_AND_REPORT(ppm, ir, this->number, IPK_Structural2DElement_materialCoordinateSystem, priority, matRotation) ;
 }
 
 
@@ -83,6 +71,7 @@ Structural2DElement::postInitialize()
         OOFEM_ERROR("material orientation (matcs) is not supported at large deformations (nlgeo): the first Piola-Kirchhoff stress is not rotated to the material axes (element %d)",
                     this->giveNumber() );
     }
+    this->checkMaterialOrientation();
 }
 
 
@@ -199,25 +188,25 @@ Structural2DElement::computeGaussPoints()
 }
 
 
-void
-Structural2DElement::giveMaterialOrientationAt(FloatArray &x, FloatArray &y, const FloatArray &lcoords)
+FloatMatrixF< 3, 3 >
+Structural2DElement::giveMaterialAxesAt(GaussPoint *gp)
 {
+    // the material x axis in the element plane: the first axis of lcs (projected to the plane), or dx/dxi of the element
+    FloatArrayF< 2 >x;
     if ( this->elemLocalCS.isNotEmpty() ) { // User specified orientation
-        x = Vec2(
-            elemLocalCS.at(1, 1), elemLocalCS.at(2, 1)
-        );
-        y = Vec2(
-            -x(1), x(0)
-        );
+        x = { elemLocalCS.at(1, 1), elemLocalCS.at(2, 1) };
     } else {
         FloatMatrix jac;
-        this->giveInterpolation()->giveJacobianMatrixAt(jac, lcoords, * this->giveCellGeometryWrapper() );
-        x.beColumnOf(jac, 1); // This is {dx/dxi, dy/dxi, dz/dxi}
-        x.normalize();
-        y = Vec2(
-            -x(1), x(0)
-        );
+        this->giveInterpolation()->giveJacobianMatrixAt(jac, gp->giveNaturalCoordinates(), * this->giveCellGeometryWrapper() );
+        x = { jac.at(1, 1), jac.at(2, 1) }; // {dx/dxi, dy/dxi}
     }
+    double n = norm(x);
+    if ( n < 1.e-8 ) { // lcs is normalized: relative
+        OOFEM_ERROR("material orientation (matcs): the material x axis is normal to the element plane (element %d)", this->giveNumber() );
+    }
+    x /= n;
+    // columns: x, y = x rotated by 90 degrees in the plane, z normal to the plane (the hoop direction in axisymmetry)
+    return FloatMatrixF< 3, 3 >{ x [ 0 ], x [ 1 ], 0.,  -x [ 1 ], x [ 0 ], 0.,  0., 0., 1. };
 }
 
 
@@ -340,74 +329,16 @@ PlaneStressElement::computeBHmatrixAt(GaussPoint *gp, FloatMatrix &answer)
 void
 PlaneStressElement::computeStressVector(FloatArray &answer, const FloatArray &e, GaussPoint *gp, TimeStep *tStep)
 {
-    if ( this->matRotation ) {
-        // the stress kept by the status is in the material axes (see giveStatusStressVector)
-        FloatArray x, y;
-        this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
-        // Transform to material c.s.
-        FloatArrayF< 3 >rotStrain = computeStrainInMaterialAxes(e, x, y);
-
-        auto s = this->giveStructuralCrossSection()->giveRealStress_PlaneStress(rotStrain, gp, tStep);
-
-        answer = computeStressInElementAxes(s, x, y);
+    FloatMatrix T;
+    if ( this->giveStrainTransformationToMaterialAxesAt(T, gp) ) {
+        // material orientation (matcs): the material is evaluated in the material axes, the stress kept by the status
+        // is in the material axes (see giveStatusStressVector)
+        FloatArray em;
+        em.beProductOf(T, e);
+        FloatArray s = this->giveStructuralCrossSection()->giveRealStress_PlaneStress(em, gp, tStep);
+        answer.beTProductOf(T, s);
     } else {
         answer = this->giveStructuralCrossSection()->giveRealStress_PlaneStress(e, gp, tStep);
-    }
-}
-
-
-FloatArrayF< 3 >
-PlaneStressElement::computeStrainInMaterialAxes(const FloatArray &e, const FloatArray &x, const FloatArray &y)
-{
-    return {
-        e [ 0 ] * x [ 0 ] * x [ 0 ] + e [ 2 ] * x [ 0 ] * x [ 1 ] + e [ 1 ] * x [ 1 ] * x [ 1 ],
-        e [ 0 ] * y [ 0 ] * y [ 0 ] + e [ 2 ] * y [ 0 ] * y [ 1 ] + e [ 1 ] * y [ 1 ] * y [ 1 ],
-        2 * e [ 0 ] * x [ 0 ] * y [ 0 ] + 2 * e [ 1 ] * x [ 1 ] * y [ 1 ] + e [ 2 ] * ( x [ 1 ] * y [ 0 ] + x [ 0 ] * y [ 1 ] )
-    };
-}
-
-
-bool
-PlaneStressElement::giveStrainInMaterialAxes(FloatArray &answer, const FloatArray &strain, GaussPoint *gp)
-{
-    if ( !this->matRotation ) {
-        return false;
-    }
-    FloatArray x, y;
-    this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
-    answer = computeStrainInMaterialAxes(strain, x, y);
-    return true;
-}
-
-
-FloatArrayF< 3 >
-PlaneStressElement::computeStressInElementAxes(const FloatArrayF< 3 > &s, const FloatArray &x, const FloatArray &y)
-{
-    return {
-        s [ 0 ] * x [ 0 ] * x [ 0 ] + 2 * s [ 2 ] * x [ 0 ] * y [ 0 ] + s [ 1 ] * y [ 0 ] * y [ 0 ],
-        s [ 0 ] * x [ 1 ] * x [ 1 ] + 2 * s [ 2 ] * x [ 1 ] * y [ 1 ] + s [ 1 ] * y [ 1 ] * y [ 1 ],
-        s [ 1 ] * y [ 0 ] * y [ 1 ] + s [ 0 ] * x [ 0 ] * x [ 1 ] + s [ 2 ] * ( x [ 1 ] * y [ 0 ] + x [ 0 ] * y [ 1 ] )
-    };
-}
-
-void
-PlaneStressElement::giveStatusStressVector(FloatArray &answer, GaussPoint *gp)
-{
-    Structural2DElement::giveStatusStressVector(answer, gp);
-    if ( this->matRotation && answer.giveSize() > 0 ) {
-        // the status keeps the stress in the material axes
-        if ( answer.giveSize() == 6 ) {
-            // a material evaluated by its 3D implementation keeps the full stress: that of the material mode
-            FloatArray full = std::move(answer);
-            StructuralMaterial::giveReducedSymVectorForm(answer, full, gp->giveMaterialMode() );
-        }
-        if ( answer.giveSize() != 3 ) {
-            OOFEM_ERROR("stress of the material status has %d components, 3 expected (element %d)", answer.giveSize(),
-                        this->giveNumber() );
-        }
-        FloatArray x, y;
-        this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
-        answer = computeStressInElementAxes(FloatArrayF< 3 >(answer), x, y);
     }
 }
 
@@ -416,39 +347,17 @@ void
 PlaneStressElement::computeConstitutiveMatrixAt(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep)
 {
     answer = this->giveStructuralCrossSection()->giveStiffnessMatrix_PlaneStress(rMode, gp, tStep);
-    if ( this->matRotation ) {
-        FloatArray x, y;
-        FloatMatrix Q;
-
-        this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
-
-        Q = FloatMatrix({
-            { x(0) * x(0), x(1) * x(1), x(0) * x(1) },
-            { y(0) * y(0), y(1) * y(1), y(0) * y(1) },
-            { 2 * x(0) * y(0), 2 * x(1) * y(1), x(1) * y(0) + x(0) * y(1) }
-        });
-        answer.rotatedWith(Q, 't');
+    FloatMatrix T;
+    if ( this->giveStrainTransformationToMaterialAxesAt(T, gp) ) {
+        answer.rotatedWith(T, 'n'); // T^T D T
     }
 }
 
 void
 PlaneStressElement::computeConstitutiveMatrix_dPdF_At(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep)
 {
+    // a material orientation (matcs) at large deformations is refused (Structural2DElement::postInitialize)
     answer = this->giveStructuralCrossSection()->giveStiffnessMatrix_dPdF_PlaneStress(rMode, gp, tStep);
-    if ( this->matRotation ) {
-        FloatArray x, y;
-        FloatMatrix Q;
-
-        this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
-
-        Q = FloatMatrix({
-            { x(0) * x(0), x(1) * x(1), x(0) * x(1), x(1) * x(0) },
-            { y(0) * y(0), y(1) * y(1), y(0) * y(1), y(1) * y(0) },
-            { x(0) * y(0), x(1) * y(1), x(0) * y(1), x(1) * y(0) },
-            { y(0) * x(0), y(1) * x(1), y(0) * x(1), y(1) * x(0) }
-        });
-        answer.rotatedWith(Q, 't');
-    }
 }
 
 
@@ -509,75 +418,16 @@ PlaneStrainElement::computeBHmatrixAt(GaussPoint *gp, FloatMatrix &answer)
 void
 PlaneStrainElement::computeStressVector(FloatArray &answer, const FloatArray &e, GaussPoint *gp, TimeStep *tStep)
 {
-    if ( this->matRotation ) {
-        // the stress kept by the status is in the material axes (see giveStatusStressVector)
-        FloatArray x, y;
-
-        this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
-        // Transform to material c.s.
-        FloatArrayF< 4 >rotStrain = computeStrainInMaterialAxes(e, x, y);
-        auto s = this->giveStructuralCrossSection()->giveRealStress_PlaneStrain(rotStrain, gp, tStep);
-        answer = computeStressInElementAxes(s, x, y);
+    FloatMatrix T;
+    if ( this->giveStrainTransformationToMaterialAxesAt(T, gp) ) {
+        // material orientation (matcs): the material is evaluated in the material axes, the stress kept by the status
+        // is in the material axes (see giveStatusStressVector)
+        FloatArray em;
+        em.beProductOf(T, e);
+        FloatArray s = this->giveStructuralCrossSection()->giveRealStress_PlaneStrain(em, gp, tStep);
+        answer.beTProductOf(T, s);
     } else {
         answer = this->giveStructuralCrossSection()->giveRealStress_PlaneStrain(e, gp, tStep);
-    }
-}
-
-
-FloatArrayF< 4 >
-PlaneStrainElement::computeStrainInMaterialAxes(const FloatArray &e, const FloatArray &x, const FloatArray &y)
-{
-    return {
-        e [ 0 ] * x [ 0 ] * x [ 0 ] + e [ 3 ] * x [ 0 ] * x [ 1 ] + e [ 1 ] * x [ 1 ] * x [ 1 ],
-        e [ 0 ] * y [ 0 ] * y [ 0 ] + e [ 3 ] * y [ 0 ] * y [ 1 ] + e [ 1 ] * y [ 1 ] * y [ 1 ],
-        e [ 2 ],
-        2 * e [ 0 ] * x [ 0 ] * y [ 0 ] + 2 * e [ 1 ] * x [ 1 ] * y [ 1 ] + e [ 3 ] * ( x [ 1 ] * y [ 0 ] + x [ 0 ] * y [ 1 ] )
-    };
-}
-
-
-bool
-PlaneStrainElement::giveStrainInMaterialAxes(FloatArray &answer, const FloatArray &strain, GaussPoint *gp)
-{
-    if ( !this->matRotation ) {
-        return false;
-    }
-    FloatArray x, y;
-    this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
-    answer = computeStrainInMaterialAxes(strain, x, y);
-    return true;
-}
-
-
-FloatArrayF< 4 >
-PlaneStrainElement::computeStressInElementAxes(const FloatArrayF< 4 > &s, const FloatArray &x, const FloatArray &y)
-{
-    return {
-        s [ 0 ] * x [ 0 ] * x [ 0 ] + 2 * s [ 3 ] * x [ 0 ] * y [ 0 ] + s [ 1 ] * y [ 0 ] * y [ 0 ],
-        s [ 0 ] * x [ 1 ] * x [ 1 ] + 2 * s [ 3 ] * x [ 1 ] * y [ 1 ] + s [ 1 ] * y [ 1 ] * y [ 1 ],
-        s [ 2 ],
-        y [ 1 ] * ( s [ 3 ] * x [ 0 ] + s [ 1 ] * y [ 0 ] ) + x [ 1 ] * ( s [ 0 ] * x [ 0 ] + s [ 3 ] * y [ 0 ] )
-    };
-}
-
-void
-PlaneStrainElement::giveStatusStressVector(FloatArray &answer, GaussPoint *gp)
-{
-    Structural2DElement::giveStatusStressVector(answer, gp);
-    if ( this->matRotation && answer.giveSize() > 0 ) {
-        // the status keeps the stress in the material axes
-        if ( answer.giveSize() == 6 ) {
-            // a material evaluated by its 3D implementation keeps the full stress: that of the material mode
-            FloatArray full = std::move(answer);
-            StructuralMaterial::giveReducedSymVectorForm(answer, full, gp->giveMaterialMode() );
-        }
-        if ( answer.giveSize() != 4 ) {
-            OOFEM_ERROR("stress of the material status has %d components, 4 expected (element %d)", answer.giveSize(),
-                        this->giveNumber() );
-        }
-        FloatArray x, y;
-        this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
-        answer = computeStressInElementAxes(FloatArrayF< 4 >(answer), x, y);
     }
 }
 
@@ -586,19 +436,9 @@ void
 PlaneStrainElement::computeConstitutiveMatrixAt(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep)
 {
     answer = this->giveStructuralCrossSection()->giveStiffnessMatrix_PlaneStrain(rMode, gp, tStep);
-    if ( this->matRotation ) {
-        FloatArray x, y;
-        FloatMatrix Q;
-
-        this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
-        Q = FloatMatrix({
-            { x(0) * x(0), x(1) * x(1), 0, x(0) * x(1) },
-            { y(0) * y(0), y(1) * y(1), 0, y(0) * y(1) },
-            { 0, 0, 1, 0 },
-            { 2 * x(0) * y(0), 2 * x(1) * y(1), 0, x(1) * y(0) + x(0) * y(1) }
-        });
-
-        answer.rotatedWith(Q, 't');
+    FloatMatrix T;
+    if ( this->giveStrainTransformationToMaterialAxesAt(T, gp) ) {
+        answer.rotatedWith(T, 'n'); // T^T D T
     }
 }
 
@@ -606,22 +446,8 @@ PlaneStrainElement::computeConstitutiveMatrixAt(FloatMatrix &answer, MatResponse
 void
 PlaneStrainElement::computeConstitutiveMatrix_dPdF_At(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep)
 {
+    // a material orientation (matcs) at large deformations is refused (Structural2DElement::postInitialize)
     answer = this->giveStructuralCrossSection()->giveStiffnessMatrix_dPdF_PlaneStrain(rMode, gp, tStep);
-    if ( this->matRotation ) {
-        FloatArray x, y;
-        FloatMatrix Q;
-
-        this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
-
-        Q = FloatMatrix({
-            { x(0) * x(0), x(1) * x(1), 0, x(0) * x(1), x(1) * x(0) },
-            { y(0) * y(0), y(1) * y(1), 0, y(0) * y(1), y(1) * y(0) },
-            { 0, 0, 1, 0, 0           },
-            { x(0) * y(0), x(1) * y(1), 0, x(0) * y(1), x(1) * y(0) },
-            { y(0) * x(0), y(1) * x(1), 0, y(0) * x(1), y(1) * x(0) }
-        });
-        answer.rotatedWith(Q, 't');
-    }
 }
 
 
@@ -760,121 +586,34 @@ AxisymElement::computeGaussPoints()
 void
 AxisymElement::computeStressVector(FloatArray &answer, const FloatArray &e, GaussPoint *gp, TimeStep *tStep)
 {
-    if ( this->matRotation ) {
-        // the stress kept by the status is in the material axes (see giveStatusStressVector)
-        FloatArray x, y;
-
-        this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
-        // Transform to material c.s.
-        FloatArrayF< 6 >rotStrain = computeStrainInMaterialAxes(e, x, y);
-        auto s = this->giveStructuralCrossSection()->giveRealStress_3d(rotStrain, gp, tStep);
-        answer = computeStressInElementAxes(s, x, y);
+    FloatMatrix T;
+    if ( this->giveStrainTransformationToMaterialAxesAt(T, gp) ) {
+        // material orientation (matcs): the material is evaluated in the material axes, the stress kept by the status
+        // is in the material axes (see giveStatusStressVector)
+        FloatArray em;
+        em.beProductOf(T, e);
+        FloatArray s = this->giveStructuralCrossSection()->giveRealStress_3d(em, gp, tStep);
+        answer.beTProductOf(T, s);
     } else {
         answer = this->giveStructuralCrossSection()->giveRealStress_3d(e, gp, tStep);
     }
 }
 
 
-FloatArrayF< 6 >
-AxisymElement::computeStrainInMaterialAxes(const FloatArray &e, const FloatArray &x, const FloatArray &y)
-{
-    return {
-        e [ 0 ] * x [ 0 ] * x [ 0 ] + e [ 5 ] * x [ 0 ] * x [ 1 ] + e [ 1 ] * x [ 1 ] * x [ 1 ],
-        e [ 0 ] * y [ 0 ] * y [ 0 ] + e [ 5 ] * y [ 0 ] * y [ 1 ] + e [ 1 ] * y [ 1 ] * y [ 1 ],
-        e [ 2 ],
-        e [ 4 ] * y [ 0 ] + e [ 3 ] * y [ 1 ],
-        e [ 4 ] * x [ 0 ] + e [ 3 ] * x [ 1 ],
-        2 * e [ 0 ] * x [ 0 ] * y [ 0 ] + 2 * e [ 1 ] * x [ 1 ] * y [ 1 ] + e [ 5 ] * ( x [ 1 ] * y [ 0 ] + x [ 0 ] * y [ 1 ] )
-    };
-}
-
-
-bool
-AxisymElement::giveStrainInMaterialAxes(FloatArray &answer, const FloatArray &strain, GaussPoint *gp)
-{
-    if ( !this->matRotation ) {
-        return false;
-    }
-    FloatArray x, y;
-    this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
-    answer = computeStrainInMaterialAxes(strain, x, y);
-    return true;
-}
-
-
-FloatArrayF< 6 >
-AxisymElement::computeStressInElementAxes(const FloatArrayF< 6 > &s, const FloatArray &x, const FloatArray &y)
-{
-    return {
-        s [ 0 ] * x [ 0 ] * x [ 0 ] + 2 * s [ 5 ] * x [ 0 ] * y [ 0 ] + s [ 1 ] * y [ 0 ] * y [ 0 ],
-        s [ 0 ] * x [ 1 ] * x [ 1 ] + 2 * s [ 5 ] * x [ 1 ] * y [ 1 ] + s [ 1 ] * y [ 1 ] * y [ 1 ],
-        s [ 2 ],
-        s [ 4 ] * x [ 1 ] + s [ 3 ] * y [ 1 ],
-        s [ 4 ] * x [ 0 ] + s [ 3 ] * y [ 0 ],
-        y [ 1 ] * ( s [ 5 ] * x [ 0 ] + s [ 1 ] * y [ 0 ] ) + x [ 1 ] * ( s [ 0 ] * x [ 0 ] + s [ 5 ] * y [ 0 ] )
-    };
-}
-
 void
-AxisymElement::giveStatusStressVector(FloatArray &answer, GaussPoint *gp)
-{
-    Structural2DElement::giveStatusStressVector(answer, gp);
-    if ( this->matRotation && answer.giveSize() > 0 ) {
-        // the status keeps the stress in the material axes
-        if ( answer.giveSize() != 6 ) {
-            OOFEM_ERROR("stress of the material status has %d components, 6 expected (element %d)", answer.giveSize(),
-                        this->giveNumber() );
-        }
-        FloatArray x, y;
-        this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
-        answer = computeStressInElementAxes(FloatArrayF< 6 >(answer), x, y);
-    }
-}
-
-
-void
-AxisymElement::computeConstitutiveMatrixAt(FloatMatrix &answer,
-                                           MatResponseMode rMode, GaussPoint *gp,
-                                           TimeStep *tStep)
+AxisymElement::computeConstitutiveMatrixAt(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep)
 {
     answer = this->giveStructuralCrossSection()->giveStiffnessMatrix_3d(rMode, gp, tStep);
-    if ( this->matRotation ) {
-        FloatArray x, y;
-        FloatMatrix Q;
-
-        this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
-        Q = FloatMatrix({
-            { x(0) * x(0), x(1) * x(1), 0, 0, 0, x(0) * x(1) },
-            { y(0) * y(0), y(1) * y(1), 0, 0, 0, y(0) * y(1) },
-            { 0, 0, 1, 0, 0, 0 },
-            { 0, 0, 0, y(1), y(0), 0 },
-            { 0, 0, 0, x(1), x(0), 0 },
-            { 2 * x(0) * y(0), 2 * x(1) * y(1), 0, 0, 0, x(1) * y(0) + x(0) * y(1) }
-        });
-
-        answer.rotatedWith(Q, 't');
+    FloatMatrix T;
+    if ( this->giveStrainTransformationToMaterialAxesAt(T, gp) ) {
+        answer.rotatedWith(T, 'n'); // T^T D T
     }
 }
 
 void
 AxisymElement::computeConstitutiveMatrix_dPdF_At(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep)
 {
+    // a material orientation (matcs) at large deformations is refused (Structural2DElement::postInitialize)
     answer = this->giveStructuralCrossSection()->giveStiffnessMatrix_dPdF_3d(rMode, gp, tStep);
-    if ( this->matRotation ) {
-        FloatArray x, y;
-        FloatMatrix Q;
-
-        this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
-        Q = FloatMatrix({
-            { x(0) * x(0), x(1) * x(1), 0, 0,    0,    x(0) * x(1), 0, 0, x(1) * x(0) },
-            { y(0) * y(0), y(1) * y(1), 0, 0,    0,    y(0) * y(1), 0, 0, y(1) * y(0) },
-            { 0,           0,           1, 0,    0,    0,           0, 0, 0           },
-            { 0,           0,           0, y(1), y(0), 0,           0, 0, 0 },
-            { 0, 0, 0, x(1), x(0), 0 },
-            { 2 * x(0) * y(0), 2 * x(1) * y(1), 0, 0, 0, x(1) * y(0) + x(0) * y(1) }
-        });
-
-        answer.rotatedWith(Q, 't');
-    }
 }
 } // end namespace oofem

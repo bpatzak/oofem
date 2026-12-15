@@ -63,9 +63,6 @@ protected:
      */
     FEICellGeometry *cellGeometryWrapper;
 
-    bool matRotation;
-
-    static ParamKey IPK_Structural2DElement_materialCoordinateSystem; ///< [optional] Material coordinate system (local) for the element.
 public:
     /**
      * Constructor. Creates element with given number, belonging to given domain.
@@ -90,13 +87,20 @@ public:
     void giveDofManDofIDMask(int inode, IntArray &answer) const override;
     double computeVolumeAround(GaussPoint *gp) override;
 
-    void initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority) override;
-
     double giveCharacteristicLength(const FloatArray &normalToCrackPlane) override;
 
-    /// Whether the material directions are given by the orientation of the element (matcs); for the batched path,
-    /// which refuses such elements (as Structural3DElement::hasMaterialOrientation).
-    bool hasMaterialOrientation() const { return matRotation; }
+    /**
+     * The 2D elements support a material orientation (matcs; see StructuralElement::hasMaterialOrientation): their
+     * material evaluation (computeStressVector, computeConstitutiveMatrixAt) rotates to the material axes. Derived
+     * elements that evaluate the material otherwise return false, and matcs is refused at the input.
+     */
+    bool supportsMaterialOrientation() const override { return true; }
+    /**
+     * The material axes at gp (columns, global components): x in the element plane along the first axis of lcs
+     * (projected to the plane and normalized) or along dx/dxi of the element, y the x axis rotated by 90 degrees in the
+     * plane, z normal to the plane (the hoop direction in axisymmetry).
+     */
+    FloatMatrixF< 3, 3 >giveMaterialAxesAt(GaussPoint *gp) override;
     /**
      * The fixed size small strain loops of the element (Solid2dLoopFor: the geometry of its interpolation and the
      * kinematics Solid2d, shared with the batched path), nullptr if it has none (the default) or computes B otherwise
@@ -120,8 +124,6 @@ protected:
     void computeBHmatrixAt(GaussPoint *gp, FloatMatrix &answer) override = 0;
     void computeGaussPoints() override;
 
-    void giveMaterialOrientationAt(FloatArray &x, FloatArray &y, const FloatArray &lcoords);
-
     // Edge support
     void giveEdgeDofMapping(IntArray &answer, int iEdge) const override;
     double computeEdgeVolumeAround(GaussPoint *gp, int iEdge) override;
@@ -138,20 +140,6 @@ public:
     virtual ~PlaneStressElement() { }
     MaterialMode giveMaterialMode() override { return _PlaneStress; }
     void computeStressVector(FloatArray &answer, const FloatArray &strain, GaussPoint *gp, TimeStep *tStep) override;
-    /**
-     * The stress of the status in the element axes: rotated back from the material axes with a material orientation
-     * (matcs; see NLStructuralElement::giveStatusStressVector), the stress of the status otherwise.
-     */
-    void giveStatusStressVector(FloatArray &answer, GaussPoint *gp) override;
-    /**
-     * The strain in the material axes with a material orientation (matcs), as computeStressVector rotates it (see
-     * StructuralElement::giveStrainInMaterialAxes).
-     */
-    bool giveStrainInMaterialAxes(FloatArray &answer, const FloatArray &strain, GaussPoint *gp) override;
-    /// The strain e (xx, yy, xy; element axes) in the material axes x, y (unit vectors in the element plane).
-    static FloatArrayF< 3 >computeStrainInMaterialAxes(const FloatArray &e, const FloatArray &x, const FloatArray &y);
-    /// The stress s (xx, yy, xy) in the material axes x, y (unit vectors in the element plane) in the element axes.
-    static FloatArrayF< 3 >computeStressInElementAxes(const FloatArrayF< 3 > &s, const FloatArray &x, const FloatArray &y);
     void computeConstitutiveMatrixAt(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override;
     void computeConstitutiveMatrix_dPdF_At(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override;
     
@@ -168,20 +156,6 @@ public:
     virtual ~PlaneStrainElement() { }
     MaterialMode giveMaterialMode() override { return _PlaneStrain; }
     void computeStressVector(FloatArray &answer, const FloatArray &strain, GaussPoint *gp, TimeStep *tStep) override;
-    /**
-     * The stress of the status in the element axes: rotated back from the material axes with a material orientation
-     * (matcs; see NLStructuralElement::giveStatusStressVector), the stress of the status otherwise.
-     */
-    void giveStatusStressVector(FloatArray &answer, GaussPoint *gp) override;
-    /**
-     * The strain in the material axes with a material orientation (matcs), as computeStressVector rotates it (see
-     * StructuralElement::giveStrainInMaterialAxes).
-     */
-    bool giveStrainInMaterialAxes(FloatArray &answer, const FloatArray &strain, GaussPoint *gp) override;
-    /// The strain e (xx, yy, zz, xy; element axes) in the material axes x, y (unit vectors in the element plane).
-    static FloatArrayF< 4 >computeStrainInMaterialAxes(const FloatArray &e, const FloatArray &x, const FloatArray &y);
-    /// The stress s (xx, yy, zz, xy) in the material axes x, y (unit vectors in the element plane) in the element axes.
-    static FloatArrayF< 4 >computeStressInElementAxes(const FloatArrayF< 4 > &s, const FloatArray &x, const FloatArray &y);
     void computeConstitutiveMatrixAt(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override;
     void computeConstitutiveMatrix_dPdF_At(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override;
 
@@ -198,23 +172,6 @@ public:
     virtual ~AxisymElement() { }
     MaterialMode giveMaterialMode() override { return _3dMat; }
     void computeStressVector(FloatArray &answer, const FloatArray &strain, GaussPoint *gp, TimeStep *tStep) override;
-    /**
-     * The stress of the status in the element axes: rotated back from the material axes with a material orientation
-     * (matcs; see NLStructuralElement::giveStatusStressVector), the stress of the status otherwise.
-     */
-    void giveStatusStressVector(FloatArray &answer, GaussPoint *gp) override;
-    /**
-     * The strain in the material axes with a material orientation (matcs), as computeStressVector rotates it (see
-     * StructuralElement::giveStrainInMaterialAxes).
-     */
-    bool giveStrainInMaterialAxes(FloatArray &answer, const FloatArray &strain, GaussPoint *gp) override;
-    /// The strain e (6 components, Voigt order; z the hoop direction; element axes) in the material axes x, y (unit vectors in the element plane).
-    static FloatArrayF< 6 >computeStrainInMaterialAxes(const FloatArray &e, const FloatArray &x, const FloatArray &y);
-    /**
-     * The stress s (6 components, Voigt order; z the hoop direction) in the material axes x, y (unit vectors in the r-z
-     * plane) in the element axes.
-     */
-    static FloatArrayF< 6 >computeStressInElementAxes(const FloatArrayF< 6 > &s, const FloatArray &x, const FloatArray &y);
     void computeConstitutiveMatrixAt(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override;
     void computeConstitutiveMatrix_dPdF_At(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override;
 

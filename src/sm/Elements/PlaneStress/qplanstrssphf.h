@@ -62,6 +62,8 @@ public:
     // definition & identification
     const char *giveInputRecordName() const override { return _IFT_QPlaneStressPhF2d_Name; }
     const char *giveClassName() const override { return "QPlaneStressPhF2d"; }
+    /// No material orientation (matcs, refused at the input): the displacement stiffness of the phase field formulation is not rotated, unlike its stresses.
+    bool supportsMaterialOrientation() const override { return false; }
 
     void computeStiffnessMatrix( FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep ) override
     {

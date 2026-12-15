@@ -385,6 +385,51 @@ the integration point) is done at the cross section and material model levels:
 For further reference see src/sm/Elements/structuralelement.h
 and src/sm/Elements/structuralelement.C files located in your source oofem directory.
 
+Material orientation
+--------------------
+With the element flag ``matcs`` the material is evaluated in material axes
+given by the element, so that orthotropic and other anisotropic materials
+follow the element. The element computes its strains in its element axes;
+the strain passed to the material is rotated to the material axes on the
+path material axes -> global axes -> element axes, and the stress and the
+stiffness the material returns are rotated back. The services live in
+`StructuralElement`:
+
+- `giveMaterialAxesAt(gp)`: the material axes as the columns of a 3x3
+  matrix in global components. By default the axes of the element's
+  ``lcs`` record; `Structural2DElement` and `Structural3DElement` take an
+  orientation of the element without it.
+- `giveElementAxesAt(E, gp)`: the axes in which the element computes its
+  strains, as the rows of a 3x3 matrix in global components; false (the
+  default) when they are the global axes, as for continuum elements.
+  Elements whose strains are local (elements in 3D space) override it.
+- `giveMaterialRotationAt(Q, gp)`: Q = E M, the columns are the material
+  axes in element components.
+- `giveStrainTransformationToMaterialAxesAt(T, gp)`: the transformation of
+  the strain vector of the material mode of gp, strain_m = T strain_e
+  (engineering shear strains). As the strain energy is invariant, the
+  stress and the stiffness go back by stress_e = T^T stress_m and
+  D_e = T^T D_m T. Supported modes: ``_3dMat``, ``_PlaneStrain``,
+  ``_PlaneStress`` (the 2D modes need a rotation about the z axis).
+- `giveStatusStressVector(answer, gp)`: the stress of the status (kept in
+  the material axes) rotated back to the element axes, for the internal
+  forces from the last state (``useUpdatedGpRecord``, the reactions).
+- `giveStrainInMaterialAxes(answer, strain, gp)`: the strain in the
+  material axes for the services that pass a strain to the material
+  outside `computeStressVector` (the update before the nonlocal average).
+- `checkMaterialOrientation()`: evaluates the rotation at the first
+  integration point in `postInitialize`, so that an invalid orientation
+  stops at the input.
+
+An element family supports ``matcs`` by returning true from
+`supportsMaterialOrientation` and by evaluating its material through T in
+`computeStressVector` and `computeConstitutiveMatrixAt` (see
+`PlaneStressElement`, `PlaneStrainElement`, `AxisymElement`,
+`Structural3DElement`), and in any other place where it calls the material.
+The other elements refuse ``matcs`` at the input. A material orientation at
+large deformations (``nlgeo``) is refused, as the first Piola-Kirchhoff
+stress is not rotated.
+
 Example: 2D Truss element
 --------------------------
 In this section, we provide a simple, but complete example of a two-dimensional truss element implementation. 

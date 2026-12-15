@@ -39,8 +39,6 @@
 #include "floatarrayf.h"
 
 
-#define _IFT_Structural3DElement_materialCoordinateSystem "matcs" ///< [optional] Support for material directions based on element orientation.
-
 namespace oofem {
 class GaussPoint;
 class FloatMatrix;
@@ -60,9 +58,6 @@ class Structural3DElement : public NLStructuralElement
     // the fixed size loops (see giveSmallStrainLoop) evaluate the element with its protected members
     template< class G, class Interp >friend class Solid3dLoopFor;
 
-protected:
-    bool matRotation;
-    static ParamKey IPK_Structural3DElement_materialCoordinateSystem; ///< [optional] Material coordinate system (local) for the element.
 public:
     /**
      * Constructor. Creates element with given number, belonging to given domain.
@@ -73,7 +68,6 @@ public:
     /// Destructor.
     virtual ~Structural3DElement() { }
 
-    void initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority) override;
     /**
      * Stops with an error for a material orientation (matcs) at large deformations (nlgeo), which is not supported:
      * the first Piola-Kirchhoff stress is not rotated to the material axes.
@@ -87,31 +81,23 @@ public:
 
     double giveCharacteristicLength(const FloatArray &normalToCrackPlane) override;
 
-    void giveMaterialOrientationAt(FloatArray &x, FloatArray &y, FloatArray &z, const FloatArray &lcoords);
+    /**
+     * The material axes at gp (columns, global components): the axes of lcs, or x along dx/dxi, z normal to the
+     * xi-eta plane and y = z x x.
+     */
+    FloatMatrixF< 3, 3 >giveMaterialAxesAt(GaussPoint *gp) override;
     void computeStressVector(FloatArray &answer, const FloatArray &strain, GaussPoint *gp, TimeStep *tStep) override;
-    /**
-     * The stress of the status in the element axes: rotated back from the material axes with a material orientation
-     * (matcs; see NLStructuralElement::giveStatusStressVector), the stress of the status otherwise.
-     */
-    void giveStatusStressVector(FloatArray &answer, GaussPoint *gp) override;
-    /**
-     * The strain in the material axes with a material orientation (matcs), as computeStressVector rotates it (see
-     * StructuralElement::giveStrainInMaterialAxes).
-     */
-    bool giveStrainInMaterialAxes(FloatArray &answer, const FloatArray &strain, GaussPoint *gp) override;
-    /// The strain e (6 components, Voigt order; element axes) in the material axes x, y, z (unit vectors).
-    static FloatArrayF< 6 >computeStrainInMaterialAxes(const FloatArray &e, const FloatArray &x, const FloatArray &y,
-                                                       const FloatArray &z);
-    /// The stress s (6 components, Voigt order) in the material axes x, y, z (unit vectors) in the element axes.
-    static FloatArrayF< 6 >computeStressInElementAxes(const FloatArrayF< 6 > &s, const FloatArray &x, const FloatArray &y,
-                                                       const FloatArray &z);
     void computeConstitutiveMatrixAt(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override;
     void computeConstitutiveMatrix_dPdF_At(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override;
 
     void computeInitialStressMatrix(FloatMatrix &answer, TimeStep *tStep) override;
 
-    /// Whether the material directions are given by the orientation of the element (matcs).
-    bool hasMaterialOrientation() const { return matRotation; }
+    /**
+     * The 3D elements support a material orientation (matcs; see StructuralElement::hasMaterialOrientation): their
+     * material evaluation (computeStressVector, computeConstitutiveMatrixAt) rotates to the material axes. Derived
+     * elements that evaluate the material otherwise return false, and matcs is refused at the input.
+     */
+    bool supportsMaterialOrientation() const override { return true; }
     /**
      * The fixed size small strain loops of the element (Solid3dLoopFor: the geometry of its interpolation and the
      * kinematics Solid3d, shared with the batched path), nullptr if it has none (the default) or computes B otherwise

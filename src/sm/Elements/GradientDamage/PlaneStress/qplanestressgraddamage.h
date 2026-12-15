@@ -58,6 +58,8 @@ public:
 
     const char *giveInputRecordName() const override { return _IFT_QPlaneStressGradDamage_Name; }
     const char *giveClassName() const override { return "QPlaneStressGradDamage"; }
+    /// No material orientation (matcs, refused at the input): the gradient damage formulation evaluates the material in the element axes (stress, stiffness, damage driving strain).
+    bool supportsMaterialOrientation() const override { return false; }
     MaterialMode giveMaterialMode() override { return _PlaneStress; }
     int computeNumberOfDofs() override { return 20; }
 
