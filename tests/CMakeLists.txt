@@ -353,3 +353,26 @@ if (USE_PYBIND_BINDINGS)
     set_tests_properties("bindings/python/tests" PROPERTIES ENVIRONMENT PYTHONPATH=${CMAKE_BINARY_DIR}:${oofem_SOURCE_DIR}/bindings/python/oofem)
 endif()
 ######################## End of tests of Python bindings ########################################
+
+######################## OpenMP threads of the tests ########################################
+# In OpenMP builds each oofem run starts one thread per core by default, so `ctest -jN` (N the number of cores) would
+# run up to N^2 threads; the oversubscribed, spinning OpenMP threads slow the decks with many short parallel regions
+# (e.g. the batched element path) by orders of magnitude. The regression, benchmark, workflow and python tests of this
+# directory therefore run with OOFEM_TEST_OMP_THREADS threads (OMP_NUM_THREADS) and count as that many processors
+# (PROCESSORS): `ctest -jN` then runs N / OOFEM_TEST_OMP_THREADS tests at a time, N threads in total. Not for the MPI
+# tests (several processes each), the perf smoke tests (tools/bench, which set their own thread counts) and the unit
+# tests (tests/unit, registered in their directory). This block must stay the last one: a test registered after it
+# would not get the properties.
+if (USE_OPENMP_PARALLEL)
+    set (OOFEM_TEST_OMP_THREADS 2 CACHE STRING "OpenMP threads of each test (OMP_NUM_THREADS and the ctest PROCESSORS property)")
+    if (NOT OOFEM_TEST_OMP_THREADS MATCHES "^[1-9][0-9]*$")
+        message (FATAL_ERROR "OOFEM_TEST_OMP_THREADS must be a positive integer (is '${OOFEM_TEST_OMP_THREADS}')")
+    endif ()
+    get_property (oofem_tests DIRECTORY PROPERTY TESTS)
+    foreach (t ${oofem_tests})
+        if (NOT t MATCHES "^tests/regression/partests/" AND NOT t MATCHES "^tools/bench/")
+            set_property (TEST ${t} APPEND PROPERTY ENVIRONMENT "OMP_NUM_THREADS=${OOFEM_TEST_OMP_THREADS}")
+            set_tests_properties (${t} PROPERTIES PROCESSORS ${OOFEM_TEST_OMP_THREADS})
+        endif ()
+    endforeach ()
+endif ()

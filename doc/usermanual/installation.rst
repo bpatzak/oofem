@@ -214,6 +214,12 @@ directory:
     $ ctest -R beam2d_1        # only tests matching a name
     $ ctest --output-on-failure # show the solver output of failing tests
 
+In builds with OpenMP (``USE_OPENMP_PARALLEL``) each test runs with
+``OOFEM_TEST_OMP_THREADS`` threads (a CMake cache variable, 2 by default) and
+counts as that many processors for ``ctest -j``: with ``ctest -jN``, N the
+number of cores, N / 2 tests run at a time and the cores are not
+oversubscribed.
+
 All tests are expected to pass; a failure usually indicates a misconfigured
 third party library. The available labels are ``sm``, ``tm``, ``fm``, ``tmsm``,
 ``tmfm``, ``mpm``, ``benchmark`` and ``workflow``.

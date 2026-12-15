@@ -11,6 +11,7 @@
 	* Fixed: large deformations (nlgeo 1) of TrPlaneStrain, QPlaneStrain and QTrPlaneStrain (PlaneStrainElement::computeBHmatrixAt wrote a fifth row into a matrix of four) and of the axisymmetric elements (AxisymElement::computeBHmatrixAt indexed outside the matrix)
 	* Fixed: Axisymm3d and Q4Axisymm read nlgeo (before ignored with a warning about an unread token, so they ran at small strains)
 	* Fixed: the default large deformation tangent (StructuralMaterial::give3dMaterialStiffnessMatrix_dPdF, also for plane strain and plane stress) read the 3D stress from a status that still held the stress of the material mode before the first evaluation (past the end of the array)
+	* Tests: in OpenMP builds the regression, benchmark, workflow and python tests run with OOFEM_TEST_OMP_THREADS threads (default 2) and count as that many processors for ctest -j, so a parallel test run no longer oversubscribes the cores
 	* Changed results: MisesMat in plane stress subtracts the stress independent (thermal, eigen) strains, as in 3D (before ignored)
 	* Changed results: MisesMat in 3D and plane strain with htype 1 solves the return segment by segment of the hardening law (before one linear step, wrong when a step crossed a kink)
 	* Changed convergence: MisesMat plane stress tangent with the effective stress and the damage term (results unchanged within tolerances)

@@ -142,7 +142,9 @@ Quick instructions for UNIX:
 3) compile OOFEM
    "make"
 4) optionally, run the tests
-   "ctest" 
+   "ctest" (in parallel: "ctest -jN" with N the number of cores; in OpenMP
+   builds each test runs with OOFEM_TEST_OMP_THREADS threads, 2 by default,
+   and ctest counts them, so N / 2 tests run at a time)
 
 
 Additional instructions 
