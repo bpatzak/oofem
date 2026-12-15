@@ -63,6 +63,19 @@ Structural3DElement::initializeFrom(const std::shared_ptr<InputRecord> &ir, int 
 
 
 void
+Structural3DElement::postInitialize()
+{
+    NLStructuralElement::postInitialize();
+    if ( this->matRotation && this->nlGeometry != 0 ) {
+        // the first Piola-Kirchhoff stress is not rotated to the material axes (only the small strain stress and the
+        // tangents are)
+        OOFEM_ERROR("material orientation (matcs) is not supported at large deformations (nlgeo): the first Piola-Kirchhoff stress is not rotated to the material axes (element %d)",
+                    this->giveNumber() );
+    }
+}
+
+
+void
 Structural3DElement::computeBmatrixAt(GaussPoint *gp, FloatMatrix &answer, int li, int ui)
 // Returns the [ 6 x (nno*3) ] strain-displacement matrix {B} of the receiver, eva-
 // luated at gp.

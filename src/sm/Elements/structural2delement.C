@@ -77,6 +77,12 @@ Structural2DElement::postInitialize()
     // Element must be created before giveNumberOfNodes can be called
     StructuralElement::postInitialize();
     this->numberOfDofMans = this->giveNumberOfNodes();
+    if ( this->matRotation && this->nlGeometry != 0 ) {
+        // the first Piola-Kirchhoff stress is not rotated to the material axes (only the small strain stress and the
+        // tangents are)
+        OOFEM_ERROR("material orientation (matcs) is not supported at large deformations (nlgeo): the first Piola-Kirchhoff stress is not rotated to the material axes (element %d)",
+                    this->giveNumber() );
+    }
 }
 
 
@@ -710,18 +716,6 @@ AxisymElement::computeGaussPoints()
         this->giveCrossSection()->setupIntegrationPoints(* integrationRulesArray [ 0 ], this->numberOfGaussPoints, this);
     }
 }
-
-void
-AxisymElement::postInitialize()
-{
-    Structural2DElement::postInitialize();
-    if ( this->matRotation && this->nlGeometry != 0 ) {
-        // the first Piola-Kirchhoff stress is not rotated to the material directions (only the small strain stress
-        // and the tangents are)
-        OOFEM_ERROR("material orientation (matcs) is not supported at large deformations (nlgeo) (element %d)", this->giveNumber() );
-    }
-}
-
 
 void
 AxisymElement::computeStressVector(FloatArray &answer, const FloatArray &e, GaussPoint *gp, TimeStep *tStep)

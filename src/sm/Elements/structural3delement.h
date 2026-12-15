@@ -74,6 +74,11 @@ public:
     virtual ~Structural3DElement() { }
 
     void initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority) override;
+    /**
+     * Stops with an error for a material orientation (matcs) at large deformations (nlgeo), which is not supported:
+     * the first Piola-Kirchhoff stress is not rotated to the material axes.
+     */
+    void postInitialize() override;
 
     MaterialMode giveMaterialMode() override;
     int computeNumberOfDofs() override;

@@ -1,0 +1,18 @@
+matcs_nlgeo_planestress.out
+Negative test: a plane stress element with a material orientation (matcs) at large deformations (nlgeo 1) stops with an error at the input, since the first Piola-Kirchhoff stress is not rotated to the material axes (Structural2DElement::postInitialize)
+NonLinearStatic nsteps 1 controlmode 1 rtolv 1e-8 nmodules 0
+domain 2dPlaneStress
+OutputManager tstep_all dofman_all element_all
+ndofman 4 nelem 1 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 1 nset 2
+node 1 coords 3 0. 0. 0.
+node 2 coords 3 1. 0. 0.
+node 3 coords 3 1. 1. 0.
+node 4 coords 3 0. 1. 0.
+PlaneStress2d 1 nodes 4 1 2 3 4 mat 1 crossSect 1 nlgeo 1 matcs
+SimpleCS 1 thick 1.
+IsoLE 1 d 0. E 1000. n 0.25 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 2 1 2 values 2 0. 0. set 1
+NodalLoad 2 loadTimeFunction 1 dofs 2 1 2 components 2 0.1 0. set 2
+ConstantFunction 1 f(t) 1.
+Set 1 nodes 2 1 4
+Set 2 nodes 2 2 3

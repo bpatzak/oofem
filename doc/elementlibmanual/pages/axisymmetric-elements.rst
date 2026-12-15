@@ -62,7 +62,7 @@ node has 2 degrees of freedom.  Node numbering and edge position is the same as 
    | Features                 | The material orientation :param:`matcs` (an element flag): the material x axis along         |
    |                          | :math:`dx/d\xi` of the element in the r-z plane (or along the first axis of an lcs record),  |
    |                          | the y axis perpendicular to it in the r-z plane, the z axis the hoop direction; the material |
-   |                          | status keeps strains and stresses in these axes. Small strains only (an error with nlgeo 1). |
+   |                          | status keeps strains and stresses in these axes. Small strains only (an error with nlgeo).   |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | \-                                                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+
@@ -128,7 +128,7 @@ summarized in :numref:`q4axisymmsummary`.
    | Features                 | The material orientation :param:`matcs` (an element flag): the material x axis along         |
    |                          | :math:`dx/d\xi` of the element in the r-z plane (or along the first axis of an lcs record),  |
    |                          | the y axis perpendicular to it in the r-z plane, the z axis the hoop direction; the material |
-   |                          | status keeps strains and stresses in these axes. Small strains only (an error with nlgeo 1). |
+   |                          | status keeps strains and stresses in these axes. Small strains only (an error with nlgeo).   |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | \-                                                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+
@@ -186,7 +186,7 @@ the same as in Fig. :ref:`Planestress2dfig`. The element features are summarized
    | Features                 | The material orientation :param:`matcs` (an element flag): the material x axis along         |
    |                          | :math:`dx/d\xi` of the element in the r-z plane (or along the first axis of an lcs record),  |
    |                          | the y axis perpendicular to it in the r-z plane, the z axis the hoop direction; the material |
-   |                          | status keeps strains and stresses in these axes. Small strains only (an error with nlgeo 1). |
+   |                          | status keeps strains and stresses in these axes. Small strains only (an error with nlgeo).   |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | \-                                                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+

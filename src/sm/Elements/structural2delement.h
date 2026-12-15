@@ -75,6 +75,10 @@ public:
     Structural2DElement(int n, Domain *d);
     /// Destructor.
     virtual ~Structural2DElement();
+    /**
+     * Also stops with an error for a material orientation (matcs) at large deformations (nlgeo), which is not
+     * supported: the first Piola-Kirchhoff stress is not rotated to the material axes.
+     */
     void postInitialize() override;
     int giveNumberOfNodes() const override;
     /**
@@ -179,8 +183,6 @@ public:
     AxisymElement(int n, Domain *d);
     virtual ~AxisymElement() { }
     MaterialMode giveMaterialMode() override { return _3dMat; }
-    /// Stops with an error for a material orientation (matcs) at large deformations (nlgeo), which is not supported.
-    void postInitialize() override;
     void computeStressVector(FloatArray &answer, const FloatArray &strain, GaussPoint *gp, TimeStep *tStep) override;
     /**
      * The stress of the status in the element axes: rotated back from the material axes with a material orientation

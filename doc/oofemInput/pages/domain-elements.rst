@@ -11,7 +11,7 @@ These records describe the individual elements.
    :elemparam:`crossSect{in}` :optelemparam:`mat{in}`
    :optelemparam:`bodyLoads{ia}` :optelemparam:`boundaryLoads{ia}`
    :optelemparam:`activityltf{in}` :optelemparam:`lcs{ra}`
-   :optelemparam:`nip{in}`
+   :optelemparam:`matcs{}` :optelemparam:`nip{in}`
    ``<``\ :optelemparam:`remote{}`\ ``>``
    ``<``\ :optelemparam:`partitions{ia}`\ ``>``
 
@@ -56,6 +56,23 @@ assigned to an individual element, by which it is referenced.
     orthotropic materials that follow the element orientation.  On a beam or
     truss element :param:`lcs` has no effect, and the 1D element orientation is
     aligned with the global :math:`xx` component.
+
+:optparam:`matcs{}`
+    Material orientation of the 2D and 3D solid elements (plane stress,
+    plane strain, axisymmetric and 3D continuum elements): the material is
+    evaluated in material axes that follow the element, the local *x*-axis
+    along :math:`dx/d\xi` of the element (in 2D in the element plane), or
+    along the first axis of :param:`lcs` if given.  In 2D the *y*-axis is the
+    *x*-axis rotated by 90 degrees in the element plane; in 3D the *y*- and
+    *z*-axes are the second and third axes of :param:`lcs`, or without it the
+    *z*-axis is normal to the :math:`\xi`-:math:`\eta` plane and the *y*-axis
+    lies in it.  Useful for orthotropic
+    and other anisotropic materials.  The strains and stresses kept by the
+    material (and the output of the integration points) are in these axes;
+    the internal forces, reactions and stiffness are rotated back to the
+    element axes.  Small strains only: with :param:`nlgeo` other than 0 the
+    analysis stops with an error (the first Piola-Kirchhoff stress is not
+    rotated).
 
 Loads
 -----

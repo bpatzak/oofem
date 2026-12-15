@@ -494,7 +494,11 @@ point (with a thickness or a radius for 2D families). Its layers follow the
      element base class overrides to rotate it back to the element axes, as
      ``computeStressVector`` does with the stress the material returns (see
      ``PlaneStressElement``, ``PlaneStrainElement``, ``AxisymElement``,
-     ``Structural3DElement``; the generic loops call it too);
+     ``Structural3DElement``; the generic loops call it too).
+     A material orientation at large deformations is refused
+     (``Structural2DElement::postInitialize``,
+     ``Structural3DElement::postInitialize``): the first Piola-Kirchhoff
+     stress is not rotated;
    - in the family's element base class: a virtual hook returning
      ``nullptr`` by default, and the overrides of the internal forces,
      stiffness and internal state update that use the loop under its
