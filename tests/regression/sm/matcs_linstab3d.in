@@ -1,0 +1,42 @@
+matcs_linstab3d.out
+Linear stability with a material orientation (matcs): column of 4 LSpace elements, isotropic material, axial compression; the elements have matcs with the material axes rotated by 40 degrees about (1,2,3). The initial stress matrix takes the stress in the element axes (the status keeps it in the material axes), so the critical loads are those of the same column without matcs
+LinearStability nroot 2 rtolv 1.e-10 nmodules 1
+errorcheck
+domain 3d
+OutputManager tstep_all dofman_all element_all
+ndofman 20 nelem 4 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 1 nset 2
+node 1 coords 3 0 0 0
+node 2 coords 3 0 1 0
+node 3 coords 3 1 1 0
+node 4 coords 3 1 0 0
+node 5 coords 3 0 0 1
+node 6 coords 3 0 1 1
+node 7 coords 3 1 1 1
+node 8 coords 3 1 0 1
+node 9 coords 3 0 0 2
+node 10 coords 3 0 1 2
+node 11 coords 3 1 1 2
+node 12 coords 3 1 0 2
+node 13 coords 3 0 0 3
+node 14 coords 3 0 1 3
+node 15 coords 3 1 1 3
+node 16 coords 3 1 0 3
+node 17 coords 3 0 0 4
+node 18 coords 3 0 1 4
+node 19 coords 3 1 1 4
+node 20 coords 3 1 0 4
+LSpace 1 nodes 8 5 6 7 8 1 2 3 4 mat 1 crossSect 1 matcs lcs 6 0.78275555432476529 0.5487988669638042 -0.29345109608412456 -0.48195442214065509 0.83288888794212712 0.27205888208546691
+LSpace 2 nodes 8 9 10 11 12 5 6 7 8 mat 1 crossSect 1 matcs lcs 6 0.78275555432476529 0.5487988669638042 -0.29345109608412456 -0.48195442214065509 0.83288888794212712 0.27205888208546691
+LSpace 3 nodes 8 13 14 15 16 9 10 11 12 mat 1 crossSect 1 matcs lcs 6 0.78275555432476529 0.5487988669638042 -0.29345109608412456 -0.48195442214065509 0.83288888794212712 0.27205888208546691
+LSpace 4 nodes 8 17 18 19 20 13 14 15 16 mat 1 crossSect 1 matcs lcs 6 0.78275555432476529 0.5487988669638042 -0.29345109608412456 -0.48195442214065509 0.83288888794212712 0.27205888208546691
+SimpleCS 1
+IsoLE 1 d 0. E 1000. n 0.2 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 3 1 2 3 values 3 0. 0. 0. set 1
+NodalLoad 2 loadTimeFunction 1 dofs 3 1 2 3 components 3 0. 0. -0.25 set 2
+ConstantFunction 1 f(t) 1.
+Set 1 nodes 4 1 2 3 4
+Set 2 nodes 4 17 18 19 20
+#%BEGIN_CHECK% tolerance 1.e-6
+#EIGVAL tStep 0 EigNum 1 value 1.85153434e+01 tolerance 1e-6
+#EIGVAL tStep 0 EigNum 2 value 1.85153434e+01 tolerance 1e-6
+#%END_CHECK%

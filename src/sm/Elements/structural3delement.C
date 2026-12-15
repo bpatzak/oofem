@@ -128,8 +128,13 @@ Structural3DElement::computeInitialStressMatrix(FloatMatrix &answer, TimeStep *t
     stress_ident.resize(9, 9);
     // assemble initial stress matrix
     for ( auto &gp : * this->giveDefaultIntegrationRulePtr() ) {
-        // This function fetches the full form of the tensor
-        this->giveIPValue(stress, gp, IST_StressTensor, tStep);
+        if ( this->hasMaterialOrientation() ) {
+            // the status keeps the stress in the material axes (matcs): rotated to the element axes
+            this->giveStatusStressVector(stress, gp);
+        } else {
+            // This function fetches the full form of the tensor
+            this->giveIPValue(stress, gp, IST_StressTensor, tStep);
+        }
         stress_ident.zero();
         if ( stress.giveSize() ) {
             // Construct the stress_ident matrix
@@ -184,7 +189,7 @@ Structural3DElement::computeInitialStressMatrix(FloatMatrix &answer, TimeStep *t
             stress_ident.at(9, 9) = stress.at(1);
         }
 
-        OOFEM_WARNING("Implementation not tested yet!");
+        // tested by matcs_linstab3d (critical loads of a column; they converge to the Euler load under refinement)
         this->computeBHmatrixAt(gp, B);
         DB.beProductOf(stress_ident, B);
         answer.plusProductUnsym(B, DB,  this->computeVolumeAround(gp) );
