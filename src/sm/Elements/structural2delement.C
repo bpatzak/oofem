@@ -335,7 +335,7 @@ void
 PlaneStressElement::computeStressVector(FloatArray &answer, const FloatArray &e, GaussPoint *gp, TimeStep *tStep)
 {
     if ( this->matRotation ) {
-        ///@todo This won't work properly with "useUpdatedGpRecord" (!)
+        // the stress kept by the status is in the material axes (see giveStatusStressVector)
         FloatArray x, y;
         this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
         // Transform to material c.s.
@@ -347,13 +347,41 @@ PlaneStressElement::computeStressVector(FloatArray &answer, const FloatArray &e,
 
         auto s = this->giveStructuralCrossSection()->giveRealStress_PlaneStress(rotStrain, gp, tStep);
 
-        answer = Vec3(
-            s [ 0 ] * x [ 0 ] * x [ 0 ] + 2 * s [ 2 ] * x [ 0 ] * y [ 0 ] + s [ 1 ] * y [ 0 ] * y [ 0 ],
-            s [ 0 ] * x [ 1 ] * x [ 1 ] + 2 * s [ 2 ] * x [ 1 ] * y [ 1 ] + s [ 1 ] * y [ 1 ] * y [ 1 ],
-            s [ 1 ] * y [ 0 ] * y [ 1 ] + s [ 0 ] * x [ 0 ] * x [ 1 ] + s [ 2 ] * ( x [ 1 ] * y [ 0 ] + x [ 0 ] * y [ 1 ] )
-        );
+        answer = computeStressInElementAxes(s, x, y);
     } else {
         answer = this->giveStructuralCrossSection()->giveRealStress_PlaneStress(e, gp, tStep);
+    }
+}
+
+
+FloatArrayF< 3 >
+PlaneStressElement::computeStressInElementAxes(const FloatArrayF< 3 > &s, const FloatArray &x, const FloatArray &y)
+{
+    return {
+        s [ 0 ] * x [ 0 ] * x [ 0 ] + 2 * s [ 2 ] * x [ 0 ] * y [ 0 ] + s [ 1 ] * y [ 0 ] * y [ 0 ],
+        s [ 0 ] * x [ 1 ] * x [ 1 ] + 2 * s [ 2 ] * x [ 1 ] * y [ 1 ] + s [ 1 ] * y [ 1 ] * y [ 1 ],
+        s [ 1 ] * y [ 0 ] * y [ 1 ] + s [ 0 ] * x [ 0 ] * x [ 1 ] + s [ 2 ] * ( x [ 1 ] * y [ 0 ] + x [ 0 ] * y [ 1 ] )
+    };
+}
+
+void
+PlaneStressElement::giveStatusStressVector(FloatArray &answer, GaussPoint *gp)
+{
+    Structural2DElement::giveStatusStressVector(answer, gp);
+    if ( this->matRotation && answer.giveSize() > 0 ) {
+        // the status keeps the stress in the material axes
+        if ( answer.giveSize() == 6 ) {
+            // a material evaluated by its 3D implementation keeps the full stress: that of the material mode
+            FloatArray full = std::move(answer);
+            StructuralMaterial::giveReducedSymVectorForm(answer, full, gp->giveMaterialMode() );
+        }
+        if ( answer.giveSize() != 3 ) {
+            OOFEM_ERROR("stress of the material status has %d components, 3 expected (element %d)", answer.giveSize(),
+                        this->giveNumber() );
+        }
+        FloatArray x, y;
+        this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
+        answer = computeStressInElementAxes(FloatArrayF< 3 >(answer), x, y);
     }
 }
 
@@ -456,7 +484,7 @@ void
 PlaneStrainElement::computeStressVector(FloatArray &answer, const FloatArray &e, GaussPoint *gp, TimeStep *tStep)
 {
     if ( this->matRotation ) {
-        ///@todo This won't work properly with "useUpdatedGpRecord" (!)
+        // the stress kept by the status is in the material axes (see giveStatusStressVector)
         FloatArray x, y;
 
         this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
@@ -468,14 +496,42 @@ PlaneStrainElement::computeStressVector(FloatArray &answer, const FloatArray &e,
             2 * e [ 0 ] * x [ 0 ] * y [ 0 ] + 2 * e [ 1 ] * x [ 1 ] * y [ 1 ] + e [ 3 ] * ( x [ 1 ] * y [ 0 ] + x [ 0 ] * y [ 1 ] )
         };
         auto s = this->giveStructuralCrossSection()->giveRealStress_PlaneStrain(rotStrain, gp, tStep);
-        answer = Vec4(
-            s [ 0 ] * x [ 0 ] * x [ 0 ] + 2 * s [ 3 ] * x [ 0 ] * y [ 0 ] + s [ 1 ] * y [ 0 ] * y [ 0 ],
-            s [ 0 ] * x [ 1 ] * x [ 1 ] + 2 * s [ 3 ] * x [ 1 ] * y [ 1 ] + s [ 1 ] * y [ 1 ] * y [ 1 ],
-            s [ 2 ],
-            y [ 1 ] * ( s [ 3 ] * x [ 0 ] + s [ 1 ] * y [ 0 ] ) + x [ 1 ] * ( s [ 0 ] * x [ 0 ] + s [ 3 ] * y [ 0 ] )
-        );
+        answer = computeStressInElementAxes(s, x, y);
     } else {
         answer = this->giveStructuralCrossSection()->giveRealStress_PlaneStrain(e, gp, tStep);
+    }
+}
+
+
+FloatArrayF< 4 >
+PlaneStrainElement::computeStressInElementAxes(const FloatArrayF< 4 > &s, const FloatArray &x, const FloatArray &y)
+{
+    return {
+        s [ 0 ] * x [ 0 ] * x [ 0 ] + 2 * s [ 3 ] * x [ 0 ] * y [ 0 ] + s [ 1 ] * y [ 0 ] * y [ 0 ],
+        s [ 0 ] * x [ 1 ] * x [ 1 ] + 2 * s [ 3 ] * x [ 1 ] * y [ 1 ] + s [ 1 ] * y [ 1 ] * y [ 1 ],
+        s [ 2 ],
+        y [ 1 ] * ( s [ 3 ] * x [ 0 ] + s [ 1 ] * y [ 0 ] ) + x [ 1 ] * ( s [ 0 ] * x [ 0 ] + s [ 3 ] * y [ 0 ] )
+    };
+}
+
+void
+PlaneStrainElement::giveStatusStressVector(FloatArray &answer, GaussPoint *gp)
+{
+    Structural2DElement::giveStatusStressVector(answer, gp);
+    if ( this->matRotation && answer.giveSize() > 0 ) {
+        // the status keeps the stress in the material axes
+        if ( answer.giveSize() == 6 ) {
+            // a material evaluated by its 3D implementation keeps the full stress: that of the material mode
+            FloatArray full = std::move(answer);
+            StructuralMaterial::giveReducedSymVectorForm(answer, full, gp->giveMaterialMode() );
+        }
+        if ( answer.giveSize() != 4 ) {
+            OOFEM_ERROR("stress of the material status has %d components, 4 expected (element %d)", answer.giveSize(),
+                        this->giveNumber() );
+        }
+        FloatArray x, y;
+        this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
+        answer = computeStressInElementAxes(FloatArrayF< 4 >(answer), x, y);
     }
 }
 
@@ -671,7 +727,7 @@ void
 AxisymElement::computeStressVector(FloatArray &answer, const FloatArray &e, GaussPoint *gp, TimeStep *tStep)
 {
     if ( this->matRotation ) {
-        ///@todo This won't work properly with "useUpdatedGpRecord" (!)
+        // the stress kept by the status is in the material axes (see giveStatusStressVector)
         FloatArray x, y;
 
         this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
@@ -685,18 +741,42 @@ AxisymElement::computeStressVector(FloatArray &answer, const FloatArray &e, Gaus
             2 * e [ 0 ] * x [ 0 ] * y [ 0 ] + 2 * e [ 1 ] * x [ 1 ] * y [ 1 ] + e [ 5 ] * ( x [ 1 ] * y [ 0 ] + x [ 0 ] * y [ 1 ] )
         };
         auto s = this->giveStructuralCrossSection()->giveRealStress_3d(rotStrain, gp, tStep);
-        answer = Vec6(
-            s [ 0 ] * x [ 0 ] * x [ 0 ] + 2 * s [ 5 ] * x [ 0 ] * y [ 0 ] + s [ 1 ] * y [ 0 ] * y [ 0 ],
-            s [ 0 ] * x [ 1 ] * x [ 1 ] + 2 * s [ 5 ] * x [ 1 ] * y [ 1 ] + s [ 1 ] * y [ 1 ] * y [ 1 ],
-            s [ 2 ],
-            s [ 4 ] * x [ 1 ] + s [ 3 ] * y [ 1 ],
-            s [ 4 ] * x [ 0 ] + s [ 3 ] * y [ 0 ],
-            y [ 1 ] * ( s [ 5 ] * x [ 0 ] + s [ 1 ] * y [ 0 ] ) + x [ 1 ] * ( s [ 0 ] * x [ 0 ] + s [ 5 ] * y [ 0 ] )
-        );
+        answer = computeStressInElementAxes(s, x, y);
     } else {
         answer = this->giveStructuralCrossSection()->giveRealStress_3d(e, gp, tStep);
     }
 }
+
+
+FloatArrayF< 6 >
+AxisymElement::computeStressInElementAxes(const FloatArrayF< 6 > &s, const FloatArray &x, const FloatArray &y)
+{
+    return {
+        s [ 0 ] * x [ 0 ] * x [ 0 ] + 2 * s [ 5 ] * x [ 0 ] * y [ 0 ] + s [ 1 ] * y [ 0 ] * y [ 0 ],
+        s [ 0 ] * x [ 1 ] * x [ 1 ] + 2 * s [ 5 ] * x [ 1 ] * y [ 1 ] + s [ 1 ] * y [ 1 ] * y [ 1 ],
+        s [ 2 ],
+        s [ 4 ] * x [ 1 ] + s [ 3 ] * y [ 1 ],
+        s [ 4 ] * x [ 0 ] + s [ 3 ] * y [ 0 ],
+        y [ 1 ] * ( s [ 5 ] * x [ 0 ] + s [ 1 ] * y [ 0 ] ) + x [ 1 ] * ( s [ 0 ] * x [ 0 ] + s [ 5 ] * y [ 0 ] )
+    };
+}
+
+void
+AxisymElement::giveStatusStressVector(FloatArray &answer, GaussPoint *gp)
+{
+    Structural2DElement::giveStatusStressVector(answer, gp);
+    if ( this->matRotation && answer.giveSize() > 0 ) {
+        // the status keeps the stress in the material axes
+        if ( answer.giveSize() != 6 ) {
+            OOFEM_ERROR("stress of the material status has %d components, 6 expected (element %d)", answer.giveSize(),
+                        this->giveNumber() );
+        }
+        FloatArray x, y;
+        this->giveMaterialOrientationAt(x, y, gp->giveNaturalCoordinates() );
+        answer = computeStressInElementAxes(FloatArrayF< 6 >(answer), x, y);
+    }
+}
+
 
 void
 AxisymElement::computeConstitutiveMatrixAt(FloatMatrix &answer,

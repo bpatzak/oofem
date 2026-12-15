@@ -37,6 +37,7 @@
 
 #include "sm/Elements/nlstructuralelement.h"
 #include "feinterpol2d.h"
+#include "floatarrayf.h"
 
 namespace oofem {
 class ParamKey;
@@ -133,6 +134,13 @@ public:
     virtual ~PlaneStressElement() { }
     MaterialMode giveMaterialMode() override { return _PlaneStress; }
     void computeStressVector(FloatArray &answer, const FloatArray &strain, GaussPoint *gp, TimeStep *tStep) override;
+    /**
+     * The stress of the status in the element axes: rotated back from the material axes with a material orientation
+     * (matcs; see NLStructuralElement::giveStatusStressVector), the stress of the status otherwise.
+     */
+    void giveStatusStressVector(FloatArray &answer, GaussPoint *gp) override;
+    /// The stress s (xx, yy, xy) in the material axes x, y (unit vectors in the element plane) in the element axes.
+    static FloatArrayF< 3 >computeStressInElementAxes(const FloatArrayF< 3 > &s, const FloatArray &x, const FloatArray &y);
     void computeConstitutiveMatrixAt(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override;
     void computeConstitutiveMatrix_dPdF_At(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override;
     
@@ -149,6 +157,13 @@ public:
     virtual ~PlaneStrainElement() { }
     MaterialMode giveMaterialMode() override { return _PlaneStrain; }
     void computeStressVector(FloatArray &answer, const FloatArray &strain, GaussPoint *gp, TimeStep *tStep) override;
+    /**
+     * The stress of the status in the element axes: rotated back from the material axes with a material orientation
+     * (matcs; see NLStructuralElement::giveStatusStressVector), the stress of the status otherwise.
+     */
+    void giveStatusStressVector(FloatArray &answer, GaussPoint *gp) override;
+    /// The stress s (xx, yy, zz, xy) in the material axes x, y (unit vectors in the element plane) in the element axes.
+    static FloatArrayF< 4 >computeStressInElementAxes(const FloatArrayF< 4 > &s, const FloatArray &x, const FloatArray &y);
     void computeConstitutiveMatrixAt(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override;
     void computeConstitutiveMatrix_dPdF_At(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override;
 
@@ -167,6 +182,16 @@ public:
     /// Stops with an error for a material orientation (matcs) at large deformations (nlgeo), which is not supported.
     void postInitialize() override;
     void computeStressVector(FloatArray &answer, const FloatArray &strain, GaussPoint *gp, TimeStep *tStep) override;
+    /**
+     * The stress of the status in the element axes: rotated back from the material axes with a material orientation
+     * (matcs; see NLStructuralElement::giveStatusStressVector), the stress of the status otherwise.
+     */
+    void giveStatusStressVector(FloatArray &answer, GaussPoint *gp) override;
+    /**
+     * The stress s (6 components, Voigt order; z the hoop direction) in the material axes x, y (unit vectors in the r-z
+     * plane) in the element axes.
+     */
+    static FloatArrayF< 6 >computeStressInElementAxes(const FloatArrayF< 6 > &s, const FloatArray &x, const FloatArray &y);
     void computeConstitutiveMatrixAt(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override;
     void computeConstitutiveMatrix_dPdF_At(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override;
 

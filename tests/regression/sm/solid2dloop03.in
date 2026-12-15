@@ -66,10 +66,10 @@ Set 3 nodes 10 5 6 9 10 15 16 23 26 27 29
 #NODE tStep 2 number 26 dof 2 unknown d value -1.68141827e-01 tolerance 1e-08
 #REACTION tStep 2 number 1 dof 1 value 3.38095238e-02 tolerance 1e-09
 #REACTION tStep 2 number 2 dof 2 value 1.36101632e-02 tolerance 1e-09
-#REACTION tStep 2 number 7 dof 1 value 1.74086511e-02 tolerance 1e-09
-#REACTION tStep 2 number 11 dof 2 value 5.32116543e-02 tolerance 1e-09
-#REACTION tStep 2 number 21 dof 1 value -1.81142473e-02 tolerance 1e-09
-#REACTION tStep 2 number 24 dof 2 value 8.01011479e-04 tolerance 1e-11
+#REACTION tStep 2 number 7 dof 1 value 1.27142857e-02 tolerance 1e-09
+#REACTION tStep 2 number 11 dof 2 value 5.10723055e-02 tolerance 1e-09
+#REACTION tStep 2 number 21 dof 1 value -1.64849090e-02 tolerance 1e-09
+#REACTION tStep 2 number 24 dof 2 value 1.4276084060398e-02 tolerance 1e-11
 #REACTION tStep 2 number 32 dof 1 value -5.56357527e-03 tolerance 1e-10
 #ELEMENT tStep 2 number 1 gp 2 keyword 1 component 1 value -2.15207059e-01 tolerance 1e-08
 #ELEMENT tStep 2 number 1 gp 2 keyword 1 component 2 value -8.52215991e-02 tolerance 1e-09

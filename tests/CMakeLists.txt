@@ -182,6 +182,13 @@ if (USE_SM)
         oofem_batch_split_ctest(batch26.in
             "Batched elements (domain 1): 6 of 6"
             "  batch L4Axisymm + MisesMat: 6 elements, 24 integration points")
+        oofem_batch_split_ctest(batch27.in
+            "Batched elements (domain 1): 2 of 6"
+            "  batch Axisymm3d + OrthotropicLinearElasticMaterial (object oriented material): 1 elements, 1 integration points"
+            "  batch L4Axisymm + OrthotropicLinearElasticMaterial (object oriented material): 1 elements, 4 integration points"
+            "  object oriented path: 1 elements, Axisymm3d: material orientation"
+            "  object oriented path: 1 elements, L4Axisymm: material orientation"
+            "  object oriented path: 2 elements, Q4axisymm: other integration of the shear terms")
     endif()
     if (USE_PETSC)
         # PETSc-only inputs live below the general SM directory so builds

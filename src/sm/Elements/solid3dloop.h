@@ -189,7 +189,12 @@ struct Solid3dLoop {
             double sig [ 6 ];
             if ( useUpdatedGpRecord == 1 ) {
                 auto status = static_cast< StructuralMaterialStatus * >( cs->giveMaterial(gp)->giveStatus(gp) );
-                const FloatArray &s = status->giveStressVector();
+                // with a material orientation the status keeps the stress in the material axes: rotated by the element
+                FloatArray rotated;
+                if ( matRotation ) {
+                    e.giveStatusStressVector(rotated, gp);
+                }
+                const FloatArray &s = matRotation ? rotated : status->giveStressVector();
                 if ( s.giveSize() == 0 ) {
                     break; // as the generic loop (no stress yet)
                 }

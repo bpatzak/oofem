@@ -85,7 +85,9 @@ node has 2 degrees of freedom.  Node numbering and edge position is the same as 
    |                          | `sm/solid2dloop05.in                                                                         |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/solid2dloop05.in>`_,          |
    |                          | `sm/solid2dloop06.in                                                                         |
-   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/solid2dloop06.in>`_           |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/solid2dloop06.in>`_,          |
+   |                          | `sm/solid2dloop07.in                                                                         |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/solid2dloop07.in>`_           |
    +--------------------------+----------------------------------------------------------------------------------------------+
 
 Q4axisymm element
@@ -144,7 +146,9 @@ summarized in :numref:`q4axisymmsummary`.
    |                          | `sm/solid2dloop05.in                                                                         |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/solid2dloop05.in>`_,          |
    |                          | `sm/solid2dloop06.in                                                                         |
-   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/solid2dloop06.in>`_           |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/solid2dloop06.in>`_,          |
+   |                          | `sm/solid2dloop07.in                                                                         |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/solid2dloop07.in>`_           |
    +--------------------------+----------------------------------------------------------------------------------------------+
 
 L4axisymm element
@@ -205,5 +209,7 @@ the same as in Fig. :ref:`Planestress2dfig`. The element features are summarized
    |                          | `sm/solid2dloop05.in                                                                         |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/solid2dloop05.in>`_,          |
    |                          | `sm/solid2dloop06.in                                                                         |
-   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/solid2dloop06.in>`_           |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/solid2dloop06.in>`_,          |
+   |                          | `sm/solid2dloop07.in                                                                         |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/solid2dloop07.in>`_           |
    +--------------------------+----------------------------------------------------------------------------------------------+

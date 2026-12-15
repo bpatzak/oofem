@@ -36,6 +36,7 @@
 #define structural3delement_h
 
 #include "sm/Elements/nlstructuralelement.h"
+#include "floatarrayf.h"
 
 
 #define _IFT_Structural3DElement_materialCoordinateSystem "matcs" ///< [optional] Support for material directions based on element orientation.
@@ -83,6 +84,14 @@ public:
 
     void giveMaterialOrientationAt(FloatArray &x, FloatArray &y, FloatArray &z, const FloatArray &lcoords);
     void computeStressVector(FloatArray &answer, const FloatArray &strain, GaussPoint *gp, TimeStep *tStep) override;
+    /**
+     * The stress of the status in the element axes: rotated back from the material axes with a material orientation
+     * (matcs; see NLStructuralElement::giveStatusStressVector), the stress of the status otherwise.
+     */
+    void giveStatusStressVector(FloatArray &answer, GaussPoint *gp) override;
+    /// The stress s (6 components, Voigt order) in the material axes x, y, z (unit vectors) in the element axes.
+    static FloatArrayF< 6 >computeStressInElementAxes(const FloatArrayF< 6 > &s, const FloatArray &x, const FloatArray &y,
+                                                       const FloatArray &z);
     void computeConstitutiveMatrixAt(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override;
     void computeConstitutiveMatrix_dPdF_At(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override;
 

@@ -122,6 +122,16 @@ public:
     void computeFirstPKStressVector(FloatArray &answer, GaussPoint *gp, TimeStep *tStep);
 
     /**
+     * The small strain stress of the material status at gp (the last one computed, as the internal forces with
+     * useUpdatedGpRecord take it) in the axes of the element. By default the stress vector of the status; elements
+     * whose material is evaluated in rotated axes (a material orientation, matcs) rotate it back, as computeStressVector
+     * does with the stress the material returns.
+     * @param answer The stress (in the components of the status, or reduced to the material mode by the overrides).
+     * @param gp Integration point.
+     */
+    virtual void giveStatusStressVector(FloatArray &answer, GaussPoint *gp);
+
+    /**
      * Computes the Cauchy stress tensor on Voigt format. This method will
      * be called if nlGeo = 1 and mode = UL. This method computes the deformation gradient F and passes
      * it on to the crossection which then asks for the stress from the material.

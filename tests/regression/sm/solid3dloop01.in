@@ -59,17 +59,17 @@ Set 7 nodes 1 16
 #NODE tStep 2 number 17 dof 1 unknown d value 5.68128618e-02 tolerance 1.e-8
 #NODE tStep 2 number 17 dof 2 unknown d value -1.52982398e-02 tolerance 1.e-8
 #NODE tStep 2 number 17 dof 3 unknown d value 7.89899324e-03 tolerance 1.e-8
-#REACTION tStep 2 number 1 dof 1 value -1.28708220e-02 tolerance 1.e-9
-#REACTION tStep 2 number 1 dof 2 value 1.79889134e-02 tolerance 1.e-9
-#REACTION tStep 2 number 1 dof 3 value -2.30088052e-02 tolerance 1.e-9
-#REACTION tStep 2 number 7 dof 1 value -4.87579396e-02 tolerance 1.e-9
-#REACTION tStep 2 number 7 dof 2 value 3.54497471e-02 tolerance 1.e-9
-#REACTION tStep 2 number 7 dof 3 value -1.03554651e-02 tolerance 1.e-9
-#REACTION tStep 2 number 13 dof 1 value -1.32133741e-02 tolerance 1.e-9
-#REACTION tStep 2 number 13 dof 2 value -4.13140696e-04 tolerance 1.e-9
-#REACTION tStep 2 number 13 dof 3 value -1.66997666e-02 tolerance 1.e-9
-#REACTION tStep 2 number 14 dof 2 value 1.32133741e-02 tolerance 1.e-9
-#REACTION tStep 2 number 14 dof 3 value 1.99788040e-03 tolerance 1.e-9
+#REACTION tStep 2 number 1 dof 1 value -3.98099811e-03 tolerance 1.e-9
+#REACTION tStep 2 number 1 dof 2 value -2.47173822e-03 tolerance 1.e-9
+#REACTION tStep 2 number 1 dof 3 value -5.69678876e-03 tolerance 1.e-9
+#REACTION tStep 2 number 7 dof 1 value -8.83102324e-02 tolerance 1.e-9
+#REACTION tStep 2 number 7 dof 2 value -3.44746429e-03 tolerance 1.e-9
+#REACTION tStep 2 number 7 dof 3 value 1.20442126e-02 tolerance 1.e-9
+#REACTION tStep 2 number 13 dof 1 value -5.00000000e-03 tolerance 1.e-9
+#REACTION tStep 2 number 13 dof 2 value -2.25000000e-02 tolerance 1.e-9
+#REACTION tStep 2 number 13 dof 3 value -1.20000000e-02 tolerance 1.e-9
+#REACTION tStep 2 number 14 dof 2 value 2.25000000e-02 tolerance 1.e-9
+#REACTION tStep 2 number 14 dof 3 value -7.00000000e-03 tolerance 1.e-9
 #ELEMENT tStep 2 number 1 gp 1 keyword 1 component 1 value 3.70194269e-02 tolerance 1.e-8
 #ELEMENT tStep 2 number 1 gp 1 keyword 1 component 3 value 5.31164047e-03 tolerance 1.e-8
 #ELEMENT tStep 2 number 1 gp 1 keyword 1 component 5 value -5.46715442e-02 tolerance 1.e-8

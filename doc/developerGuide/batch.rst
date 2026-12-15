@@ -486,6 +486,15 @@ point (with a thickness or a radius for 2D families). Its layers follow the
      ``Solid3dLoopFor<G, Interp>``), declared a friend of the family's
      element base class, so that it can read its protected members (initial
      displacements, material orientation, ``computeBmatrixAt``);
+   - with a material orientation (``matcs``) the material is evaluated in
+     the material axes and its status keeps the strains and stresses in
+     these axes: the loop takes the stress of the status
+     (``useUpdatedGpRecord``, the reactions) through the element's
+     ``NLStructuralElement::giveStatusStressVector``, which the family's
+     element base class overrides to rotate it back to the element axes, as
+     ``computeStressVector`` does with the stress the material returns (see
+     ``PlaneStressElement``, ``PlaneStrainElement``, ``AxisymElement``,
+     ``Structural3DElement``; the generic loops call it too);
    - in the family's element base class: a virtual hook returning
      ``nullptr`` by default, and the overrides of the internal forces,
      stiffness and internal state update that use the loop under its

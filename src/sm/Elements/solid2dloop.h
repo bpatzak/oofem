@@ -267,7 +267,12 @@ struct Solid2dLoop {
             double sig [ NS ];
             if ( useUpdatedGpRecord == 1 ) {
                 auto status = static_cast< StructuralMaterialStatus * >( cs->giveMaterial(gp)->giveStatus(gp) );
-                const FloatArray &st = status->giveStressVector();
+                // with a material orientation the status keeps the stress in the material axes: rotated by the element
+                FloatArray rotated;
+                if ( matRotation ) {
+                    e.giveStatusStressVector(rotated, gp);
+                }
+                const FloatArray &st = matRotation ? rotated : status->giveStressVector();
                 if ( st.giveSize() == 0 ) {
                     break; // as the generic loop (no stress yet)
                 }

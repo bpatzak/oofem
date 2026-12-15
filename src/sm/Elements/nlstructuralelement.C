@@ -149,6 +149,13 @@ NLStructuralElement::computeCauchyStressVector(FloatArray &answer, GaussPoint *g
 }
 
 void
+NLStructuralElement::giveStatusStressVector(FloatArray &answer, GaussPoint *gp)
+{
+    answer = static_cast< StructuralMaterialStatus * >( this->giveCrossSection()->giveMaterial(gp)->giveStatus(gp) )->giveStressVector();
+}
+
+
+void
 NLStructuralElement::giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord)
 {
     FloatMatrix B;
@@ -171,7 +178,7 @@ NLStructuralElement::giveInternalForcesVector(FloatArray &answer, TimeStep *tSte
         if ( nlGeometry == 0 ) {
             this->computeBmatrixAt(gp, B);
             if ( useUpdatedGpRecord == 1 ) {
-                vStress = matStat->giveStressVector();
+                this->giveStatusStressVector(vStress, gp);
             } else {
                 ///@todo Is this really what we should do for inactive elements?
                 if ( !this->isActivated(tStep) ) {
@@ -276,7 +283,7 @@ NLStructuralElement::giveInternalForcesVector_withIRulesAsSubcells(FloatArray &a
             if ( nlGeometry == 0 ) {
                 this->computeBmatrixAt(gp, B);
                 if ( useUpdatedGpRecord == 1 ) {
-                    vStress = matStat->giveStressVector();
+                    this->giveStatusStressVector(vStress, gp);
                 } else {
                     this->computeStrainVector(vStrain, gp, tStep);
                     this->computeStressVector(vStress, vStrain, gp, tStep);
