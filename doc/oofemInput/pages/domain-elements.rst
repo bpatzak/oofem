@@ -74,7 +74,9 @@ assigned to an individual element, by which it is referenced.
     back (material axes, global axes, element axes).  The strains and
     stresses kept by the material (and the output of the integration
     points) are in the material axes; the internal forces, reactions and
-    stiffness are in the element axes.  Small strains only: with :param:`nlgeo` other than 0 the analysis
+    stiffness are in the element axes.  A material with its own orientation
+    (e.g. :param:`lcs` of ``OrthoLE``) is oriented relative to the material
+    axes.  Small strains only: with :param:`nlgeo` other than 0 the analysis
     stops with an error (the first Piola-Kirchhoff stress is not rotated).
     The other elements refuse :param:`matcs` with an error, among them the
     gradient damage elements (2D and 3D), the mixed pressure elements

@@ -150,14 +150,19 @@ void CompoDamageMat :: giveRealStressVector(FloatArray &answer, GaussPoint *gp, 
     switch ( mMode ) {
     case _3dMat: //applies only for 3D
     {
-        if ( !element->giveLocalCoordinateSystem(elementCs) ) { //lcs undefined
+        // with a material orientation of the element (matcs) the strain comes in the material axes: no rotation, and
+        // the crack planes are normal to the material axes of the element
+        auto se = dynamic_cast< StructuralElement * >( element );
+        const bool matcs = se && se->hasMaterialOrientation();
+        if ( matcs || !element->giveLocalCoordinateSystem(elementCs) ) { //lcs undefined
             elementCs.resize(3, 3);
             elementCs.beUnitMatrix();
         }
 
         //first run
         if ( st->elemCharLength.at(1) == 0. ) {
-            this->giveCharLength(st, gp, elementCs);
+            FloatMatrix crackAxes = matcs ? FloatMatrix(se->giveMaterialAxesAt(gp) ) : elementCs;
+            this->giveCharLength(st, gp, crackAxes);
             //check that no snap-back occurs due to large element characteristic length (fixed-crack orientation)
             //see Bazant, Planas: Fracture and Size Effect, pp. 251
             this->checkSnapBack(gp, mMode);
@@ -410,14 +415,16 @@ FloatMatrixF<6,6> CompoDamageMat :: giveUnrotated3dMaterialStiffnessMatrix(MatRe
 int CompoDamageMat :: giveMatStiffRotationMatrix(FloatMatrixF<6,6> &answer, GaussPoint *gp) const
 {
     FloatMatrix Lt(3, 3);
-    StructuralElement *element = static_cast< StructuralElement * >( gp->giveElement() );
+    Element *element = gp->giveElement();
     MaterialMode mMode = gp->giveMaterialMode();
+    // with a material orientation of a structural element (matcs) the strain comes in the material axes
+    auto se = dynamic_cast< StructuralElement * >( element );
 
     switch ( mMode ) {
     case _1dMat:    //do not rotate 1D materials on trusses and beams
         break;
     case _3dMat:
-        if ( !element->giveLocalCoordinateSystem(Lt) ) {    //lcs not defined on element
+        if ( !( se ? se->giveLocalCoordinateSystemOfMaterialStrain(Lt) : element->giveLocalCoordinateSystem(Lt) ) ) {    //lcs not defined on element
             return 0;
         }
 

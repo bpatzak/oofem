@@ -80,6 +80,10 @@ and shells elements.
 When vector  is parallel to z-axis an error occurs. The :param:`scs` array contain three numbers
 defining direction vector . If no local coordinate system is
 specified, by default a global coordinate system is used.
+On elements with a material orientation (the element flag :param:`matcs`)
+the material gets its strains in the material axes of the element, and
+:param:`lcs` is relative to them (by default the axes of orthotropy are
+the material axes of the element).
 
 For 3D case the material compliance matrix has the following form
 

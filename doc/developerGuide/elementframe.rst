@@ -417,6 +417,13 @@ stiffness the material returns are rotated back. The services live in
 - `giveStrainInMaterialAxes(answer, strain, gp)`: the strain in the
   material axes for the services that pass a strain to the material
   outside `computeStressVector` (the update before the nonlocal average).
+- `giveLocalCoordinateSystemOfMaterialStrain(answer)`: the coordinate
+  system of the strain the material gets, for the materials that orient
+  themselves by the element coordinate system
+  (`OrthotropicLinearElasticMaterial`, `CompoDamageMat`): none with
+  ``matcs`` (the strain comes in the material axes, so the material does
+  not rotate again and its own orientation is relative to the material
+  axes), otherwise `giveLocalCoordinateSystem`.
 - `checkMaterialOrientation()`: evaluates the rotation at the first
   integration point in `postInitialize`, so that an invalid orientation
   stops at the input.

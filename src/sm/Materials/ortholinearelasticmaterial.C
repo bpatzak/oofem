@@ -299,9 +299,12 @@ OrthotropicLinearElasticMaterial :: giveTensorRotationMatrix(GaussPoint *gp) con
         return eye<3>();
     }
 
-    auto element = static_cast< StructuralElement * >( gp->giveElement() );
+    auto element = gp->giveElement();
     FloatMatrix elementCs_;
-    int elementCsFlag = element->giveLocalCoordinateSystem(elementCs_);
+    // with a material orientation of a structural element (matcs) the strain comes in the material axes; other
+    // elements (IGA, MPM) give their coordinate system
+    auto se = dynamic_cast< StructuralElement * >( element );
+    int elementCsFlag = se ? se->giveLocalCoordinateSystemOfMaterialStrain(elementCs_) : element->giveLocalCoordinateSystem(elementCs_);
     FloatMatrixF<3,3> elementCs;
     if (elementCsFlag) {
         elementCs = elementCs_;

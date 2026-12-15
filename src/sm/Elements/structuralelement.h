@@ -360,6 +360,15 @@ public:
      */
     virtual void giveStatusStressVector(FloatArray &answer, GaussPoint *gp);
     /**
+     * The coordinate system of the strain passed to the material, for the materials that orient themselves by the
+     * element coordinate system (OrthotropicLinearElasticMaterial, CompoDamageMat) in place of
+     * giveLocalCoordinateSystem: with a material orientation (matcs) the element passes the strain in the material
+     * axes, so there is none (0) and the orientation of the material is relative to the material axes; otherwise
+     * giveLocalCoordinateSystem (its convention). giveLocalCoordinateSystem itself is unchanged (output).
+     * @return 0 if the material gets its strain in the axes of its reference (answer is cleared).
+     */
+    int giveLocalCoordinateSystemOfMaterialStrain(FloatMatrix &answer);
+    /**
      * Checks a material orientation (matcs) at the first integration point of the default rule, so that an invalid
      * orientation stops at the input and not in the (possibly parallel) evaluation. Called by postInitialize of the
      * families that support it.

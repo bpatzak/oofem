@@ -200,6 +200,18 @@ StructuralElement :: giveStatusStressVector(FloatArray &answer, GaussPoint *gp)
 }
 
 
+int
+StructuralElement :: giveLocalCoordinateSystemOfMaterialStrain(FloatMatrix &answer)
+{
+    if ( this->matRotation ) {
+        // the strain is passed to the material in the material axes
+        answer.clear();
+        return 0;
+    }
+    return this->giveLocalCoordinateSystem(answer);
+}
+
+
 void
 StructuralElement :: checkMaterialOrientation()
 {
