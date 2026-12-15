@@ -53,7 +53,7 @@ public:
     void initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority) override;
 
     //const char *giveInputRecordName() const override { return _IFT_QtrPlaneStrainGradDamage_Name; }
-    const char *giveClassName() const override { return "QTrPlaneStrainGrad"; }
+    const char *giveClassName() const override { return "QTrPlaneStrainGradDamage"; }
     /// No material orientation (matcs, refused at the input): the gradient damage formulation evaluates the material in the element axes (stress, stiffness, damage driving strain).
     bool supportsMaterialOrientation() const override { return false; }
 
