@@ -169,7 +169,8 @@ the number type ``R``, split into the *geometry* of the interpolation and the
 
 ``R = double`` evaluates one element, ``R = Lanes<W>`` the elements of a group
 with the same operations in each lane, so both give the same results
-(``tests/unit/test_lanes.C``, ``tests/unit/test_lanes2d.C``). Two drivers
+(``tests/unit/test_lanes.C``, ``tests/unit/test_lanes2d.C``,
+``tests/unit/test_lanes_axi.C``). Two drivers
 instantiate them:
 
 - the object oriented loop ``Solid3dLoop<G>``
@@ -195,7 +196,17 @@ instantiate them:
   takes as ``dN/dx`` evaluated once at the center (``ReducedShear``), as
   ``Quad1PlaneStrain`` built with ``Quad1PlaneStrain_reducedShearIntegration``
   (off by default; with ``Quad1PlaneStrain_reducedVolumetricIntegration`` it
-  has no loop);
+  has no loop); and the axisymmetric elements
+  (``Solid2dLoopFor<AxiGeometry2d<P>, 6, Interp>``: ``Axisymm3d``,
+  ``L4Axisymm``, ``Q4Axisymm``), whose geometry ``AxiGeometry2d<P>`` wraps that
+  of the plane interpolation ``P``: the shape data at a point have the shape
+  functions ``N`` as a third row, from which the radius ``r = sum N_a x_a`` is
+  formed, ``dV = |det J| r w`` (as the ``Axi`` interpolations, no ``2 pi``) and
+  ``dN/dx`` gets the hoop row ``N / r``; the kinematics ``Axisym2d<NN>`` give 6
+  strains in the 3D order (``rr``, ``zz``, hoop, 0, 0, ``rz``), so the material
+  is evaluated in its 3D mode. ``L4Axisymm`` and ``Q4Axisymm`` integrate the
+  hoop and shear terms reduced (``NIPfish`` 1, their only working variant):
+  the loop takes these rows at the element center (``ReducedShear``);
 - the batches ``Solid3dBatch<G, NIP>`` (``src/sm/Batch/solid3dbatch.h``) and
   ``Solid2dBatch<G, NS, NIP, ReducedShear>`` (``src/sm/Batch/solid2dbatch.h``)
   with ``Lanes<BatchLanes>``, called by the element kernels from drivers
@@ -265,7 +276,7 @@ oriented and the batched results of an element are the same:
    * - Layer
      - What it is
      - 3D solids at small strains
-     - 2D solids (plane stress, plane strain) at small strains
+     - 2D solids (plane stress, plane strain, axisymmetry) at small strains
    * - Formulas
      - Point-wise geometry of the interpolation and kinematics of the element
        family, templates on the number type ``R``
@@ -273,7 +284,7 @@ oriented and the batched results of an element are the same:
        (``src/sm/Elements/elementtraits.h``)
      - ``IsoGeometry2d<NN>``, ``Tri3Geometry``, ``Solid2d<NN, NS>`` (NS = 3
        plane stress, 4 plane strain; the geometry includes the thickness in
-       ``dV``)
+       ``dV``); ``AxiGeometry2d<P>``, ``Axisym2d<NN>`` (NS = 6)
    * - Object oriented loop
      - Element by element with ``R = double``, chosen by a hook of the family's
        element base class

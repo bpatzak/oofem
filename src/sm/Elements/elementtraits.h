@@ -331,7 +331,8 @@ struct Solid3d {
  */
 template< int NN_ >
 struct IsoGeometry2d {
-    static constexpr int NN = NN_, NGEO = 5;
+    /// NN nodes; ND rows of the shape data at a point (dN/dxi, dN/deta) and of dN/dx; NGEO geometry values.
+    static constexpr int NN = NN_, ND = 2, NGEO = 5;
     /// dN/dxi at an integration point (rows d/dxi, d/deta).
     typedef double DNdxi[ 2 ] [ NN ];
 
@@ -402,7 +403,8 @@ struct IsoGeometry2d {
  * Geometry data of an integration point (Data, NGEO values): dN/dx node by node and dV.
  */
 struct Tri3Geometry {
-    static constexpr int NN = 3, NGEO = 7;
+    /// See IsoGeometry2d.
+    static constexpr int NN = 3, ND = 2, NGEO = 7;
     /// dN/dxi (not used: constant, the closed form does not need it).
     typedef double DNdxi[ 2 ] [ NN ];
 
@@ -449,6 +451,72 @@ struct Tri3Geometry {
     /// The volume dV of an integration point from its geometry data.
     template< class R >
     static OOFEM_FORCE_INLINE const R &dV(const R *g) { return Data< const R > { g }.dV(); }
+};
+
+
+/**
+ * Geometry of an axisymmetric element (x the radius r, y the axis), built on the geometry P of its plane
+ * interpolation (IsoGeometry2d, Tri3Geometry): the shape data at a point have a third row, the shape functions N, from
+ * which the radius r = sum N_a x_a is formed; dV = |det J| r w (the Axi interpolations multiply det J by r, no 2 pi;
+ * AxisymElement::computeVolumeAround), and dN/dx has a third row, N / r, the hoop row of B
+ * (AxisymElement::computeBmatrixAt). r is formed in the order of the generic B and of the Axi interpolations
+ * (FEI2dTrLinAxi::giveTransformationJacobian), and |det J| r w equals |r det J| w for r > 0, so the values are the
+ * same as there.
+ *
+ * Geometry data of a point (NGEO values): those of P, with r in place of the thickness in dV, and r.
+ */
+template< class P >
+struct AxiGeometry2d {
+    /// See IsoGeometry2d; ND = 3 rows: dN/dxi, dN/deta, N (shape data), and d/dx, d/dy, N / r (dN/dx).
+    static constexpr int NN = P :: NN, ND = 3, NGEO = P :: NGEO + 1;
+    /// Shape data at a point: dN/dxi, dN/deta and N.
+    typedef double DNdxi[ ND ] [ NN ];
+
+    /// Named view of the geometry data of a point (see IsoGeometry3d::Data): those of P and the radius.
+    template< class R >
+    struct Data {
+        R *v;
+        /// Radius of the point, r = sum N_a x_a.
+        OOFEM_FORCE_INLINE R &r() const { return v [ P :: NGEO ]; }
+    };
+
+    /// The rows dN/dxi, dN/deta of the shape data n (the shape data of P).
+    static OOFEM_FORCE_INLINE const typename P :: DNdxi &planar(const DNdxi &n)
+    { return * reinterpret_cast< const typename P :: DNdxi * >( & n ); }
+
+    /**
+     * Geometry data g (NGEO values) at a point.
+     * @param n Shape data at the point (dN/dxi, dN/deta, N).
+     * @param w Integration weight.
+     * @param t Not used (the thickness of the plane elements).
+     * @param x Node coordinates (r, z of node 1, node 2, ...).
+     */
+    template< class R >
+    static OOFEM_FORCE_INLINE void geometry(const DNdxi &n, double w, const R & /*t*/, const R *x, R *gv)
+    {
+        R r = 0.;
+        for ( int a = 0; a < NN; a++ ) {
+            r += x [ 2 * a ] * n [ 2 ] [ a ];
+        }
+        // |det J| |r| w: the generic |r det J| w for any sign of r (IEEE: |d| |r| == |r d|)
+        P :: geometry(planar(n), w, R(fabs(r) ), x, gv);
+        Data< R > { gv }.r() = r;
+    }
+
+    /// dN/dx (rows d/dx, d/dy) and the hoop row N / r at a point from its shape data n and geometry data g.
+    template< class R >
+    static OOFEM_FORCE_INLINE void dNdx(const DNdxi &n, const R *gv, R d [ ND ] [ NN ])
+    {
+        P :: dNdx(planar(n), gv, d);
+        const R r = Data< const R > { gv }.r();
+        for ( int a = 0; a < NN; a++ ) {
+            d [ 2 ] [ a ] = n [ 2 ] [ a ] / r;
+        }
+    }
+
+    /// The volume dV of a point from its geometry data.
+    template< class R >
+    static OOFEM_FORCE_INLINE const R &dV(const R *g) { return P :: dV(g); }
 };
 
 
@@ -576,6 +644,135 @@ struct Solid2d {
     /// Stiffness with the shear rows at the integration points (dS = dN).
     template< int NIPMAX, class R >
     static OOFEM_FORCE_INLINE void stiffness(int nip, const R ( *dN ) [ 2 ] [ NN ], const R *dV, const R *D,
+                                             bool symmetric, R *K)
+    {
+        stiffness< NIPMAX, false, R >(nip, dN, nullptr, dV, D, symmetric, K);
+    }
+};
+
+
+/**
+ * Small strain kinematics of an axisymmetric solid element with NN nodes (AxiGeometry2d; u radial, v axial of node 1,
+ * node 2, ...): 6 strain components in the 3D Voigt order (rr, zz, hoop, 0, 0, rz with x = r, y = z; the B matrix of
+ * AxisymElement::computeBmatrixAt), so the material is evaluated in its 3D mode. dN/dx has 3 rows: d/dr, d/dz and the
+ * hoop row N / r.
+ *
+ * The hoop and shear rows of B take their own values s (same layout as d): s = d at the integration point, or for the
+ * reduced integration of these terms (L4Axisymm, Q4Axisymm) those of the element center.
+ */
+template< int NN >
+struct Axisym2d {
+    static constexpr int NDOF = 2 * NN, NSTRAIN = 6;
+    /// Indices of the hoop and the shear strain.
+    static constexpr int HOOP = 2, XY = 5;
+
+    /// Strains eps = B u (6 values, yz = xz = 0); d for the rows rr, zz, s for the hoop and shear rows.
+    template< class R >
+    static OOFEM_FORCE_INLINE void strain(const R d [ 3 ] [ NN ], const R s [ 3 ] [ NN ], const R *u, R *eps)
+    {
+        R exx = 0., eyy = 0., ett = 0., gxy = 0.;
+        for ( int a = 0; a < NN; a++ ) {
+            const R &ux = u [ 2 * a ], &uy = u [ 2 * a + 1 ];
+            exx += d [ 0 ] [ a ] * ux;
+            eyy += d [ 1 ] [ a ] * uy;
+            ett += s [ 2 ] [ a ] * ux;
+            gxy += s [ 1 ] [ a ] * ux + s [ 0 ] [ a ] * uy;
+        }
+        eps [ 0 ] = exx;
+        eps [ 1 ] = eyy;
+        eps [ HOOP ] = ett;
+        eps [ 3 ] = 0.;
+        eps [ 4 ] = 0.;
+        eps [ XY ] = gxy;
+    }
+
+    /// Adds B^T sig dV to the element forces f (NDOF values); d, s as in strain.
+    template< class R >
+    static OOFEM_FORCE_INLINE void addForces(const R d [ 3 ] [ NN ], const R s [ 3 ] [ NN ], const R *sig, const R &dV, R *f)
+    {
+        const R sxx = sig [ 0 ] * dV, syy = sig [ 1 ] * dV, stt = sig [ HOOP ] * dV, sxy = sig [ XY ] * dV;
+        for ( int a = 0; a < NN; a++ ) {
+            f [ 2 * a ] += d [ 0 ] [ a ] * sxx + s [ 2 ] [ a ] * stt + s [ 1 ] [ a ] * sxy;
+            f [ 2 * a + 1 ] += d [ 1 ] [ a ] * syy + s [ 0 ] [ a ] * sxy;
+        }
+    }
+
+    /// The values of the hoop and shear rows at the integration point ip: dS[0] with OneSet, else dN[ip].
+    template< bool OneSet, class R >
+    static OOFEM_FORCE_INLINE const R ( *rowsAt(const R ( *dN ) [ 3 ] [ NN ], const R ( *dS ) [ 3 ] [ NN ], int ip) ) [ NN ]
+    {
+        if constexpr ( OneSet ) {
+            ( void ) dN;
+            ( void ) ip;
+            return dS [ 0 ];
+        } else {
+            ( void ) dS;
+            return dN [ ip ];
+        }
+    }
+
+    /**
+     * Element stiffness K = sum_ip B^T D B dV (NDOF x NDOF, row major) by 2 x 2 node blocks, as Solid2d::stiffness.
+     * B_a has the nonzeros u: rows rr (dN/dr), hoop (N / r of s), rz (dN/dz of s); v: zz (dN/dz), rz (dN/dr of s).
+     * @param dN dN/dx and N / r at the integration points.
+     * @param dS The values of the hoop and shear rows with OneSet: dS[0] at all points (the reduced integration);
+     * without it these rows take dN[ip] and dS is not used.
+     * @param D Material stiffness at the integration points (6 x 6 each, row major).
+     * @see Solid3d::stiffness for the other parameters.
+     */
+    template< int NIPMAX, bool OneSet, class R >
+    static OOFEM_FORCE_INLINE void stiffness(int nip, const R ( *dN ) [ 3 ] [ NN ], const R ( *dS ) [ 3 ] [ NN ],
+                                             const R *dV, const R *D, bool symmetric, R *K)
+    {
+        // the nonzero rows of B: rr, zz, hoop, rz
+        constexpr int rows [ 4 ] = { 0, 1, HOOP, XY };
+        for ( int b = 0; b < NN; b++ ) {
+            // D B_b dV at all integration points (the rows rr, zz, hoop, rz of D B)
+            R DB [ NIPMAX ] [ 4 ] [ 2 ];
+            for ( int ip = 0; ip < nip; ip++ ) {
+                const R ( *sb ) [ NN ] = rowsAt< OneSet >(dN, dS, ip), ( *db ) [ NN ] = dN [ ip ];
+                const R x = db [ 0 ] [ b ] * dV [ ip ], y = db [ 1 ] [ b ] * dV [ ip ];
+                const R xs = sb [ 0 ] [ b ] * dV [ ip ], ys = sb [ 1 ] [ b ] * dV [ ip ], h = sb [ 2 ] [ b ] * dV [ ip ];
+                for ( int k = 0; k < 4; k++ ) {
+                    const R *Dr = D + 36 * ip + 6 * rows [ k ];
+                    DB [ ip ] [ k ] [ 0 ] = Dr [ 0 ] * x + Dr [ HOOP ] * h + Dr [ XY ] * ys;
+                    DB [ ip ] [ k ] [ 1 ] = Dr [ 1 ] * y + Dr [ XY ] * xs;
+                }
+            }
+            const int aEnd = symmetric ? b + 1 : NN;
+            for ( int a = 0; a < aEnd; a++ ) {
+                R k [ 2 ] [ 2 ];
+                for ( int r = 0; r < 2; r++ ) {
+                    for ( int c = 0; c < 2; c++ ) {
+                        k [ r ] [ c ] = 0.;
+                    }
+                }
+                for ( int ip = 0; ip < nip; ip++ ) {
+                    const R ( *sa ) [ NN ] = rowsAt< OneSet >(dN, dS, ip);
+                    const R ( *da ) [ NN ] = dN [ ip ];
+                    const R &xa = da [ 0 ] [ a ], &ya = da [ 1 ] [ a ];
+                    const R &xsa = sa [ 0 ] [ a ], &ysa = sa [ 1 ] [ a ], &ha = sa [ 2 ] [ a ];
+                    const R ( *g ) [ 2 ] = DB [ ip ];
+                    for ( int c = 0; c < 2; c++ ) {
+                        k [ 0 ] [ c ] += xa * g [ 0 ] [ c ] + ha * g [ 2 ] [ c ] + ysa * g [ 3 ] [ c ];
+                        k [ 1 ] [ c ] += ya * g [ 1 ] [ c ] + xsa * g [ 3 ] [ c ];
+                    }
+                }
+                for ( int r = 0; r < 2; r++ ) {
+                    for ( int c = 0; c < 2; c++ ) {
+                        K [ ( 2 * a + r ) * NDOF + 2 * b + c ] = k [ r ] [ c ];
+                        if ( symmetric && a != b ) {
+                            K [ ( 2 * b + c ) * NDOF + 2 * a + r ] = k [ r ] [ c ];
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Stiffness with the hoop and shear rows at the integration points (dS = dN).
+    template< int NIPMAX, class R >
+    static OOFEM_FORCE_INLINE void stiffness(int nip, const R ( *dN ) [ 3 ] [ NN ], const R *dV, const R *D,
                                              bool symmetric, R *K)
     {
         stiffness< NIPMAX, false, R >(nip, dN, nullptr, dV, D, symmetric, K);

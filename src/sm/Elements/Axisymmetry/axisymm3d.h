@@ -73,6 +73,11 @@ public:
     virtual double giveArea();
     Interface *giveInterface(InterfaceType it) override;
     FEInterpolation *giveInterpolation() const override;
+    /**
+     * The fixed size small strain loops of the element (see Structural2DElement::giveSmallStrainLoop), for exactly
+     * this class (derived elements may compute B differently).
+     */
+    const Solid2dSmallStrainLoop *giveSmallStrainLoop() const override;
 
 #ifdef __OOFEG
     void drawRawGeometry(oofegGraphicContext &gc, TimeStep *tStep) override;

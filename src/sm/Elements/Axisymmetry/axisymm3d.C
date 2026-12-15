@@ -45,6 +45,9 @@
 #include "mathfem.h"
 #include "crosssection.h"
 #include "classfactory.h"
+#include "sm/Elements/solid2dloop.h"
+
+#include <typeinfo>
 
 #ifdef __OOFEG
  #include "oofeggraphiccontext.h"
@@ -74,6 +77,15 @@ Axisymm3d :: ~Axisymm3d()
 
 FEInterpolation *
 Axisymm3d :: giveInterpolation() const { return & interpolation; }
+
+
+const Solid2dSmallStrainLoop *
+Axisymm3d :: giveSmallStrainLoop() const
+{
+    static const Solid2dLoopFor< AxiGeometry2d< Tri3Geometry >, 6, FEI2dTrLin >loop;
+    // derived elements may compute B differently: they use the generic loops
+    return typeid( * this ) == typeid( Axisymm3d ) ? & loop : nullptr;
+}
 
 
 Interface *

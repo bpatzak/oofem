@@ -65,6 +65,13 @@ public:
     virtual ~Q4Axisymm();
 
     FEInterpolation *giveInterpolation() const override;
+    /**
+     * The fixed size small strain loops of the element (see Structural2DElement::giveSmallStrainLoop), for exactly
+     * this class (derived elements may compute B differently): with the reduced integration of the hoop and shear
+     * terms (numberOfFiAndShGaussPoints 1, the only variant computeBmatrixAt implements) these rows of B at the element
+     * center; none otherwise.
+     */
+    const Solid2dSmallStrainLoop *giveSmallStrainLoop() const override;
 
     // definition & identification
     Interface *giveInterface(InterfaceType) override;

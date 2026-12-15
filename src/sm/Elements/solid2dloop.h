@@ -55,26 +55,29 @@
 
 namespace oofem {
 /**
- * The small strain loops of a plane stress (NS = 3) or plane strain (NS = 4) element over its integration points
- * (internal forces and stiffness, the NLStructuralElement loops with nlGeometry == 0), with fixed size arrays and the
- * geometry G (IsoGeometry2d, Tri3Geometry) and kinematics Solid2d<G::NN, NS> of src/sm/Elements/elementtraits.h,
+ * The small strain loops of a plane stress (NS = 3), plane strain (NS = 4) or axisymmetric (NS = 6) element over its
+ * integration points (internal forces and stiffness, the NLStructuralElement loops with nlGeometry == 0), with fixed
+ * size arrays and the geometry G (IsoGeometry2d, Tri3Geometry; AxiGeometry2d for NS = 6) and kinematics
+ * Solid2d<G::NN, NS> (Axisym2d<G::NN> for NS = 6) of src/sm/Elements/elementtraits.h,
  * evaluated with double: the 2D counterpart of Solid3dLoop (see there), the same functions as the batched path
  * evaluates with Lanes. They differ from the generic loops (dense B products) only by rounding; the geometry (dN/dx,
  * dV with the thickness) is exactly that of the generic loops (checked in Debug builds).
  *
- * With ReducedShear (the reduced integration of the shear term of PlaneStress2d), the shear row of B takes dN/dx at
- * one point of the element (sc, its center) instead of the integration point, as the element's computeBmatrixAt.
+ * With ReducedShear (the reduced integration of the shear term of PlaneStress2d; of the hoop and shear terms of
+ * L4Axisymm, Q4Axisymm), the shear row (and the hoop row) of B takes dN/dx (and N / r) at one point of the element
+ * (sc, its center) instead of the integration point, as the element's computeBmatrixAt.
  *
  * The material is called through the cross section with fixed size arrays (giveRealStress_PlaneStress or
- * giveRealStress_PlaneStrain, and the stiffness); with a material orientation (Structural2DElement::matRotation)
+ * giveRealStress_PlaneStrain, giveRealStress_3d in axisymmetry, and the stiffness); with a material orientation (Structural2DElement::matRotation)
  * through the element (computeStressVector, computeConstitutiveMatrixAt), which rotates them.
  */
 template< class G, int NS, bool ReducedShear = false >
 struct Solid2dLoop {
-    static constexpr int NN = G :: NN, NDOF = 2 * NN, NGEO = G :: NGEO;
+    static_assert(( NS == 6 ) == ( G :: ND == 3 ), "the axisymmetric kinematics need the axisymmetric geometry");
+    static constexpr int NN = G :: NN, ND = G :: ND, NDOF = 2 * NN, NGEO = G :: NGEO;
     /// Largest number of integration points of the stiffness (its arrays are on the stack).
     static constexpr int NIPMAX = 64;
-    typedef Solid2d< NN, NS >K;
+    typedef std :: conditional_t< NS == 6, Axisym2d< NN >, Solid2d< NN, NS > >K;
     typedef typename G :: DNdxi DNdxi;
 
     /// Node coordinates of the element (x, y of node 1, node 2, ...; the x-y plane of the interpolation).
@@ -87,11 +90,20 @@ struct Solid2dLoop {
         }
     }
 
-    /// Thickness at gp, as Structural2DElement::computeVolumeAround takes it.
-    static double thickness(Element &e, GaussPoint *gp) { return e.giveCrossSection()->give(CS_Thickness, gp); }
+    /// Thickness at gp, as Structural2DElement::computeVolumeAround takes it (none in axisymmetry: 1, not used).
+    static double thickness(Element &e, GaussPoint *gp)
+    {
+        if constexpr ( NS == 6 ) {
+            ( void ) e;
+            ( void ) gp;
+            return 1.;
+        } else {
+            return e.giveCrossSection()->give(CS_Thickness, gp);
+        }
+    }
 
-    /// dN/dx of the shear row of B: sc with ReducedShear, else those of the integration point d.
-    static const double ( *shearRow(const double ( *sc ) [ 2 ] [ NN ], const double d [ 2 ] [ NN ]) ) [ NN ]
+    /// dN/dx (and N / r) of the shear (and hoop) row of B: sc with ReducedShear, else those of the integration point d.
+    static const double ( *shearRow(const double ( *sc ) [ ND ] [ NN ], const double d [ ND ] [ NN ]) ) [ NN ]
     {
         if constexpr ( ReducedShear ) {
             return * sc;
@@ -105,8 +117,8 @@ struct Solid2dLoop {
      * Debug check of dN/dx and dV against the generic B matrix and volume (exact equality: the same steps are
      * evaluated). Stops with an error if they differ.
      */
-    static void check(const Element &e, const FloatMatrix &B, double dVgeneric, const double d [ 2 ] [ NN ],
-                      const double s [ 2 ] [ NN ], double dV)
+    static void check(const Element &e, const FloatMatrix &B, double dVgeneric, const double d [ ND ] [ NN ],
+                      const double s [ ND ] [ NN ], double dV)
     {
         constexpr int XY = K :: XY + 1;
         bool same = B.giveNumberOfRows() == NS && B.giveNumberOfColumns() == NDOF && dVgeneric == dV;
@@ -114,6 +126,9 @@ struct Solid2dLoop {
             const int u = 2 * a + 1, v = 2 * a + 2;
             same = B.at(1, u) == d [ 0 ] [ a ] && B.at(2, v) == d [ 1 ] [ a ] && B.at(XY, u) == s [ 1 ] [ a ] &&
                    B.at(XY, v) == s [ 0 ] [ a ];
+            if constexpr ( NS == 6 ) {
+                same = same && B.at(K :: HOOP + 1, u) == s [ 2 ] [ a ];
+            }
         }
         if ( !same ) {
             OOFEM_ERROR("fixed size dN/dx or volume differs from the generic B matrix (element %d)", e.giveNumber() );
@@ -145,9 +160,15 @@ struct Solid2dLoop {
                 for ( int k = 0; k < 3; k++ ) {
                     sig [ k ] = s [ k ];
                 }
-            } else {
+            } else if constexpr ( NS == 4 ) {
                 auto s = cs->giveRealStress_PlaneStrain(FloatArrayF< 4 > { eps [ 0 ], eps [ 1 ], eps [ 2 ], eps [ 3 ] }, gp, tStep);
                 for ( int k = 0; k < 4; k++ ) {
+                    sig [ k ] = s [ k ];
+                }
+            } else {
+                auto s = cs->giveRealStress_3d(FloatArrayF< 6 > { eps [ 0 ], eps [ 1 ], eps [ 2 ], eps [ 3 ], eps [ 4 ], eps [ 5 ] },
+                                               gp, tStep);
+                for ( int k = 0; k < 6; k++ ) {
                     sig [ k ] = s [ k ];
                 }
             }
@@ -176,11 +197,18 @@ struct Solid2dLoop {
                         Dp [ 3 * i + j ] = Dm(i, j);
                     }
                 }
-            } else {
+            } else if constexpr ( NS == 4 ) {
                 auto Dm = cs->giveStiffnessMatrix_PlaneStrain(rMode, gp, tStep);
                 for ( int i = 0; i < 4; i++ ) {
                     for ( int j = 0; j < 4; j++ ) {
                         Dp [ 4 * i + j ] = Dm(i, j);
+                    }
+                }
+            } else {
+                auto Dm = cs->giveStiffnessMatrix_3d(rMode, gp, tStep);
+                for ( int i = 0; i < 6; i++ ) {
+                    for ( int j = 0; j < 6; j++ ) {
+                        Dp [ 6 * i + j ] = Dm(i, j);
                     }
                 }
             }
@@ -205,14 +233,15 @@ struct Solid2dLoop {
      * @param tStep Time step.
      * @param useUpdatedGpRecord If 1, the stresses of the material statuses are used.
      * @param matRotation Material orientation of the element (the material is called through the element).
-     * @param sc dN/dx for the shear row of B with ReducedShear (at the element center); not used otherwise.
+     * @param sc dN/dx for the shear row of B (in axisymmetry also N / r for the hoop row) with ReducedShear (at the
+     * element center); not used otherwise.
      * @param dNdxiAt Callable (GaussPoint *gp, DNdxi &n) giving dN/dxi at gp.
      * @param checkAt Callable (GaussPoint *gp, FloatMatrix &B, double &dV) giving the generic B and volume, called
      * only in Debug builds (see check).
      */
     template< class DNdxiAt, class CheckAt >
     static void internalForces(Structural2DElement &e, FloatArray &answer, const double *u, const double *x,
-                               TimeStep *tStep, int useUpdatedGpRecord, bool matRotation, const double ( *sc ) [ 2 ] [ NN ],
+                               TimeStep *tStep, int useUpdatedGpRecord, bool matRotation, const double ( *sc ) [ ND ] [ NN ],
                                DNdxiAt dNdxiAt, CheckAt checkAt)
     {
         StructuralCrossSection *cs = e.giveStructuralCrossSection();
@@ -223,7 +252,7 @@ struct Solid2dLoop {
         for ( auto &gp : * e.giveDefaultIntegrationRulePtr() ) {
             DNdxi n;
             dNdxiAt(gp, n);
-            double g [ NGEO ], d [ 2 ] [ NN ];
+            double g [ NGEO ], d [ ND ] [ NN ];
             G :: geometry(n, gp->giveWeight(), thickness(e, gp), x, g);
             G :: dNdx(n, g, d);
             const double ( *s ) [ NN ] = shearRow(sc, d);
@@ -246,7 +275,7 @@ struct Solid2dLoop {
                 // the material mode as in the generic loop
                 static thread_local FloatArray reduced; // only until the copy (no material call in between)
                 const FloatArray *s = & st;
-                if ( st.giveSize() == 6 ) {
+                if ( NS != 6 && st.giveSize() == 6 ) {
                     StructuralMaterial :: giveReducedSymVectorForm(reduced, st, gp->giveMaterialMode() );
                     s = & reduced;
                 }
@@ -278,13 +307,13 @@ struct Solid2dLoop {
      */
     template< class DNdxiAt >
     static void updateInternalState(Structural2DElement &e, const double *u, const double *x, TimeStep *tStep,
-                                    bool active, bool matRotation, const double ( *sc ) [ 2 ] [ NN ], DNdxiAt dNdxiAt)
+                                    bool active, bool matRotation, const double ( *sc ) [ ND ] [ NN ], DNdxiAt dNdxiAt)
     {
         StructuralCrossSection *cs = e.giveStructuralCrossSection();
         for ( auto &gp : * e.giveDefaultIntegrationRulePtr() ) {
             DNdxi n;
             dNdxiAt(gp, n);
-            double g [ NGEO ], d [ 2 ] [ NN ], eps [ NS ], sig [ NS ];
+            double g [ NGEO ], d [ ND ] [ NN ], eps [ NS ], sig [ NS ];
             G :: geometry(n, gp->giveWeight(), thickness(e, gp), x, g);
             G :: dNdx(n, g, d);
             if ( active ) {
@@ -306,7 +335,7 @@ struct Solid2dLoop {
      */
     template< class DNdxiAt, class CheckAt >
     static bool stiffness(Structural2DElement &e, FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep,
-                          const double *x, bool matRotation, const double ( *sc ) [ 2 ] [ NN ], DNdxiAt dNdxiAt,
+                          const double *x, bool matRotation, const double ( *sc ) [ ND ] [ NN ], DNdxiAt dNdxiAt,
                           CheckAt checkAt)
     {
         IntegrationRule *ir = e.giveDefaultIntegrationRulePtr();
@@ -316,7 +345,7 @@ struct Solid2dLoop {
         }
         StructuralCrossSection *cs = e.giveStructuralCrossSection();
         const bool symmetric = isSymmetric(cs, ir->getIntegrationPoint(0), rMode);
-        double dN [ NIPMAX ] [ 2 ] [ NN ], dV [ NIPMAX ], D [ NIPMAX * NS * NS ];
+        double dN [ NIPMAX ] [ ND ] [ NN ], dV [ NIPMAX ], D [ NIPMAX * NS * NS ];
         for ( int ip = 0; ip < nip; ip++ ) {
             GaussPoint *gp = ir->getIntegrationPoint(ip);
             DNdxi n;
@@ -368,6 +397,8 @@ public:
                            TimeStep *tStep) const = 0;
     /// Strains and stresses of the integration points (see Solid2dLoop::updateInternalState).
     virtual void updateInternalState(Structural2DElement &e, TimeStep *tStep) const = 0;
+    /// Whether the shear (and hoop) rows of B are taken at the element center (the ReducedShear variant).
+    virtual bool hasReducedShear() const = 0;
 };
 
 
@@ -377,20 +408,30 @@ public:
  * (a static object) from Structural2DElement::giveSmallStrainLoop.
  *
  * ReducedShear: the shear row of B takes dN/dx at the element center (natural coordinates 0, 0), as PlaneStress2d
- * with PlaneStress2d_reducedShearIntegration; they are evaluated once per element call.
+ * with PlaneStress2d_reducedShearIntegration (in axisymmetry also the hoop row N / r: L4Axisymm, Q4Axisymm with the
+ * reduced integration); they are evaluated once per element call.
  */
 template< class G, int NS, class Interp, bool ReducedShear = false >
 class Solid2dLoopFor : public Solid2dSmallStrainLoop
 {
     typedef Solid2dLoop< G, NS, ReducedShear >L;
 
-    /// dN/dxi of the interpolation at the natural coordinates xi, eta (not used by Tri3Geometry).
+    /**
+     * Shape data of the interpolation at the natural coordinates xi, eta: dN/dxi (not used by Tri3Geometry), and in
+     * axisymmetry the shape functions N as the third row.
+     */
     static void dNdxiAtCoords(double xi, double eta, typename L :: DNdxi &n)
     {
         auto d = Interp :: evaldNdxi(FloatArrayF< 2 > { xi, eta });
         for ( int i = 0; i < 2; i++ ) {
             for ( int a = 0; a < L :: NN; a++ ) {
                 n [ i ] [ a ] = d(i, a);
+            }
+        }
+        if constexpr ( L :: ND == 3 ) {
+            auto N = Interp :: evalN(FloatArrayF< 2 > { xi, eta });
+            for ( int a = 0; a < L :: NN; a++ ) {
+                n [ 2 ] [ a ] = N [ a ];
             }
         }
     }
@@ -403,10 +444,11 @@ class Solid2dLoopFor : public Solid2dSmallStrainLoop
     }
 
     /**
-     * dN/dx for the shear row of B into sc with the reduced shear integration (the steps of the interpolation's
-     * evaldNdx at the center, as the element's computeBmatrixAt), and returns &sc; nullptr otherwise (not used).
+     * dN/dx for the shear row of B (in axisymmetry also N / r for the hoop row) into sc with the reduced integration
+     * (the steps of the interpolation's evaldNdx at the center, as the element's computeBmatrixAt), and returns &sc;
+     * nullptr otherwise (not used).
      */
-    typedef double ShearDerivatives[ 2 ] [ L :: NN ];
+    typedef double ShearDerivatives[ L :: ND ] [ L :: NN ];
     static const ShearDerivatives *shearDerivatives(const double *x, ShearDerivatives &sc)
     {
         if constexpr ( ReducedShear ) {
@@ -453,6 +495,8 @@ class Solid2dLoopFor : public Solid2dSmallStrainLoop
     }
 
 public:
+    bool hasReducedShear() const override { return ReducedShear; }
+
     void internalForces(Structural2DElement &e, FloatArray &answer, TimeStep *tStep,
                         int useUpdatedGpRecord) const override
     {

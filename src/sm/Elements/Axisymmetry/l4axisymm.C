@@ -45,6 +45,9 @@
 #include "mathfem.h"
 #include "crosssection.h"
 #include "classfactory.h"
+#include "sm/Elements/solid2dloop.h"
+
+#include <typeinfo>
 
 #ifdef __OOFEG
  #include "oofeggraphiccontext.h"
@@ -72,6 +75,17 @@ L4Axisymm :: ~L4Axisymm()
 
 FEInterpolation *
 L4Axisymm :: giveInterpolation() const { return & interpolation; }
+
+
+const Solid2dSmallStrainLoop *
+L4Axisymm :: giveSmallStrainLoop() const
+{
+    // the hoop and shear rows of B at the element center with the reduced integration (postInitialize always sets
+    // it), as computeBmatrixAt
+    static const Solid2dLoopFor< AxiGeometry2d< IsoGeometry2d< 4 > >, 6, FEI2dQuadLin, true >reduced;
+    // derived elements may compute B differently: they use the generic loops
+    return typeid( * this ) == typeid( L4Axisymm ) && numberOfFiAndShGaussPoints == 1 ? & reduced : nullptr;
+}
 
 
 Interface *
