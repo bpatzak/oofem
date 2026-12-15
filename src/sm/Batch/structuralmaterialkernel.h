@@ -45,9 +45,9 @@ class StructuralMaterial;
 
 /**
  * Generic material kernel of the batched path (see MaterialKernel) for any structural material at small strains, for
- * the gradient measure M (SmallStrain3d or PlaneStress): it calls the object oriented material at each integration
- * point, through the cross section of the element (StructuralCrossSection::giveRealStress_3d, giveStiffnessMatrix_3d,
- * or giveRealStress_PlaneStress, giveStiffnessMatrix_PlaneStress), as the object oriented loops of the elements do
+ * the gradient measure M (SmallStrain3d, PlaneStress or PlaneStrain): it calls the object oriented material at each
+ * integration point, through the cross section of the element (StructuralCrossSection::giveRealStress_3d,
+ * giveStiffnessMatrix_3d, or the _PlaneStress, _PlaneStrain pairs), as the object oriented loops of the elements do
  * (Solid3dLoop, Solid2dLoop). The element side of the evaluation (geometry, strains, element forces and stiffness) is
  * that of the element kernel, so the element contributions are bitwise identical to those of the object oriented
  * path (the assembled sums too at one thread; with more threads both paths add them in a varying order).
@@ -57,10 +57,11 @@ class StructuralMaterial;
  * are evaluated (an inactive element keeps its status).
  *
  * The BatchManager takes this kernel (registered under giveGenericMaterialKernelKey(M)) for a material without a
- * kernel of its own for M, or whose kernel refuses the element (e.g. MisesMat with a temperature load). It accepts a
- * structural material in the material mode of M (_3dMat, _PlaneStress) with a structural cross section, and refuses
- * nonlocal materials (their averaging needs a pass over all elements before the stresses) and materials whose
- * evaluations do not run concurrently (Material::supportsConcurrentEvaluation, the python materials).
+ * kernel of its own for M (e.g. MisesMat in plane strain), or whose kernel refuses the element (e.g. MisesMat with a
+ * temperature load). It accepts a structural material in the material mode of M (_3dMat, _PlaneStress, _PlaneStrain)
+ * with a structural cross section, and refuses nonlocal materials (their averaging needs a pass over all elements
+ * before the stresses) and materials whose evaluations do not run concurrently (Material::supportsConcurrentEvaluation,
+ * the python materials).
  *
  * The material is called from the threads of the parallel regions of the batch, as by the parallel assembly of the
  * object oriented path; an error of the material inside them ends the program as there.
@@ -70,7 +71,7 @@ class StructuralMaterialKernelFor : public MaterialKernel
 {
 protected:
     /// Number of strain and stress components.
-    static constexpr int N = M == GradientMeasure::SmallStrain3d ? 6 : 3;
+    static constexpr int N = giveGradientSize(M);
 
     StructuralMaterial *mat = nullptr;
     /// Name for messages: the class name of the material, marked as evaluated by the object oriented material.
@@ -101,5 +102,7 @@ public:
 class StructuralMaterialKernel : public StructuralMaterialKernelFor< GradientMeasure::SmallStrain3d > { };
 /// The generic material kernel of plane stress (GradientMeasure::PlaneStress).
 class StructuralMaterialPlaneStressKernel : public StructuralMaterialKernelFor< GradientMeasure::PlaneStress > { };
+/// The generic material kernel of plane strain (GradientMeasure::PlaneStrain).
+class StructuralMaterialPlaneStrainKernel : public StructuralMaterialKernelFor< GradientMeasure::PlaneStrain > { };
 } // end namespace oofem
 #endif // structuralmaterialkernel_h

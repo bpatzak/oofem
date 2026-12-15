@@ -34,10 +34,10 @@
 
 
 /*
- * The element kernels of the batched path for the plane stress elements: instances of Solid2dKernel, registered for
- * the element classes, with the geometry and interpolation of their fixed size loops (giveSmallStrainLoop). The
- * number of integration points is that of the default rule of the element (elements with another one stay on the
- * object oriented path).
+ * The element kernels of the batched path for the plane stress and plane strain elements: instances of Solid2dKernel,
+ * registered for the element classes, with the geometry and interpolation of their fixed size loops
+ * (giveSmallStrainLoop). The number of integration points is that of the default rule of the element (elements with
+ * another one stay on the object oriented path).
  */
 #include "sm/Batch/solid2dkernel.h"
 #include "sm/Elements/PlaneStress/planstrss.h"
@@ -45,6 +45,10 @@
 #include "sm/Elements/PlaneStress/qplanstrss.h"
 #include "sm/Elements/PlaneStress/qtrplstr.h"
 #include "sm/Elements/PlaneStress/q9planstrss.h"
+#include "sm/Elements/PlaneStrain/quad1planestrain.h"
+#include "sm/Elements/PlaneStrain/trplanestrain.h"
+#include "sm/Elements/PlaneStrain/qplanestrain.h"
+#include "sm/Elements/PlaneStrain/qtrplanestrain.h"
 #include "fei2dquadlin.h"
 #include "fei2dtrlin.h"
 #include "fei2dquadquad.h"
@@ -58,9 +62,9 @@ namespace oofem {
  * default) the shear term at the element center, as the element's loop.
  */
 #ifdef PlaneStress2d_reducedShearIntegration
-class PlaneStress2dKernel : public Solid2dKernel< PlaneStress2d, FEI2dQuadLin, IsoGeometry2d< 4 >, 4, true >
+class PlaneStress2dKernel : public Solid2dKernel< PlaneStress2d, FEI2dQuadLin, IsoGeometry2d< 4 >, 3, 4, true >
 #else
-class PlaneStress2dKernel : public Solid2dKernel< PlaneStress2d, FEI2dQuadLin, IsoGeometry2d< 4 >, 4 >
+class PlaneStress2dKernel : public Solid2dKernel< PlaneStress2d, FEI2dQuadLin, IsoGeometry2d< 4 >, 3, 4 >
 #endif
 {
 public:
@@ -68,31 +72,67 @@ public:
 };
 
 /// TrPlaneStress2d: linear triangle, 1 integration point (closed form geometry, Tri3Geometry).
-class TrPlaneStress2dKernel : public Solid2dKernel< TrPlaneStress2d, FEI2dTrLin, Tri3Geometry, 1 >
+class TrPlaneStress2dKernel : public Solid2dKernel< TrPlaneStress2d, FEI2dTrLin, Tri3Geometry, 3, 1 >
 {
 public:
     TrPlaneStress2dKernel() : Solid2dKernel("TrPlaneStress2d") { }
 };
 
 /// QPlaneStress2d: 8-node quadrilateral, 2x2 integration points.
-class QPlaneStress2dKernel : public Solid2dKernel< QPlaneStress2d, FEI2dQuadQuad, IsoGeometry2d< 8 >, 4 >
+class QPlaneStress2dKernel : public Solid2dKernel< QPlaneStress2d, FEI2dQuadQuad, IsoGeometry2d< 8 >, 3, 4 >
 {
 public:
     QPlaneStress2dKernel() : Solid2dKernel("QPlaneStress2d") { }
 };
 
 /// QTrPlaneStress2d: 6-node triangle, 4 integration points.
-class QTrPlaneStress2dKernel : public Solid2dKernel< QTrPlaneStress2d, FEI2dTrQuad, IsoGeometry2d< 6 >, 4 >
+class QTrPlaneStress2dKernel : public Solid2dKernel< QTrPlaneStress2d, FEI2dTrQuad, IsoGeometry2d< 6 >, 3, 4 >
 {
 public:
     QTrPlaneStress2dKernel() : Solid2dKernel("QTrPlaneStress2d") { }
 };
 
 /// Q9PlaneStress2d: 9-node quadrilateral, 2x2 integration points.
-class Q9PlaneStress2dKernel : public Solid2dKernel< Q9PlaneStress2d, FEI2dQuadBiQuad, IsoGeometry2d< 9 >, 4 >
+class Q9PlaneStress2dKernel : public Solid2dKernel< Q9PlaneStress2d, FEI2dQuadBiQuad, IsoGeometry2d< 9 >, 3, 4 >
 {
 public:
     Q9PlaneStress2dKernel() : Solid2dKernel("Q9PlaneStress2d") { }
+};
+
+/**
+ * Quad1PlaneStrain: 4-node quadrilateral, 2x2 integration points; with Quad1PlaneStrain_reducedShearIntegration (off by
+ * default) the shear term at the element center, as the element's loop. With
+ * Quad1PlaneStrain_reducedVolumetricIntegration the element has no fixed size loop, and accepts refuses it.
+ */
+#ifdef Quad1PlaneStrain_reducedShearIntegration
+class Quad1PlaneStrainKernel : public Solid2dKernel< Quad1PlaneStrain, FEI2dQuadLin, IsoGeometry2d< 4 >, 4, 4, true >
+#else
+class Quad1PlaneStrainKernel : public Solid2dKernel< Quad1PlaneStrain, FEI2dQuadLin, IsoGeometry2d< 4 >, 4, 4 >
+#endif
+{
+public:
+    Quad1PlaneStrainKernel() : Solid2dKernel("Quad1PlaneStrain") { }
+};
+
+/// TrPlaneStrain: linear triangle, 1 integration point (closed form geometry, Tri3Geometry).
+class TrPlaneStrainKernel : public Solid2dKernel< TrPlaneStrain, FEI2dTrLin, Tri3Geometry, 4, 1 >
+{
+public:
+    TrPlaneStrainKernel() : Solid2dKernel("TrPlaneStrain") { }
+};
+
+/// QPlaneStrain: 8-node quadrilateral, 2x2 integration points.
+class QPlaneStrainKernel : public Solid2dKernel< QPlaneStrain, FEI2dQuadQuad, IsoGeometry2d< 8 >, 4, 4 >
+{
+public:
+    QPlaneStrainKernel() : Solid2dKernel("QPlaneStrain") { }
+};
+
+/// QTrPlaneStrain: 6-node triangle, 4 integration points.
+class QTrPlaneStrainKernel : public Solid2dKernel< QTrPlaneStrain, FEI2dTrQuad, IsoGeometry2d< 6 >, 4, 4 >
+{
+public:
+    QTrPlaneStrainKernel() : Solid2dKernel("QTrPlaneStrain") { }
 };
 
 REGISTER_ElementKernel(PlaneStress2dKernel, "PlaneStress2d")
@@ -100,4 +140,8 @@ REGISTER_ElementKernel(TrPlaneStress2dKernel, "TrPlaneStress2d")
 REGISTER_ElementKernel(QPlaneStress2dKernel, "QPlaneStress2d")
 REGISTER_ElementKernel(QTrPlaneStress2dKernel, "QTrPlaneStress2d")
 REGISTER_ElementKernel(Q9PlaneStress2dKernel, "Q9PlaneStress2d")
+REGISTER_ElementKernel(Quad1PlaneStrainKernel, "Quad1PlaneStrain")
+REGISTER_ElementKernel(TrPlaneStrainKernel, "TrPlaneStrain")
+REGISTER_ElementKernel(QPlaneStrainKernel, "QPlaneStrain")
+REGISTER_ElementKernel(QTrPlaneStrainKernel, "QTrPlaneStrain")
 } // end namespace oofem

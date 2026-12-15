@@ -86,6 +86,11 @@ public:
     const FloatMatrixF<6,6> &giveTangent() const { return tangent; }
     /// Plane stress tangent (xx, yy, xy) computed from the 3D tangent by computesSubTangents.
     const FloatMatrixF<3,3> &giveTangentPlaneStress() const { return tangentPlaneStress; }
+    /**
+     * Plane strain tangent (xx, yy, zz, xy) set by computesSubTangents; the plane strain stiffness of
+     * IsotropicLinearElasticMaterial (givePlaneStrainStiffMtrx).
+     */
+    const FloatMatrixF<4,4> &giveTangentPlaneStrain() const { return tangentPlaneStrain; }
     const FloatArrayF<6> &giveAlpha() const { return alpha; }
     
     /**

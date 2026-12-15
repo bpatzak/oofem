@@ -24,7 +24,7 @@ A batch combines two independent halves, the *kernels*:
   implements the kinematics of one element type with its integration rule.
   It reports the gradient measure it produces at the integration points
   (``GradientMeasure``: ``SmallStrain3d`` with 6 components, ``PlaneStress``
-  with 3), the
+  with 3, ``PlaneStrain`` with 4), the
   number of integration points, the number of element dofs and the size of
   its geometry data. It computes the geometry data of an element (e.g. the
   inverse Jacobian and ``dV`` at the integration points, from which ``dN/dx``
@@ -121,7 +121,7 @@ measures. A material has one kernel class per measure it supports:
 (``src/sm/Batch/solid3dkernels.C``, ``solid2dkernels.C``,
 ``src/sm/Batch/isolekernel.C``, ``src/sm/Batch/misesmatkernel.C``, which serve
 as examples; ``IsotropicLinearElasticKernelFor<M>`` is one class template for
-both measures). The element kernels of the 3D solid elements are instances
+the three measures). The element kernels of the 3D solid elements are instances
 of one class template, ``Solid3dKernel<Elem, Interp, G, NIP>``
 (``src/sm/Batch/solid3dkernel.h``): the element class, its interpolation (for
 ``dN/dxi`` at the integration points), its geometry (see below) and the number
@@ -137,14 +137,23 @@ class with its name and the registration, e.g.
     };
     REGISTER_ElementKernel(QSpaceKernel, "QSpace")
 
-The plane stress elements have the 2D counterpart,
-``Solid2dKernel<Elem, Interp, G, NIP, ReducedShear>``
+The plane stress and plane strain elements have the 2D counterpart,
+``Solid2dKernel<Elem, Interp, G, NS, NIP, ReducedShear>``
 (``src/sm/Batch/solid2dkernel.h``, instances in ``solid2dkernels.C``), with
-the gradient measure ``PlaneStress``. The ``dV`` of its geometry data includes
-the thickness at the integration points (read once,
-``CrossSection::give(CS_Thickness, gp)``), and with ``ReducedShear``
-(``PlaneStress2d``) the geometry data include the element center, from which
-the shear rows of ``B`` take ``dN/dx``.
+the gradient measure ``PlaneStress`` (``NS = 3``) or ``PlaneStrain``
+(``NS = 4``: the strain ``zz`` is zero, the material gives the stress ``zz``).
+The ``dV`` of its geometry data includes the thickness at the integration
+points (read once, ``CrossSection::give(CS_Thickness, gp)``), and with
+``ReducedShear`` (``PlaneStress2d``) the geometry data include the element
+center, from which the shear rows of ``B`` take ``dN/dx``.
+
+In plane strain the object oriented ``IsoLE`` evaluates its 3D model
+(``StructuralMaterial::giveRealStressVector_PlaneStrain``) and keeps the 3D
+strain and stress in the status; its plane strain kernel does the same (the 3D
+product with the strains ``yz``, ``xz`` zero, a temp state of 6 strain and 6
+stress values) and returns the components ``xx``, ``yy``, ``zz``, ``xy``.
+``MisesMat`` has no plane strain kernel: in plane strain it is evaluated by the
+object oriented material kernel (its plane strain path is the 3D one).
 
 The kinematics of an element kernel are not written for the batch: they are
 the point-wise kinematics in ``src/sm/Elements/elementtraits.h``, templates on
@@ -280,10 +289,10 @@ oriented and the batched results of an element are the same:
      - ``Solid3dBatch<G, NIP>``, ``Solid3dKernel<Elem, Interp, G, NIP>``
        (``src/sm/Batch/solid3dbatch.h``, ``solid3dkernel.h``,
        ``solid3dkernels.C``)
-     - plane stress: ``Solid2dBatch<G, 3, NIP, ReducedShear>``,
-       ``Solid2dKernel<Elem, Interp, G, NIP, ReducedShear>``
+     - ``Solid2dBatch<G, NS, NIP, ReducedShear>``,
+       ``Solid2dKernel<Elem, Interp, G, NS, NIP, ReducedShear>``
        (``src/sm/Batch/solid2dbatch.h``, ``solid2dkernel.h``,
-       ``solid2dkernels.C``); plane strain not yet
+       ``solid2dkernels.C``)
 
 An element of a family that has all three layers needs only a few lines
 (case A). A new family needs the three layers first (case B); its elements
@@ -648,10 +657,11 @@ oriented model: for each active lane and integration point it calls the cross
 section of the element (``StructuralCrossSection::giveRealStress_3d`` and
 ``giveStiffnessMatrix_3d``) with the integration point of the element, as the
 object oriented loop of the element does (``Solid3dLoop``).
-``StructuralMaterialPlaneStressKernel`` does the same in plane stress
-(``giveRealStress_PlaneStress``, ``giveStiffnessMatrix_PlaneStress``, as
-``Solid2dLoop``); both are classes derived from instances of
-``StructuralMaterialKernelFor<M>``. The element side
+``StructuralMaterialPlaneStressKernel`` and
+``StructuralMaterialPlaneStrainKernel`` do the same in plane stress and plane
+strain (``giveRealStress_PlaneStress``, ``giveStiffnessMatrix_PlaneStress``,
+and the ``_PlaneStrain`` pair, as ``Solid2dLoop``); all are classes derived
+from instances of ``StructuralMaterialKernelFor<M>``. The element side
 (geometry, strains, element forces and stiffness) is that of the element
 kernel, so the results are bitwise identical to the object oriented path at
 one thread. The batch gains the evaluation of the kinematics and the direct

@@ -48,15 +48,7 @@
 namespace oofem {
 REGISTER_MaterialKernel(StructuralMaterialKernel, giveGenericMaterialKernelKey(GradientMeasure::SmallStrain3d).c_str() )
 REGISTER_MaterialKernel(StructuralMaterialPlaneStressKernel, giveGenericMaterialKernelKey(GradientMeasure::PlaneStress).c_str() )
-
-namespace {
-/// Material mode of the integration points of a gradient measure.
-constexpr MaterialMode giveMaterialMode(GradientMeasure m)
-{
-    return m == GradientMeasure::SmallStrain3d ? _3dMat : _PlaneStress;
-}
-}
-
+REGISTER_MaterialKernel(StructuralMaterialPlaneStrainKernel, giveGenericMaterialKernelKey(GradientMeasure::PlaneStrain).c_str() )
 
 template< GradientMeasure M >
 void
@@ -89,8 +81,8 @@ StructuralMaterialKernelFor< M > :: accepts(Element &e, std::string &reason) con
     }
     IntegrationRule *ir = e.giveDefaultIntegrationRulePtr();
     for ( int i = 0; i < ir->giveNumberOfIntegrationPoints(); i++ ) {
-        if ( ir->getIntegrationPoint(i)->giveMaterialMode() != giveMaterialMode(M) ) {
-            reason = M == GradientMeasure::SmallStrain3d ? "material mode other than 3D" : "material mode other than plane stress";
+        if ( ir->getIntegrationPoint(i)->giveMaterialMode() != giveGradientMaterialMode(M) ) {
+            reason = giveOtherMaterialModeReason(M);
             return false;
         }
     }
@@ -129,8 +121,10 @@ StructuralMaterialKernelFor< M > :: integrate(int nblocks, const double *grad, c
             FloatArrayF< N >s;
             if constexpr ( M == GradientMeasure::SmallStrain3d ) {
                 s = cs->giveRealStress_3d(strain, ir->getIntegrationPoint(b), tStep);
-            } else {
+            } else if constexpr ( M == GradientMeasure::PlaneStress ) {
                 s = cs->giveRealStress_PlaneStress(strain, ir->getIntegrationPoint(b), tStep);
+            } else {
+                s = cs->giveRealStress_PlaneStrain(strain, ir->getIntegrationPoint(b), tStep);
             }
             for ( int k = 0; k < N; k++ ) {
                 stress [ ( N * b + k ) * W + l ] = s [ k ];
@@ -174,8 +168,10 @@ StructuralMaterialKernelFor< M > :: computeStiffness(int nblocks, const double *
             FloatMatrixF< N, N >d;
             if constexpr ( M == GradientMeasure::SmallStrain3d ) {
                 d = cs->giveStiffnessMatrix_3d(rmode, ir->getIntegrationPoint(b), tStep);
-            } else {
+            } else if constexpr ( M == GradientMeasure::PlaneStress ) {
                 d = cs->giveStiffnessMatrix_PlaneStress(rmode, ir->getIntegrationPoint(b), tStep);
+            } else {
+                d = cs->giveStiffnessMatrix_PlaneStrain(rmode, ir->getIntegrationPoint(b), tStep);
             }
             for ( int i = 0; i < N; i++ ) {
                 for ( int j = 0; j < N; j++ ) {
@@ -190,4 +186,5 @@ StructuralMaterialKernelFor< M > :: computeStiffness(int nblocks, const double *
 
 template class StructuralMaterialKernelFor< GradientMeasure::SmallStrain3d >;
 template class StructuralMaterialKernelFor< GradientMeasure::PlaneStress >;
+template class StructuralMaterialKernelFor< GradientMeasure::PlaneStrain >;
 } // end namespace oofem

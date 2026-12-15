@@ -37,6 +37,7 @@
 
 #include "oofemenv.h"
 #include "internalstatetype.h"
+#include "materialmode.h"
 #include "matresponsemode.h"
 #include "error.h"
 
@@ -99,16 +100,32 @@ constexpr int BatchLanes = 4;
 enum class GradientMeasure {
     SmallStrain3d, ///< Small strain in Voigt notation (xx, yy, zz, yz, xz, xy), 6 components; stress of the same layout.
     PlaneStress,   ///< Small strain of plane stress (xx, yy, xy), 3 components (material mode _PlaneStress); stress xx, yy, xy.
+    PlaneStrain,   ///< Small strain of plane strain (xx, yy, zz = 0, xy), 4 components (material mode _PlaneStrain); stress xx, yy, zz, xy.
 };
 
 /// Number of components of a gradient measure (and of the corresponding stress).
-inline int giveGradientSize(GradientMeasure m)
+constexpr int giveGradientSize(GradientMeasure m)
 {
     switch ( m ) {
     case GradientMeasure::SmallStrain3d: return 6;
     case GradientMeasure::PlaneStress: return 3;
+    case GradientMeasure::PlaneStrain: return 4;
     }
     return 0;
+}
+
+/// Material mode of the integration points evaluated with a gradient measure.
+constexpr MaterialMode giveGradientMaterialMode(GradientMeasure m)
+{
+    return m == GradientMeasure::SmallStrain3d ? _3dMat : ( m == GradientMeasure::PlaneStress ? _PlaneStress : _PlaneStrain );
+}
+
+/// Reason given by a material kernel for an integration point in another material mode than that of the measure.
+constexpr const char *giveOtherMaterialModeReason(GradientMeasure m)
+{
+    return m == GradientMeasure::SmallStrain3d ? "material mode other than 3D" :
+           ( m == GradientMeasure::PlaneStress ? "material mode other than plane stress" :
+             "material mode other than plane strain" );
 }
 
 /// Name of a gradient measure (for messages and the registration keys of the material kernels).
@@ -117,6 +134,7 @@ inline const char *giveGradientMeasureName(GradientMeasure m)
     switch ( m ) {
     case GradientMeasure::SmallStrain3d: return "SmallStrain3d";
     case GradientMeasure::PlaneStress: return "PlaneStress";
+    case GradientMeasure::PlaneStrain: return "PlaneStrain";
     }
     return "";
 }

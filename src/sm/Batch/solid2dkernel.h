@@ -54,11 +54,13 @@
 
 namespace oofem {
 /**
- * Element kernel of the batched path (see ElementKernel) for a plane stress element class Elem with the interpolation
- * Interp (its static evaldNdxi gives dN/dxi at the integration points), the geometry G (IsoGeometry2d, Tri3Geometry)
- * and NIP integration points, at small strains (GradientMeasure::PlaneStress): the 2D counterpart of Solid3dKernel.
- * ReducedShear: the shear rows of B take dN/dx at the element center (PlaneStress2d with
- * PlaneStress2d_reducedShearIntegration), as the object oriented loop of the element.
+ * Element kernel of the batched path (see ElementKernel) for a 2D solid element class Elem with the interpolation
+ * Interp (its static evaldNdxi gives dN/dxi at the integration points), the geometry G (IsoGeometry2d, Tri3Geometry),
+ * NS strain components and NIP integration points, at small strains: plane stress (NS = 3,
+ * GradientMeasure::PlaneStress) or plane strain (NS = 4, GradientMeasure::PlaneStrain; the strain zz is zero, the
+ * material gives the stress zz): the 2D counterpart of Solid3dKernel. ReducedShear: the shear rows of B take dN/dx at
+ * the element center (PlaneStress2d with PlaneStress2d_reducedShearIntegration, Quad1PlaneStrain with
+ * Quad1PlaneStrain_reducedShearIntegration), as the object oriented loop of the element.
  *
  * It accepts the elements whose object oriented evaluation is the fixed size loop of the element
  * (Structural2DElement::giveSmallStrainLoop, which also refuses derived classes): small strains, one integration rule
@@ -72,11 +74,13 @@ namespace oofem {
  * An element type gets a kernel by a class derived from an instance of the template (with its name) and the
  * registration REGISTER_ElementKernel, see src/sm/Batch/solid2dkernels.C.
  */
-template< class Elem, class Interp, class G, int NIP_, bool ReducedShear = false >
+template< class Elem, class Interp, class G, int NS, int NIP_, bool ReducedShear = false >
 class Solid2dKernel : public ElementKernel
 {
+    static_assert(NS == 3 || NS == 4, "plane stress (3) or plane strain (4) strain components");
+
 public:
-    typedef Solid2dBatch< G, 3, NIP_, ReducedShear >Batch;
+    typedef Solid2dBatch< G, NS, NIP_, ReducedShear >Batch;
     static constexpr int NN = G :: NN, NIP = NIP_, NDOF = 2 * NN;
 
 protected:
@@ -120,7 +124,8 @@ public:
     explicit Solid2dKernel(const char *name) : name(name) { }
 
     const char *giveName() const override { return this->name; }
-    GradientMeasure giveGradientMeasure() const override { return GradientMeasure::PlaneStress; }
+    GradientMeasure giveGradientMeasure() const override
+    { return NS == 3 ? GradientMeasure::PlaneStress : GradientMeasure::PlaneStrain; }
     int giveNumberOfIPs() const override { return NIP; }
     int giveNumberOfDofs() const override { return NDOF; }
     int giveGeometrySize() const override { return Batch :: GEO_SIZE; }

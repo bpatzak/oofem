@@ -154,6 +154,21 @@ if (USE_SM)
             "  batch PlaneStress2d + IsotropicLinearElasticMaterial (object oriented material): 5 elements, 20 integration points, stored geometry"
             "  batch Q9PlaneStress2d + IsotropicLinearElasticMaterial (object oriented material): 5 elements, 20 integration points, stored geometry"
             "  object oriented material: 27 elements, IsotropicLinearElasticMaterial: cross section other than SimpleCrossSection")
+        oofem_batch_split_ctest(batch21.in
+            "Batched elements (domain 1): 22 of 22"
+            "  batch QPlaneStrain + IsotropicLinearElasticMaterial (plane strain): 5 elements, 20 integration points"
+            "  batch QTrPlaneStrain + IsotropicLinearElasticMaterial (plane strain): 6 elements, 24 integration points"
+            "  batch Quad1PlaneStrain + IsotropicLinearElasticMaterial (plane strain): 5 elements, 20 integration points"
+            "  batch TrPlaneStrain + IsotropicLinearElasticMaterial (plane strain): 6 elements, 6 integration points")
+        oofem_batch_split_ctest(batch22.in
+            "Batched elements (domain 1): 22 of 22"
+            "  batch QPlaneStrain + IsotropicDamageMaterial1 (object oriented material): 5 elements, 20 integration points, stored geometry"
+            "  batch QTrPlaneStrain + IsotropicDamageMaterial1 (object oriented material): 6 elements, 24 integration points, stored geometry"
+            "  batch Quad1PlaneStrain + IsotropicDamageMaterial1 (object oriented material): 5 elements, 20 integration points, stored geometry"
+            "  batch TrPlaneStrain + IsotropicDamageMaterial1 (object oriented material): 6 elements, 6 integration points, stored geometry")
+        oofem_batch_split_ctest(batch23.in
+            "Batched elements (domain 1): 6 of 6"
+            "  batch Quad1PlaneStrain + MisesMat (object oriented material): 6 elements, 24 integration points")
     endif()
     if (USE_PETSC)
         # PETSc-only inputs live below the general SM directory so builds
