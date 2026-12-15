@@ -203,20 +203,29 @@ LinQuad3DPlaneStress :: computeLoadGToLRotationMtrx(FloatMatrix &answer)
     return 1;
 }
 
+bool
+LinQuad3DPlaneStress :: giveElementAxesAt(FloatMatrixF< 3, 3 > &answer, GaussPoint *gp)
+{
+    // the lazily computed rotation is not thread safe; with matcs it is first computed serially by
+    // checkMaterialOrientation (postInitialize), without matcs this is not called
+    answer = FloatMatrixF< 3, 3 >( * this->computeGtoLRotationMatrix() );
+    return true;
+}
+
+
 void
 LinQuad3DPlaneStress :: giveCharacteristicTensor(FloatMatrix &answer, CharTensor type, GaussPoint *gp, TimeStep *tStep)
 // returns characteristic tensor of the receiver at given gp and tStep
 // strain vector = (Eps_X, Eps_y, Gamma_xy, Kappa_z)
 {
     FloatArray charVect;
-    StructuralMaterialStatus *ms = static_cast< StructuralMaterialStatus * >( gp->giveMaterialStatus() );
 
     answer.resize(3, 3);
     answer.zero();
 
     if ( ( type == LocalForceTensor ) || ( type == GlobalForceTensor ) ) {
         //this->computeStressVector(charVect, gp, tStep);
-        charVect = ms->giveStressVector();
+        this->giveStatusStressVector(charVect, gp); // element axes (rotated back with matcs)
 
         answer.at(1, 1) = charVect.at(1);
         answer.at(2, 2) = charVect.at(2);
@@ -225,7 +234,7 @@ LinQuad3DPlaneStress :: giveCharacteristicTensor(FloatMatrix &answer, CharTensor
     } else if ( ( type == LocalMomentTensor ) || ( type == GlobalMomentTensor ) ) {
     } else if ( ( type == LocalStrainTensor ) || ( type == GlobalStrainTensor ) ) {
         //this->computeStrainVector(charVect, gp, tStep);
-        charVect = ms->giveStrainVector();
+        this->giveStatusStrainVector(charVect, gp); // element axes (rotated back with matcs)
 
         answer.at(1, 1) = charVect.at(1);
         answer.at(2, 2) = charVect.at(2);

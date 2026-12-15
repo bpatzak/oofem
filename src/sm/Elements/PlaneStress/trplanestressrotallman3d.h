@@ -90,8 +90,8 @@ public:
     // definition & identification
     const char *giveInputRecordName() const override { return _IFT_TrPlanestressRotAllman3d_Name; }
     const char *giveClassName() const override { return "TrPlaneStressRotAllman3d"; }
-    /// No material orientation (matcs, refused at the input): the material orientation of Structural2DElement is taken in the global x-y plane, not in the plane of the element.
-    bool supportsMaterialOrientation() const override { return false; }
+    /// The element axes (rows): the local system of the element in 3D space (computeGtoLRotationMatrix).
+    bool giveElementAxesAt(FloatMatrixF< 3, 3 > &answer, GaussPoint *gp) override;
 
     int computeNumberOfDofs() override { return 9; }
     int computeNumberOfGlobalDofs() override { return 18; }

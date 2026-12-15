@@ -1,0 +1,120 @@
+matcs_trplanrot_orthole.out
+Material orientation (matcs) of TrPlaneStrRot (drilling rotations) in the x-y plane, orthotropic orthole: part A with matcs, the material axes at 20 degrees (lcs); part B (shifted) without matcs, orthole with its own lcs at 20 degrees. Displacements and reactions of B are checked against those of A; the strains and stresses (keywords 1, 4) are those of each part (A in the material axes, B in the element axes). The element is not invariant under a rigid rotation of the mesh, so the orientation is checked on the same geometry.
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 2dPlaneStressRot
+OutputManager tstep_all dofman_all element_all
+ndofman 12 nelem 8 ncrosssect 2 nmat 2 nbc 5 nic 0 nltf 1 nset 5
+node 1 coords 3 0 0 0
+node 2 coords 3 1 0 0
+node 3 coords 3 2 0 0
+node 4 coords 3 0 1 0
+node 5 coords 3 1 1 0
+node 6 coords 3 2 1 0
+node 7 coords 3 10 0 0
+node 8 coords 3 11 0 0
+node 9 coords 3 12 0 0
+node 10 coords 3 10 1 0
+node 11 coords 3 11 1 0
+node 12 coords 3 12 1 0
+TrPlaneStrRot 1 nodes 3 1 2 5 mat 1 crossSect 1 matcs lcs 6 0.93969262078590843 0.34202014332566871 0 -0.34202014332566871 0.93969262078590843 0
+TrPlaneStrRot 2 nodes 3 5 4 1 mat 1 crossSect 1 matcs lcs 6 0.93969262078590843 0.34202014332566871 0 -0.34202014332566871 0.93969262078590843 0
+TrPlaneStrRot 3 nodes 3 2 3 6 mat 1 crossSect 1 matcs lcs 6 0.93969262078590843 0.34202014332566871 0 -0.34202014332566871 0.93969262078590843 0
+TrPlaneStrRot 4 nodes 3 6 5 2 mat 1 crossSect 1 matcs lcs 6 0.93969262078590843 0.34202014332566871 0 -0.34202014332566871 0.93969262078590843 0
+TrPlaneStrRot 5 nodes 3 7 8 11 mat 2 crossSect 2
+TrPlaneStrRot 6 nodes 3 11 10 7 mat 2 crossSect 2
+TrPlaneStrRot 7 nodes 3 8 9 12 mat 2 crossSect 2
+TrPlaneStrRot 8 nodes 3 12 11 8 mat 2 crossSect 2
+SimpleCS 1 thick 1. drillStiffness 1. material 1
+SimpleCS 2 thick 1. drillStiffness 1. material 2
+orthole 1 d 0.0 Ex 2.0 Ey 10. Ez 5. NYyz 0.2 NYxz 0.3 NYxy 0.1 Gyz 5. Gxz 2. Gxy 1. tAlphaX 0.0 tAlphaY 0.0 tAlphaZ 0.0
+orthole 2 d 0.0 Ex 2.0 Ey 10. Ez 5. NYyz 0.2 NYxz 0.3 NYxy 0.1 Gyz 5. Gxz 2. Gxy 1. tAlphaX 0.0 tAlphaY 0.0 tAlphaZ 0.0 lcs 6 0.93969262078590843 0.34202014332566871 0 -0.34202014332566871 0.93969262078590843 0
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 1 values 1 0. set 1
+BoundaryCondition 2 loadTimeFunction 1 dofs 1 2 values 1 0. set 2
+BoundaryCondition 3 loadTimeFunction 1 dofs 1 6 values 1 0. set 3
+NodalLoad 4 loadTimeFunction 1 dofs 3 1 2 6 components 3 1 0.5 0 set 4
+NodalLoad 5 loadTimeFunction 1 dofs 3 1 2 6 components 3 0.5 0 0.10000000000000001 set 5
+ConstantFunction 1 f(t) 1.
+Set 1 nodes 4 1 4 7 10
+Set 2 nodes 2 1 7
+Set 3 nodes 2 1 7
+Set 4 nodes 2 3 9
+Set 5 nodes 2 6 12
+#%BEGIN_CHECK% tolerance 1.e-8
+#NODE tStep 1 number 2 dof 1 unknown d value 2.68338122e+00 tolerance 1e-07
+#NODE tStep 1 number 8 dof 1 unknown d value 2.68338122e+00 tolerance 1e-07
+#NODE tStep 1 number 2 dof 2 unknown d value 2.96037105e+00 tolerance 1e-07
+#NODE tStep 1 number 8 dof 2 unknown d value 2.96037105e+00 tolerance 1e-07
+#NODE tStep 1 number 2 dof 6 unknown d value 4.33915768e+00 tolerance 1e-07
+#NODE tStep 1 number 8 dof 6 unknown d value 4.33915768e+00 tolerance 1e-07
+#NODE tStep 1 number 3 dof 1 unknown d value 4.93492333e+00 tolerance 1e-07
+#NODE tStep 1 number 9 dof 1 unknown d value 4.93492333e+00 tolerance 1e-07
+#NODE tStep 1 number 3 dof 2 unknown d value 9.26151790e+00 tolerance 1e-07
+#NODE tStep 1 number 9 dof 2 unknown d value 9.26151790e+00 tolerance 1e-07
+#NODE tStep 1 number 3 dof 6 unknown d value 9.00208256e+00 tolerance 1e-07
+#NODE tStep 1 number 9 dof 6 unknown d value 9.00208256e+00 tolerance 1e-07
+#NODE tStep 1 number 5 dof 1 unknown d value -1.53150476e+00 tolerance 1e-07
+#NODE tStep 1 number 11 dof 1 unknown d value -1.53150476e+00 tolerance 1e-07
+#NODE tStep 1 number 5 dof 2 unknown d value 2.89759734e+00 tolerance 1e-07
+#NODE tStep 1 number 11 dof 2 unknown d value 2.89759734e+00 tolerance 1e-07
+#NODE tStep 1 number 5 dof 6 unknown d value 5.27892785e+00 tolerance 1e-07
+#NODE tStep 1 number 11 dof 6 unknown d value 5.27892785e+00 tolerance 1e-07
+#NODE tStep 1 number 6 dof 1 unknown d value -1.74793435e+00 tolerance 1e-07
+#NODE tStep 1 number 12 dof 1 unknown d value -1.74793435e+00 tolerance 1e-07
+#NODE tStep 1 number 6 dof 2 unknown d value 8.79939350e+00 tolerance 1e-07
+#NODE tStep 1 number 12 dof 2 unknown d value 8.79939350e+00 tolerance 1e-07
+#NODE tStep 1 number 6 dof 6 unknown d value 7.38996031e+00 tolerance 1e-07
+#NODE tStep 1 number 12 dof 6 unknown d value 7.38996031e+00 tolerance 1e-07
+#REACTION tStep 1 number 1 dof 1 value -2.47110588e+00 tolerance 1e-07
+#REACTION tStep 1 number 7 dof 1 value -2.47110588e+00 tolerance 1e-07
+#REACTION tStep 1 number 4 dof 1 value 9.71105882e-01 tolerance 1e-08
+#REACTION tStep 1 number 10 dof 1 value 9.71105882e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 1 gp 1 keyword 4 component 1 value 1.86756955e+00 tolerance 1e-07
+#ELEMENT tStep 1 number 5 gp 1 keyword 4 component 1 value 1.96018827e+00 tolerance 1e-07
+#ELEMENT tStep 1 number 1 gp 1 keyword 4 component 2 value -1.26783344e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 5 gp 1 keyword 4 component 2 value -2.19402072e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 1 gp 1 keyword 4 component 6 value -1.01406341e+00 tolerance 1e-07
+#ELEMENT tStep 1 number 5 gp 1 keyword 4 component 6 value 5.05127686e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 1 gp 1 keyword 1 component 1 value 3.79826921e+00 tolerance 1e-07
+#ELEMENT tStep 1 number 5 gp 1 keyword 1 component 1 value 4.07963172e+00 tolerance 1e-07
+#ELEMENT tStep 1 number 1 gp 1 keyword 1 component 2 value 6.31301167e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 5 gp 1 keyword 1 component 2 value 3.49938657e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 1 gp 1 keyword 1 component 6 value -1.01406341e+00 tolerance 1e-07
+#ELEMENT tStep 1 number 5 gp 1 keyword 1 component 6 value 2.41026268e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 2 gp 1 keyword 4 component 1 value -2.09298936e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 6 gp 1 keyword 4 component 1 value -5.29640966e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 2 gp 1 keyword 4 component 2 value 1.29101562e-02 tolerance 1e-09
+#ELEMENT tStep 1 number 6 gp 1 keyword 4 component 2 value 3.33252187e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 2 gp 1 keyword 4 component 6 value 1.07760495e+00 tolerance 1e-07
+#ELEMENT tStep 1 number 6 gp 1 keyword 4 component 6 value 6.82660036e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 2 gp 1 keyword 1 component 1 value -4.27039700e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 6 gp 1 keyword 1 component 1 value -1.07963172e+00 tolerance 1e-07
+#ELEMENT tStep 1 number 2 gp 1 keyword 1 component 2 value -8.44182884e-02 tolerance 1e-09
+#ELEMENT tStep 1 number 6 gp 1 keyword 1 component 2 value 5.68173733e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 2 gp 1 keyword 1 component 6 value 1.07760495e+00 tolerance 1e-07
+#ELEMENT tStep 1 number 6 gp 1 keyword 1 component 6 value 7.15376888e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 3 gp 1 keyword 4 component 1 value 1.48344633e+00 tolerance 1e-07
+#ELEMENT tStep 1 number 7 gp 1 keyword 4 component 1 value 1.47438796e+00 tolerance 1e-07
+#ELEMENT tStep 1 number 3 gp 1 keyword 4 component 2 value -2.02495725e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 7 gp 1 keyword 4 component 2 value -1.93437360e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 3 gp 1 keyword 4 component 6 value -5.85448096e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 7 gp 1 keyword 4 component 6 value 6.35223400e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 3 gp 1 keyword 1 component 1 value 2.90989150e+00 tolerance 1e-07
+#ELEMENT tStep 1 number 7 gp 1 keyword 1 component 1 value 2.87913896e+00 tolerance 1e-07
+#ELEMENT tStep 1 number 3 gp 1 keyword 1 component 2 value -5.70011494e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 7 gp 1 keyword 1 component 2 value -5.39258954e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 3 gp 1 keyword 1 component 6 value -5.85448096e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 7 gp 1 keyword 1 component 6 value 6.69940004e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 4 gp 1 keyword 4 component 1 value 3.45874328e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 8 gp 1 keyword 4 component 1 value 1.35409153e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 4 gp 1 keyword 4 component 2 value -1.16610524e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 8 gp 1 keyword 4 component 2 value 9.38546507e-02 tolerance 1e-09
+#ELEMENT tStep 1 number 4 gp 1 keyword 4 component 6 value 4.86520653e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 8 gp 1 keyword 4 component 6 value 6.69975975e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 4 gp 1 keyword 1 component 1 value 6.05408560e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 8 gp 1 keyword 1 component 1 value 1.20861038e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 4 gp 1 keyword 1 component 2 value -8.63400957e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 8 gp 1 keyword 1 component 2 value -3.78853435e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 4 gp 1 keyword 1 component 6 value 4.86520653e-01 tolerance 1e-08
+#ELEMENT tStep 1 number 8 gp 1 keyword 1 component 6 value 8.44762722e-01 tolerance 1e-08
+#%END_CHECK%

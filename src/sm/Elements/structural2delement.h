@@ -98,7 +98,8 @@ public:
     /**
      * The material axes at gp (columns, global components): x in the element plane along the first axis of lcs
      * (projected to the plane and normalized) or along dx/dxi of the element, y the x axis rotated by 90 degrees in the
-     * plane, z normal to the plane (the hoop direction in axisymmetry).
+     * plane, z normal to the plane (the hoop direction in axisymmetry). Elements in 3D space (with element axes, see
+     * giveElementAxesAt) project lcs to their plane and take their own x axis without it.
      */
     FloatMatrixF< 3, 3 >giveMaterialAxesAt(GaussPoint *gp) override;
     /**

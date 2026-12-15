@@ -1,0 +1,20 @@
+matcs_unsupported_macro.out
+Negative test: a 3D solid element that keeps refusing a material orientation (here MacroLSpace, whose response comes from a micro problem with its own orientation, Structural3DElement subclass returning false from supportsMaterialOrientation) refuses matcs at the input
+LinearStatic nsteps 1 nmodules 0
+domain 3d
+OutputManager tstep_all dofman_all element_all
+ndofman 8 nelem 1 ncrosssect 1 nmat 1 nbc 1 nic 0 nltf 1 nset 1
+node 1 coords 3 0 0 1
+node 2 coords 3 0 1 1
+node 3 coords 3 1 1 1
+node 4 coords 3 1 0 1
+node 5 coords 3 0 0 0
+node 6 coords 3 0 1 0
+node 7 coords 3 1 1 0
+node 8 coords 3 1 0 0
+MacroLSpace 1 nodes 8 1 2 3 4 5 6 7 8 mat 1 crossSect 1 matcs
+SimpleCS 1
+IsoLE 1 d 0. E 1000. n 0.25 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 3 1 2 3 values 3 0. 0. 0. set 1
+ConstantFunction 1 f(t) 1.
+Set 1 nodes 4 5 6 7 8

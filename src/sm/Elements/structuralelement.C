@@ -133,7 +133,7 @@ StructuralElement :: giveStrainTransformationToMaterialAxes(const FloatMatrixF< 
     if ( mode == _3dMat ) {
         return FloatMatrix(T6);
     }
-    if ( mode != _PlaneStress && mode != _PlaneStrain ) {
+    if ( mode != _PlaneStress && mode != _PlaneStrain && mode != _PlaneStressRot ) {
         OOFEM_ERROR("material orientation (matcs) is not supported for material mode %s", __MaterialModeToString(mode) );
     }
     // the reduced strain vector is closed under the rotation only for a rotation about the z axis
@@ -142,12 +142,22 @@ StructuralElement :: giveStrainTransformationToMaterialAxes(const FloatMatrixF< 
         OOFEM_ERROR("material orientation (matcs) in material mode %s needs material axes rotated about the z axis of the element",
                     __MaterialModeToString(mode) );
     }
+    // the components of the mode in the full vector; the drilling component of _PlaneStressRot (the difference of
+    // the rotation and the rotation of the continuum about z) is invariant under a rotation about z
     IntArray indx;
-    StructuralMaterial :: giveVoigtSymVectorMask(indx, mode);
+    if ( mode == _PlaneStressRot ) {
+        indx = { 1, 2, 6, 0 };
+    } else {
+        StructuralMaterial :: giveVoigtSymVectorMask(indx, mode);
+    }
     FloatMatrix answer(indx.giveSize(), indx.giveSize() );
     for ( int i = 1; i <= indx.giveSize(); i++ ) {
         for ( int j = 1; j <= indx.giveSize(); j++ ) {
-            answer.at(i, j) = T6.at(indx.at(i), indx.at(j) );
+            if ( indx.at(i) && indx.at(j) ) {
+                answer.at(i, j) = T6.at(indx.at(i), indx.at(j) );
+            } else {
+                answer.at(i, j) = ( i == j ) ? 1. : 0.;
+            }
         }
     }
     return answer;
@@ -175,6 +185,29 @@ StructuralElement :: giveStrainInMaterialAxes(FloatArray &answer, const FloatArr
     }
     answer.beProductOf(T, strain);
     return true;
+}
+
+
+void
+StructuralElement :: giveStatusStrainVector(FloatArray &answer, GaussPoint *gp)
+{
+    answer = static_cast< StructuralMaterialStatus * >( this->giveCrossSection()->giveMaterial(gp)->giveStatus(gp) )->giveStrainVector();
+    FloatMatrixF< 3, 3 >Q;
+    if ( answer.giveSize() > 0 && this->giveMaterialRotationAt(Q, gp) ) {
+        // the status keeps the strain in the material axes; the inverse of the transformation for the rotation Q is
+        // the transformation for Q^T (the material and element axes are orthonormal)
+        auto Tinv = giveStrainTransformationToMaterialAxes(transpose(Q), gp->giveMaterialMode() );
+        if ( answer.giveSize() == 6 && Tinv.giveNumberOfRows() != 6 ) {
+            FloatArray full = std :: move(answer);
+            StructuralMaterial :: giveReducedSymVectorForm(answer, full, gp->giveMaterialMode() );
+        }
+        if ( answer.giveSize() != Tinv.giveNumberOfRows() ) {
+            OOFEM_ERROR("strain of the material status has %d components, %d expected (element %d)", answer.giveSize(),
+                        Tinv.giveNumberOfRows(), this->giveNumber() );
+        }
+        FloatArray e = std :: move(answer);
+        answer.beProductOf(Tinv, e);
+    }
 }
 
 

@@ -402,7 +402,11 @@ stiffness the material returns are rotated back. The services live in
 - `giveElementAxesAt(E, gp)`: the axes in which the element computes its
   strains, as the rows of a 3x3 matrix in global components; false (the
   default) when they are the global axes, as for continuum elements.
-  Elements whose strains are local (elements in 3D space) override it.
+  Elements whose strains are local (the plane stress elements in 3D
+  space: `LinQuad3DPlaneStress`, `TrPlaneStrRot3d`,
+  `TrPlanestressRotAllman3d`) override it with their local system;
+  `Structural2DElement::giveMaterialAxesAt` then projects the ``lcs`` x
+  axis to the element plane (or takes the local x axis of the element).
 - `giveMaterialRotationAt(Q, gp)`: Q = E M, the columns are the material
   axes in element components.
 - `giveStrainTransformationToMaterialAxesAt(T, gp)`: the transformation of
@@ -410,10 +414,14 @@ stiffness the material returns are rotated back. The services live in
   (engineering shear strains). As the strain energy is invariant, the
   stress and the stiffness go back by stress_e = T^T stress_m and
   D_e = T^T D_m T. Supported modes: ``_3dMat``, ``_PlaneStrain``,
-  ``_PlaneStress`` (the 2D modes need a rotation about the z axis).
+  ``_PlaneStress``, ``_PlaneStressRot`` (the 2D modes need a rotation about
+  the z axis; the drilling component of ``_PlaneStressRot`` is invariant).
 - `giveStatusStressVector(answer, gp)`: the stress of the status (kept in
   the material axes) rotated back to the element axes, for the internal
   forces from the last state (``useUpdatedGpRecord``, the reactions).
+- `giveStatusStrainVector(answer, gp)`: the strain of the status rotated
+  back to the element axes, for outputs in element (or global) axes, as
+  the shell tensors of the elements in 3D space.
 - `giveStrainInMaterialAxes(answer, strain, gp)`: the strain in the
   material axes for the services that pass a strain to the material
   outside `computeStressVector` (the update before the nonlocal average).

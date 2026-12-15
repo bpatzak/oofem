@@ -591,6 +591,10 @@ TrPlaneStrRot :: computeConstitutiveMatrixAt(FloatMatrix &answer, MatResponseMod
 {
     auto cs = this->giveStructuralCrossSection();
     answer = cs->giveMembraneRotStiffMtrx(rMode, gp, tStep);
+    FloatMatrix T;
+    if ( this->giveStrainTransformationToMaterialAxesAt(T, gp) ) {
+        answer.rotatedWith(T, 'n'); // T^T D T
+    }
 }
 
 
@@ -598,7 +602,17 @@ void
 TrPlaneStrRot :: computeStressVector(FloatArray &answer, const FloatArray &strain, GaussPoint *gp, TimeStep *tStep)
 {
     auto cs = this->giveStructuralCrossSection();
-    answer = cs->giveGeneralizedStress_MembraneRot(strain, gp, tStep);
+    FloatMatrix T;
+    if ( this->giveStrainTransformationToMaterialAxesAt(T, gp) ) {
+        // material orientation (matcs): the membrane strains are rotated to the material axes, the drilling
+        // component is invariant
+        FloatArray em, s;
+        em.beProductOf(T, strain);
+        s = cs->giveGeneralizedStress_MembraneRot(em, gp, tStep);
+        answer.beTProductOf(T, s);
+    } else {
+        answer = cs->giveGeneralizedStress_MembraneRot(strain, gp, tStep);
+    }
 }
 
 

@@ -114,7 +114,7 @@ in the same plane. The element features are summarized in Table
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Description              | 3D quadrilateral element for plane stress analysis                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Specific parameters      | :optelemparam:`NIP{in}`                                                                      |
+   | Specific parameters      | :optelemparam:`NIP{in}` :optelemparam:`matcs{}`                                              |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Parameters               | :param:`NIP`: allows to set the number of integration points                                 |
    +--------------------------+----------------------------------------------------------------------------------------------+
@@ -127,7 +127,11 @@ in the same plane. The element features are summarized in Table
    |                          | :param:`NIP` parameter. Reduced integration for shear terms is employed. Shear terms are     |
    |                          | always integrated using the 1-point integration rule.                                        |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Features                 | Nonlocal constitutive support, Geometric nonlinearity support.                               |
+   | Features                 | Nonlocal constitutive support, Geometric nonlinearity support. The material orientation      |
+   |                          | :param:`matcs` (an element flag): the strains are rotated from the local axes of the element |
+   |                          | to the material axes (the first axis of lcs projected to the element plane, or the local x   |
+   |                          | axis of the element); the material status keeps strains and stresses in these axes, the      |
+   |                          | shell tensor output is in the element (or global) axes. Small strains only.                  |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | cross section thickness is required.                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
@@ -391,7 +395,7 @@ is elasticity modulus in shear.
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Description              | 2D linear triangular plane stress element with rotational DOFs                               |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Specific parameters      | :optelemparam:`NIP{in}` :optelemparam:`NIPRot{in}`                                           |
+   | Specific parameters      | :optelemparam:`NIP{in}` :optelemparam:`NIPRot{in}` :optelemparam:`matcs{}`                   |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Parameters               | :param:`NIP`: allows to set the number of integration points for integration of membrane     |
    |                          | terms. :param:`NIPRot`: allows to set the number of integration points for integration of    |
@@ -406,7 +410,10 @@ is elasticity modulus in shear.
    |                          | with rotational field integration using 1 point is default (4 and 7 points rules can be      |
    |                          | specified using :param:`NIPRot` parameter).                                                  |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Features                 | \-                                                                                           |
+   | Features                 | The material orientation :param:`matcs` (an element flag): the membrane strains are rotated  |
+   |                          | to the material axes (the first axis of lcs projected to the element plane, or dx/dxi of the |
+   |                          | element), the drilling component is not rotated; the material status keeps strains and       |
+   |                          | stresses in these axes. Small strains only.                                                  |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | Cross section thickness is required.                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
@@ -429,7 +436,7 @@ is elasticity modulus in shear.
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Description              | 3D linear triangular plane stress element with rotational DOFs                               |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Specific parameters      | :optelemparam:`NIP{in}` :optelemparam:`NIPRot{in}`                                           |
+   | Specific parameters      | :optelemparam:`NIP{in}` :optelemparam:`NIPRot{in}` :optelemparam:`matcs{}`                   |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Parameters               | :param:`NIP`: allows to set the number of integration points for integration of membrane     |
    |                          | terms. :param:`NIPRot`: allows to set the number of integration points for integration of    |
@@ -445,7 +452,11 @@ is elasticity modulus in shear.
    |                          | with rotational field integration using 1 point is default (4 and 7 points rules can be      |
    |                          | specified using :param:`NIPRot` parameter).                                                  |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Features                 | \-                                                                                           |
+   | Features                 | The material orientation :param:`matcs` (an element flag): the membrane strains are rotated  |
+   |                          | from the local axes of the element to the material axes (the first axis of lcs projected to  |
+   |                          | the element plane, or the local x axis of the element), the drilling component is not        |
+   |                          | rotated; the material status keeps strains and stresses in these axes, the shell tensor      |
+   |                          | output is in the element (or global) axes. Small strains only.                               |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | Cross section thickness is required.                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
@@ -541,7 +552,11 @@ midside nodes using vertex displacements and rotations. For a single edge, one o
    | Zero energy mode         | The zero energy mode (equal rotations) is handled by adding additional energy term           |
    |                          | preventing spurious modes.                                                                   |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Features                 | \-                                                                                           |
+   | Features                 | The material orientation :param:`matcs` (an element flag): the strains are rotated from the  |
+   |                          | local axes of the element to the material axes (the first axis of lcs projected to the       |
+   |                          | element plane, or the local x axis of the element); the material status keeps strains and    |
+   |                          | stresses in these axes, the shell tensor output is in the element (or global) axes. Small    |
+   |                          | strains only.                                                                                |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | Cross section thickness is required.                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+

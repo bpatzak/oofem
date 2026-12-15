@@ -331,7 +331,8 @@ public:
      * The transformation of the strain vector of the material mode from the element axes to the material axes, for
      * the rotation Q (columns: the material axes in element axes): strain_m = T strain_e. As the strain energy is
      * invariant, the stress and the stiffness are rotated back by stress_e = T^T stress_m and D_e = T^T D_m T.
-     * Supported modes: _3dMat, _PlaneStrain and _PlaneStress (the latter two need a rotation about the z axis).
+     * Supported modes: _3dMat, _PlaneStrain, _PlaneStress and _PlaneStressRot (the 2D modes need a rotation about the
+     * z axis; the drilling component of _PlaneStressRot is invariant).
      * @param mode Material mode of the strain vector (engineering shear strains, Voigt order of the mode).
      */
     static FloatMatrix giveStrainTransformationToMaterialAxes(const FloatMatrixF< 3, 3 > &Q, MaterialMode mode);
@@ -359,6 +360,13 @@ public:
      * @param gp Integration point.
      */
     virtual void giveStatusStressVector(FloatArray &answer, GaussPoint *gp);
+    /**
+     * The strain of the material status at gp in the axes of the element: rotated back from the material axes with a
+     * material orientation (matcs), for the output of elements that report element (or global) values.
+     * @param answer The strain (in the components of the status; with matcs reduced to the material mode).
+     * @param gp Integration point.
+     */
+    virtual void giveStatusStrainVector(FloatArray &answer, GaussPoint *gp);
     /**
      * The coordinate system of the strain passed to the material, for the materials that orient themselves by the
      * element coordinate system (OrthotropicLinearElasticMaterial, CompoDamageMat) in place of

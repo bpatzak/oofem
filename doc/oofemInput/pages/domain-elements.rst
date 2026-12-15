@@ -61,10 +61,15 @@ assigned to an individual element, by which it is referenced.
     Material orientation: the material is evaluated in material axes given
     by the element, so that orthotropic and other anisotropic materials
     follow the element.  Supported by the 2D and 3D solid elements (plane
-    stress, plane strain, axisymmetric and 3D continuum elements).  The
-    material *x*-axis is the first axis of :param:`lcs` if given (in 2D
-    projected to the element plane), otherwise it follows :math:`dx/d\xi`
-    of the element (in 2D in the element plane).
+    stress, plane strain, axisymmetric and 3D continuum elements), the plane
+    stress elements with drilling rotations (``TrPlaneStrRot``, whose
+    drilling component is not rotated) and the plane stress elements in 3D
+    space (``LinQuad3DPlaneStress``, ``TrPlaneStrRot3d``,
+    ``TrPlanestressRotAllman3d``).  The material *x*-axis is the first axis
+    of :param:`lcs` if given (in 2D projected to the element plane),
+    otherwise it follows :math:`dx/d\xi` of the element (in 2D in the
+    element plane; for the elements in 3D space the local *x*-axis of the
+    element).
     In 2D the *y*-axis is the *x*-axis rotated by 90 degrees in the element
     plane and the *z*-axis is normal to it (the hoop direction in
     axisymmetry); in 3D the *y*- and *z*-axes are the second and third axes
@@ -73,17 +78,18 @@ assigned to an individual element, by which it is referenced.
     rotates the strain to the material axes and the stress and stiffness
     back (material axes, global axes, element axes).  The strains and
     stresses kept by the material (and the output of the integration
-    points) are in the material axes; the internal forces, reactions and
-    stiffness are in the element axes.  A material with its own orientation
+    points, except the shell tensors of the plane stress elements in 3D
+    space, which are in the element or global axes) are in the material
+    axes; the internal forces, reactions and stiffness are in the element
+    axes.  A material with its own orientation
     (e.g. :param:`lcs` of ``OrthoLE``) is oriented relative to the material
     axes.  Small strains only: with :param:`nlgeo` other than 0 the analysis
     stops with an error (the first Piola-Kirchhoff stress is not rotated).
     The other elements refuse :param:`matcs` with an error, among them the
     gradient damage elements (2D and 3D), the mixed pressure elements
     ``Quad1PlaneStrainP1`` and ``QTrPlaneStrainP1``, the XFEM and slip plane
-    stress elements, ``TrPlaneStrRot``, ``TrPlaneStrRot3d``,
-    ``TrPlanestressRotAllman3d``, ``LinQuad3DPlaneStress``, the phase field
-    elements, ``LTRSpaceBoundary`` (and its variants),
+    stress elements, the phase field elements, ``LTRSpaceBoundary`` (and
+    its variants),
     ``MacroLSpace``, the shells, plates, beams and trusses.
 
 Loads

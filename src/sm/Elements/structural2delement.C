@@ -191,6 +191,26 @@ Structural2DElement::computeGaussPoints()
 FloatMatrixF< 3, 3 >
 Structural2DElement::giveMaterialAxesAt(GaussPoint *gp)
 {
+    FloatMatrixF< 3, 3 >E;
+    if ( this->giveElementAxesAt(E, gp) ) {
+        // an element in 3D space (element axes: rows of E, e3 normal to its plane): the material x axis is the first
+        // axis of lcs projected to the plane of the element, or the x axis of the element
+        FloatArrayF< 3 >n = { E(2, 0), E(2, 1), E(2, 2) };
+        FloatArrayF< 3 >x;
+        if ( this->elemLocalCS.isNotEmpty() ) {
+            x = { elemLocalCS.at(1, 1), elemLocalCS.at(2, 1), elemLocalCS.at(3, 1) };
+            x -= dot(x, n) * n;
+        } else {
+            x = { E(0, 0), E(0, 1), E(0, 2) };
+        }
+        double nx = norm(x);
+        if ( nx < 1.e-8 ) {
+            OOFEM_ERROR("material orientation (matcs): the material x axis is normal to the element plane (element %d)", this->giveNumber() );
+        }
+        x /= nx;
+        auto y = cross(n, x);
+        return FloatMatrixF< 3, 3 >{ x [ 0 ], x [ 1 ], x [ 2 ],  y [ 0 ], y [ 1 ], y [ 2 ],  n [ 0 ], n [ 1 ], n [ 2 ] };
+    }
     // the material x axis in the element plane: the first axis of lcs (projected to the plane), or dx/dxi of the element
     FloatArrayF< 2 >x;
     if ( this->elemLocalCS.isNotEmpty() ) { // User specified orientation

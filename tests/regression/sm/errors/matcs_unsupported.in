@@ -1,15 +1,14 @@
 matcs_unsupported.out
-Negative test: an element whose material evaluation does not use the rotations of a material orientation (here TrPlaneStrRot, whose drilling stress and stiffness are evaluated in the element axes) refuses matcs at the input (Structural2DElement::supportsMaterialOrientation)
+Negative test: an element without material orientation support (here the beam Beam2d, whose material is evaluated in its 1D axis) refuses matcs at the input (StructuralElement::supportsMaterialOrientation)
 LinearStatic nsteps 1 nmodules 0
-domain 2dPlaneStressRot
+domain 2dBeam
 OutputManager tstep_all dofman_all element_all
-ndofman 3 nelem 1 ncrosssect 1 nmat 1 nbc 1 nic 0 nltf 1 nset 1
+ndofman 2 nelem 1 ncrosssect 1 nmat 1 nbc 1 nic 0 nltf 1 nset 1
 node 1 coords 3 0. 0. 0.
 node 2 coords 3 1. 0. 0.
-node 3 coords 3 0. 1. 0.
-TrPlaneStrRot 1 nodes 3 1 2 3 mat 1 crossSect 1 matcs
-SimpleCS 1 thick 1.
+Beam2d 1 nodes 2 1 2 mat 1 crossSect 1 matcs
+SimpleCS 1 area 0.01 Iy 1.e-5 beamShearCoeff 1.0
 IsoLE 1 d 0. E 1000. n 0.25 tAlpha 0.
-BoundaryCondition 1 loadTimeFunction 1 dofs 3 1 2 6 values 3 0. 0. 0. set 1
+BoundaryCondition 1 loadTimeFunction 1 dofs 3 1 3 5 values 3 0. 0. 0. set 1
 ConstantFunction 1 f(t) 1.
-Set 1 nodes 3 1 2 3
+Set 1 nodes 1 1

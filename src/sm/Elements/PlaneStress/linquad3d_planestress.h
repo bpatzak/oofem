@@ -100,8 +100,8 @@ public:
     // definition & identification
     const char *giveInputRecordName() const override { return _IFT_LinQuad3DPlaneStress_Name; }
     const char *giveClassName() const override { return "LinQuad3DPlaneStress"; }
-    /// No material orientation (matcs, refused at the input): the material orientation of Structural2DElement is taken in the global x-y plane, not in the plane of the element, and the shell tensor output treats the status values as element axes values.
-    bool supportsMaterialOrientation() const override { return false; }
+    /// The element axes (rows): the local system of the element in 3D space (computeGtoLRotationMatrix).
+    bool giveElementAxesAt(FloatMatrixF< 3, 3 > &answer, GaussPoint *gp) override;
 };
 } // end namespace oofem
 #endif // linquad3d_planestress_h

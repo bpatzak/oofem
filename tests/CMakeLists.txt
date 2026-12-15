@@ -225,7 +225,7 @@ if (USE_SM)
                       COMMAND bash -c "$<TARGET_FILE:oofem> -f ${case}.in 2>&1 | grep -q 'material orientation (matcs) is not supported at large deformations'")
             set_tests_properties ("${test_rel_dir}/errors/${case}.in" PROPERTIES LABELS "sm")
         endforeach ()
-        foreach (case matcs_unsupported matcs_unsupported_3d matcs_unsupported_set matcs_unsupported_truss)
+        foreach (case matcs_unsupported matcs_unsupported_3d matcs_unsupported_set matcs_unsupported_truss matcs_unsupported_macro)
             add_test (NAME "${test_rel_dir}/errors/${case}.in"
                       WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/errors
                       COMMAND bash -c "$<TARGET_FILE:oofem> -f ${case}.in 2>&1 | grep -q 'material orientation (matcs) is not supported by'")

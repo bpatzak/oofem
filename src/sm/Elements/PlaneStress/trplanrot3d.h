@@ -97,6 +97,8 @@ protected:
 public:
     TrPlaneStrRot3d(int n, Domain * d);
     virtual ~TrPlaneStrRot3d() { }
+    /// The element axes (rows): the local system of the element in 3D space (computeGtoLRotationMatrix).
+    bool giveElementAxesAt(FloatMatrixF< 3, 3 > &answer, GaussPoint *gp) override;
 
     // definition & identification
     const char *giveInputRecordName() const override { return _IFT_TrPlaneStrRot3d_Name; }
