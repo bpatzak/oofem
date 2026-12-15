@@ -227,6 +227,13 @@ from code or from Python (a Python subclass of `EquationNumberingStrategy` overr
 strategy derives from `EquationNumberingStrategy`, implements `giveNumberingOrder`, `giveClassName` and
 `giveInputRecordName`, defines `_IFT_<Class>_Name` and is registered by `REGISTER_EquationNumberingStrategy(<Class>)`;
 the static helpers `giveInputOrder` and `giveBoundaryConditionDofManagers` give the input order of the dof managers.
+The built-in strategies add the internal dof managers of the boundary conditions by
+`EquationNumberingStrategy::addBoundaryConditionDofManagers`, a static helper available to other strategies too:
+with `placemultipliers 1` (the default) each Lagrange multiplier comes right before the last dof manager it is coupled
+to (found from `ActiveBoundaryCondition::giveLocationArrays` with a numbering scheme that identifies the DOFs), if each
+of its DOFs can be matched to a distinct coupled free DOF before that place (structural rank); otherwise, and with
+`placemultipliers 0`, after all dof managers. Its Doxygen comment explains why (zero pivots of a factorization without
+pivoting) and what it does not cover.
 The order matters for solvers with a profile storage (the skyline: profile size) and for solvers without pivoting
 (zero diagonal entries of Lagrange multipliers). Analyses that number their equations differently override
 `forceEquationNumbering` (`FluidModel`, `PFEM`).

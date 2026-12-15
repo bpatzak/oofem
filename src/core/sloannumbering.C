@@ -71,9 +71,6 @@ SloanNumbering :: giveSloanOrder(Domain *d)
 std :: vector< DofManager * >
 SloanNumbering :: giveNumberingOrder(Domain *d, TimeStep *tStep)
 {
-    auto order = giveSloanOrder(d);
-    auto bcDmans = giveBoundaryConditionDofManagers(d);
-    order.insert( order.end(), bcDmans.begin(), bcDmans.end() );
-    return order;
+    return addBoundaryConditionDofManagers(d, tStep, giveSloanOrder(d), placeMultipliers);
 }
 } // end namespace oofem

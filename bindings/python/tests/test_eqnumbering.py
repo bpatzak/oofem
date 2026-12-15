@@ -11,20 +11,22 @@ except: # in-tree
 
 
 class ReversedInputOrder(oofempy.EquationNumberingStrategy):
-    """All dof managers of the input order (nodes, element internal, boundary condition ones), reversed."""
+    """The nodes and element internal dof managers in reversed input order; the boundary condition dof managers
+    (multipliers) placed as by the built-in strategies."""
     def __init__(self):
         oofempy.EquationNumberingStrategy.__init__(self)
         self.calls = 0
 
     def giveNumberingOrder(self, domain, tStep):
         self.calls += 1
-        order = list(oofempy.EquationNumberingStrategy.giveInputOrder(domain))
-        order += list(oofempy.EquationNumberingStrategy.giveBoundaryConditionDofManagers(domain))
-        return order[::-1]
+        order = list(oofempy.EquationNumberingStrategy.giveInputOrder(domain))[::-1]
+        # the boundary condition dof managers (multipliers) placed as by the built-in strategies
+        return oofempy.EquationNumberingStrategy.addBoundaryConditionDofManagers(domain, tStep, order, True)
 
 
 def solveFrame(outFile, strategy=None, **engngKw):
-    """The frame of test_2 (2D beams, one step); returns (u of node 1, u of node 4, the strategy in use)."""
+    """The frame of test_2 (2D beams, one step); returns (u of node 1, u of node 4, the strategy in use,
+    whether it places the multipliers)."""
     problem = oofempy.linearStatic(nSteps=1, outFile=outFile, **engngKw)
     domain = oofempy.domain(1, 1, problem, oofempy.domainType._2dBeamMode, tstep_all=True, dofman_all=True, element_all=True)
     problem.setDomain(1, domain, True)
@@ -57,24 +59,28 @@ def solveFrame(outFile, strategy=None, **engngKw):
                                       domain.giveDofManager(n).giveDofWithID(oofempy.DofIDItem.D_u)) for n in (1, 4)]
     handle = problem.giveEquationNumbering()
     name = handle.giveClassName()
+    place = handle.givePlaceMultipliers()
     # the handle stays valid when the model replaces its strategy (shared ownership)
     problem.setProfileOptimization(0)
     assert handle.giveClassName() == name
+    assert problem.giveEquationNumbering().givePlaceMultipliers() == place  # placemultipliers is kept
     assert problem.giveEquationNumbering().giveClassName() == 'InputOrderNumbering'
     problem.terminateAnalysis()
-    return u[0], u[1], name
+    return u[0], u[1], name, place
 
 
 def test_eqnumbering():
     ref = solveFrame('test_eqnumbering_0.out', eqnumbering='input')
-    assert ref[2] == 'InputOrderNumbering'
+    assert ref[2] == 'InputOrderNumbering' and ref[3], ref
+    last = solveFrame('test_eqnumbering_3.out', placemultipliers=0)
+    assert not last[3], last
     sloan = solveFrame('test_eqnumbering_1.out', strategy=oofempy.SloanNumbering())
     assert sloan[2] == 'SloanNumbering'
     reversed_ = ReversedInputOrder()
     custom = solveFrame('test_eqnumbering_2.out', strategy=reversed_)
     assert custom[2] == 'PythonEquationNumberingStrategy'
     assert reversed_.calls >= 1, "the Python strategy was not called"
-    for other in (sloan, custom):
+    for other in (sloan, custom, last):
         for a, b in zip(ref[:2], other[:2]):
             assert abs(a - b) <= 1e-12 * max(abs(a), 1e-30), (ref, other)
 

@@ -49,6 +49,7 @@
 #endif
 
 #include <climits>
+#include <cmath>
 #include <cstdlib>
 #include <utility>
 
@@ -483,6 +484,25 @@ SparseMtrx *Skyline :: factorized()
         }
 
         mtrx [ ack ] -= s;
+    }
+
+    // Without pivoting a zero pivot gives inf/NaN in the solution without any other sign: report it (one pass over
+    // the diagonal, outside the factorization loops). Info, not a warning: some models have zero pivots on purpose
+    // (e.g. quasicontinuum, unused DOFs), and warnings fail runs with -Werror.
+    int nzero = 0, firstZero = 0;
+    for ( int k = 1; k <= n; k++ ) {
+        double d = mtrx [ adr.at(k) ];
+        if ( d == 0. || !std :: isfinite(d) ) {
+            if ( !nzero ) {
+                firstZero = k;
+            }
+            nzero++;
+        }
+    }
+    if ( nzero ) {
+        OOFEM_LOG_INFO("Skyline: %d zero or non-finite pivot(s), the first at equation %d: the matrix is singular "
+                       "or needs pivoting (with Lagrange multipliers see placemultipliers, or use a pivoting solver, "
+                       "lstype 6 or 9)\n", nzero, firstZero);
     }
 
     isFactorized = true;

@@ -473,7 +473,7 @@ public:
     /**
      * Sets the profile optimization of the equation numbering (Sloan): 1 on, 0 off, -1 default (on unless parallel).
      * Replaces the equation numbering strategy by the default one for the flag (SloanNumbering or
-     * InputOrderNumbering).
+     * InputOrderNumbering), with the placement of the multipliers of the current one (placemultipliers).
      */
     void setProfileOptimization(int flag);
     /**

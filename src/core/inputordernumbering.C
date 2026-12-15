@@ -41,9 +41,6 @@ REGISTER_EquationNumberingStrategy(InputOrderNumbering);
 std :: vector< DofManager * >
 InputOrderNumbering :: giveNumberingOrder(Domain *d, TimeStep *tStep)
 {
-    auto order = giveInputOrder(d);
-    auto bcDmans = giveBoundaryConditionDofManagers(d);
-    order.insert( order.end(), bcDmans.begin(), bcDmans.end() );
-    return order;
+    return addBoundaryConditionDofManagers(d, tStep, giveInputOrder(d), placeMultipliers);
 }
 } // end namespace oofem

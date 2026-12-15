@@ -44,8 +44,9 @@ namespace oofem {
  * Equation numbering by Sloan's profile reduction (SloanGraph; S. W. Sloan, An algorithm for profile and wavefront
  * reduction of sparse matrices, Int. J. Numer. Meth. Engng. 23 (1986) 239-251) of the graph of the dof managers of
  * the domain and the internal dof managers of the elements; the internal dof managers of the boundary conditions,
- * which are not in the graph, come after them. Selected by eqnumbering sloan, or by profileopt 1 (and in serial
- * analyses without profileopt). It does not work in parallel analyses, where it is used only on request.
+ * which are not in the graph, are placed before their last coupled dof manager or after all (placemultipliers, see
+ * addBoundaryConditionDofManagers). Selected by eqnumbering sloan, or by profileopt 1 (and in serial analyses without
+ * profileopt). It does not work in parallel analyses, where it is used only on request.
  */
 class OOFEM_EXPORT SloanNumbering : public EquationNumberingStrategy
 {

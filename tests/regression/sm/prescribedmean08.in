@@ -1,0 +1,24 @@
+prescribedmean08.out
+Two PrescribedMean conditions on overlapping sets of a bar supported at node 1 (the input order (profileopt 0)): three nodes, two Truss1d elements, E = A = L = 1, the mean displacement 0.5 over the bar and 1.0 over element 2. Both multipliers couple to nodes 2 and 3; before node 3, their last coupled node, both see only the DOF of node 2, so numbered there together their pivots would be singular (NaN in the skyline factorization, no pivoting). The second multiplier must stay last. Exact values: u2 = 0, u3 = 2
+LinearStatic nsteps 1 profileopt 0 nmodules 1
+errorcheck
+domain 1dTruss
+OutputManager tstep_all dofman_all element_all
+ndofman 3 nelem 2 ncrosssect 1 nmat 1 nbc 3 nic 0 nltf 1 nset 2
+node 1 coords 3 0. 0. 0. bc 1 1
+node 2 coords 3 1. 0. 0.
+node 3 coords 3 2. 0. 0.
+Truss1d 1 nodes 2 1 2
+Truss1d 2 nodes 2 2 3
+SimpleCS 1 area 1.0 material 1 set 1
+IsoLE 1 d 0. E 1.0 n 0.0 tAlpha 0.0
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 1 values 1 0. set 0
+PrescribedMean 2 loadTimeFunction 1 dofid 1 mean 0.5 set 1
+PrescribedMean 3 loadTimeFunction 1 dofid 1 mean 1.0 set 2
+ConstantFunction 1 f(t) 1.0
+Set 1 elementranges {(1 2)}
+Set 2 elementranges {2}
+#%BEGIN_CHECK% tolerance 1.e-12
+#NODE tStep 1 number 2 dof 1 unknown d value 0.0
+#NODE tStep 1 number 3 dof 1 unknown d value 2.0
+#%END_CHECK%

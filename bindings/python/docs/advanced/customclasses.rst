@@ -185,6 +185,11 @@ give the dof managers in the input order. The class name of a Python strategy is
             order = list(oofempy.EquationNumberingStrategy.giveInputOrder(domain))[::-1]
             return order + list(oofempy.EquationNumberingStrategy.giveBoundaryConditionDofManagers(domain))
 
+The static helper ``addBoundaryConditionDofManagers(domain, tStep, order, place)`` adds the boundary condition dof
+managers to an order of the other dof managers as the built-in strategies do: with ``place`` true each Lagrange
+multiplier right before the last node it is coupled to (``placemultipliers 1``, the default), else after all of them.
+A Python strategy can use it in place of appending ``giveBoundaryConditionDofManagers(domain)``.
+
 The strategy is set on the problem before ``init()``; set later, it takes effect at the next renumbering. The problem
 keeps the Python object alive while the problem's Python object exists.
 

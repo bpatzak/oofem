@@ -31,7 +31,7 @@ solution steps.
 
    :descitem:`EngngModelType` :elemparam:`nsteps{in}`
    :optelemparam:`renumber{in}` :optelemparam:`profileopt{in}`
-   :optelemparam:`eqnumbering{s}`
+   :optelemparam:`eqnumbering{s}` :optelemparam:`placemultipliers{in}`
    :optelemparam:`batched{in}` :optelemparam:`batchsets{ia}`
    :optelemparam:`batchgeometry{in}`
    :elemparam:`attributes{s}` :optelemparam:`ninitmodules{in}`
@@ -92,15 +92,31 @@ meta-step records in meta-step syntax.
     The equation numbering strategy, by its name: the order in which the
     nodes, the internal nodes of the elements and of the boundary conditions
     (Lagrange multipliers) get their equation numbers.  ``input``: the input
-    order (nodes, element internal nodes, boundary condition nodes);
-    ``sloan``: Sloan's profile reduction of the nodes and element internal
-    nodes, the boundary condition nodes after them.  The parameters of a
+    order of the nodes and element internal nodes; ``sloan``: Sloan's profile
+    reduction of the nodes and element internal nodes.  Both place the
+    boundary condition nodes as given by ``placemultipliers``.  The parameters of a
     strategy are given in the analysis record too.  Without ``eqnumbering``
     the strategy follows ``profileopt``.  Further strategies can be
     registered in C++ (``REGISTER_EquationNumberingStrategy``) or set from
     Python (``EngngModel.setEquationNumbering``).  Fluid analyses
     (``StokesFlow``, ``SUPG``, ``CBS``) and ``PFEM`` number their equations
     themselves and do not use it.
+
+:optparam:`placemultipliers{in}`
+    Parameter of the ``input`` and ``sloan`` equation numbering strategies:
+    where the Lagrange multipliers of boundary conditions (e.g.
+    ``PrescribedMean``, ``LinearConstraintBC``) are numbered.  ``1``
+    (default): right before the last node with a free DOF they act on, so
+    that the skyline factorization, which does not pivot, meets no zero pivot
+    also when a multiplier is what removes a rigid body motion.  Multipliers
+    that act on one node only, and those whose couplings before that node
+    would be too few (e.g. two constraints on the same two DOFs), are
+    numbered after all nodes.  ``0``: all multipliers after all nodes (the
+    numbering before this option existed).  Constraints that are dependent in
+    value on the DOFs before their last node need ``placemultipliers 0`` or a
+    pivoting solver (``lstype 6``, MKL PARDISO, or ``lstype 9``, MUMPS);
+    rigid body rotations about that node need a pivoting solver.  In parallel
+    analyses the multipliers are always numbered last.
 
 :optparam:`batched{in}`
     Batched element path: groups of identical elements (the same element type,

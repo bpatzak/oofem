@@ -554,9 +554,11 @@ EngngModel :: giveEquationNumbering()
 void
 EngngModel :: setProfileOptimization(int flag)
 {
+    // the default strategy for the flag, keeping the placement of the multipliers (placemultipliers)
+    bool place = this->giveEquationNumbering()->givePlaceMultipliers();
     this->profileOpt = flag;
     this->equationNumbering = nullptr;
-    this->giveEquationNumbering(); // the default for the flag
+    this->giveEquationNumbering()->setPlaceMultipliers(place);
 }
 
 

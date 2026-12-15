@@ -1,0 +1,31 @@
+linear_constraint_7.out
+Two LinearConstraintBC on a bar supported at node 1 (Sloan's order (profileopt 1)): four Truss1d elements, E = A = L = 1, an end force 1 at node 5, A: u2 + u3 + u4 = 1 and B: u2 - u5 = 0. The same as linear_constraint_6 in Sloan's order, where the last coupled nodes and the matching differ. Exact values: u2 = u5 = 5/11, u3 = u4 = 3/11
+LinearStatic nsteps 1 profileopt 1 nmodules 1
+errorcheck
+domain 1dTruss
+OutputManager tstep_all dofman_all element_all
+ndofman 5 nelem 4 ncrosssect 1 nmat 1 nbc 4 nic 0 nltf 1 nset 2
+node 1 coords 3 0. 0. 0. bc 1 1
+node 2 coords 3 1. 0. 0.
+node 3 coords 3 2. 0. 0.
+node 4 coords 3 3. 0. 0.
+node 5 coords 3 4. 0. 0.
+Truss1d 1 nodes 2 1 2
+Truss1d 2 nodes 2 2 3
+Truss1d 3 nodes 2 3 4
+Truss1d 4 nodes 2 4 5
+SimpleCS 1 area 1.0 material 1 set 1
+IsoLE 1 d 0. E 1.0 n 0.0 tAlpha 0.0
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 1 values 1 0. set 0
+NodalLoad 2 loadTimeFunction 1 dofs 1 1 components 1 1.0 set 2
+LinearConstraintBC 3 loadTimeFunction 1 dofmans 3 2 3 4 dofs 3 1 1 1 weights 3 1. 1. 1. rhs 1.0 lhstype 4 1 2 3 4 rhsType 2 150 151
+LinearConstraintBC 4 loadTimeFunction 1 dofmans 2 2 5 dofs 2 1 1 weights 2 1. -1. rhs 0.0 lhstype 4 1 2 3 4 rhsType 2 150 151
+ConstantFunction 1 f(t) 1.0
+Set 1 elementranges {(1 4)}
+Set 2 nodes 1 5
+#%BEGIN_CHECK% tolerance 1.e-12
+#NODE tStep 1 number 2 dof 1 unknown d value 0.45454545454545453
+#NODE tStep 1 number 3 dof 1 unknown d value 0.2727272727272727
+#NODE tStep 1 number 4 dof 1 unknown d value 0.2727272727272727
+#NODE tStep 1 number 5 dof 1 unknown d value 0.45454545454545453
+#%END_CHECK%

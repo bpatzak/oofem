@@ -43,6 +43,7 @@
 #include "classfactory.h"
 #include "node.h"
 #include "engngm.h"
+#include "inputordernumbering.h"
 
 namespace oofem {
 //valgrind --leak-check=full --show-reachable=no -v --log-file=valgr.txt ./oofem -f Macrolspace_1.in
@@ -102,8 +103,11 @@ void MicroMaterial :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
     this->problemMicro = InstanciateProblem(*drMicro, _processor, 0); //0=contextFlag-store/resore
     drMicro->finish();
     // The DOF tables (microDefaultDofs, see init) assume the default equation numbering of the
-    // micro problem node by node, in the order of the nodes: no profile optimization there.
-    this->problemMicro->setProfileOptimization(0);
+    // micro problem node by node, in the order of the nodes: the input order, without profile
+    // optimization and with any boundary condition multipliers after all nodes.
+    auto numbering = std :: make_shared< InputOrderNumbering >();
+    numbering->setPlaceMultipliers(false);
+    this->problemMicro->setEquationNumbering(numbering);
     OOFEM_LOG_INFO("Microproblem instanciated\n");
 }
 

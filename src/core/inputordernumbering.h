@@ -42,7 +42,8 @@
 namespace oofem {
 /**
  * Equation numbering in the input order: the dof managers of the domain, then the internal dof managers of the
- * elements, then those of the boundary conditions (Lagrange multipliers, ...). Selected by eqnumbering input, or by
+ * elements; those of the boundary conditions (Lagrange multipliers, ...) are placed before their last coupled dof
+ * manager or after all (placemultipliers, see addBoundaryConditionDofManagers). Selected by eqnumbering input, or by
  * profileopt 0 (and in parallel analyses without profileopt).
  */
 class OOFEM_EXPORT InputOrderNumbering : public EquationNumberingStrategy

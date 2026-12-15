@@ -1,0 +1,24 @@
+prescribedmean05.out
+PrescribedMean on an unsupported bar (the input order (profileopt 0)): two Truss1d elements, E = A = L = 1, an end force 1 and the mean displacement 0.5; only the Lagrange multiplier removes the rigid body motion. The multiplier must be numbered after a coupled DOF but before the whole bar: after all of it the skyline factorization (no pivoting) meets the zero pivot of the free bar exactly (integer arithmetic). Exact values (the finite element solution): u = 1/8, 3/8, 9/8 (Ku = (-1/4, -1/2, 3/4): the uniform load of the multiplier and the end force)
+LinearStatic nsteps 1 profileopt 0 nmodules 1
+errorcheck
+domain 1dTruss
+OutputManager tstep_all dofman_all element_all
+ndofman 3 nelem 2 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 1 nset 2
+node 1 coords 3 0. 0. 0.
+node 2 coords 3 1. 0. 0.
+node 3 coords 3 2. 0. 0.
+Truss1d 1 nodes 2 1 2
+Truss1d 2 nodes 2 2 3
+SimpleCS 1 area 1.0 material 1 set 1
+IsoLE 1 d 0. E 1.0 n 0.0 tAlpha 0.0
+NodalLoad 1 loadTimeFunction 1 dofs 1 1 components 1 1.0 set 2
+PrescribedMean 2 loadTimeFunction 1 dofid 1 mean 0.5 set 1
+ConstantFunction 1 f(t) 1.0
+Set 1 elementranges {(1 2)}
+Set 2 nodes 1 3
+#%BEGIN_CHECK% tolerance 1.e-12
+#NODE tStep 1 number 1 dof 1 unknown d value 0.125
+#NODE tStep 1 number 2 dof 1 unknown d value 0.375
+#NODE tStep 1 number 3 dof 1 unknown d value 1.125
+#%END_CHECK%

@@ -1,0 +1,32 @@
+prescribedmean07.out
+PrescribedMean on one quadratic triangle (qtrplstr), node 2 fixed, node 3 fixed in x, the mean x displacement 0.1 (Sloan's order (profileopt 1)). Node 1 is a corner node: the mean of its shape function over the triangle is zero, so its coupling to the Lagrange multiplier is zero in value although the location arrays contain it. A multiplier numbered right after its first coupled node would (when that is a corner node) get a zero pivot, and the skyline factorization (no pivoting) would return wrong displacements without a warning. Exact values (the finite element solution, multiples of 1/1720)
+LinearStatic nsteps 1 profileopt 1 nmodules 1
+errorcheck
+domain 2dPlaneStress
+OutputManager tstep_all dofman_all element_all
+ndofman 6 nelem 1 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 1 nset 2
+node 1 coords 3 0. 0. 0.
+node 2 coords 3 1. 0. 0. bc 2 1 1
+node 3 coords 3 0. 1. 0. bc 2 1 0
+node 4 coords 3 0.5 0. 0.
+node 5 coords 3 0.5 0.5 0.
+node 6 coords 3 0. 0.5 0.
+qtrplstr 1 nodes 6 1 2 3 4 5 6
+SimpleCS 1 thick 1.0 material 1 set 1
+IsoLE 1 d 0. E 1.0 n 0.2 tAlpha 0.0
+BoundaryCondition 1 loadTimeFunction 1 dofs 2 1 2 values 2 0. 0. set 0
+PrescribedMean 2 loadTimeFunction 1 dofid 1 mean 0.1 set 1
+ConstantFunction 1 f(t) 1.0
+Set 1 elementranges {1}
+Set 2 nodes 1 1
+#%BEGIN_CHECK% tolerance 1.e-12
+#NODE tStep 1 number 1 dof 1 unknown d value 0.10465116279069768
+#NODE tStep 1 number 1 dof 2 unknown d value 0.15348837209302327
+#NODE tStep 1 number 3 dof 2 unknown d value 0.11162790697674418
+#NODE tStep 1 number 4 dof 1 unknown d value 0.06453488372093023
+#NODE tStep 1 number 4 dof 2 unknown d value 0.12209302325581395
+#NODE tStep 1 number 5 dof 1 unknown d value 0.12209302325581395
+#NODE tStep 1 number 5 dof 2 unknown d value 0.13604651162790699
+#NODE tStep 1 number 6 dof 1 unknown d value 0.11337209302325581
+#NODE tStep 1 number 6 dof 2 unknown d value 0.12906976744186047
+#%END_CHECK%

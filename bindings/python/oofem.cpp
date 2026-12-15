@@ -1562,6 +1562,9 @@ PYBIND11_MODULE(oofempy, m) {
         .def("giveInputRecordName", &oofem::EquationNumberingStrategy::giveInputRecordName)
         .def_static("giveInputOrder", &oofem::EquationNumberingStrategy::giveInputOrder, py::return_value_policy::reference)
         .def_static("giveBoundaryConditionDofManagers", &oofem::EquationNumberingStrategy::giveBoundaryConditionDofManagers, py::return_value_policy::reference)
+        .def_static("addBoundaryConditionDofManagers", &oofem::EquationNumberingStrategy::addBoundaryConditionDofManagers, py::return_value_policy::reference)
+        .def("setPlaceMultipliers", &oofem::EquationNumberingStrategy::setPlaceMultipliers)
+        .def("givePlaceMultipliers", &oofem::EquationNumberingStrategy::givePlaceMultipliers)
     ;
 
     py::class_<oofem::InputOrderNumbering, oofem::EquationNumberingStrategy SHARED_PTR_HOLDER(oofem::InputOrderNumbering)>(m, "InputOrderNumbering")
