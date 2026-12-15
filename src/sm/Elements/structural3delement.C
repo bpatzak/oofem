@@ -321,7 +321,8 @@ void
 Structural3DElement::giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord)
 {
     const Solid3dSmallStrainLoop *loop = this->giveSmallStrainLoop();
-    if ( loop && nlGeometry == 0 ) {
+    // one integration rule, as computeStiffnessMatrix and updateInternalState (the loop evaluates the default one)
+    if ( loop && nlGeometry == 0 && integrationRulesArray.size() == 1 ) {
         loop->internalForces(* this, answer, tStep, useUpdatedGpRecord);
         if ( !this->isActivated(tStep) ) {
             // as the generic loop: the stresses are updated, but an inactive element gives no forces

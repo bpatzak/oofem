@@ -121,8 +121,8 @@ Axisymm3d :: giveArea()
 void
 Axisymm3d :: initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority)
 {
-    // NLStructuralElement reads nlgeo (as L4Axisymm)
-    NLStructuralElement :: initializeFrom(ir, priority);
+    // nlgeo and the material orientation (matcs)
+    AxisymElement :: initializeFrom(ir, priority);
 }
 
 void Axisymm3d :: postInitialize()
@@ -132,7 +132,7 @@ void Axisymm3d :: postInitialize()
         ( numberOfGaussPoints == 7 ) ) ) {
         numberOfGaussPoints = 1;
     }
-    StructuralElement :: postInitialize();
+    AxisymElement :: postInitialize();
 }
 
 

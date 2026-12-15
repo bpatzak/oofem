@@ -164,6 +164,8 @@ public:
     AxisymElement(int n, Domain *d);
     virtual ~AxisymElement() { }
     MaterialMode giveMaterialMode() override { return _3dMat; }
+    /// Stops with an error for a material orientation (matcs) at large deformations (nlgeo), which is not supported.
+    void postInitialize() override;
     void computeStressVector(FloatArray &answer, const FloatArray &strain, GaussPoint *gp, TimeStep *tStep) override;
     void computeConstitutiveMatrixAt(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override;
     void computeConstitutiveMatrix_dPdF_At(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override;

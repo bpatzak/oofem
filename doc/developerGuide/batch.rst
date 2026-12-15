@@ -211,8 +211,11 @@ instantiate them:
   ``dN/dx`` gets the hoop row ``N / r``; the kinematics ``Axisym2d<NN>`` give 6
   strains in the 3D order (``rr``, ``zz``, hoop, 0, 0, ``rz``), so the material
   is evaluated in its 3D mode. ``L4Axisymm`` and ``Q4Axisymm`` integrate the
-  hoop and shear terms reduced (``NIPfish`` 1, their only working variant):
-  the loop takes these rows at the element center (``ReducedShear``);
+  hoop and shear terms reduced (``NIPfish`` 1, the default; ``Q4Axisymm``
+  with another value at the integration points): the loop takes these rows
+  at the element center (``ReducedShear``); a loop reports its variant
+  (``Solid2dSmallStrainLoop::hasReducedShear``), and an element kernel
+  refuses an element whose loop is the other variant;
 - the batches ``Solid3dBatch<G, NIP>`` (``src/sm/Batch/solid3dbatch.h``) and
   ``Solid2dBatch<G, NS, NIP, ReducedShear>`` (``src/sm/Batch/solid2dbatch.h``)
   with ``Lanes<BatchLanes>``, called by the element kernels from drivers

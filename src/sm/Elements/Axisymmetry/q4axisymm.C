@@ -85,11 +85,14 @@ Q4Axisymm :: giveInterpolation() const
 const Solid2dSmallStrainLoop *
 Q4Axisymm :: giveSmallStrainLoop() const
 {
-    // the hoop and shear rows of B at the element center with the reduced integration, as computeBmatrixAt (which
-    // gives no B otherwise)
+    // the hoop and shear rows of B at the element center with the reduced integration, else at the integration
+    // points, as computeBmatrixAt
     static const Solid2dLoopFor< AxiGeometry2d< IsoGeometry2d< 8 > >, 6, FEI2dQuadQuad, true >reduced;
-    // derived elements may compute B differently: they use the generic loops
-    return typeid( * this ) == typeid( Q4Axisymm ) && numberOfFiAndShGaussPoints == 1 ? & reduced : nullptr;
+    static const Solid2dLoopFor< AxiGeometry2d< IsoGeometry2d< 8 > >, 6, FEI2dQuadQuad >full;
+    if ( typeid( * this ) != typeid( Q4Axisymm ) ) {
+        return nullptr; // derived elements may compute B differently: they use the generic loops
+    }
+    return numberOfFiAndShGaussPoints == 1 ? static_cast< const Solid2dSmallStrainLoop * >( & reduced ) : & full;
 }
 
 
@@ -103,8 +106,8 @@ Q4Axisymm :: initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority
     // The default value of priority is 0.
 {
     ParameterManager &ppm = domain->elementPPM;
-    // NLStructuralElement reads nlgeo (as L4Axisymm)
-    NLStructuralElement :: initializeFrom(ir, priority);
+    // nlgeo and the material orientation (matcs)
+    AxisymElement :: initializeFrom(ir, priority);
     PM_UPDATE_PARAMETER(numberOfFiAndShGaussPoints, ppm, ir, this->number, IPK_Q4Axisymm_nipfish, priority) ;
 }
 
@@ -113,37 +116,40 @@ void
 Q4Axisymm :: computeBmatrixAt(GaussPoint *gp, FloatMatrix &answer, int li, int ui)
 {
     // Returns the [ 6 x (nno*2) ] strain-displacement matrix {B} of the receiver,
-    // evaluated at gp. Uses reduced integration
+    // evaluated at gp. With numberOfFiAndShGaussPoints 1 (the default) the hoop and shear rows are evaluated at the
+    // element center (reduced integration of these terms), otherwise at gp (as L4Axisymm).
     // (epsilon_x,epsilon_y,...,Gamma_xy) = B . r
     // r = ( u1,v1,u2,v2,u3,v3,u4,v4)
 
+    FEInterpolation *interp = this->giveInterpolation();
+    FloatArray N, NRed, redCoord;
     if ( numberOfFiAndShGaussPoints == 1 ) { // Reduced integration
-        FEInterpolation *interp = this->giveInterpolation();
-        
-        FloatArray N, NRed, redCoord = Vec2(0.0, 0.0); // eval in centroid
-        interp->evalN( N, gp->giveNaturalCoordinates(), FEIElementGeometryWrapper(this) );
-        interp->evalN( NRed, redCoord, FEIElementGeometryWrapper(this) );
-        
-        // Evaluate radius at center
-        double r = 0.0;
-        for ( int i = 1; i <= this->giveNumberOfDofManagers(); i++ ) {
-            double x = this->giveNode(i)->giveCoordinate(1);
-            r += x * NRed.at(i);
-        } 
-        
-        FloatMatrix dNdx, dNdxRed;
-        interp->evaldNdx( dNdx, gp->giveNaturalCoordinates(), FEIElementGeometryWrapper(this) );
-        interp->evaldNdx( dNdxRed, redCoord, FEIElementGeometryWrapper(this) );
-        answer.resize(6, dNdx.giveNumberOfRows() * 2);
-        answer.zero();
+        redCoord = Vec2(0.0, 0.0); // eval in centroid
+    } else {
+        redCoord = gp->giveNaturalCoordinates();
+    }
+    interp->evalN( N, gp->giveNaturalCoordinates(), FEIElementGeometryWrapper(this) );
+    interp->evalN( NRed, redCoord, FEIElementGeometryWrapper(this) );
 
-        for ( int i = 1; i <= dNdx.giveNumberOfRows(); i++ ) {
-            answer.at(1, i * 2 - 1) = dNdx.at(i, 1);
-            answer.at(2, i * 2 - 0) = dNdx.at(i, 2);
-            answer.at(3, i * 2 - 1) = NRed.at(i) / r;
-            answer.at(6, 2 * i - 1) = dNdxRed.at(i, 2);
-            answer.at(6, 2 * i - 0) = dNdxRed.at(i, 1);
-        }
+    // Evaluate radius at the point of the hoop row
+    double r = 0.0;
+    for ( int i = 1; i <= this->giveNumberOfDofManagers(); i++ ) {
+        double x = this->giveNode(i)->giveCoordinate(1);
+        r += x * NRed.at(i);
+    }
+
+    FloatMatrix dNdx, dNdxRed;
+    interp->evaldNdx( dNdx, gp->giveNaturalCoordinates(), FEIElementGeometryWrapper(this) );
+    interp->evaldNdx( dNdxRed, redCoord, FEIElementGeometryWrapper(this) );
+    answer.resize(6, dNdx.giveNumberOfRows() * 2);
+    answer.zero();
+
+    for ( int i = 1; i <= dNdx.giveNumberOfRows(); i++ ) {
+        answer.at(1, i * 2 - 1) = dNdx.at(i, 1);
+        answer.at(2, i * 2 - 0) = dNdx.at(i, 2);
+        answer.at(3, i * 2 - 1) = NRed.at(i) / r;
+        answer.at(6, 2 * i - 1) = dNdxRed.at(i, 2);
+        answer.at(6, 2 * i - 0) = dNdxRed.at(i, 1);
     }
 }
 

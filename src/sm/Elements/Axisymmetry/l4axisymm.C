@@ -106,7 +106,8 @@ L4Axisymm :: giveInterface(InterfaceType interface)
 void
 L4Axisymm :: initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority)
 {
-    NLStructuralElement :: initializeFrom(ir, priority);
+    // nlgeo and the material orientation (matcs)
+    AxisymElement :: initializeFrom(ir, priority);
 }
 
 void 
@@ -121,7 +122,7 @@ L4Axisymm :: postInitialize()
 
     numberOfFiAndShGaussPoints = 1;
 
-    NLStructuralElement :: postInitialize();
+    AxisymElement :: postInitialize();
 }
 
 void

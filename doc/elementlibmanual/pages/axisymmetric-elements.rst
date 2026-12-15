@@ -48,7 +48,7 @@ node has 2 degrees of freedom.  Node numbering and edge position is the same as 
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Description              | Triangular axisymmetric linear element                                                       |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Specific parameters      | :optelemparam:`NIP{in}` :optelemparam:`NIPfish{in}`                                          |
+   | Specific parameters      | :optelemparam:`NIP{in}` :optelemparam:`matcs`                                                |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Parameters               | :param:`NIP`: allows to set the number of integration points (possible completions are 1     |
    |                          | (default), 4 and 7 point integration rule).                                                  |
@@ -59,7 +59,10 @@ node has 2 degrees of freedom.  Node numbering and edge position is the same as 
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Integration              | The integration can be altered using :param:`NIP` paramter (default is 1 point integration). |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Features                 | \-                                                                                           |
+   | Features                 | The material orientation :param:`matcs` (an element flag): the material x axis along         |
+   |                          | :math:`dx/d\xi` of the element in the r-z plane (or along the first axis of an lcs record),  |
+   |                          | the y axis perpendicular to it in the r-z plane, the z axis the hoop direction; the material |
+   |                          | status keeps strains and stresses in these axes. Small strains only (an error with nlgeo 1). |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | \-                                                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+
@@ -78,7 +81,11 @@ node has 2 degrees of freedom.  Node numbering and edge position is the same as 
    |                          | `sm/axisymm04.in                                                                             |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/axisymm04.in>`_,              |
    |                          | `sm/axisymm05.in                                                                             |
-   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/axisymm05.in>`_               |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/axisymm05.in>`_,              |
+   |                          | `sm/solid2dloop05.in                                                                         |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/solid2dloop05.in>`_,          |
+   |                          | `sm/solid2dloop06.in                                                                         |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/solid2dloop06.in>`_           |
    +--------------------------+----------------------------------------------------------------------------------------------+
 
 Q4axisymm element
@@ -97,14 +104,14 @@ summarized in :numref:`q4axisymmsummary`.
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Description              | Quadratic isoparametric eight-node quadrilateral for axisymmetric analysis                   |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Specific parameters      | :optelemparam:`NIP{in}` :optelemparam:`NIPfish{in}`                                          |
+   | Specific parameters      | :optelemparam:`NIP{in}` :optelemparam:`NIPfish{in}` :optelemparam:`matcs`                    |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Parameters               | :param:`NIP`: allows to set the number of integration points for integration of terms        |
    |                          | corresponding to :math:`\varepsilon_x` and :math:`\varepsilon_y` strains (possible           |
-   |                          | completions are 1, 4 (default), 9, and 16). :param:`NIPfish`: allows to set the number of    |
-   |                          | integration points for integration of remain terms (corresponding to                         |
-   |                          | :math:`\varepsilon_\theta` and :math:`\gamma_{rz}`) (Supported values include 1 (default),   |
-   |                          | 4, 9, and 16 integration point formula).                                                     |
+   |                          | completions are 1, 4 (default), 9, and 16). :param:`NIPfish`: 1 (default) integrates the     |
+   |                          | remaining terms (corresponding to :math:`\varepsilon_\theta` and :math:`\gamma_{rz}`) with   |
+   |                          | one point at the element center, any other value with the integration points of :param:`NIP` |
+   |                          | (full integration).                                                                          |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Unknowns                 | Two dofs (u-displacement, v-displacement) are required in each node.                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
@@ -112,10 +119,14 @@ summarized in :numref:`q4axisymmsummary`.
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Integration              | The integration of terms corresponding to :math:`\varepsilon_x` and :math:`\varepsilon_y`    |
    |                          | strains can be altered using :param:`NIP` parameter (default is 4 point formula). The        |
-   |                          | remaining terms (creesponding to :math:`\varepsilon_\theta` and :math:`\gamma_{rz}`) are     |
-   |                          | integrated by default using 1 point formula (see :param:`NIPfish` parameter).                |
+   |                          | remaining terms (corresponding to :math:`\varepsilon_\theta` and :math:`\gamma_{rz}`) are    |
+   |                          | integrated by default using 1 point formula, or with the points of :param:`NIP` (see         |
+   |                          | :param:`NIPfish` parameter).                                                                 |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Features                 | \-                                                                                           |
+   | Features                 | The material orientation :param:`matcs` (an element flag): the material x axis along         |
+   |                          | :math:`dx/d\xi` of the element in the r-z plane (or along the first axis of an lcs record),  |
+   |                          | the y axis perpendicular to it in the r-z plane, the z axis the hoop direction; the material |
+   |                          | status keeps strains and stresses in these axes. Small strains only (an error with nlgeo 1). |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | \-                                                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+
@@ -129,7 +140,11 @@ summarized in :numref:`q4axisymmsummary`.
    | Tests/Examples           | `sm/axisymm_nlgeo_1.in                                                                       |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/axisymm_nlgeo_1.in>`_,        |
    |                          | `sm/axisymm_nlgeo_2.in                                                                       |
-   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/axisymm_nlgeo_2.in>`_         |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/axisymm_nlgeo_2.in>`_,        |
+   |                          | `sm/solid2dloop05.in                                                                         |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/solid2dloop05.in>`_,          |
+   |                          | `sm/solid2dloop06.in                                                                         |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/solid2dloop06.in>`_           |
    +--------------------------+----------------------------------------------------------------------------------------------+
 
 L4axisymm element
@@ -149,7 +164,7 @@ the same as in Fig. :ref:`Planestress2dfig`. The element features are summarized
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Description              | Isoparametric four-node quadrilateral element for axisymmetric analysis                      |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Specific parameters      | :optelemparam:`NIP{in}`                                                                      |
+   | Specific parameters      | :optelemparam:`NIP{in}` :optelemparam:`matcs`                                                |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Parameters               | :param:`NIP`: allows to set the number of integration points for integration of terms        |
    |                          | corresponding to :math:`\varepsilon_x` and :math:`\varepsilon_y` strains (possible           |
@@ -164,14 +179,16 @@ the same as in Fig. :ref:`Planestress2dfig`. The element features are summarized
    |                          | integration rule). The remaining strain components (:math:`\varepsilon_\theta` and           |
    |                          | :math:`\gamma_{rz}`) are integrated using one point integration formula.                     |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Features                 | \-                                                                                           |
+   | Features                 | The material orientation :param:`matcs` (an element flag): the material x axis along         |
+   |                          | :math:`dx/d\xi` of the element in the r-z plane (or along the first axis of an lcs record),  |
+   |                          | the y axis perpendicular to it in the r-z plane, the z axis the hoop direction; the material |
+   |                          | status keeps strains and stresses in these axes. Small strains only (an error with nlgeo 1). |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | \-                                                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Loads                    | Boundary and body loads supported.                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Nlgeo                    | 0, 1 (with nlgeo 1 all terms are integrated with :param:`NIP`; :param:`NIPfish` applies      |
-   |                          | to nlgeo 0 only).                                                                            |
+   | Nlgeo                    | 0, 1 (with nlgeo 1 all terms are integrated with :param:`NIP`).                              |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Status                   | \-                                                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+
@@ -184,5 +201,9 @@ the same as in Fig. :ref:`Planestress2dfig`. The element features are summarized
    |                          | `sm/axisymm01.in                                                                             |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/axisymm01.in>`_,              |
    |                          | `sm/axisymm02.in                                                                             |
-   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/axisymm02.in>`_               |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/axisymm02.in>`_,              |
+   |                          | `sm/solid2dloop05.in                                                                         |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/solid2dloop05.in>`_,          |
+   |                          | `sm/solid2dloop06.in                                                                         |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/solid2dloop06.in>`_           |
    +--------------------------+----------------------------------------------------------------------------------------------+

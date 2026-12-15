@@ -135,7 +135,8 @@ void
 Structural2DElement::giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord)
 {
     const Solid2dSmallStrainLoop *loop = this->giveSmallStrainLoop();
-    if ( loop && nlGeometry == 0 ) {
+    // one integration rule, as computeStiffnessMatrix and updateInternalState (the loop evaluates the default one)
+    if ( loop && nlGeometry == 0 && integrationRulesArray.size() == 1 ) {
         loop->internalForces(* this, answer, tStep, useUpdatedGpRecord);
         if ( !this->isActivated(tStep) ) {
             // as the generic loop: the stresses are updated, but an inactive element gives no forces
@@ -653,6 +654,18 @@ AxisymElement::computeGaussPoints()
         this->giveCrossSection()->setupIntegrationPoints(* integrationRulesArray [ 0 ], this->numberOfGaussPoints, this);
     }
 }
+
+void
+AxisymElement::postInitialize()
+{
+    Structural2DElement::postInitialize();
+    if ( this->matRotation && this->nlGeometry != 0 ) {
+        // the first Piola-Kirchhoff stress is not rotated to the material directions (only the small strain stress
+        // and the tangents are)
+        OOFEM_ERROR("material orientation (matcs) is not supported at large deformations (nlgeo) (element %d)", this->giveNumber() );
+    }
+}
+
 
 void
 AxisymElement::computeStressVector(FloatArray &answer, const FloatArray &e, GaussPoint *gp, TimeStep *tStep)
