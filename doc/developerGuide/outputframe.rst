@@ -120,7 +120,8 @@ written; ``StructuralEngngModel`` lists ``d`` and the dynamic problems ``d``,
 ``v``, ``a``. A problem that overrides ``printDofOutputAt`` lists the same
 unknowns there. The global components of the reactions are given by
 ``StructuralEngngModel::giveGlobalReaction`` (the reactions of the restrained
-DOFs of a group, zero at its free DOFs, rotated by ``Node::giveGlobalVector``).
+DOFs of a group, zero at its free DOFs, rotated by ``Node::giveGlobalVector``);
+the export modules use these services to write global components.
 
 When implementing a new class:
 

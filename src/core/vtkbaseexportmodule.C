@@ -949,6 +949,10 @@ VTKBaseExportModule::exportExternalForces(ExportRegion &vtkPiece, Set& region, I
 
             FloatArray valueArray(dofids.giveSize() );
             for ( int k = 1; k <= dofids.giveSize(); ++k ) {
+                // e.g. D_w in 2D: no DOF, no force
+                if ( !dman->hasDofID( ( DofIDItem ) dofids.at(k) ) ) {
+                    continue;
+                }
                 Dof *dof = dman->giveDofWithID(dofids.at(k) );
                 ///@todo Have to make more assumptions here.. we shouldn't assume EModelDefaultEquationNumbering. Do something nicer than extForces and extForcesP instead.
                 int eq;
@@ -957,6 +961,11 @@ VTKBaseExportModule::exportExternalForces(ExportRegion &vtkPiece, Set& region, I
                 } else if ( ( eq = dof->giveEquationNumber(EModelDefaultPrescribedEquationNumbering() ) ) > 0 ) {
                     valueArray.at(k) = extForcesP.at(eq);
                 }
+            }
+            // the forces of a node with a local coordinate system are in that system (DOF frame): global components
+            Node *node = dynamic_cast< Node * >( dman );
+            if ( node && node->hasLocalCS() && ( type == DisplacementVector || type == VelocityVector ) ) {
+                valueArray = FloatArray( node->giveGlobalVector( FloatArrayF< 3 >(valueArray) ) );
             }
             //this->getNodalVariableFromPrimaryField(valueArray, dman, tStep, type, region);
             vtkPiece.setLoadInNode(i, inode, std::move(valueArray) );

@@ -251,7 +251,12 @@ if (USE_SM)
                       WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}
                       COMMAND bash -c "$<TARGET_FILE:oofem> -Werror -f jsonexport01.in && ${Python3_EXECUTABLE} -I ${oofem_SOURCE_DIR}/tools/jsonl_check.py --subset jsonexport01.out.m0.jsonl jsonexport01.out")
             set_tests_properties("${test_rel_dir}/jsonexport01.in" PROPERTIES LABELS "sm")
-            # Nodes with a local coordinate system: global components in the text and json output and in the json export
+            # Nodes with a local coordinate system: global components in the text and json output and in the
+            # export modules (progress, vtkxml, matlab, json export); the matlab file is not covered by .gitignore
+            add_test (NAME "${test_rel_dir}/output/nodelcs01.in"
+                      WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/output
+                      COMMAND bash -c "$<TARGET_FILE:oofem> -Werror -f nodelcs01.in && ${Python3_EXECUTABLE} -I ${oofem_SOURCE_DIR}/tools/jsonl_check.py nodelcs01.out.m1.jsonl nodelcs01.out && ${Python3_EXECUTABLE} -I nodelcs_check.py nodelcs01.out; r=$?; rm -f nodelcs01_out_m4_1.m; exit $r")
+            set_tests_properties("${test_rel_dir}/output/nodelcs01.in" PROPERTIES LABELS "sm")
             add_test (NAME "${test_rel_dir}/output/nodelcs02.in"
                       WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/output
                       COMMAND bash -c "$<TARGET_FILE:oofem> -Werror -f nodelcs02.in && ${Python3_EXECUTABLE} -I ${oofem_SOURCE_DIR}/tools/jsonl_check.py --subset nodelcs02.out.m0.jsonl nodelcs02.out")

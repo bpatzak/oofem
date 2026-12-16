@@ -36,6 +36,7 @@
 #include "timestep.h"
 #include "engngm.h"
 #include "dofmanager.h"
+#include "node.h"
 #include "dof.h"
 #include "classfactory.h"
 #include "domain.h"
@@ -109,7 +110,8 @@ DofManExportModule :: doOutput(TimeStep *tStep, bool forcedOutput)
         z = dm->giveCoordinate(3);
         fprintf(stream, "%d %g %g %g ", dm->giveNumber(), x, y, z);
         for ( Dof *dof: *dm ) {
-            displacement = dof->giveUnknown(VM_Total, tStep);
+            // nodes with a local coordinate system: global components
+            displacement = Node :: giveGlobalUnknown(dm, dof, VM_Total, tStep);
             fprintf(stream, " %g", displacement);
         }
         fprintf(stream, "\n");

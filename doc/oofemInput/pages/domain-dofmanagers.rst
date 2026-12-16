@@ -280,7 +280,8 @@ An abstraction for a finite element node.
     applied loading are specified in it, and the reactions and displacements
     are reported in it.  In structural problems the text and json outputs add
     the global components of the vector DOF groups (displacements, rotations,
-    velocities) and of the reactions of such a node, see
+    velocities) and of the reactions of such a node; the export modules (VTK,
+    ``matlab``, ``dm``, ``progress``) write global components, see
     :ref:`ExportModulesSec`.  By default the coordinate system in a node is
     the global one.
 

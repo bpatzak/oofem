@@ -1,5 +1,7 @@
 2026-12-16 Borek Patzak <Borek.Patzak@fsv.cvut.cz>
 	* Output of nodes with a local coordinate system (their DOFs and reactions are in that system): the text output adds the global components of the vector DOF groups (line "global dofs i j k" with d, or d, v, a in dynamics) and of the reactions (line "Node n global reaction dofs i j k") in structural problems, the json output and the json export add the groups "global" to the node and reaction records (Node::giveGlobalDofGroupValue, Node::reportGlobalDofOutput, StructuralEngngModel::giveGlobalReaction, EngngModel::giveDofOutputModes); the local values are unchanged
+	* Changed: the export modules write the values of nodes with a local coordinate system in global components: external forces of the VTK export modules (vtkxml, vtkhdf5, vtkmemory), matlab DOF values and reactions, dm DOF values, progress dof manager channels and reaction sums (before local; the reaction sums added local components of differently oriented nodes); the gnuplot reaction sums stay in the DOF frames
+	* Fixed: the external forces of the VTK export modules (externalforces) crashed for nodes without one of the DOFs D_u, D_v, D_w (e.g. in 2D)
 	* errorcheck: rules #GLOBALNODE and #GLOBALREACTION check global components of nodes with a local coordinate system; tools/jsonl_check.py also compares the global components of the text and json outputs (an addition, the existing comparisons are unchanged)
 
 2026-12-14 Borek Patzak <Borek.Patzak@fsv.cvut.cz>

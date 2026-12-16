@@ -33,9 +33,15 @@ problems, add their global components: for each vector DOF group of the node (di
 components for each reported unknown, and in the reaction table the line
 ``Node n global reaction dofs i j k`` with the global components of the
 reaction of each restrained group (the free DOFs of a group carry no reaction).
-The json output reports them in the groups ``global`` of the records, and so
-does the ``json`` export.  Other DOFs (temperatures, pressures, ...) are scalar
-and not affected.
+The json output reports them in the groups ``global`` of the records.  The
+export modules write global components: the displacements, velocities and
+external forces of the VTK export modules (``vtkxml``, ``vtkhdf5``, the
+memory export used from Python, ...), the DOF values and reactions of
+``matlab``, the DOF values of ``dm``, the dof manager values and reaction sums
+of ``progress``; the ``json`` export reports the local values and the
+``global`` groups, as the json output.  The ``gnuplot`` module still sums the
+reactions per boundary condition in the DOF frames.  Other DOFs (temperatures,
+pressures, ...) are scalar and not affected.
 
 .. record:: Record syntax common to all export modules
 

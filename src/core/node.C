@@ -250,6 +250,20 @@ Node :: giveGlobalDofGroupValue(FloatArrayF< 3 > &answer, DofIDItem first, Value
 }
 
 
+double
+Node :: giveGlobalUnknown(DofManager *dman, Dof *dof, ValueModeType mode, TimeStep *tStep)
+{
+    Node *node = dynamic_cast< Node * >( dman );
+    DofIDItem first = giveVectorDofGroup( dof->giveDofID() );
+    if ( node && node->hasLocalCS() && first != Undef ) {
+        FloatArrayF< 3 > value;
+        node->giveGlobalDofGroupValue(value, first, mode, tStep);
+        return value [ dof->giveDofID() - first ];
+    }
+    return dof->giveUnknown(mode, tStep);
+}
+
+
 void
 Node :: printOutputAt(FILE *stream, TimeStep *tStep)
 {

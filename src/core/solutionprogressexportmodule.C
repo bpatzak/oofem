@@ -36,6 +36,7 @@
 #include "engngm.h"
 #include "domain.h"
 #include "dofmanager.h"
+#include "node.h"
 #include "dof.h"
 #include "dofiditem.h"
 #include "element.h"
@@ -652,7 +653,8 @@ SolutionProgressExportModule :: evaluateDofMan(double &answer, const Channel &ch
     if ( !dman->hasDofID( ( DofIDItem ) ch.dofId ) ) {
         return false;
     }
-    answer = dman->giveDofWithID(ch.dofId)->giveUnknown(ch.mode, tStep);
+    // a node with a local coordinate system has its DOFs in that system: the global component
+    answer = Node :: giveGlobalUnknown(dman, dman->giveDofWithID(ch.dofId), ch.mode, tStep);
     return true;
 }
 
@@ -763,11 +765,25 @@ SolutionProgressExportModule :: evaluateReactions(std::vector< double > &answer,
             std::sort( nodes.begin(), nodes.end() );
         }
         double sum = 0.;
+        // nodes with a local coordinate system have their reactions in that system: the global component of
+        // the reaction of the group is summed (once per node), so that the sum is a global component
+        DofIDItem first = Node :: giveVectorDofGroup( ( DofIDItem ) ch.dofId );
+        int added = 0; // last node whose global component was summed
         for ( int j = 1; j <= dofManMap.giveSize(); j++ ) {
-            if ( dofIdMap.at(j) != ch.dofId ) {
+            if ( ch.number > 0 && !std::binary_search( nodes.begin(), nodes.end(), dofManMap.at(j) ) ) {
                 continue;
             }
-            if ( ch.number > 0 && !std::binary_search( nodes.begin(), nodes.end(), dofManMap.at(j) ) ) {
+            Node *node = ( first == D_u || first == R_u ) ? dynamic_cast< Node * >( d->giveDofManager( dofManMap.at(j) ) ) : nullptr;
+            if ( node && node->hasLocalCS() ) {
+                FloatArrayF< 3 > global;
+                if ( dofManMap.at(j) != added &&
+                     seModel->giveGlobalReaction(global, dofManMap.at(j), first, reactions, dofManMap, dofIdMap, eqnMap, d->giveNumber()) ) {
+                    sum += global [ ch.dofId - first ];
+                }
+                added = dofManMap.at(j);
+                continue;
+            }
+            if ( dofIdMap.at(j) != ch.dofId ) {
                 continue;
             }
             ///@todo parallel runs: sums are local to the partition (only rank 0 values are written)

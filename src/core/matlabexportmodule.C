@@ -352,7 +352,8 @@ MatlabExportModule :: doOutputData(TimeStep *tStep, FILE *FID)
             for ( Dof *thisDof: *dman ) {
                 it = std :: find( DofIDList.begin(), DofIDList.end(), thisDof->giveDofID() );
 
-                double value = thisDof->giveUnknown(VM_Total, tStep);
+                // nodes with a local coordinate system: global components
+                double value = Node :: giveGlobalUnknown(dman, thisDof, VM_Total, tStep);
                 if ( it == DofIDList.end() ) {
                     DofIDList.push_back( thisDof->giveDofID() );
                     valuesList.push_back({value});
@@ -368,7 +369,7 @@ MatlabExportModule :: doOutputData(TimeStep *tStep, FILE *FID)
             for ( Dof *thisDof: *dman ) {
                 it = std :: find( DofIDList.begin(), DofIDList.end(), thisDof->giveDofID() );
 
-                double value = thisDof->giveUnknown(VM_Total, tStep);
+                double value = Node :: giveGlobalUnknown(dman.get(), thisDof, VM_Total, tStep);
                 if ( it == DofIDList.end() ) {
                     DofIDList.push_back( thisDof->giveDofID() );
                     valuesList.push_back({value});
@@ -644,10 +645,23 @@ MatlabExportModule :: doOutputReactionForces(TimeStep *tStep,    FILE *FID)
             DofManager *dofMan = domain->giveDofManager( dManNum );
             dofIDs.clear();
 
+#ifdef __SM_MODULE
+            Node *node = dynamic_cast< Node * >( dofMan );
+#endif
             for ( Dof *dof: *dofMan ) {
                 int num = dof->giveEquationNumber( EModelDefaultPrescribedEquationNumbering() );
                 int pos = eqnMap.findFirstIndexOf( num );
                 dofIDs.followedBy(dof->giveDofID());
+#ifdef __SM_MODULE
+                DofIDItem first = Node :: giveVectorDofGroup( dof->giveDofID() );
+                if ( node && node->hasLocalCS() && ( first == D_u || first == R_u ) ) {
+                    // reactions of a node with a local coordinate system in global components
+                    FloatArrayF< 3 > global;
+                    strEngMod->giveGlobalReaction(global, dManNum, first, reactions, dofManMap, dofidMap, eqnMap, domainIndex);
+                    fprintf(FID, "%e ", global [ dof->giveDofID() - first ]);
+                    continue;
+                }
+#endif
                 if ( pos > 0 ) {
                     fprintf(FID, "%e ", reactions.at(num));
                 } else {

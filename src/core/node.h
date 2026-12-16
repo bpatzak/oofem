@@ -180,6 +180,16 @@ public:
      */
     bool giveGlobalDofGroupValue(FloatArrayF< 3 > &answer, DofIDItem first, ValueModeType mode, TimeStep *tStep);
     /**
+     * Unknown of a DOF in global components: for a DOF of a vector DOF group of a node with a local coordinate
+     * system the global component of the group along the axis of the DOF (e.g. D_v: the global y component),
+     * otherwise the unknown of the DOF itself.
+     * @param dman Dof manager of the DOF.
+     * @param dof DOF.
+     * @param mode Value mode of the unknown.
+     * @param tStep Solution step.
+     */
+    static double giveGlobalUnknown(DofManager *dman, Dof *dof, ValueModeType mode, TimeStep *tStep);
+    /**
      * Reports the global components of the vector DOF groups as the list "global" (structured output), if the
      * receiver has a local coordinate system: one group per vector DOF group, with "dofs" (the DOF identifiers
      * of the group) and one field per unknown given by EngngModel::giveDofOutputModes (e.g. "d"), each with the
