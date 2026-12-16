@@ -24,6 +24,19 @@ Both kinds are declared in the same way and counted together in
 :param:`nmodules`.  In every solution step the output modules are processed
 first, followed by the export modules in the order of their records.
 
+**Nodes with a local coordinate system.**  The DOFs of a node with a local
+coordinate system (:param:`lcs` of the node) and its reactions are in that
+system.  The output modules report them as they are and, in structural
+problems, add their global components: for each vector DOF group of the node (displacements ``D_u``,
+``D_v``, ``D_w``, rotations ``R_u``, ``R_v``, ``R_w``, velocities ``V_u``,
+``V_v``, ``V_w``) the line ``global dofs i j k`` with the three global
+components for each reported unknown, and in the reaction table the line
+``Node n global reaction dofs i j k`` with the global components of the
+reaction of each restrained group (the free DOFs of a group carry no reaction).
+The json output reports them in the groups ``global`` of the records, and so
+does the ``json`` export.  Other DOFs (temperatures, pressures, ...) are scalar
+and not affected.
+
 .. record:: Record syntax common to all export modules
 
    :descitem:`EntType` :optelemparam:`tstep_all{}`
@@ -187,13 +200,25 @@ The step line is nested as follows (``…`` stands for further items)::
       "reactions":[{"number":1,"label":1,"class":"Node",
                     "dofs":[{"id":3,"name":"D_w","value":-8.94,"bc":1}]}, …]}]}
 
+A node with a local coordinate system adds the global components of its vector
+DOF groups to its records (see above)::
+
+   {"number":2,"label":2,"class":"Node","coords":[1,0,0],
+    "dofs":[{"id":1,"name":"D_u","d":-1.01e-02},{"id":2,"name":"D_v","d":0.0}],
+    "global":[{"dofs":[1,2,3],"d":[-8.76e-03,-5.06e-03,0.0]}]}
+   {"number":2,"label":2,"class":"Node",
+    "dofs":[{"id":2,"name":"D_v","value":1.15,"bc":2}],
+    "global":[{"dofs":[1,2,3],"value":[-0.577,1.0,0.0]}]}
+
 ``dofmans``
     Dof managers: ``number``, ``label``, ``class``, the coordinates
     (``coords``, for nodes) and the list ``dofs``.  Each item of the list
     contains the DOF identification (``id``, ``name``) and the unknowns of the
     DOF, named as in the text output (``d`` for the total value of the
     primary unknown; ``v``, ``a`` for velocity and acceleration in dynamic
-    problems, …).
+    problems, …).  A node with a local coordinate system adds the list
+    ``global``: one group per vector DOF group, with the identifiers of the
+    group (``dofs``) and the three global components of each unknown.
 
 ``elements``
     Elements: ``number``, ``label``, ``class``, the activity flag
@@ -210,7 +235,9 @@ The step line is nested as follows (``…`` stands for further items)::
     Reaction forces of structural problems, one record per supported dof
     manager (``number``, ``label``, ``class``) with the list ``dofs`` of its
     restrained DOFs: ``id``, ``name``, reaction ``value`` and the number of the
-    boundary condition (``bc``).
+    boundary condition (``bc``).  A node with a local coordinate system adds
+    the list ``global``: one group per restrained vector DOF group, with
+    ``dofs`` and the three global components ``value``.
 
 Components which do not report structured data yet report the text of their
 standard output in the member ``text``.
@@ -740,6 +767,18 @@ the Extractor manual.
 
 By default the module performs the regression test and raises an error when one
 or more checks fail.
+
+Besides the rules of the Extractor manual, the rules ``#GLOBALNODE`` and
+``#GLOBALREACTION`` (see the errorcheck page of the Extractor manual) check the global components of the vector DOF groups and of
+the reactions of a node (with the same fields as ``#NODE`` and ``#REACTION``):
+the DOF identifier selects the group and the global axis, e.g. ``dof 2`` the
+global *y* component of the displacement.  For a node without a local
+coordinate system they give the same values as ``#NODE`` and ``#REACTION``.
+
+.. code-block:: none
+
+   #GLOBALNODE tStep 1 number 2 dof 1 unknown d value -8.76119044e-03
+   #GLOBALREACTION tStep 1 number 2 dof 2 value 1.0
 
 .. _other-export-modules:
 

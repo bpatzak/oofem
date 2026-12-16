@@ -44,6 +44,7 @@
 #include "dofmanager.h"
 #include "floatarray.h"
 #include "floatmatrix.h"
+#include "floatarrayf.h"
 
 #include <memory>
 
@@ -61,6 +62,7 @@ class TimeStep;
 class FloatArray;
 class IntArray;
 class ParamKey;
+class OutputWriter;
 
 /**
  * Class implementing node in finite element mesh. Node possess degrees of freedom
@@ -150,6 +152,44 @@ public:
     /** Returns true, if the local coordinate systems of receiver and given node are the same */
     bool hasSameLCS(Node *remote);
 
+    /**
+     * First DOF of the vector DOF group containing a DOF: D_u for D_u, D_v, D_w, R_u for the rotations
+     * R_u, R_v, R_w and V_u for the velocities V_u, V_v, V_w. These groups are the components of a vector
+     * in the local coordinate system of a node, if the node has one (see computeL2GTransformation).
+     * @param id DOF identifier.
+     * @return First DOF of the group, Undef if the DOF is not part of a vector group.
+     */
+    static DofIDItem giveVectorDofGroup(DofIDItem id);
+    /**
+     * Rotates the components of a vector from the local coordinate system of the receiver to the global one
+     * (answer = T^T local, the rows of the triplet T are the local axes). Without a local coordinate system
+     * the components are returned unchanged.
+     * @param local Components in the local coordinate system (x', y', z').
+     * @return Global components (x, y, z).
+     */
+    FloatArrayF< 3 > giveGlobalVector(const FloatArrayF< 3 > &local) const;
+    /**
+     * Global components of the unknowns of a vector DOF group (see giveVectorDofGroup). The DOFs are in the
+     * local coordinate system of the receiver, if it has one; the DOFs of the group that the receiver does not
+     * have count as zero.
+     * @param answer Global components (x, y, z).
+     * @param first First DOF of the group (D_u, R_u or V_u).
+     * @param mode Value mode of the unknown.
+     * @param tStep Solution step.
+     * @return False if the receiver has no DOF of the group (answer is zero).
+     */
+    bool giveGlobalDofGroupValue(FloatArrayF< 3 > &answer, DofIDItem first, ValueModeType mode, TimeStep *tStep);
+    /**
+     * Reports the global components of the vector DOF groups as the list "global" (structured output), if the
+     * receiver has a local coordinate system: one group per vector DOF group, with "dofs" (the DOF identifiers
+     * of the group) and one field per unknown given by EngngModel::giveDofOutputModes (e.g. "d"), each with the
+     * three global components. Nothing is reported without a local coordinate system.
+     * @param writer Output writer.
+     * @param tStep Solution step.
+     * @param dofs If given, only the groups containing at least one of these DOFs are reported.
+     */
+    void reportGlobalDofOutput(OutputWriter &writer, TimeStep *tStep, const IntArray *dofs = nullptr);
+
     bool computeL2GTransformation(FloatMatrix &answer, const IntArray &dofIDArry) override;
     bool requiresTransformation() override { return ( this->hasLocalCS() || hasSlaveDofs ); }
     void computeLoadVector(FloatArray &answer, Load *load, CharType type, TimeStep *tStep, ValueModeType mode) override;
@@ -172,6 +212,12 @@ public:
      void initializeFinish() override;
     void giveInputRecord(DynamicInputRecord &input) override;
     void printYourself() override;
+    /**
+     * Prints the DOF values (see DofManager::printOutputAt) and, with a local coordinate system, a line
+     * "global dofs i j k" with the global components of each vector DOF group for the unknowns given by
+     * EngngModel::giveDofOutputModes.
+     */
+    void printOutputAt(FILE *stream, TimeStep *tStep) override;
     void reportOutput(OutputWriter &writer, TimeStep *tStep) override;
     int checkConsistency() override;
     bool isDofTypeCompatible(dofType type) const override { return ( type == DT_master || type == DT_simpleSlave || type == DT_active ); }

@@ -276,9 +276,13 @@ An abstraction for a finite element node.
     numbers: the first three are a direction vector of the local *x*-axis, the
     next three a direction vector of the local *y*-axis, and the local *z*-axis
     follows from the vector product.  A right-handed system is assumed.  When a
-    local system is given, the boundary conditions and the applied loading are
-    specified in it, and the reactions and displacements are also reported in
-    it.  By default the coordinate system in a node is the global one.
+    local system is given, the DOFs are in it: the boundary conditions and the
+    applied loading are specified in it, and the reactions and displacements
+    are reported in it.  In structural problems the text and json outputs add
+    the global components of the vector DOF groups (displacements, rotations,
+    velocities) and of the reactions of such a node, see
+    :ref:`ExportModulesSec`.  By default the coordinate system in a node is
+    the global one.
 
 **Master-slave support**
 

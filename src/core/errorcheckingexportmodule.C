@@ -657,6 +657,140 @@ ReactionErrorCheckingRule :: getValue(double &answer, Domain *domain, TimeStep *
 #endif
 }
 
+namespace {
+/// Rule line "#GLOBALNODE ..." or "#GLOBALREACTION ..." as the line of the rule without the prefix.
+std :: string withoutGlobalPrefix(const std :: string &line)
+{
+    return "#" + line.substr(7); // "#GLOBAL" has 7 characters
+}
+}
+
+GlobalNodeErrorCheckingRule :: GlobalNodeErrorCheckingRule(const std :: string &line, double tol) :
+    NodeErrorCheckingRule(withoutGlobalPrefix(line), tol)
+{ }
+
+GlobalNodeErrorCheckingRule :: GlobalNodeErrorCheckingRule(const std::shared_ptr<InputRecord>& ir, double tol) :
+    NodeErrorCheckingRule(ir, tol)
+{ }
+
+bool
+GlobalNodeErrorCheckingRule :: getValue(double &answer, Domain *domain, TimeStep *tStep)
+{
+    DofManager *dman = domain->giveGlobalDofManager(number);
+    if ( !dman ) {
+        if ( !domain->giveEngngModel()->isParallel() ) {
+            OOFEM_WARNING("Dof manager %d not found.", number);
+        }
+        return false;
+    }
+    if ( dman->giveParallelMode() == DofManager_remote || dman->giveParallelMode() == DofManager_null ) {
+        return false;
+    }
+    Node *node = dynamic_cast< Node * >( dman );
+    DofIDItem first = Node :: giveVectorDofGroup( ( DofIDItem ) dofid );
+    if ( !node || first == Undef ) {
+        OOFEM_WARNING("Global value of node %d dof %d: not a node or not a vector DOF.", number, dofid);
+        return false;
+    }
+    FloatArrayF< 3 > value;
+    if ( !node->giveGlobalDofGroupValue(value, first, mode, tStep) ) {
+        OOFEM_WARNING("Global value of node %d dof %d: the node has no DOF of the group.", number, dofid);
+        return false;
+    }
+    answer = value [ dofid - first ];
+    return true;
+}
+
+bool
+GlobalNodeErrorCheckingRule :: check(Domain *domain, TimeStep *tStep)
+{
+    // Rule doesn't apply yet.
+    if ( tStep->giveNumber() != tstep || tStep->giveVersion() != tsubstep ) {
+        return true;
+    }
+    double dmanValue;
+    if ( !this->getValue(dmanValue, domain, tStep) ) {
+        // remote nodes are checked by their own partition
+        return domain->giveEngngModel()->isParallel();
+    }
+    bool check = checkValue(dmanValue);
+    if ( !check ) {
+        OOFEM_WARNING("Check failed in %s: tstep %d, node %d, global dof %d, mode %d:\n"
+                      "value is %.8e, but should be %.8e ( error is %e but tolerance is %e )",
+                      domain->giveEngngModel()->giveOutputBaseFileName().c_str(), tstep, number, dofid, mode,
+                      dmanValue, value, fabs(dmanValue - value), tolerance);
+    }
+    return check;
+}
+
+
+GlobalReactionErrorCheckingRule :: GlobalReactionErrorCheckingRule(const std :: string &line, double tol) :
+    ReactionErrorCheckingRule(withoutGlobalPrefix(line), tol)
+{ }
+
+GlobalReactionErrorCheckingRule :: GlobalReactionErrorCheckingRule(const std::shared_ptr<InputRecord>& ir, double tol) :
+    ReactionErrorCheckingRule(ir, tol)
+{ }
+
+bool
+GlobalReactionErrorCheckingRule :: getValue(double &answer, Domain *domain, TimeStep *tStep)
+{
+#ifdef __SM_MODULE
+    StructuralEngngModel *emodel = dynamic_cast< StructuralEngngModel * >( domain->giveEngngModel() );
+    DofIDItem first = Node :: giveVectorDofGroup( ( DofIDItem ) dofid );
+    if ( !emodel || ( first != D_u && first != R_u ) ) {
+        OOFEM_WARNING("Global reaction of node %d dof %d: not a structural problem or not a vector DOF.", number, dofid);
+        return false;
+    }
+    FloatArray reactionForces;
+    IntArray restrDofMans, restrDofs, eqn;
+    emodel->buildReactionTable(restrDofMans, restrDofs, eqn, tStep, domain->giveNumber());
+    emodel->computeReaction(reactionForces, tStep, domain->giveNumber());
+    // the node is given by its label, as in #REACTION
+    for ( int index = 1; index <= restrDofMans.giveSize(); ++index ) {
+        int dman = restrDofMans.at(index);
+        if ( domain->giveDofManager(dman)->giveLabel() == number ) {
+            FloatArrayF< 3 > global;
+            if ( emodel->giveGlobalReaction(global, dman, first, reactionForces, restrDofMans, restrDofs, eqn,
+                                            domain->giveNumber()) ) {
+                answer = global [ dofid - first ];
+                return true;
+            }
+            break;
+        }
+    }
+    if ( !domain->giveEngngModel()->isParallel() ) {
+        OOFEM_WARNING("Global reaction node: %d dof: %d not found.", number, dofid);
+    }
+    return false;
+#else
+    OOFEM_WARNING("Reaction forces only supported for structural problems yet");
+    return false;
+#endif
+}
+
+bool
+GlobalReactionErrorCheckingRule :: check(Domain *domain, TimeStep *tStep)
+{
+    // Rule doesn't apply yet.
+    if ( tStep->giveNumber() != tstep || tStep->giveVersion() != tsubstep ) {
+        return true;
+    }
+    double reactionForce;
+    if ( !this->getValue(reactionForce, domain, tStep) ) {
+        // the node may be in another partition
+        return domain->giveEngngModel()->isParallel();
+    }
+    bool check = checkValue(reactionForce);
+    if ( !check ) {
+        OOFEM_WARNING("Check failed in %s: tstep %d, global reaction node %d, dof %d:\n"
+                      "value is %.8e, but should be %.8e ( error is %e but tolerance is %e )",
+                      domain->giveEngngModel()->giveOutputBaseFileName().c_str(), tstep, number, dofid,
+                      reactionForce, value, fabs(reactionForce - value), tolerance);
+    }
+    return check;
+}
+
 LoadLevelErrorCheckingRule :: LoadLevelErrorCheckingRule(const std :: string &line, double tol) :
     ErrorCheckingRule(tol)
 {
@@ -843,6 +977,8 @@ void ErrorCheckingExportModule::readRulesFromRecords(DataReader& dr, const std::
         if (n=="LOADLEVEL") { rule=std::make_unique<LoadLevelErrorCheckingRule>(rir,tol); }
         if (n=="TIME") { rule=std::make_unique<TimeCheckingRule>(rir,tol); }
         if (n=="ELEMENTNODE") { rule=std::make_unique<InternalElementDofManErrorCheckingRule>(rir,tol); }
+        if (n=="GLOBALNODE") { rule=std::make_unique<GlobalNodeErrorCheckingRule>(rir,tol); }
+        if (n=="GLOBALREACTION") { rule=std::make_unique<GlobalReactionErrorCheckingRule>(rir,tol); }
         if(rule) errorCheckingRules.push_back(std::move(rule));
         else { OOFEM_ERROR("%s: unknown error checking rule '%s'",rir->giveLocation().c_str(),n.c_str()); }
     }
@@ -991,7 +1127,11 @@ ErrorCheckingExportModule :: giveErrorCheck(std :: ifstream &stream, double erro
         
     }
 
-    if ( line.compare(0, 5, "#NODE") == 0 ) {
+    if ( line.compare(0, 11, "#GLOBALNODE") == 0 ) {
+        return std::make_unique<GlobalNodeErrorCheckingRule>(line, errorTolerance);
+    } else if ( line.compare(0, 15, "#GLOBALREACTION") == 0 ) {
+        return std::make_unique<GlobalReactionErrorCheckingRule>(line, errorTolerance);
+    } else if ( line.compare(0, 5, "#NODE") == 0 ) {
         return std::make_unique<NodeErrorCheckingRule>(line, errorTolerance);
     } else if ( line.compare(0, 12, "#ELEMENTNODE") == 0 ) {
         return std::make_unique<InternalElementDofManErrorCheckingRule>(line, errorTolerance);

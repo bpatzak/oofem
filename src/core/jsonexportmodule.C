@@ -38,6 +38,7 @@
 #include "engngm.h"
 #include "domain.h"
 #include "dofmanager.h"
+#include "node.h"
 #include "dof.h"
 #include "element.h"
 #include "gausspoint.h"
@@ -77,6 +78,10 @@ public:
             }
         }
         w.endList();
+        // nodes with a local coordinate system: the selected vector DOF groups also in global components
+        if ( Node *node = dynamic_cast< Node * >( dman ) ) {
+            node->reportGlobalDofOutput(w, tStep, & dofs);
+        }
     }
 
     void reportElement(OutputWriter &w, Element *elem, TimeStep *tStep) override

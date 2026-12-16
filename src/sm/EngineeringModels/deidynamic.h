@@ -96,6 +96,9 @@ public:
 
     void printDofOutputAt(FILE *stream, Dof *iDof, TimeStep *tStep) override;
     void reportDofOutputAt(OutputWriter &writer, Dof *iDof, TimeStep *tStep) override;
+    /// Displacements 'd', velocities 'v' and accelerations 'a', as printDofOutputAt.
+    void giveDofOutputModes(std :: vector< std :: pair< char, ValueModeType > > &answer) const override
+    { answer = { { 'd', VM_Total }, { 'v', VM_Velocity }, { 'a', VM_Acceleration } }; }
 
     // identification
     const char *giveClassName() const override { return "DEIDynamic"; }

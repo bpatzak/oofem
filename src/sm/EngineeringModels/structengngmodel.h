@@ -38,6 +38,7 @@
 #include "engngm.h"
 #include "statecountertype.h"
 #include "floatarray.h"
+#include "floatarrayf.h"
 
 namespace oofem {
 class StructuralElement;
@@ -176,6 +177,28 @@ public:
      * @param di Domain number.
      */
     void buildReactionTable(IntArray &restrDofMans, IntArray &restrDofs, IntArray &eqn, TimeStep *tStep, int di);
+    /**
+     * Global components of the reaction of a vector DOF group (forces of D_u, D_v, D_w or moments of R_u, R_v,
+     * R_w) of a dof manager. The reactions of the restrained DOFs of the group are in the DOF frame, the local
+     * coordinate system of a node that has one; the free DOFs of the group carry no reaction (equilibrium) and
+     * count as zero; the vector is rotated to the global coordinate system (Node::giveGlobalVector).
+     * @param answer Global components (x, y, z).
+     * @param dofMan Number of the dof manager in the domain.
+     * @param first First DOF of the group (D_u or R_u).
+     * @param reactions Reactions given by computeReaction.
+     * @param restrDofMans Restrained dof managers of the reaction table (buildReactionTable, sorted).
+     * @param restrDofs Restrained DOFs of the reaction table.
+     * @param eqn Prescribed equation numbers of the reaction table.
+     * @param di Domain number.
+     * @return False if no DOF of the group is restrained at the dof manager (answer is zero).
+     */
+    bool giveGlobalReaction(FloatArrayF< 3 > &answer, int dofMan, DofIDItem first, const FloatArray &reactions,
+                            const IntArray &restrDofMans, const IntArray &restrDofs, const IntArray &eqn, int di);
+    /**
+     * Value modes of the DOF output for the global components of the vector DOF groups of nodes with a local
+     * coordinate system: the total value 'd', as printDofOutputAt.
+     */
+    void giveDofOutputModes(std :: vector< std :: pair< char, ValueModeType > > &answer) const override { answer = { { 'd', VM_Total } }; }
 
     void updateInternalRHS(FloatArray &answer, TimeStep *tStep, Domain *d, FloatArray *eNorm) override;
 

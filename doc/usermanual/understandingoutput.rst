@@ -202,6 +202,22 @@ Only the DOFs constrained by a Dirichlet boundary condition appear here, and
 responsible. Checking that the reactions sum up to the applied load is the
 quickest sanity check on a new model.
 
+The DOFs of a node with a local coordinate system (``lcs`` of the node) and its
+reactions are in that system. In structural problems such a node adds the global components of its
+vector DOF groups (displacements, rotations, velocities) to the nodal output
+and of its reactions to the reaction table, for example for a roller support
+whose local axes are rotated by 30 degrees:
+
+::
+
+    Node           2 (       2):
+      dof 1   d -1.01165513e-02
+      dof 2   d  0.00000000e+00
+      global dofs 1 2 3   d -8.76119044e-03 -5.05827566e-03  0.00000000e+00
+    ...
+    	Node        2 iDof  2 reaction  1.1547e+00    [bc-id: 2]
+    	Node        2 global reaction dofs 1 2 3  -5.7735e-01  1.0000e+00  0.0000e+00
+
 Finally, the solution time for every time step is reported.
 
 ::

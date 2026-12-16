@@ -232,6 +232,13 @@ if (USE_SM)
             set_tests_properties ("${test_rel_dir}/errors/${case}.in" PROPERTIES LABELS "sm")
         endforeach ()
 
+        # Global components of the rotations and moment reactions of nodes with a local coordinate system
+        # (tests nodelcs01-05 in output/; nodelcs04.xml, the XML rules, is in sm/ where the xml glob runs it)
+        add_test (NAME "${test_rel_dir}/output/nodelcs03.in"
+                  WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/output
+                  COMMAND $<TARGET_FILE:oofem> -Werror -f nodelcs03.in)
+        set_tests_properties ("${test_rel_dir}/output/nodelcs03.in" PROPERTIES LABELS "sm")
+
         # Structured output (jsonoutput module): run the analysis (checked by errorcheck as usual)
         # and compare the JSON Lines output with the standard text output
         find_package(Python3 COMPONENTS Interpreter QUIET)
@@ -244,6 +251,15 @@ if (USE_SM)
                       WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}
                       COMMAND bash -c "$<TARGET_FILE:oofem> -Werror -f jsonexport01.in && ${Python3_EXECUTABLE} -I ${oofem_SOURCE_DIR}/tools/jsonl_check.py --subset jsonexport01.out.m0.jsonl jsonexport01.out")
             set_tests_properties("${test_rel_dir}/jsonexport01.in" PROPERTIES LABELS "sm")
+            # Nodes with a local coordinate system: global components in the text and json output and in the json export
+            add_test (NAME "${test_rel_dir}/output/nodelcs02.in"
+                      WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/output
+                      COMMAND bash -c "$<TARGET_FILE:oofem> -Werror -f nodelcs02.in && ${Python3_EXECUTABLE} -I ${oofem_SOURCE_DIR}/tools/jsonl_check.py --subset nodelcs02.out.m0.jsonl nodelcs02.out")
+            set_tests_properties("${test_rel_dir}/output/nodelcs02.in" PROPERTIES LABELS "sm")
+            add_test (NAME "${test_rel_dir}/output/nodelcs05.in"
+                      WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/output
+                      COMMAND bash -c "$<TARGET_FILE:oofem> -Werror -f nodelcs05.in && grep -Eq 'global dofs 1 2 3 +d .* v .* a ' nodelcs05.out && ${Python3_EXECUTABLE} -I ${oofem_SOURCE_DIR}/tools/jsonl_check.py nodelcs05.out.m0.jsonl nodelcs05.out")
+            set_tests_properties("${test_rel_dir}/output/nodelcs05.in" PROPERTIES LABELS "sm")
         endif ()
     endif()
 endif ()

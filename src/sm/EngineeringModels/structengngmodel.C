@@ -49,6 +49,9 @@
 #include "outputwriter.h"
 #include "outputselection.h"
 #include "set.h"
+#include "node.h"
+
+#include <algorithm>
 
 #include "sm/Materials/structuralmaterial.h"
 #include "sm/CrossSections/structuralcrosssection.h"
@@ -131,14 +134,52 @@ StructuralEngngModel :: printReactionForces(TimeStep *tStep, int di, FILE *out)
     // loop over reactions and print them
     //
     for ( int i = 1; i <= dofManMap.giveSize(); i++ ) {
-        if ( domain->giveOutputManager()->testDofManOutput(dofManMap.at(i), tStep) ) {
-            fprintf(out, "\tNode %8d iDof %2d reaction % .4e    [bc-id: %d]\n",
-                    domain->giveDofManager( dofManMap.at(i) )->giveLabel(),
-                    dofidMap.at(i), reactions.at( eqnMap.at(i) ),
-                    domain->giveDofManager( dofManMap.at(i) )->giveDofWithID( dofidMap.at(i) )->giveBcId() );
+        int number = dofManMap.at(i);
+        if ( !domain->giveOutputManager()->testDofManOutput(number, tStep) ) {
+            continue;
+        }
+        DofManager *dman = domain->giveDofManager(number);
+        fprintf(out, "\tNode %8d iDof %2d reaction % .4e    [bc-id: %d]\n",
+                dman->giveLabel(), dofidMap.at(i), reactions.at( eqnMap.at(i) ),
+                dman->giveDofWithID( dofidMap.at(i) )->giveBcId() );
+        // after the last restrained DOF of a node with a local coordinate system (the table is sorted by dof
+        // manager): the reactions of its vector DOF groups in global components
+        Node *node = dynamic_cast< Node * >( dman );
+        if ( node && node->hasLocalCS() && ( i == dofManMap.giveSize() || dofManMap.at(i + 1) != number ) ) {
+            for ( DofIDItem first : { D_u, R_u } ) {
+                FloatArrayF< 3 > global;
+                if ( this->giveGlobalReaction(global, number, first, reactions, dofManMap, dofidMap, eqnMap, di) ) {
+                    // no "iDof" in the line, so that parsers of the reaction lines skip it
+                    fprintf(out, "\tNode %8d global reaction dofs %d %d %d  % .4e % .4e % .4e\n", dman->giveLabel(),
+                            ( int ) first, ( int ) first + 1, ( int ) first + 2, global [ 0 ], global [ 1 ], global [ 2 ]);
+                }
+            }
         }
     }
 }
+
+
+bool
+StructuralEngngModel :: giveGlobalReaction(FloatArrayF< 3 > &answer, int dofMan, DofIDItem first, const FloatArray &reactions,
+                                           const IntArray &restrDofMans, const IntArray &restrDofs, const IntArray &eqn, int di)
+{
+    // the entries of the dof manager are consecutive (the table is sorted by dof manager)
+    auto range = std :: equal_range( restrDofMans.begin(), restrDofMans.end(), dofMan );
+    FloatArrayF< 3 > local;
+    bool found = false;
+    for ( auto it = range.first; it != range.second; ++it ) {
+        int index = ( int ) ( it - restrDofMans.begin() ) + 1;
+        int component = restrDofs.at(index) - ( int ) first;
+        if ( component >= 0 && component < 3 ) {
+            local [ component ] = reactions.at( eqn.at(index) );
+            found = true;
+        }
+    }
+    Node *node = dynamic_cast< Node * >( this->giveDomain(di)->giveDofManager(dofMan) );
+    answer = node ? node->giveGlobalVector(local) : local;
+    return found;
+}
+
 
 void
 StructuralEngngModel :: reportReactionForces(OutputWriter &writer, TimeStep *tStep, int di, int nodeSet)
@@ -152,6 +193,34 @@ StructuralEngngModel :: reportReactionForces(OutputWriter &writer, TimeStep *tSt
     this->computeReaction(reactions, tStep, di);
     const IntArray *nodes = nodeSet ? & domain->giveSet(nodeSet)->giveNodeList() : nullptr;
 
+    // closes the record of a dof manager, with the reactions of its vector DOF groups in global components
+    // if it is a node with a local coordinate system
+    auto endRecord = [&] (int number) {
+        writer.endList();
+        Node *node = dynamic_cast< Node * >( domain->giveDofManager(number) );
+        if ( node && node->hasLocalCS() ) {
+            bool open = false;
+            for ( DofIDItem first : { D_u, R_u } ) {
+                FloatArrayF< 3 > global;
+                if ( !this->giveGlobalReaction(global, number, first, reactions, dofManMap, dofidMap, eqnMap, di) ) {
+                    continue;
+                }
+                if ( !open ) {
+                    writer.beginList("global");
+                    open = true;
+                }
+                writer.beginGroup();
+                writer.field( "dofs", IntArray { ( int ) first, ( int ) first + 1, ( int ) first + 2 } );
+                writer.field( "value", FloatArray(global) );
+                writer.endGroup();
+            }
+            if ( open ) {
+                writer.endList();
+            }
+        }
+        writer.endRecord();
+    };
+
     writer.beginSection("reactions");
     int current = 0; // dof manager with open record (0 = none)
     for ( int i = 1; i <= dofManMap.giveSize(); i++ ) {
@@ -162,8 +231,7 @@ StructuralEngngModel :: reportReactionForces(OutputWriter &writer, TimeStep *tSt
         DofManager *dman = domain->giveDofManager(number);
         if ( number != current ) {
             if ( current ) {
-                writer.endList();
-                writer.endRecord();
+                endRecord(current);
             }
             writer.beginRecord( number, dman->giveLabel(), dman->giveClassName() );
             writer.beginList("dofs");
@@ -178,8 +246,7 @@ StructuralEngngModel :: reportReactionForces(OutputWriter &writer, TimeStep *tSt
         writer.endGroup();
     }
     if ( current ) {
-        writer.endList();
-        writer.endRecord();
+        endRecord(current);
     }
     writer.endSection();
 }

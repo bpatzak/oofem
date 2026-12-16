@@ -168,6 +168,37 @@ public:
     const char *giveClassName() const override { return "ReactionErrorCheckingRule"; }
 };
 
+/**
+ * Checks a global component of a vector DOF group of a node (rule #GLOBALNODE, the same fields as #NODE).
+ * The DOF identifier selects the group and the global axis (e.g. dof 2 = D_v: the global y component of the
+ * displacement). For a node with a local coordinate system, the components are rotated from it
+ * (Node::giveGlobalDofGroupValue); otherwise the value equals that of #NODE.
+ */
+class OOFEM_EXPORT GlobalNodeErrorCheckingRule : public NodeErrorCheckingRule
+{
+public:
+    GlobalNodeErrorCheckingRule(const std :: string &line, double tol);
+    GlobalNodeErrorCheckingRule(const std::shared_ptr<InputRecord>& ir, double tol);
+    bool check(Domain *domain, TimeStep *tStep) override;
+    bool getValue(double& value, Domain* domain, TimeStep *tStep) override;
+    const char *giveClassName() const override { return "GlobalNodeErrorCheckingRule"; }
+};
+
+/**
+ * Checks a global component of the reaction of a vector DOF group (forces D_u/D_v/D_w or moments R_u/R_v/R_w)
+ * of a node (rule #GLOBALREACTION, the same fields as #REACTION, the node given by its label). The DOF
+ * identifier selects the group and the global axis. See StructuralEngngModel::giveGlobalReaction.
+ */
+class OOFEM_EXPORT GlobalReactionErrorCheckingRule : public ReactionErrorCheckingRule
+{
+public:
+    GlobalReactionErrorCheckingRule(const std :: string &line, double tol);
+    GlobalReactionErrorCheckingRule(const std::shared_ptr<InputRecord>& ir, double tol);
+    bool check(Domain *domain, TimeStep *tStep) override;
+    bool getValue(double& value, Domain* domain, TimeStep *tStep) override;
+    const char *giveClassName() const override { return "GlobalReactionErrorCheckingRule"; }
+};
+
 /// Checks a reaction force value
 class OOFEM_EXPORT LoadLevelErrorCheckingRule : public ErrorCheckingRule
 {

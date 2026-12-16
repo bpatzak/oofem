@@ -72,6 +72,8 @@
 
 #include <string>
 #include <memory>
+#include <utility>
+#include <vector>
 
 ///@name Input fields for general Engineering models.
 //@{
@@ -1239,6 +1241,16 @@ public:
      * @param tStep Solution step.
      */
     virtual void reportDofOutputAt(OutputWriter &writer, Dof *iDof, TimeStep *tStep);
+    /**
+     * Unknowns written in global components for the vector DOF groups (D_u/D_v/D_w, R_u/R_v/R_w,
+     * V_u/V_v/V_w) of nodes with a local coordinate system, whose DOFs are in that system (see
+     * Node::printOutputAt and Node::reportOutput). The answer lists the value modes with the names
+     * used by printDofOutputAt and reportDofOutputAt (e.g. 'd' for VM_Total). The default is none:
+     * no global components are written. Problems whose DOF output is the plain unknown of a vector
+     * DOF group (structural problems) override it.
+     * @param answer Pairs (name, value mode).
+     */
+    virtual void giveDofOutputModes(std :: vector< std :: pair< char, ValueModeType > > &answer) const { answer.clear(); }
 
 
     // identification

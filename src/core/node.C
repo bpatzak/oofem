@@ -46,6 +46,7 @@
 #include "timestep.h"
 #include "floatarray.h"
 #include "floatmatrix.h"
+#include "floatmatrixf.h"
 #include "intarray.h"
 #include "verbose.h"
 #include "datastream.h"
@@ -202,6 +203,117 @@ Node :: reportOutput(OutputWriter &writer, TimeStep *tStep)
     }
     writer.field("coords", coords);
     DofManager :: reportOutput(writer, tStep);
+    this->reportGlobalDofOutput(writer, tStep);
+}
+
+
+DofIDItem
+Node :: giveVectorDofGroup(DofIDItem id)
+{
+    // the groups rotated by computeL2GTransformation (consecutive ids, see dofiditem.h)
+    if ( id >= D_u && id <= D_w ) {
+        return D_u;
+    } else if ( id >= R_u && id <= R_w ) {
+        return R_u;
+    } else if ( id >= V_u && id <= V_w ) {
+        return V_u;
+    }
+    return Undef;
+}
+
+
+FloatArrayF< 3 >
+Node :: giveGlobalVector(const FloatArrayF< 3 > &local) const
+{
+    if ( !localCoordinateSystem ) {
+        return local;
+    }
+    // local = T global with the local axes as rows of T, so global = T^T local
+    return Tdot(FloatMatrixF< 3, 3 >(* localCoordinateSystem), local);
+}
+
+
+bool
+Node :: giveGlobalDofGroupValue(FloatArrayF< 3 > &answer, DofIDItem first, ValueModeType mode, TimeStep *tStep)
+{
+    FloatArrayF< 3 > local;
+    bool found = false;
+    for ( int i = 0; i < 3; ++i ) {
+        DofIDItem id = ( DofIDItem ) ( first + i );
+        if ( this->hasDofID(id) ) {
+            local [ i ] = this->giveDofWithID(id)->giveUnknown(mode, tStep);
+            found = true;
+        }
+    }
+    answer = this->giveGlobalVector(local);
+    return found;
+}
+
+
+void
+Node :: printOutputAt(FILE *stream, TimeStep *tStep)
+{
+    DofManager :: printOutputAt(stream, tStep);
+    if ( !this->hasLocalCS() ) {
+        return;
+    }
+    std :: vector< std :: pair< char, ValueModeType > >modes;
+    this->giveDomain()->giveEngngModel()->giveDofOutputModes(modes);
+    if ( modes.empty() ) {
+        return;
+    }
+    for ( DofIDItem first : { D_u, R_u, V_u } ) {
+        FloatArrayF< 3 > value;
+        if ( !this->giveGlobalDofGroupValue(value, first, modes [ 0 ].second, tStep) ) {
+            continue;
+        }
+        // the line starts with "global" so that parsers of the "dof" lines skip it
+        fprintf(stream, "  global dofs %d %d %d", ( int ) first, ( int ) first + 1, ( int ) first + 2);
+        for ( auto &m : modes ) {
+            this->giveGlobalDofGroupValue(value, first, m.second, tStep);
+            fprintf(stream, "   %c % .8e % .8e % .8e", m.first, value [ 0 ], value [ 1 ], value [ 2 ]);
+        }
+        fprintf(stream, "\n");
+    }
+}
+
+
+void
+Node :: reportGlobalDofOutput(OutputWriter &writer, TimeStep *tStep, const IntArray *dofs)
+{
+    if ( !this->hasLocalCS() ) {
+        return;
+    }
+    std :: vector< std :: pair< char, ValueModeType > >modes;
+    this->giveDomain()->giveEngngModel()->giveDofOutputModes(modes);
+    if ( modes.empty() ) {
+        return;
+    }
+    bool open = false;
+    for ( DofIDItem first : { D_u, R_u, V_u } ) {
+        FloatArrayF< 3 > value;
+        if ( !this->giveGlobalDofGroupValue(value, first, modes [ 0 ].second, tStep) ) {
+            continue;
+        }
+        if ( dofs && !dofs->contains(first) && !dofs->contains(first + 1) && !dofs->contains(first + 2) ) {
+            continue;
+        }
+        if ( !open ) {
+            writer.beginList("global");
+            open = true;
+        }
+        writer.beginGroup();
+        writer.field( "dofs", IntArray { ( int ) first, ( int ) first + 1, ( int ) first + 2 } );
+        for ( auto &m : modes ) {
+            this->giveGlobalDofGroupValue(value, first, m.second, tStep);
+            const char name[] = { m.first, '\0' };
+            writer.field( name, FloatArray(value) );
+        }
+        writer.endGroup();
+    }
+    if ( open ) {
+        writer.endList();
+    }
 }
 
 

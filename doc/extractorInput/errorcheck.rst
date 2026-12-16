@@ -44,8 +44,8 @@ Records
     ``v`` or ``a`` (total value, velocity, acceleration), and ``type`` is not
     accepted.  ``#ERRORESTIMATE`` and ``#INCLUDE`` are not supported, and any
     other record starting with a single ``#`` is an error.  Lines starting with
-    ``##`` are comments.  ``#EIGVAL`` and ``#ELEMENTNODE`` are additional
-    records.
+    ``##`` are comments.  ``#EIGVAL``, ``#ELEMENTNODE``, ``#GLOBALNODE`` and
+    ``#GLOBALREACTION`` are additional records.
 
 Keywords
     The ``keyword`` of ``#ELEMENT`` is the integer number of an
@@ -67,6 +67,8 @@ Record syntax
    #ELEMENT      tStep # [tStepVer #] number # [irule #] gp # keyword # component # value #
    #BEAM_ELEMENT tStep # [tStepVer #] number # keyword # component # value #
    #REACTION     tStep # [tStepVer #] number # dof # value #
+   #GLOBALNODE   tStep # [tStepVer #] number # dof # unknown # value #
+   #GLOBALREACTION tStep # [tStepVer #] number # dof # value #
    #LOADLEVEL    tStep # value #
    #EIGVAL       tStep # EigNum # value #
    #TIME
@@ -83,6 +85,23 @@ above.  The records not found in ``extractor.py`` are:
 
 ``#EIGVAL``
     The eigenvalue number ``EigNum`` of an eigenvalue analysis.
+
+``#GLOBALNODE``
+    A global component of a vector DOF group (displacements ``D_u``, ``D_v``,
+    ``D_w``, rotations ``R_u``, ``R_v``, ``R_w`` or velocities ``V_u``,
+    ``V_v``, ``V_w``) of a node, whose DOFs are in its local coordinate system
+    if it has one.  The ``dof`` selects the group and the global axis (e.g.
+    ``2``: the global *y* component of the displacement); the DOFs of the
+    group that the node does not have count as zero, and a node without any
+    DOF of the group fails the rule.  The other parameters are as for
+    ``#NODE``; for a node without a local coordinate system the value is that
+    of ``#NODE``.
+
+``#GLOBALREACTION``
+    A global component of the reaction of a vector DOF group (forces of
+    ``D_u``, ``D_v``, ``D_w`` or moments of ``R_u``, ``R_v``, ``R_w``) of a
+    node given by its label, as for ``#REACTION``.  The free DOFs of the group
+    carry no reaction and count as zero.  Structural problems only.
 
 ``#TIME``
     Always passes.  It is useful in extraction mode, where it writes the time

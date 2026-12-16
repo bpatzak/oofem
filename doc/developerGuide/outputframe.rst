@@ -108,6 +108,20 @@ names used in the text output, for example for a dynamic problem:
         iDof->reportOutputAt(writer, tStep, "a", VM_Acceleration);
     }
 
+The DOFs of a node with a local coordinate system are in that system. The node
+adds the global components of its vector DOF groups (``D_u``/``D_v``/``D_w``,
+``R_u``/``R_v``/``R_w``, ``V_u``/``V_v``/``V_w``; ``Node::giveVectorDofGroup``,
+``Node::giveGlobalDofGroupValue``) to the text output (``Node::printOutputAt``,
+the line ``global dofs i j k``) and to the structured output
+(``Node::reportGlobalDofOutput``, the list ``global``), for the unknowns listed
+by ``EngngModel::giveDofOutputModes`` (pairs of the name and the value mode, as
+in ``printDofOutputAt``). The default lists none, so no global components are
+written; ``StructuralEngngModel`` lists ``d`` and the dynamic problems ``d``,
+``v``, ``a``. A problem that overrides ``printDofOutputAt`` lists the same
+unknowns there. The global components of the reactions are given by
+``StructuralEngngModel::giveGlobalReaction`` (the reactions of the restrained
+DOFs of a group, zero at its free DOFs, rotated by ``Node::giveGlobalVector``).
+
 When implementing a new class:
 
 * a dof manager, element or material status which overrides ``printOutputAt``

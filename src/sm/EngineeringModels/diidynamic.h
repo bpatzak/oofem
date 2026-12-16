@@ -115,6 +115,9 @@ public:
 
     void printDofOutputAt(FILE *stream, Dof *iDof, TimeStep *tStep) override;
     void reportDofOutputAt(OutputWriter &writer, Dof *iDof, TimeStep *tStep) override;
+    /// Displacements 'd', velocities 'v' and accelerations 'a', as printDofOutputAt.
+    void giveDofOutputModes(std :: vector< std :: pair< char, ValueModeType > > &answer) const override
+    { answer = { { 'd', VM_Total }, { 'v', VM_Velocity }, { 'a', VM_Acceleration } }; }
 
     void timesMtrx(FloatArray &answer, FloatArray &vec, CharType type, Domain *domain, TimeStep *tStep);
     void assembleLoadVector(FloatArray &_loadVector, Domain *domain, ValueModeType mode, TimeStep *tStep);

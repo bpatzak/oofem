@@ -8,7 +8,9 @@
 #    reactions[]) -> records, elements -> integration_rules[] -> gps[],
 #  - DOF values of dof managers and reaction forces reported in the JSON file must match
 #    the values in the "Node output" and "R E A C T I O N S" sections of the text output
-#    (for each reported step).
+#    (for each reported step), and so must the global components of the vector DOF groups
+#    of nodes with a local coordinate system (text lines "global dofs i j k" and
+#    "Node n global reaction dofs i j k", JSON groups "global" of the records).
 #
 # Usage: jsonl_check.py output.jsonl [output.out] [--tol 1e-6] [--subset] [--validate-only]
 #
@@ -69,19 +71,23 @@ def read_jsonl(name):
 
 
 def read_out(name):
-    """Returns list (one item per output step) of tuples (dofs, reactions), where
-    dofs is a dict {(dofman number, dof id): {unknown: value}} and
-    reactions is a dict {(dofman label, dof id): value}."""
+    """Returns list (one item per output step) of tuples (dofs, reactions, global dofs,
+    global reactions), where dofs is a dict {(dofman number, dof id): {unknown: value}},
+    reactions is a dict {(dofman label, dof id): value}, global dofs is a dict
+    {(dofman number, first dof id of the group): {unknown: [x, y, z]}} and global reactions
+    is a dict {(dofman label, first dof id of the group): [x, y, z]}."""
     steps = []
     section = None
     dman = None
     node_re = re.compile(r'^\S+\s+(\d+)\s+\(\s*(\d+)\):')
     dof_re = re.compile(r'^\s+dof\s+(\d+)\s+(.*)$')
+    global_dof_re = re.compile(r'^\s+global dofs\s+(\d+)\s+\d+\s+\d+\s+(.*)$')
     reaction_re = re.compile(r'^\s+Node\s+(\d+)\s+iDof\s+(\d+)\s+reaction\s+(\S+)')
+    global_reaction_re = re.compile(r'^\s+Node\s+(\d+)\s+global reaction dofs\s+(\d+)\s+\d+\s+\d+\s+(\S+)\s+(\S+)\s+(\S+)')
     with open(name) as f:
         for line in f:
             if line.startswith('Output for time'):
-                steps.append(({}, {}))
+                steps.append(({}, {}, {}, {}))
                 section = None
             elif line.startswith('Node output:') or line.startswith('DofManager output:'):
                 section = 'nodes'
@@ -98,25 +104,38 @@ def read_out(name):
                 if m and dman is not None:
                     tokens = m.group(2).split()
                     steps[-1][0][(dman, int(m.group(1)))] = {tokens[i]: float(tokens[i + 1]) for i in range(0, len(tokens) - 1, 2)}
+                m = global_dof_re.match(line)
+                if m and dman is not None:
+                    # unknown name followed by the three global components, for each unknown
+                    tokens = m.group(2).split()
+                    steps[-1][2][(dman, int(m.group(1)))] = {tokens[i]: [float(t) for t in tokens[i + 1:i + 4]] for i in range(0, len(tokens) - 3, 4)}
             elif section == 'reactions' and steps:
                 m = reaction_re.match(line)
                 if m:
                     steps[-1][1][(int(m.group(1)), int(m.group(2)))] = float(m.group(3))
+                m = global_reaction_re.match(line)
+                if m:
+                    steps[-1][3][(int(m.group(1)), int(m.group(2)))] = [float(m.group(i)) for i in (3, 4, 5)]
     return steps
 
 
 def json_step_values(step):
-    """Returns tuple (dofs, reactions) of a step line, keyed as in read_out."""
-    dofs, reactions = {}, {}
+    """Returns tuple (dofs, reactions, global dofs, global reactions) of a step line, keyed as in read_out."""
+    dofs, reactions, gdofs, greactions = {}, {}, {}, {}
     for domain in step.get('domains', []):
         for rec in domain.get('dofmans', []):
             for dof in rec.get('dofs', []):
                 dofs[(rec['number'], dof['id'])] = {k: v for k, v in dof.items() if k not in ('id', 'name')}
+            for group in rec.get('global', []):
+                gdofs[(rec['number'], group['dofs'][0])] = {k: v for k, v in group.items() if k != 'dofs'}
         for rec in domain.get('reactions', []):
+            # the text output identifies the node by its label
+            label = rec.get('label', rec['number'])
             for dof in rec['dofs']:
-                # the text output identifies the node by its label
-                reactions[(rec.get('label', rec['number']), dof['id'])] = dof['value']
-    return dofs, reactions
+                reactions[(label, dof['id'])] = dof['value']
+            for group in rec.get('global', []):
+                greactions[(label, group['dofs'][0])] = group['value']
+    return dofs, reactions, gdofs, greactions
 
 
 def main():
@@ -141,7 +160,7 @@ def main():
         sys.exit(f'number of steps differs: json {len(json_steps)}, text {len(text_steps)}')
 
     checked = 0
-    for istep, ((jdofs, jreact), (tdofs, treact)) in enumerate(zip(json_steps, text_steps), 1):
+    for istep, ((jdofs, jreact, jgdofs, jgreact), (tdofs, treact, tgdofs, tgreact)) in enumerate(zip(json_steps, text_steps), 1):
         # DOF values (the text output has 8 decimal digits, compared with tolerance)
         keys = jdofs.keys() if args.subset else tdofs.keys()
         for key in keys:
@@ -165,6 +184,25 @@ def main():
             if float(f'{jreact[key]:.4e}') != treact[key]:
                 sys.exit(f'step {istep}: reaction of node {key[0]} dof {key[1]}: json {jreact[key]}, text {treact[key]}')
             checked += 1
+        # global components of the vector DOF groups of nodes with a local coordinate system
+        keys = jgdofs.keys() if args.subset else tgdofs.keys()
+        for key in keys:
+            if key not in jgdofs or key not in tgdofs:
+                where = 'json' if key not in jgdofs else 'text'
+                sys.exit(f'step {istep}: global values of dofman {key[0]} group {key[1]} missing in {where} output')
+            for unknown, tval in tgdofs[key].items():
+                jval = jgdofs[key].get(unknown)
+                if jval is None or len(jval) != 3 or any(abs(j - t) > args.tol * max(1., abs(t)) for j, t in zip(jval, tval)):
+                    sys.exit(f'step {istep}: global values of dofman {key[0]} group {key[1]} {unknown}: json {jval}, text {tval}')
+                checked += 3
+        keys = jgreact.keys() if args.subset else tgreact.keys()
+        for key in keys:
+            if key not in jgreact or key not in tgreact:
+                where = 'json' if key not in jgreact else 'text'
+                sys.exit(f'step {istep}: global reaction of node {key[0]} group {key[1]} missing in {where} output')
+            if [float(f'{v:.4e}') for v in jgreact[key]] != tgreact[key]:
+                sys.exit(f'step {istep}: global reaction of node {key[0]} group {key[1]}: json {jgreact[key]}, text {tgreact[key]}')
+            checked += 3
     if checked == 0:
         sys.exit('no values compared')
     print(f'OK: {len(records)} lines, {len(json_steps)} steps, {checked} values compared')

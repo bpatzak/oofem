@@ -1,0 +1,48 @@
+<oofem version="2">
+  <Description>Global components of a node with a local coordinate system, XML records of the errorcheck rules GLOBALNODE and GLOBALREACTION (the inclined roller of output/nodelcs01.in: unit square of plane stress, pin at node 1, roller at node 2 with the local axes rotated by 30 deg, load (0, -1) at node 3 and the global load (0.3, 0) at node 2; global reaction of the roller (-1/sqrt(3), 1), displacement of node 2 along (cos 30, sin 30))</Description>
+  <Analysis _="LinearStatic" nsteps="1" />
+  <Domain domain="2dplanestress">
+    <OutputManager tstep_all="" dofman_all="" element_all="" />
+    <Nodes>
+      <Node id="1" coords="0. 0. 0."/>
+      <Node id="2" coords="1. 0. 0." lcs="0.86602540378 0.5 0. -0.5 0.86602540378 0."/>
+      <Node id="3" coords="1. 1. 0."/>
+      <Node id="4" coords="0. 1. 0."/>
+    </Nodes>
+    <Elements>
+      <PlaneStress2d id="1" nodes="1 2 3 4"/>
+    </Elements>
+    <CrossSections>
+      <SimpleCS thick="1.0" material="1" set="1"/>
+    </CrossSections>
+    <Materials>
+      <IsoLE d="1." E="100." n="0.2" tAlpha="0."/>
+    </Materials>
+    <BoundaryConditions>
+      <BoundaryCondition id="1" loadtimefunction="1" dofs="1 2" values="0. 0." set="2"/>
+      <BoundaryCondition id="2" loadtimefunction="1" dofs="2" values="0." set="3"/>
+      <NodalLoad id="3" loadtimefunction="1" dofs="1 2" components="0. -1." set="4"/>
+      <NodalLoad id="4" loadtimefunction="1" dofs="1 2" components="0.3 0." cstype="0" set="3"/>
+    </BoundaryConditions>
+    <InitialConditions/>
+    <LoadTimeFunctions>
+      <ConstantFunction f_t_="1."/>
+    </LoadTimeFunctions>
+    <Sets>
+      <Set id="1" elements="1"/>
+      <Set id="2" nodes="1"/>
+      <Set id="3" nodes="2"/>
+      <Set id="4" nodes="3"/>
+    </Sets>
+  </Domain>
+  <ExportModules>
+    <errorcheck tolerance="1e-8">
+      <REACTION tStep="1" number="2" dof="2" value="1.15470054e+00"/>
+      <GLOBALNODE tStep="1" number="2" dof="1" unknown="d" value="-8.76119044e-03"/>
+      <GLOBALNODE tStep="1" number="2" dof="2" unknown="d" value="-5.05827566e-03"/>
+      <GLOBALREACTION tStep="1" number="2" dof="1" value="-5.77350269e-01"/>
+      <GLOBALREACTION tStep="1" number="2" dof="2" value="1.0"/>
+      <GLOBALREACTION tStep="1" number="1" dof="1" value="2.77350269e-01"/>
+    </errorcheck>
+  </ExportModules>
+</oofem>

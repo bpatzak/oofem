@@ -1,0 +1,62 @@
+nodelcs03.out
+Global components of rotations and moment reactions of nodes with a local coordinate system (3D beams):
+# two equal cantilevers along x (length 2, Beam3d, zaxis (0,0,1)) loaded at the tip by the global force
+# F = (0, 0.5, -1) and moment M = (0.2, 0, 0) (cstype 0). Cantilever A (nodes 1, 2) has global DOFs; in
+# cantilever B (nodes 3, 4) the clamped node 3 has its local axes rotated by 30 deg about z and the tip node 4 by
+# 45 deg about x. The global components of B (#GLOBALNODE, #GLOBALREACTION) equal the values of A (#NODE,
+# #REACTION); the reactions are analytic: force -F = (0, -0.5, 1), moment -(r x F) - M = (-0.2, -2, -1) with
+# r = (2, 0, 0). The local reaction components of node 3 are T times the global ones.
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 3dShell
+OutputManager tstep_all dofman_all element_all
+ndofman 4 nelem 2 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 1 nset 4
+node 1 coords 3 0. 0. 0.
+node 2 coords 3 2. 0. 0.
+node 3 coords 3 0. 5. 0. lcs 6 0.86602540378 0.5 0. -0.5 0.86602540378 0.
+node 4 coords 3 2. 5. 0. lcs 6 1. 0. 0. 0. 0.70710678119 0.70710678119
+Beam3d 1 nodes 2 1 2 zaxis 3 0. 0. 1.
+Beam3d 2 nodes 2 3 4 zaxis 3 0. 0. 1.
+SimpleCS 1 area 0.01 Iy 1.e-4 Iz 2.e-4 Ik 1.5e-4 beamShearCoeff 1.e30 material 1 set 1
+IsoLE 1 d 1. E 1000. n 0.25 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0. set 2
+NodalLoad 2 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 components 6 0. 0.5 -1. 0.2 0. 0. cstype 0 set 3
+ConstantFunction 1 f(t) 1.
+Set 1 elements 2 1 2
+Set 2 nodes 2 1 3
+Set 3 nodes 2 2 4
+Set 4 nodes 1 4
+#%BEGIN_CHECK% tolerance 1.e-7
+## cantilever A (global DOFs) and the global components of the tip node 4 of B
+#NODE tStep 1 number 2 dof 1 unknown d value 0.0000000000e+00
+#NODE tStep 1 number 2 dof 2 unknown d value 6.6666666667e+00
+#NODE tStep 1 number 2 dof 3 unknown d value -2.6666666667e+01
+#NODE tStep 1 number 2 dof 4 unknown d value 6.6666666667e+00
+#NODE tStep 1 number 2 dof 5 unknown d value 2.0000000000e+01
+#NODE tStep 1 number 2 dof 6 unknown d value 5.0000000000e+00
+#GLOBALNODE tStep 1 number 4 dof 1 unknown d value 0.0000000000e+00
+#GLOBALNODE tStep 1 number 4 dof 2 unknown d value 6.6666666667e+00
+#GLOBALNODE tStep 1 number 4 dof 3 unknown d value -2.6666666667e+01
+#GLOBALNODE tStep 1 number 4 dof 4 unknown d value 6.6666666667e+00
+#GLOBALNODE tStep 1 number 4 dof 5 unknown d value 2.0000000000e+01
+#GLOBALNODE tStep 1 number 4 dof 6 unknown d value 5.0000000000e+00
+## reactions: -F, -(r x F) - M; A in global DOFs, B (node 3) local = T global and global
+#REACTION tStep 1 number 1 dof 1 value 0.0000000000e+00
+#REACTION tStep 1 number 1 dof 2 value -5.0000000000e-01
+#REACTION tStep 1 number 1 dof 3 value 1.0000000000e+00
+#REACTION tStep 1 number 1 dof 4 value -2.0000000000e-01
+#REACTION tStep 1 number 1 dof 5 value -2.0000000000e+00
+#REACTION tStep 1 number 1 dof 6 value -1.0000000000e+00
+#REACTION tStep 1 number 3 dof 1 value -2.5000000000e-01
+#REACTION tStep 1 number 3 dof 2 value -4.3301270189e-01
+#REACTION tStep 1 number 3 dof 3 value 1.0000000000e+00
+#REACTION tStep 1 number 3 dof 4 value -1.1732050808e+00
+#REACTION tStep 1 number 3 dof 5 value -1.6320508076e+00
+#REACTION tStep 1 number 3 dof 6 value -1.0000000000e+00
+#GLOBALREACTION tStep 1 number 3 dof 1 value 0.0000000000e+00
+#GLOBALREACTION tStep 1 number 3 dof 2 value -5.0000000000e-01
+#GLOBALREACTION tStep 1 number 3 dof 3 value 1.0000000000e+00
+#GLOBALREACTION tStep 1 number 3 dof 4 value -2.0000000000e-01
+#GLOBALREACTION tStep 1 number 3 dof 5 value -2.0000000000e+00
+#GLOBALREACTION tStep 1 number 3 dof 6 value -1.0000000000e+00
+#%END_CHECK%
