@@ -73,7 +73,7 @@ public:
     Interface *giveInterface(InterfaceType it) override;
 
     void NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
-                                                    InternalStateType type, TimeStep *tStep) override;
+                                                    InternalStateType type, TimeStep *tStep, IPValueFrame frame) override;
 
 #ifdef __OOFEG
     void drawRawGeometry(oofegGraphicContext &gc, TimeStep *tStep) override;

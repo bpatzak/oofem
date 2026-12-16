@@ -80,7 +80,7 @@ public:
     void SPRNodalRecoveryMI_giveDofMansDeterminedByPatch(IntArray &answer, int pap) override;
     int SPRNodalRecoveryMI_giveNumberOfIP() override;
     SPRPatchType SPRNodalRecoveryMI_givePatchType() override;
-    void NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node, InternalStateType type, TimeStep *tStep) override;
+    void NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node, InternalStateType type, TimeStep *tStep, IPValueFrame frame) override;
 
  protected:
     void computeGaussPoints() override;

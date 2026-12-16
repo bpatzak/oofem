@@ -91,7 +91,7 @@ public:
     SPRPatchType SPRNodalRecoveryMI_givePatchType() override;
 
     void NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
-                                                    InternalStateType type, TimeStep *tStep) override;
+                                                    InternalStateType type, TimeStep *tStep, IPValueFrame frame) override;
 
     void HuertaErrorEstimatorI_setupRefinedElementProblem(RefinedElement *refinedElement, int level, int nodeId,
                                                           IntArray &localNodeIdArray, IntArray &globalNodeIdArray,

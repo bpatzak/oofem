@@ -103,7 +103,7 @@ public:
 
     // NodalAveragingRecoveryMInterface
     void NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
-                                                    InternalStateType type, TimeStep *tStep) override;
+                                                    InternalStateType type, TimeStep *tStep, IPValueFrame frame) override;
 
     // HuertaErrorEstimatorInterface
     void HuertaErrorEstimatorI_setupRefinedElementProblem(RefinedElement *refinedElement, int level, int nodeId,

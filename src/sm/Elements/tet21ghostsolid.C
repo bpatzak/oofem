@@ -1365,7 +1365,7 @@ void tet21ghostsolid::EIPrimaryUnknownMI_computePrimaryUnknownVectorAtLocal(Valu
 }
 
 void
-tet21ghostsolid::NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node, InternalStateType type, TimeStep *tStep)
+tet21ghostsolid::NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node, InternalStateType type, TimeStep *tStep, IPValueFrame frame)
 {
     if ( type == IST_Pressure ) {
         answer.resize(1);

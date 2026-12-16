@@ -101,7 +101,7 @@ public:
 
 
     void NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
-                                                    InternalStateType type, TimeStep *tStep) override;
+                                                    InternalStateType type, TimeStep *tStep, IPValueFrame frame) override;
 };
 } // end namespace oofem
 #endif // LTRSpaceBoundary_h

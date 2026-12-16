@@ -1319,7 +1319,7 @@ Shell7Base :: edgeComputeLengthAround(GaussPoint *gp, const int iedge)
 
 #if 1
 
-void Shell7Base :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node, InternalStateType type, TimeStep *tStep)
+void Shell7Base :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node, InternalStateType type, TimeStep *tStep, IPValueFrame frame)
 {
     if ( type == IST_DirectorField ) {
         answer.resize(3);

@@ -101,9 +101,11 @@ public:
      * @param node Element node number.
      * @param type Determines the type of internal variable to be recovered.
      * @param tStep Time step.
+     * @param frame Frame of the value: the element takes the integration point values in it
+     * (Element::giveIPValueInFrame) before it computes the nodal value.
      */
     virtual void NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
-                                                            InternalStateType type, TimeStep *tStep) = 0;
+                                                            InternalStateType type, TimeStep *tStep, IPValueFrame frame) = 0;
     //@}
 };
 } // end namespace oofem

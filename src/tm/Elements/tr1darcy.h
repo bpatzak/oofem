@@ -81,7 +81,7 @@ public:
 
     const char *giveInputRecordName() const override { return _IFT_Tr1Darcy_Name; }
     const char *giveClassName() const override { return "Tr1Darcy"; }
-    void NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node, InternalStateType type, TimeStep *tStep) override;
+    void NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node, InternalStateType type, TimeStep *tStep, IPValueFrame frame) override;
     Interface *giveInterface(InterfaceType interface) override;
 };
 }

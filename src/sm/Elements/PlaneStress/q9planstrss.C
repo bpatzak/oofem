@@ -78,7 +78,7 @@ Q9PlaneStress2d :: giveInterface(InterfaceType interface)
 
 void
 Q9PlaneStress2d :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
-                                                              InternalStateType type, TimeStep *tStep)
+                                                              InternalStateType type, TimeStep *tStep, IPValueFrame frame)
 {
     if ( numberOfGaussPoints != 4 ) {
         return;
@@ -100,7 +100,7 @@ Q9PlaneStress2d :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer
         }
 
         gp = integrationRulesArray [ 0 ]->getIntegrationPoint(i - 1);
-        this->giveIPValue(answer, gp, type, tStep);
+        this->giveIPValueInFrame(answer, gp, type, tStep, frame);
     } else {
         int i1 = 0, i2 = 0;
         switch ( node ) {
@@ -120,9 +120,9 @@ Q9PlaneStress2d :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer
 
         FloatArray contrib;
         gp = integrationRulesArray [ 0 ]->getIntegrationPoint(i1 - 1);
-        this->giveIPValue(contrib, gp, type, tStep);
+        this->giveIPValueInFrame(contrib, gp, type, tStep, frame);
         gp = integrationRulesArray [ 0 ]->getIntegrationPoint(i2 - 1);
-        this->giveIPValue(answer, gp, type, tStep);
+        this->giveIPValueInFrame(answer, gp, type, tStep, frame);
         answer.add(contrib);
         answer.times(0.5);
     }

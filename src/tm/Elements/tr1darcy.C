@@ -235,7 +235,7 @@ void Tr1Darcy :: giveDofManDofIDMask(int inode, IntArray &answer) const
 
 void
 Tr1Darcy :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
-                                                       InternalStateType type, TimeStep *tStep)
+                                                       InternalStateType type, TimeStep *tStep, IPValueFrame frame)
 {
     ///@todo Write support function for getting the closest gp given local c.s. and use that here
     auto gp = integrationRulesArray [ 0 ]->getIntegrationPoint(0);

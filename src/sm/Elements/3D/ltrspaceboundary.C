@@ -539,7 +539,7 @@ LTRSpaceBoundary :: giveLengthInDir(const FloatArray &normalToCrackPlane)
 
 void
 LTRSpaceBoundary :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
-                                                               InternalStateType type, TimeStep *tStep)
+                                                               InternalStateType type, TimeStep *tStep, IPValueFrame frame)
 {
     GaussPoint *gp;
 
@@ -549,6 +549,6 @@ LTRSpaceBoundary :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answe
     }
 
     gp = integrationRulesArray [ 0 ]->getIntegrationPoint(0);
-    giveIPValue(answer, gp, type, tStep);
+    giveIPValueInFrame(answer, gp, type, tStep, frame);
 }
 } // end namespace oofem

@@ -640,9 +640,9 @@ RerShell :: giveDofManDofIDMask(int inode, IntArray &answer) const
 
 void
 RerShell :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
-                                                       InternalStateType type, TimeStep *tStep)
+                                                       InternalStateType type, TimeStep *tStep, IPValueFrame frame)
 {
-    this->giveIPValue(answer, integrationRulesArray [ 0 ]->getIntegrationPoint(0), type, tStep);
+    this->giveIPValueInFrame(answer, integrationRulesArray [ 0 ]->getIntegrationPoint(0), type, tStep, frame);
 }
 
 

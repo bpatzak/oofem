@@ -242,7 +242,7 @@ void QPlaneStress2dSlip::giveSensitivities( FloatMatrix &dStressdEps, FloatMatri
 }
 
 
-void QPlaneStress2dSlip::NodalAveragingRecoveryMI_computeNodalValue( FloatArray &answer, int node, InternalStateType type, TimeStep *tStep )
+void QPlaneStress2dSlip::NodalAveragingRecoveryMI_computeNodalValue( FloatArray &answer, int node, InternalStateType type, TimeStep *tStep, IPValueFrame frame)
 {
     if ( numberOfGaussPoints == 9 ) {
         GaussPoint *gp;
@@ -268,9 +268,9 @@ void QPlaneStress2dSlip::NodalAveragingRecoveryMI_computeNodalValue( FloatArray 
         }
 
         gp = integrationRulesArray [ 0 ]->getIntegrationPoint(i - 1);
-        this->giveIPValue(answer, gp, type, tStep);
+        this->giveIPValueInFrame(answer, gp, type, tStep, frame);
     } else {
-        QPlaneStress2d::NodalAveragingRecoveryMI_computeNodalValue( answer, node, type, tStep );
+        QPlaneStress2d::NodalAveragingRecoveryMI_computeNodalValue( answer, node, type, tStep, frame );
     }
 }
 

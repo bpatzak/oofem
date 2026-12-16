@@ -87,7 +87,7 @@ public:
     int SPRNodalRecoveryMI_giveNumberOfIP() override;
     SPRPatchType SPRNodalRecoveryMI_givePatchType() override;
 
-    void NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node, InternalStateType type, TimeStep *tStep) override;
+    void NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node, InternalStateType type, TimeStep *tStep, IPValueFrame frame) override;
 
     // definition & identification
     const char *giveInputRecordName() const override { return _IFT_QTRSpace_Name; }

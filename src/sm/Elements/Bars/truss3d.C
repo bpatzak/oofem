@@ -79,7 +79,7 @@ Truss3d::giveInterface(InterfaceType interface)
 
 
 void
-Truss3d::NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node, InternalStateType type, TimeStep *tStep)
+Truss3d::NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node, InternalStateType type, TimeStep *tStep, IPValueFrame frame)
 {
     auto gp = integrationRulesArray [ 0 ]->getIntegrationPoint(0);
     this->giveCrossSection()->giveIPValue(answer, gp, type, tStep);

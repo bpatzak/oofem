@@ -193,7 +193,7 @@ LSpace :: SPRNodalRecoveryMI_givePatchType()
 
 void
 LSpace :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
-                                                     InternalStateType type, TimeStep *tStep)
+                                                     InternalStateType type, TimeStep *tStep, IPValueFrame frame)
 {
     double x1 = 0.0, x2 = 0.0, x3 = 0.0, y = 0.0;
     FloatMatrix A(4, 4);
@@ -204,7 +204,7 @@ LSpace :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int nod
     int size = 0;
 
     for ( GaussPoint *gp : *integrationRulesArray [ 0 ] ) {
-        giveIPValue(val, gp, type, tStep);
+        giveIPValueInFrame(val, gp, type, tStep, frame);
         if ( size == 0 ) {
             size = val.giveSize();
             b.resize(4, size);

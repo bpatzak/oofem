@@ -91,7 +91,7 @@ public:
                                                                  GaussPoint *slaveGp, TimeStep *tStep) override;
 
     void NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
-                                                            InternalStateType type, TimeStep *tStep) override;
+                                                            InternalStateType type, TimeStep *tStep, IPValueFrame frame) override;
 
     Interface *giveInterface(InterfaceType it) override;
 

@@ -258,9 +258,9 @@ TR_SHELL01 :: giveIPValue(FloatArray &answer, GaussPoint *gp, InternalStateType 
 
 void
 TR_SHELL01 :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
-                                                         InternalStateType type, TimeStep *tStep)
+                                                         InternalStateType type, TimeStep *tStep, IPValueFrame frame)
 {
-    this->giveIPValue(answer, this->giveDefaultIntegrationRulePtr()->getIntegrationPoint(0), type, tStep);
+    this->giveIPValueInFrame(answer, this->giveDefaultIntegrationRulePtr()->getIntegrationPoint(0), type, tStep, frame);
 }
 
 

@@ -390,7 +390,7 @@ void QPlaneStress2d :: drawScalar(oofegGraphicContext &gc, TimeStep *tStep)
 
 void
 QPlaneStress2d :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
-                                                             InternalStateType type, TimeStep *tStep)
+                                                             InternalStateType type, TimeStep *tStep, IPValueFrame frame)
 {
     if ( numberOfGaussPoints != 4 ) {
         return;
@@ -412,7 +412,7 @@ QPlaneStress2d :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer,
         }
 
         gp = integrationRulesArray [ 0 ]->getIntegrationPoint(i - 1);
-        this->giveIPValue(answer, gp, type, tStep);
+        this->giveIPValueInFrame(answer, gp, type, tStep, frame);
     } else {
         int i1 = 0, i2 = 0;
         switch ( node ) {
@@ -432,9 +432,9 @@ QPlaneStress2d :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer,
 
         FloatArray contrib;
         gp = integrationRulesArray [ 0 ]->getIntegrationPoint(i1 - 1);
-        this->giveIPValue(contrib, gp, type, tStep);
+        this->giveIPValueInFrame(contrib, gp, type, tStep, frame);
         gp = integrationRulesArray [ 0 ]->getIntegrationPoint(i2 - 1);
-        this->giveIPValue(answer, gp, type, tStep);
+        this->giveIPValueInFrame(answer, gp, type, tStep, frame);
         answer.add(contrib);
         answer.times(0.5);
     }

@@ -39,6 +39,7 @@
 #include "intarray.h"
 #include "floatarray.h"
 #include "interface.h"
+#include "ipvalueframe.h"
 #include "internalstatetype.h"
 #include "statecountertype.h"
 #include "set.h"

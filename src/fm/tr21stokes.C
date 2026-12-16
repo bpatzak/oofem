@@ -386,7 +386,7 @@ void Tr21Stokes :: computeField(ValueModeType mode, TimeStep *tStep, const Float
 }
 
 
-void Tr21Stokes :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node, InternalStateType type, TimeStep *tStep)
+void Tr21Stokes :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node, InternalStateType type, TimeStep *tStep, IPValueFrame frame)
 {
     if ( type == IST_Pressure ) {
         answer.resize(1);

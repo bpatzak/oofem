@@ -379,7 +379,7 @@ void Hexa21Stokes :: computeField(ValueModeType mode, TimeStep *tStep, const Flo
 }
 
 
-void Hexa21Stokes :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node, InternalStateType type, TimeStep *tStep)
+void Hexa21Stokes :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node, InternalStateType type, TimeStep *tStep, IPValueFrame frame)
 {
     answer.resize(1);
     if ( type == IST_Pressure ) {

@@ -1689,7 +1689,7 @@ TR1_2D_SUPG2_AXI :: printOutputAt(FILE *file, TimeStep *tStep)
 
 void
 TR1_2D_SUPG2_AXI :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
-                                                               InternalStateType type, TimeStep *tStep)
+                                                               InternalStateType type, TimeStep *tStep, IPValueFrame frame)
 {
     GaussPoint *gp;
     if ( integrationRulesArray [ 0 ]->giveNumberOfIntegrationPoints() ) {
@@ -1698,7 +1698,7 @@ TR1_2D_SUPG2_AXI :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answe
         gp = integrationRulesArray [ 1 ]->getIntegrationPoint(0);
     }
 
-    this->giveIPValue(answer, gp, type, tStep);
+    this->giveIPValueInFrame(answer, gp, type, tStep, frame);
 }
 
 void

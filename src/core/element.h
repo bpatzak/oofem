@@ -42,6 +42,7 @@
 #include "domain.h"
 #include "dofmanager.h"
 #include "floatmatrix.h"
+#include "ipvalueframe.h"
 #include "integrationdomain.h"
 #include "materialmode.h"
 #include "elementgeometrytype.h"
@@ -91,17 +92,6 @@ class ParamKey;
 enum elementParallelMode {
     Element_local, ///< Element is local, there are no contributions from other domains to this element.
     Element_remote, ///< Element in active domain is only mirror of some remote element.
-};
-
-
-/**
- * Frames of integration point values (see Element::giveIPValueInFrame). The numbers 0, 1, 2 are used in the input
- * (errorcheck rule ELEMENTFRAME).
- */
-enum class IPValueFrame {
-    Global = 0,   ///< Global axes.
-    Element = 1,  ///< Element axes (the axes in which the element computes its strains; the global axes for continua).
-    Material = 2, ///< Frame of the material status: the material axes with a material orientation, else the element axes.
 };
 
 /**

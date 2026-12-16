@@ -94,7 +94,7 @@ public:
     Interface *giveInterface(InterfaceType t) override;
 
     void NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
-                                                    InternalStateType type, TimeStep *tStep) override;
+                                                    InternalStateType type, TimeStep *tStep, IPValueFrame frame) override;
 
     /// @name Helping functions for computing VOFFractions.
     //@{

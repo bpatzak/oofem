@@ -140,7 +140,7 @@ void Axisymm3d :: postInitialize()
 
 void
 Axisymm3d :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
-                                                        InternalStateType type, TimeStep *tStep)
+                                                        InternalStateType type, TimeStep *tStep, IPValueFrame frame)
 {
     GaussPoint *gp;
 
@@ -150,7 +150,7 @@ Axisymm3d :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int 
     }
 
     gp = integrationRulesArray [ 0 ]->getIntegrationPoint(0);
-    this->giveIPValue(answer, gp, type, tStep);
+    this->giveIPValueInFrame(answer, gp, type, tStep, frame);
 }
 
 void

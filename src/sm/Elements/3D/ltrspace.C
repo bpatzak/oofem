@@ -131,7 +131,7 @@ LTRSpace :: computeLumpedMassMatrix(FloatMatrix &answer, TimeStep *tStep)
 
 void
 LTRSpace :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
-                                                       InternalStateType type, TimeStep *tStep)
+                                                       InternalStateType type, TimeStep *tStep, IPValueFrame frame)
 {
     GaussPoint *gp;
 
@@ -141,7 +141,7 @@ LTRSpace :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int n
     }
 
     gp = integrationRulesArray [ 0 ]->getIntegrationPoint(0);
-    giveIPValue(answer, gp, type, tStep);
+    giveIPValueInFrame(answer, gp, type, tStep, frame);
 }
 
 

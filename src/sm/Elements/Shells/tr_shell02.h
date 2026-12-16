@@ -118,7 +118,7 @@ public:
     int giveIPValue(FloatArray &answer, GaussPoint *gp, InternalStateType type, TimeStep *tStep) override;
 
     void NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
-                                                    InternalStateType type, TimeStep *tStep) override;
+                                                    InternalStateType type, TimeStep *tStep, IPValueFrame frame) override;
 
     IntegrationRule *ZZErrorEstimatorI_giveIntegrationRule() override;
     void ZZErrorEstimatorI_computeLocalStress(FloatArray &answer, FloatArray &sig) override;

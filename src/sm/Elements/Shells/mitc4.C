@@ -977,14 +977,14 @@ MITC4Shell::computeLoadGToLRotationMtrx(FloatMatrix &answer)
 
 void
 MITC4Shell::NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
-                                                       InternalStateType type, TimeStep *tStep)
+                                                       InternalStateType type, TimeStep *tStep, IPValueFrame frame)
 {
     FloatMatrixF< 3, 3 >A;
     std::vector< FloatArrayF< 3 > >r;
     FloatArray val;
     int size = 0;
     for ( GaussPoint *gp : * integrationRulesArray [ 0 ] ) {
-        giveIPValue(val, gp, type, tStep);
+        giveIPValueInFrame(val, gp, type, tStep, frame);
         if ( size == 0 ) {
             size = val.giveSize();
             r.resize(size);

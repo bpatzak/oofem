@@ -262,7 +262,7 @@ Interface *IntElLine1::giveInterface( InterfaceType interface )
     }
 }
 
-void IntElLine1::NodalAveragingRecoveryMI_computeNodalValue( FloatArray &answer, int node, InternalStateType type, TimeStep *tStep )
+void IntElLine1::NodalAveragingRecoveryMI_computeNodalValue( FloatArray &answer, int node, InternalStateType type, TimeStep *tStep, IPValueFrame frame)
 {
     FloatArray nodeMap, gpValsA, gpValsB, N, locCoord;
     nodeMap.resize(1);
@@ -276,8 +276,8 @@ void IntElLine1::NodalAveragingRecoveryMI_computeNodalValue( FloatArray &answer,
     GaussPoint* gpB = integrationRulesArray[0]->getIntegrationPoint(numberOfGaussPoints-1);
 
     //Get internal values at Gauss Points A and B
-    this->giveIPValue(gpValsA, gpA, type, tStep);
-    this->giveIPValue(gpValsB, gpB, type, tStep);
+    this->giveIPValueInFrame(gpValsA, gpA, type, tStep, frame);
+    this->giveIPValueInFrame(gpValsB, gpB, type, tStep, frame);
 
     if ( (node == 1 ) || (node == 3) ) { //nodes 1 and 3 pertain to gpA
         locCoord = gpA->giveNaturalCoordinates();

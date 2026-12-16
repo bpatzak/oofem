@@ -80,7 +80,7 @@ public:
 
     Interface *giveInterface(InterfaceType interface) override;
     void NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
-                                                    InternalStateType type, TimeStep *tStep) override;
+                                                    InternalStateType type, TimeStep *tStep, IPValueFrame frame) override;
     // definition & identification
     const char *giveInputRecordName() const override { return _IFT_IntElLine1_Name; }
     const char *giveClassName() const override { return "IntElLine1"; }

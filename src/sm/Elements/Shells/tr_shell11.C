@@ -926,13 +926,13 @@ TR_SHELL11 :: giveInterface(InterfaceType interface)
 
 void
 TR_SHELL11 :: NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node,
-							 InternalStateType type, TimeStep *tStep)
+							 InternalStateType type, TimeStep *tStep, IPValueFrame frame)
 {
     GaussPoint *gp;
     if ( ( type == IST_ShellForceTensor ) || ( type == IST_ShellMomentTensor ) ||
         ( type == IST_ShellStrainTensor )  || ( type == IST_CurvatureTensor ) ) {
         gp = integrationRulesArray [ 0 ]->getIntegrationPoint(0);
-        this->giveIPValue(answer, gp, type, tStep);
+        this->giveIPValueInFrame(answer, gp, type, tStep, frame);
     } else {
         answer.clear();
     }
