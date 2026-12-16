@@ -629,6 +629,8 @@ VTKBaseExportModule::getNodalVariableFromIS(FloatArray &answer, Node *node, Time
     IntArray redIndx;
 
     if ( !( type == IST_DisplacementVector || type == IST_MaterialInterfaceVal  ) ) {
+        // the values are recovered in the frame of the region (ipcs, regionipcs)
+        smoother.setRecoveryFrame( this->giveRegionFrame(region) );
         smoother.recoverValues(region, type, tStep);
     }
 
@@ -695,6 +697,7 @@ VTKBaseExportModule::exportCellVars(ExportRegion &vtkPiece, Set& region, IntArra
     const IntArray &elems = region.giveElementList();
 
     vtkPiece.setNumberOfCellVarsToExport(cellVarsToExport, elems.giveSize() );
+    IPValueFrame frame = this->giveRegionFrame(region);
     for ( int field = 1; field <= cellVarsToExport.giveSize(); field++ ) {
         InternalStateType type = ( InternalStateType ) cellVarsToExport.at(field);
 
@@ -704,7 +707,7 @@ VTKBaseExportModule::exportCellVars(ExportRegion &vtkPiece, Set& region, IntArra
                 continue;
             }
 
-            this->getCellVariableFromIS(valueArray, el, type, tStep);
+            this->getCellVariableFromIS(valueArray, el, type, tStep, frame);
             vtkPiece.setCellVar(type, subIndex, valueArray);
         }
     }
@@ -712,7 +715,7 @@ VTKBaseExportModule::exportCellVars(ExportRegion &vtkPiece, Set& region, IntArra
 
 
 void
-VTKBaseExportModule::getCellVariableFromIS(FloatArray &answer, Element *el, InternalStateType type, TimeStep *tStep)
+VTKBaseExportModule::getCellVariableFromIS(FloatArray &answer, Element *el, InternalStateType type, TimeStep *tStep, IPValueFrame frame)
 {
     InternalStateValueType valType = giveInternalStateValueType(type);
     int ncomponents = giveInternalStateTypeSize(valType);
@@ -744,7 +747,7 @@ VTKBaseExportModule::getCellVariableFromIS(FloatArray &answer, Element *el, Inte
     {
         // compute cell average from ip values
         IntegrationRule *iRule = el->giveDefaultIntegrationRulePtr();
-        computeIPAverage(answer, iRule, el, type, tStep); // if element has more than one iRule?? /JB
+        computeIPAverage(answer, iRule, el, type, tStep, frame); // if element has more than one iRule?? /JB
     }
     break;
 
@@ -763,6 +766,15 @@ VTKBaseExportModule::getCellVariableFromIS(FloatArray &answer, Element *el, Inte
             col = 3;
         }
 
+        // the material axes of a material orientation given by the element (matcs), otherwise the lcs of the
+        // element (by which e.g. OrthoLE orients itself without matcs)
+        IntegrationRule *iRule = el->giveDefaultIntegrationRulePtr();
+        FloatMatrixF< 3, 3 >axes;
+        if ( iRule && iRule->giveNumberOfIntegrationPoints() &&
+             el->giveMaterialOrientationAxesAt(axes, iRule->getIntegrationPoint(0) ) ) {
+            answer = FloatArray :: fromIniList({ axes(col - 1, 0), axes(col - 1, 1), axes(col - 1, 2) });
+            break;
+        }
         if ( !el->giveLocalCoordinateSystem(rotMat) ) {
             rotMat.resize(3, 3);
             rotMat.beUnitMatrix();
@@ -787,7 +799,7 @@ VTKBaseExportModule::getCellVariableFromIS(FloatArray &answer, Element *el, Inte
 
         // compute cell average from ip values
         IntegrationRule *iRule = el->giveDefaultIntegrationRulePtr();
-        computeIPAverage(answer, iRule, el, type, tStep); // if element has more than one iRule?? /JB
+        computeIPAverage(answer, iRule, el, type, tStep, frame); // if element has more than one iRule?? /JB
         // Reshape the Voigt vectors to include all components (duplicated if necessary, VTK insists on 9 components for tensors.)
         /// @todo Is this part necessary now when giveIPValue returns full form? Only need to symmetrize in case of 6 components /JB
         /// @todo Some material models aren't exporting values correctly (yet) / Mikael
@@ -883,7 +895,8 @@ VTKBaseExportModule::initRegionNodeNumbering(ExportRegion& piece,
 }
 
 void
-VTKBaseExportModule::computeIPAverage(FloatArray &answer, IntegrationRule *iRule, Element *elem, InternalStateType isType, TimeStep *tStep)
+VTKBaseExportModule::computeIPAverage(FloatArray &answer, IntegrationRule *iRule, Element *elem, InternalStateType isType, TimeStep *tStep,
+                                      IPValueFrame frame)
 {
     // Computes the volume average (over an element) for the quantity defined by isType
     double gptot = 0.0;
@@ -891,7 +904,7 @@ VTKBaseExportModule::computeIPAverage(FloatArray &answer, IntegrationRule *iRule
     FloatArray temp;
     if ( iRule ) {
         for ( IntegrationPoint *ip : * iRule ) {
-            elem->giveIPValue(temp, ip, isType, tStep);
+            elem->giveIPValueInFrame(temp, ip, isType, tStep, frame);
             gptot += ip->giveWeight();
             answer.add(ip->giveWeight(), temp);
         }

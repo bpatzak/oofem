@@ -78,6 +78,8 @@ protected:
     InternalStateType valType;
     /// Time stamp of recovered values.
     StateCounterType stateCounter;
+    /// Frame in which the integration point values are recovered (see setRecoveryFrame).
+    IPValueFrame recoveryFrame = IPValueFrame :: Material;
     Domain *domain;
 
 #ifdef __MPI_PARALLEL_MODE
@@ -105,6 +107,17 @@ public:
      * @param tStep Time step.
      */
     virtual int recoverValues(Set elementSet, InternalStateType type, TimeStep *tStep) = 0;
+    /**
+     * Sets the frame in which the integration point values are taken (Element::giveIPValueInFrame) and recovered;
+     * the recovered values are invalidated when the frame changes. The default is the frame of the material status
+     * (the values of Element::giveIPValue). The recovery averages the components, so the values of the elements of
+     * the region must be in the same axes: the global frame always, the element or material frame only if the
+     * axes are the same over the region.
+     * @param frame Frame of the recovered values.
+     */
+    void setRecoveryFrame(IPValueFrame frame);
+    /// Returns the frame in which the integration point values are recovered.
+    IPValueFrame giveRecoveryFrame() const { return recoveryFrame; }
     /**
      * Clears the receiver's nodal table and invalidates the recovered values,
      * so that they are recomputed on the next recoverValues call.

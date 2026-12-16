@@ -1099,7 +1099,7 @@ VTKHDF5ExportModule::exportIntVarsInGpAs(IntArray valIDs, TimeStep *tStep)
 
                 // loop over default IRule gps
                 for ( GaussPoint *gp : * d->giveElement(ielem)->giveDefaultIntegrationRulePtr() ) {
-                    d->giveElement(ielem)->giveIPValue(value, gp, isttype, tStep);
+                    d->giveElement(ielem)->giveIPValueInFrame(value, gp, isttype, tStep, this->giveRegionFrame(ireg));
 
                     if ( vtype == ISVT_VECTOR ) {
                         // bp: hack for BeamForceMomentTensor, which should be splitted into force and momentum vectors

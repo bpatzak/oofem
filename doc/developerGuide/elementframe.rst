@@ -486,6 +486,23 @@ Shells, plates, beams and the other elements that do not override
 `hasIPValueFrames` return their values unchanged in every frame. The
 errorcheck rule ``#ELEMENTFRAME`` checks values in a frame.
 
+`Element::giveIPValueFrameAxesAt(axes, gp, frame)` gives the axes of a frame
+(rows, global components); false if the element does not know them. The
+export modules use it to check that the element and material frames of a
+region have the same axes (`ExportModule::giveRegionFrame`, the frame of a
+region from the keywords ``ipcs`` and ``regionipcs``).
+`Element::giveMaterialOrientationAxesAt(axes, gp)` gives the material axes of
+a material orientation of the element (``matcs`` of `StructuralElement`),
+exported as ``IST_MaterialOrientation_x``, ``_y``, ``_z``.
+
+The nodal recovery models take the integration point values in the frame set
+by `NodalRecoveryModel::setRecoveryFrame` (by default the frame of the
+material status): `ZZNodalRecoveryModelInterface::ZZNodalRecoveryMI_computeNValProduct`,
+the SPR fit and `NodalAveragingRecoveryModelInterface::NodalAveragingRecoveryMI_computeNodalValue`
+get the frame and pass it to `giveIPValueInFrame`, so that an element
+implementing the nodal averaging interface takes its integration point values
+in the given frame before it extrapolates them to the nodes.
+
 Example: 2D Truss element
 --------------------------
 In this section, we provide a simple, but complete example of a two-dimensional truss element implementation. 

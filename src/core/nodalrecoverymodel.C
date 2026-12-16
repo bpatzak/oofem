@@ -77,6 +77,15 @@ NodalRecoveryModel :: clear()
     return 1;
 }
 
+void
+NodalRecoveryModel :: setRecoveryFrame(IPValueFrame frame)
+{
+    if ( frame != this->recoveryFrame ) {
+        this->recoveryFrame = frame;
+        this->clear(); // recovered in the other frame
+    }
+}
+
 int
 NodalRecoveryModel :: giveNodalVector(const FloatArray * &answer, int node)
 {

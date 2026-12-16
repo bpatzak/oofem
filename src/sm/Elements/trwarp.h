@@ -82,7 +82,7 @@ public:
     int giveNumberOfInternalDofManagers() const override { return 1; }
 
     void ZZNodalRecoveryMI_computeNNMatrix(FloatArray &answer, InternalStateType type) override;
-    bool ZZNodalRecoveryMI_computeNValProduct(FloatMatrix &answer, InternalStateType type, TimeStep *tStep) override;
+    bool ZZNodalRecoveryMI_computeNValProduct(FloatMatrix &answer, InternalStateType type, TimeStep *tStep, IPValueFrame frame) override;
     int SpatialLocalizerI_containsPoint(const Coordinates &coords) override;
 
     FEInterpolation *giveInterpolation() const override { return & this->interp; }

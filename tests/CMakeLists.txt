@@ -232,6 +232,16 @@ if (USE_SM)
             set_tests_properties ("${test_rel_dir}/errors/${case}.in" PROPERTIES LABELS "sm")
         endforeach ()
 
+        # Frames of the integration point values in the export modules (ipcs, regionipcs): negative tests
+        add_test (NAME "${test_rel_dir}/errors/ipcs_mixed_axes.in"
+                  WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/errors
+                  COMMAND bash -c "$<TARGET_FILE:oofem> -f ipcs_mixed_axes.in 2>&1 | grep -q 'the material axes of element 2 differ from those of element 1 in region 1'")
+        set_tests_properties ("${test_rel_dir}/errors/ipcs_mixed_axes.in" PROPERTIES LABELS "sm")
+        add_test (NAME "${test_rel_dir}/errors/ipcs_regionipcs_size.in"
+                  WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/errors
+                  COMMAND bash -c "$<TARGET_FILE:oofem> -f ipcs_regionipcs_size.in 2>&1 | grep -q 'one frame per region of regionsets expected'")
+        set_tests_properties ("${test_rel_dir}/errors/ipcs_regionipcs_size.in" PROPERTIES LABELS "sm")
+
         # Global components of the rotations and moment reactions of nodes with a local coordinate system
         # (tests nodelcs01-05 in output/; nodelcs04.xml, the XML rules, is in sm/ where the xml glob runs it)
         add_test (NAME "${test_rel_dir}/output/nodelcs03.in"
@@ -265,6 +275,13 @@ if (USE_SM)
                       WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/output
                       COMMAND bash -c "$<TARGET_FILE:oofem> -Werror -f nodelcs05.in && grep -Eq 'global dofs 1 2 3 +d .* v .* a ' nodelcs05.out && ${Python3_EXECUTABLE} -I ${oofem_SOURCE_DIR}/tools/jsonl_check.py nodelcs05.out.m0.jsonl nodelcs05.out")
             set_tests_properties("${test_rel_dir}/output/nodelcs05.in" PROPERTIES LABELS "sm")
+            # Export modules in the frames of the integration point values (ipcs, regionipcs)
+            foreach (case ipframe04 ipframe05)
+                add_test (NAME "${test_rel_dir}/output/${case}.in"
+                          WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/output
+                          COMMAND bash -c "$<TARGET_FILE:oofem> -Werror -f ${case}.in && ${Python3_EXECUTABLE} -I ipframe_check.py ${case}.out")
+                set_tests_properties ("${test_rel_dir}/output/${case}.in" PROPERTIES LABELS "sm")
+            endforeach ()
         endif ()
     endif()
 endif ()

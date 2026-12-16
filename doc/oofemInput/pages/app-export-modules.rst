@@ -49,6 +49,7 @@ pressures, ...) are scalar and not affected.
    :optelemparam:`tstep_step{in}` :optelemparam:`tsteps_out{rl}`
    :optelemparam:`subtsteps_out{in}` :optelemparam:`domain_all{}`
    :optelemparam:`domain_mask{ia}` :optelemparam:`regionsets{ia}`
+   :optelemparam:`ipcs{in}` :optelemparam:`regionipcs{ia}`
    :optelemparam:`timescale{rn}` :optelemparam:`pythonexport{}`
 
 Selecting solution steps
@@ -100,6 +101,53 @@ default one region is created, containing every element in the problem domain.
 
    vtkxml tstep_all cellvars 1 46 vars 1 1 primvars 1 1 stype 2 \
        regionsets 2 1 2
+
+Frames of integration point values
+----------------------------------
+
+The tensors (strains, stresses, plastic strains, ...) and the crack and
+principal stress directions at the integration points are exported in one of
+three frames: ``0`` the global axes (the default), ``1`` the element axes and
+``2`` the frame of the material status, which is the material axes with
+:param:`matcs` and otherwise the element axes.  The element axes are the
+global axes for the 2D and 3D continuum elements and the local axes of the
+plane stress elements in 3D space, where the element frame keeps the membrane
+components apart from the transverse ones.  The values of the elements that
+do not know their frames (shells, plates, beams, trusses, interface elements,
+...) and the damage tensors are exported as given by the material.  The
+recovered nodal values, the cell values and the integration point values
+(``ipvars``) of the VTK export modules are given in the frame of their region,
+the values of the ``json``, ``gpexportmodule`` and ``matlab`` export modules in
+the frame :param:`ipcs`.  The VTK cell values ``IST_MaterialOrientation_x``,
+``_y``, ``_z`` are the material axes of a material orientation given by the
+element (:param:`matcs`), otherwise the axes of the element :param:`lcs`.
+
+:optparam:`ipcs{in}`
+    Frame of the exported integration point values: ``0`` global (default),
+    ``1`` element axes, ``2`` frame of the material status.
+
+:optparam:`regionipcs{ia}`
+    Frames of the regions of :param:`regionsets` (one per region, as
+    :param:`ipcs`); by default all regions use :param:`ipcs`.  A set repeated
+    in :param:`regionsets` must have the same frame.
+
+The nodal recovery averages the values of the elements of a region, so in the
+element and material frames the axes must be the same over the region (e.g.
+a plane wall, or a part with one material orientation); the module checks
+this at the first output and warns once if they differ.  The plane stress
+strain has a zero thickness component (zz = 0), so the global strain of a
+plane stress element in 3D space holds the membrane strain only.  The other
+export modules (e.g. ``progress``, ``errorcheck``, ``dm``) accept
+:param:`ipcs` but do not use it.
+
+**Example**
+
+Element 1 to 100 (set 1, a tilted wall of plane stress elements) in the
+element axes, the rest (set 2) in the global axes:
+
+.. code-block:: none
+
+   vtkxml tstep_all vars 2 1 4 stype 1 regionsets 2 1 2 regionipcs 2 1 0
 
 Other common parameters
 -----------------------

@@ -486,7 +486,7 @@ SPRNodalRecoveryModel :: computePatch(FloatMatrix &a, IntArray &patchElems, int 
         if ( element->giveInterface(SPRNodalRecoveryModelInterfaceType) ) {
             IntegrationRule *iRule = element->giveDefaultIntegrationRulePtr();
             for ( GaussPoint *gp: *iRule ) {
-                int hasVal = element->giveIPValue(ipVal, gp, type, tStep);
+                int hasVal = element->giveIPValueInFrame(ipVal, gp, type, tStep, this->recoveryFrame);
                 if ( !hasVal ) {
                     ipVal.resize(regionValSize);
                     ipVal.zero();

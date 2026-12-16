@@ -85,8 +85,11 @@ public:
     /**
      * Computes a cell average of an InternalStateType varible based on the weights
      * in the integrationpoints (=> volume/area/length average)
+     * @param frame Frame of the integration point values (Element::giveIPValueInFrame); by default the frame of
+     * the material status (the values of giveIPValue).
      */
-    static void computeIPAverage(FloatArray &answer, IntegrationRule *iRule, Element *elem,  InternalStateType isType, TimeStep *tStep);
+    static void computeIPAverage(FloatArray &answer, IntegrationRule *iRule, Element *elem,  InternalStateType isType, TimeStep *tStep,
+                                 IPValueFrame frame = IPValueFrame :: Material);
     /**
      * Returns corresponding element cell_type.
      * Some common element types are supported, others can be supported via interface concept.
@@ -134,7 +137,9 @@ protected:
     //
     //  Exports a single cell variable (typically an internal variable).
     //
-    void getCellVariableFromIS(FloatArray &answer, Element *el, InternalStateType type, TimeStep *tStep);
+    //  The tensors and directions are given in the frame (see giveRegionFrame); IST_MaterialOrientation_x, _y, _z
+    //  are the material axes in global components.
+    void getCellVariableFromIS(FloatArray &answer, Element *el, InternalStateType type, TimeStep *tStep, IPValueFrame frame);
  
 
     /// Gives the full form of given symmetrically stored tensors, missing components are filled with zeros.

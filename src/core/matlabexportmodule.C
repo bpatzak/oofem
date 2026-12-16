@@ -769,7 +769,7 @@ MatlabExportModule :: doOutputIntegrationPointFields(TimeStep *tStep,    FILE *F
                     fprintf( FID, "\tIntegrationPointFields.Elements{%i}.integrationRule{%i}.ip{%i}.valArray{%i} = [",
                              ielem, i, ip->giveNumber(), iv);
                     InternalStateType vartype = ( InternalStateType ) this->internalVarsToExport.at(iv);
-                    el->giveIPValue(valueArray, ip, vartype, tStep);
+                    el->giveIPValueInFrame(valueArray, ip, vartype, tStep, ( IPValueFrame ) this->ipFrame); // ipcs, global by default
                     int nv = valueArray.giveSize();
                     for ( int ic = 1; ic <= nv; ic++ ) {
                         fprintf( FID, "%.6e ", valueArray.at(ic) );
@@ -874,7 +874,7 @@ MatlabExportModule :: doOutputHomogenizeDofIDs(TimeStep *tStep, FILE *FID)
 
             for (int j=0; j<internalVarsToExport.giveSize(); j++) {
                 FloatArray elementValues;
-                e->giveIPValue(elementValues, gp, (InternalStateType) internalVarsToExport[j], tStep);
+                e->giveIPValueInFrame(elementValues, gp, (InternalStateType) internalVarsToExport[j], tStep, ( IPValueFrame ) this->ipFrame);
                 double detJ=fabs(Interpolation->giveTransformationJacobian( gp->giveNaturalCoordinates(), FEIElementGeometryWrapper(e)));
 
                 elementValues.times(gp->giveWeight()*detJ);

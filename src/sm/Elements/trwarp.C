@@ -398,7 +398,7 @@ Tr_Warp :: ZZNodalRecoveryMI_computeNNMatrix(FloatArray &answer, InternalStateTy
 
 bool
 Tr_Warp :: ZZNodalRecoveryMI_computeNValProduct(FloatMatrix &answer, InternalStateType type,
-                                                TimeStep *tStep)
+                                                TimeStep *tStep, IPValueFrame frame)
 {  // evaluates N^T sigma over element volume
    // N(nsigma, nsigma*nnodes)
    // Definition : sigmaVector = N * nodalSigmaVector
@@ -410,7 +410,7 @@ Tr_Warp :: ZZNodalRecoveryMI_computeNValProduct(FloatMatrix &answer, InternalSta
     for ( auto &gp : *iRule ) {
         double dV = this->computeVolumeAround(gp);
         //this-> computeStressVector(stressVector, gp, tStep);
-        if ( !this->giveIPValue(stressVector, gp, type, tStep) ) {
+        if ( !this->giveIPValueInFrame(stressVector, gp, type, tStep, frame) ) {
             continue;
         }
 

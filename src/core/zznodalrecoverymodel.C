@@ -120,7 +120,7 @@ ZZNodalRecoveryModel :: recoverValues(Set elementSet, InternalStateType type, Ti
 
 
         // ask element contributions
-        if (!interface->ZZNodalRecoveryMI_computeNValProduct(nsig, type, tStep)) {
+        if (!interface->ZZNodalRecoveryMI_computeNValProduct(nsig, type, tStep, this->recoveryFrame)) {
           // skip element contribution if value type recognized by element
           continue;
         }
@@ -208,7 +208,7 @@ ZZNodalRecoveryModel :: recoverValues(Set elementSet, InternalStateType type, Ti
 
 bool
 ZZNodalRecoveryModelInterface :: ZZNodalRecoveryMI_computeNValProduct(FloatMatrix &answer, InternalStateType type,
-                                                                      TimeStep *tStep)
+                                                                      TimeStep *tStep, IPValueFrame frame)
 {  // evaluates N^T sigma over element volume
    // N(nsigma, nsigma*nnodes)
    // Definition : sigmaVector = N * nodalSigmaVector
@@ -221,7 +221,7 @@ ZZNodalRecoveryModelInterface :: ZZNodalRecoveryMI_computeNValProduct(FloatMatri
     for ( GaussPoint *gp: *iRule ) {
         double dV = element->computeVolumeAround(gp);
         //this-> computeStressVector(stressVector, gp, tStep);
-        if ( !element->giveIPValue(stressVector, gp, type, tStep) ) {
+        if ( !element->giveIPValueInFrame(stressVector, gp, type, tStep, frame) ) {
           success = false;
           continue;
         }

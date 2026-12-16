@@ -42,6 +42,7 @@
 #include "set.h"
 #include "floatarray.h"
 #include "convergedreason.h"
+#include "ipvalueframe.h"
 
 #include <list>
 
@@ -56,6 +57,8 @@
 #define _IFT_ExportModule_regionsets "regionsets"
 #define _IFT_ExportModule_timescale "timescale"
 #define _IFT_ExportModule_pythonexport "pythonexport"
+#define _IFT_ExportModule_ipcs "ipcs" ///< Frame of the integration point values: 0 global (default), 1 element axes, 2 frame of the material status.
+#define _IFT_ExportModule_regionipcs "regionipcs" ///< Frames of the integration point values per region of regionsets (as ipcs).
 //@}
 
 namespace oofem {
@@ -138,6 +141,25 @@ protected:
     
     ///Output is carried out as a python list instead of writing files
     bool pythonExport;
+
+    /// Frame of the integration point values (ipcs, IPValueFrame as its number; global by default).
+    int ipFrame = 0;
+    /// Frames of the integration point values per region (regionipcs); empty: ipFrame for all regions.
+    IntArray regionIPFrames;
+    /// Regions whose axes have been checked (see giveRegionFrame).
+    IntArray regionFrameChecked;
+    /**
+     * The frame of the integration point values of the region (regionipcs, otherwise ipcs). For the element and
+     * material frames, the axes of the frame are checked once to be the same over the region (the values are
+     * averaged over the region, e.g. by the nodal recovery), with a warning if they are not.
+     * @param i Region number.
+     */
+    IPValueFrame giveRegionFrame(int i);
+    /**
+     * The frame of the integration point values of a region given by its set (as returned by giveRegionSet); ipcs
+     * for a set that is not a region of the receiver.
+     */
+    IPValueFrame giveRegionFrame(Set &region);
     
 
 public:

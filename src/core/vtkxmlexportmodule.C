@@ -1123,7 +1123,7 @@ VTKXMLExportModule::exportIntVarsInGpAs(IntArray valIDs, TimeStep *tStep)
 
                 // loop over default IRule gps
                 for ( GaussPoint *gp : * d->giveElement(ielem)->giveDefaultIntegrationRulePtr() ) {
-                    d->giveElement(ielem)->giveIPValue(value, gp, isttype, tStep);
+                    d->giveElement(ielem)->giveIPValueInFrame(value, gp, isttype, tStep, this->giveRegionFrame(ireg));
 
                     if ( value.giveSize() == 0 ) {
                         // IST not supported by this element

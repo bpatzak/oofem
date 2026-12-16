@@ -64,9 +64,11 @@ protected:
     const IntArray &dofs;
     /// Internal state types to export.
     const IntArray &vars;
+    /// Frame of the integration point values (ipcs).
+    IPValueFrame frame;
 
 public:
-    SelectedContent(const IntArray &dofs, const IntArray &vars) : dofs(dofs), vars(vars) { }
+    SelectedContent(const IntArray &dofs, const IntArray &vars, IPValueFrame frame) : dofs(dofs), vars(vars), frame(frame) { }
 
     void reportDofManager(OutputWriter &w, DofManager *dman, TimeStep *tStep) override
     {
@@ -95,7 +97,7 @@ public:
         FloatArray value;
         elem->reportIntegrationPoints(w, tStep, [this, &w, &value, elem, tStep] (GaussPoint *gp) {
             for ( int type : vars ) {
-                if ( elem->giveIPValue(value, gp, ( InternalStateType ) type, tStep) ) {
+                if ( elem->giveIPValueInFrame(value, gp, ( InternalStateType ) type, tStep, frame) ) {
                     w.field(__InternalStateTypeToString( ( InternalStateType ) type ), value);
                 }
             }
@@ -143,7 +145,7 @@ JsonExportModule :: doOutput(TimeStep *tStep, bool forcedOutput)
     }
 
     JsonLinesWriter &w = file.beginStep(tStep, timeScale);
-    SelectedContent content(dofs, vars);
+    SelectedContent content(dofs, vars, ( IPValueFrame ) this->ipFrame);
     emodel->reportOutputAt(w, tStep, filter, content);
     file.endStep();
 }

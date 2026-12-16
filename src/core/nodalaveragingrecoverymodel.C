@@ -110,7 +110,7 @@ NodalAveragingRecoveryModel :: recoverValues(Set elementSet, InternalStateType t
         // ask element contributions
         for ( int elementNode = 1; elementNode <= elemNodes; elementNode++ ) {
             int node = element->giveDofManager(elementNode)->giveNumber();
-            interface->NodalAveragingRecoveryMI_computeNodalValue(val, elementNode, type, tStep, IPValueFrame :: Material);
+            interface->NodalAveragingRecoveryMI_computeNodalValue(val, elementNode, type, tStep, this->recoveryFrame);
             // if the element cannot evaluate this variable, it is ignored
             if ( val.giveSize() == 0 ) {
                 continue;

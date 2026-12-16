@@ -302,6 +302,14 @@ public:
      * @return False if the frames coincide (answer is not set).
      */
     bool giveIPValueRotationAt(FloatMatrixF< 3, 3 > &answer, GaussPoint *gp, IPValueFrame frame);
+    /**
+     * The axes of a frame at gp (rows, global components): the global axes, the element axes (giveElementAxesAt)
+     * or the axes of the material status (the material axes with matcs, otherwise the element axes). False if the
+     * element does not know its frames (hasIPValueFrames).
+     */
+    bool giveIPValueFrameAxesAt(FloatMatrixF< 3, 3 > &answer, GaussPoint *gp, IPValueFrame frame) override;
+    /// The material axes (rows, global components) with a material orientation (matcs); false without it.
+    bool giveMaterialOrientationAxesAt(FloatMatrixF< 3, 3 > &answer, GaussPoint *gp) override;
     //@}
     /**
      * Computes at given time (tStep) the the resulting temperature component array.

@@ -42,3 +42,24 @@ def test_ipframe(tmp_path, monkeypatch):
     elem.giveGlobalIPValue(glob, gp, stress, step)
     assert abs(raw[5] + s * c) < 1.e-10 and abs(glob[0] - 1.) < 1.e-10
     problem.terminateAnalysis()
+
+
+def test_ipframe_vtkmemory(tmp_path, monkeypatch):
+    """The nodal stresses of the memory VTK export in the global frame (ipcs 0, the default) and in the frame of the
+    material status (ipcs 2), for the problem of ipframe01.in (ZZ recovery of a uniform stress)."""
+    monkeypatch.chdir(tmp_path)
+    deck = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'tests', 'regression', 'sm', 'ipframe01.in')
+    problem = oofempy.InstanciateProblem(oofempy.OOFEMTXTDataReader(deck), oofempy.problemMode.processor, False, None, False)
+    problem.init()
+    problem.solveYourself()
+    c, s = math.cos(math.pi / 6.), 0.5
+    for ipcs, sxx, sxy in ((0, 1., 0.), (2, c * c, -s * c)):
+        vtk = oofempy.vtkmemory(1, problem, domain_all=True, tstep_all=True, dofman_all=True, element_all=True,
+                                vars=(1,), stype=1, ipcs=ipcs, pythonExport=1)
+        vtk.initialize()
+        vtk.doOutput(problem.giveCurrentStep(False), False)
+        stress = vtk.getExportRegions()[0].getInternalVertexValues(oofempy.InternalStateType.IST_StressTensor)
+        # 3x3 tensors row by row: xx is component 0, xy component 1
+        for row in stress:
+            assert abs(row[0] - sxx) < 1.e-10 and abs(row[1] - sxy) < 1.e-10, (ipcs, list(row))
+    problem.terminateAnalysis()

@@ -1421,6 +1421,34 @@ StructuralElement :: giveIPValueRotationAt(FloatMatrixF< 3, 3 > &answer, GaussPo
 }
 
 
+bool
+StructuralElement :: giveIPValueFrameAxesAt(FloatMatrixF< 3, 3 > &answer, GaussPoint *gp, IPValueFrame frame)
+{
+    if ( !this->hasIPValueFrames() ) {
+        return false;
+    }
+    if ( frame == IPValueFrame :: Material && this->matRotation ) {
+        answer = transpose( this->giveMaterialAxesAt(gp) ); // columns -> rows
+        return true;
+    }
+    if ( frame == IPValueFrame :: Global || !this->giveElementAxesAt(answer, gp) ) {
+        answer = eye< 3 >();
+    }
+    return true;
+}
+
+
+bool
+StructuralElement :: giveMaterialOrientationAxesAt(FloatMatrixF< 3, 3 > &answer, GaussPoint *gp)
+{
+    if ( !this->matRotation ) {
+        return false;
+    }
+    answer = transpose( this->giveMaterialAxesAt(gp) ); // columns -> rows
+    return true;
+}
+
+
 int
 StructuralElement :: giveIPValueInFrame(FloatArray &answer, GaussPoint *gp, InternalStateType type, TimeStep *tStep, IPValueFrame frame)
 {

@@ -39,7 +39,7 @@
 namespace oofem {
 /**
  * Frames of integration point values (see Element::giveIPValueInFrame). The numbers 0, 1, 2 are used in the input
- * (errorcheck rule ELEMENTFRAME).
+ * (keyword ipcs of the export modules, errorcheck rule ELEMENTFRAME).
  */
 enum class IPValueFrame {
     Global = 0,   ///< Global axes.

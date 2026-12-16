@@ -114,9 +114,10 @@ public:
      * @param answer Contains the result.
      * @param type Determines the type of internal variable to be recovered.
      * @param tStep Time step.
+     * @param frame Frame of the integration point values (Element::giveIPValueInFrame).
      * @return true if ok, false if type not supported
      */
-    virtual bool ZZNodalRecoveryMI_computeNValProduct(FloatMatrix &answer, InternalStateType type, TimeStep *tStep);
+    virtual bool ZZNodalRecoveryMI_computeNValProduct(FloatMatrix &answer, InternalStateType type, TimeStep *tStep, IPValueFrame frame);
     /**
      * Computes the element contribution to @f$\int_\Omega N^{\mathrm{T}} \cdot N\;\mathrm{d}\Omega @f$ term.
      * The size of answer should be [recordSize*numberofDofManagers].

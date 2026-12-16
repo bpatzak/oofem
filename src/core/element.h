@@ -42,6 +42,7 @@
 #include "domain.h"
 #include "dofmanager.h"
 #include "floatmatrix.h"
+#include "floatmatrixf.h"
 #include "ipvalueframe.h"
 #include "integrationdomain.h"
 #include "materialmode.h"
@@ -1041,6 +1042,22 @@ public:
      * @return Nonzero if o.k., zero otherwise.
      */
     virtual int giveIPValueInFrame(FloatArray &answer, GaussPoint *gp, InternalStateType type, TimeStep *tStep, IPValueFrame frame);
+    /**
+     * The axes of a frame of the integration point values at gp (see giveIPValueInFrame), e.g. to check that the
+     * values of a region are given in the same axes before they are averaged.
+     * @param answer The axes as the rows of a 3x3 matrix in global components.
+     * @param gp Integration point.
+     * @param frame Frame.
+     * @return False if the element does not know the axes of the frame (the default; answer is not set).
+     */
+    virtual bool giveIPValueFrameAxesAt(FloatMatrixF< 3, 3 > &answer, GaussPoint *gp, IPValueFrame frame) { return false; }
+    /**
+     * The material axes at gp given by the element (a material orientation, e.g. matcs of the structural elements).
+     * @param answer The axes as the rows of a 3x3 matrix in global components.
+     * @param gp Integration point.
+     * @return False if the element gives no material orientation (the default; answer is not set).
+     */
+    virtual bool giveMaterialOrientationAxesAt(FloatMatrixF< 3, 3 > &answer, GaussPoint *gp) { return false; }
     /// Integration point value in the global axes (giveIPValueInFrame with IPValueFrame::Global).
     int giveGlobalIPValue(FloatArray &answer, GaussPoint *gp, InternalStateType type, TimeStep *tStep);
 
