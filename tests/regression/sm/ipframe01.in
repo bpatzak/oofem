@@ -1,0 +1,56 @@
+ipframe01.out
+Integration point values in the global, element and material frames (rule ELEMENTFRAME), plane stress with matcs:
+# a unit square (PlaneStress2d) of an orthotropic material (Ex 10, Ey 2, Gxy 1, no Poisson effect) with the material
+# axes rotated by 30 deg (matcs, lcs), loaded by the uniaxial stress sigma_x = 1 (nodal loads 0.5 at nodes 2, 3;
+# statically determinate supports), so the stress is uniform and analytic:
+#  global = element frame (2D): stress (1, 0, 0, 0, 0, 0);
+#  material frame: stress (c^2, s^2, 0, 0, 0, -s c) = (0.75, 0.25, 0, 0, 0, -0.4330127), c = cos 30, s = sin 30,
+#   strain (0.75/10, 0.25/2, 0, 0, 0, -0.4330127/1) = (0.075, 0.125, 0, 0, 0, -0.4330127) (engineering shear);
+#  global strain: the material strain rotated back, (0.275, -0.075, 0, 0, 0, -0.25980762).
+# The rule ELEMENT gives the values of the material status (material frame).
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 2dPlaneStress
+OutputManager tstep_all dofman_all element_all
+ndofman 4 nelem 1 ncrosssect 1 nmat 1 nbc 3 nic 0 nltf 1 nset 4
+node 1 coords 3 0. 0. 0.
+node 2 coords 3 1. 0. 0.
+node 3 coords 3 1. 1. 0.
+node 4 coords 3 0. 1. 0.
+PlaneStress2d 1 nodes 4 1 2 3 4 matcs lcs 6 0.86602540378443865 0.5 0. -0.5 0.86602540378443865 0.
+SimpleCS 1 thick 1.0 material 1 set 1
+OrthoLE 1 d 1. Ex 10. Ey 2. Ez 5. NYyz 0. NYxz 0. NYxy 0. Gyz 1. Gxz 1. Gxy 1. tAlphaX 0. tAlphaY 0. tAlphaZ 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 2 1 2 values 2 0. 0. set 2
+BoundaryCondition 2 loadTimeFunction 1 dofs 1 1 values 1 0. set 3
+NodalLoad 3 loadTimeFunction 1 dofs 2 1 2 components 2 0.5 0. set 4
+ConstantFunction 1 f(t) 1.
+Set 1 elements 1 1
+Set 2 nodes 1 1
+Set 3 nodes 1 4
+Set 4 nodes 2 2 3
+#%BEGIN_CHECK% tolerance 1.e-8
+#ELEMENTFRAME tStep 1 number 1 gp 1 frame 0 keyword 1 component 1 value 1.0000000000e+00
+#ELEMENTFRAME tStep 1 number 1 gp 1 frame 0 keyword 1 component 2 value 0.0000000000e+00
+#ELEMENTFRAME tStep 1 number 1 gp 1 frame 0 keyword 1 component 6 value 0.0000000000e+00
+#ELEMENTFRAME tStep 1 number 1 gp 1 frame 0 keyword 4 component 1 value 2.7500000000e-01
+#ELEMENTFRAME tStep 1 number 1 gp 1 frame 0 keyword 4 component 2 value -7.5000000000e-02
+#ELEMENTFRAME tStep 1 number 1 gp 1 frame 0 keyword 4 component 6 value -2.5980762114e-01
+#ELEMENTFRAME tStep 1 number 1 gp 1 frame 1 keyword 1 component 1 value 1.0000000000e+00
+#ELEMENTFRAME tStep 1 number 1 gp 1 frame 1 keyword 1 component 2 value 0.0000000000e+00
+#ELEMENTFRAME tStep 1 number 1 gp 1 frame 1 keyword 1 component 6 value 0.0000000000e+00
+#ELEMENTFRAME tStep 1 number 1 gp 1 frame 1 keyword 4 component 1 value 2.7500000000e-01
+#ELEMENTFRAME tStep 1 number 1 gp 1 frame 1 keyword 4 component 2 value -7.5000000000e-02
+#ELEMENTFRAME tStep 1 number 1 gp 1 frame 1 keyword 4 component 6 value -2.5980762114e-01
+#ELEMENTFRAME tStep 1 number 1 gp 1 frame 2 keyword 1 component 1 value 7.5000000000e-01
+#ELEMENTFRAME tStep 1 number 1 gp 1 frame 2 keyword 1 component 2 value 2.5000000000e-01
+#ELEMENTFRAME tStep 1 number 1 gp 1 frame 2 keyword 1 component 6 value -4.3301270189e-01
+#ELEMENTFRAME tStep 1 number 1 gp 1 frame 2 keyword 4 component 1 value 7.5000000000e-02
+#ELEMENTFRAME tStep 1 number 1 gp 1 frame 2 keyword 4 component 2 value 1.2500000000e-01
+#ELEMENTFRAME tStep 1 number 1 gp 1 frame 2 keyword 4 component 6 value -4.3301270189e-01
+#ELEMENT tStep 1 number 1 gp 1 keyword 1 component 1 value 7.5000000000e-01
+#ELEMENT tStep 1 number 1 gp 1 keyword 1 component 2 value 2.5000000000e-01
+#ELEMENT tStep 1 number 1 gp 1 keyword 1 component 6 value -4.3301270189e-01
+#ELEMENT tStep 1 number 1 gp 1 keyword 4 component 1 value 7.5000000000e-02
+#ELEMENT tStep 1 number 1 gp 1 keyword 4 component 2 value 1.2500000000e-01
+#ELEMENT tStep 1 number 1 gp 1 keyword 4 component 6 value -4.3301270189e-01
+#%END_CHECK%

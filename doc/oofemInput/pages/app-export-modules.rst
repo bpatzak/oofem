@@ -786,6 +786,15 @@ coordinate system they give the same values as ``#NODE`` and ``#REACTION``.
    #GLOBALNODE tStep 1 number 2 dof 1 unknown d value -8.76119044e-03
    #GLOBALREACTION tStep 1 number 2 dof 2 value 1.0
 
+The rule ``#ELEMENTFRAME`` checks an integration point value in a frame:
+the fields of ``#ELEMENT`` with ``frame`` after ``gp`` (``0`` the global
+axes, ``1`` the element axes, ``2`` the frame of the material status, which
+is the value of ``#ELEMENT``).
+
+.. code-block:: none
+
+   #ELEMENTFRAME tStep 1 number 1 gp 1 frame 0 keyword 1 component 1 value 1.0
+
 .. _other-export-modules:
 
 Other registered export modules

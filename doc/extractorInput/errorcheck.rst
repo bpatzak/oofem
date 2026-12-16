@@ -44,8 +44,8 @@ Records
     ``v`` or ``a`` (total value, velocity, acceleration), and ``type`` is not
     accepted.  ``#ERRORESTIMATE`` and ``#INCLUDE`` are not supported, and any
     other record starting with a single ``#`` is an error.  Lines starting with
-    ``##`` are comments.  ``#EIGVAL``, ``#ELEMENTNODE``, ``#GLOBALNODE`` and
-    ``#GLOBALREACTION`` are additional records.
+    ``##`` are comments.  ``#EIGVAL``, ``#ELEMENTNODE``, ``#ELEMENTFRAME``,
+    ``#GLOBALNODE`` and ``#GLOBALREACTION`` are additional records.
 
 Keywords
     The ``keyword`` of ``#ELEMENT`` is the integer number of an
@@ -65,6 +65,7 @@ Record syntax
    #NODE         tStep # [tStepVer #] number # dof # unknown # value #
    #ELEMENTNODE  tStep # number # dofman # dof # unknown # value #
    #ELEMENT      tStep # [tStepVer #] number # [irule #] gp # keyword # component # value #
+   #ELEMENTFRAME tStep # [tStepVer #] number # [irule #] gp # frame # keyword # component # value #
    #BEAM_ELEMENT tStep # [tStepVer #] number # keyword # component # value #
    #REACTION     tStep # [tStepVer #] number # dof # value #
    #GLOBALNODE   tStep # [tStepVer #] number # dof # unknown # value #
@@ -85,6 +86,19 @@ above.  The records not found in ``extractor.py`` are:
 
 ``#EIGVAL``
     The eigenvalue number ``EigNum`` of an eigenvalue analysis.
+
+``#ELEMENTFRAME``
+    An integration point value in a given frame: ``frame`` ``0`` the global
+    axes, ``1`` the element axes, ``2`` the frame of the material status
+    (the value of ``#ELEMENT``: the material axes with a material
+    orientation, otherwise the element axes).  The tensors of the material
+    status (except the damage tensors) and the crack and principal stress
+    directions of the 2D and 3D solid elements (including the plane stress
+    elements in 3D space) are rotated; the other values, and the values of
+    the other elements, are those of ``#ELEMENT``.  The plane stress strain
+    has a zero thickness component, so in a tilted plane its global
+    components hold the membrane strain only.  The
+    other parameters are as for ``#ELEMENT``.
 
 ``#GLOBALNODE``
     A global component of a vector DOF group (displacements ``D_u``, ``D_v``,

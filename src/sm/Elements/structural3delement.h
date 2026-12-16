@@ -98,6 +98,8 @@ public:
      * elements that evaluate the material otherwise return false, and matcs is refused at the input.
      */
     bool supportsMaterialOrientation() const override { return true; }
+    /// The values of the material status are in the material axes (matcs) or in the element axes (giveElementAxesAt).
+    bool hasIPValueFrames() const override { return true; }
     /**
      * The fixed size small strain loops of the element (Solid3dLoopFor: the geometry of its interpolation and the
      * kinematics Solid3d, shared with the batched path), nullptr if it has none (the default) or computes B otherwise

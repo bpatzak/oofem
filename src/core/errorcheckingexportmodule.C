@@ -35,6 +35,7 @@
 #include <vector>
 #include <cstdio>
 #include <iostream>
+#include <regex>
 
 #include "errorcheckingexportmodule.h"
 #include "engngm.h"
@@ -352,7 +353,7 @@ ElementErrorCheckingRule :: check(Domain *domain, TimeStep *tStep)
 
     // note! GPs are numbered from 0 internally, but written with 1-index, inconsistent!
     GaussPoint *gp = element->giveIntegrationRule(irule)->getIntegrationPoint(gpnum-1);
-    element->giveIPValue(ipval, gp, ist, tStep);
+    this->giveElementValue(ipval, element, gp, tStep);
 
     if ( component > ipval.giveSize() || component < 1 ) {
         OOFEM_WARNING("Check failed in %s: element %d, gpnum %d, ist %d, component %d:\n"
@@ -393,7 +394,7 @@ ElementErrorCheckingRule :: getValue(double & answer, Domain *domain, TimeStep *
 
     // note! GPs are numbered from 0 internally, but written with 1-index, inconsistent!
     GaussPoint *gp = element->giveIntegrationRule(irule)->getIntegrationPoint(gpnum-1);
-    element->giveIPValue(ipval, gp, ist, tStep);
+    this->giveElementValue(ipval, element, gp, tStep);
 
     if ( component > ipval.giveSize() || component < 1 ) {
         OOFEM_WARNING("Check failed in %s: element %d, gpnum %d, ist %d, component %d:\n"
@@ -405,6 +406,53 @@ ElementErrorCheckingRule :: getValue(double & answer, Domain *domain, TimeStep *
 
     answer = ipval.at(component);
     return true;
+}
+
+
+void
+ElementErrorCheckingRule :: giveElementValue(FloatArray &answer, Element *element, GaussPoint *gp, TimeStep *tStep)
+{
+    element->giveIPValue(answer, gp, ist, tStep);
+}
+
+
+namespace {
+/// Frame of a rule line "#ELEMENTFRAME ... frame # ..." (an error if not given or not 0, 1, 2).
+int giveRuleFrame(const std :: string &line)
+{
+    std :: smatch m;
+    if ( !std :: regex_search( line, m, std :: regex("\\sframe\\s+([0-9]+)") ) || std :: stoi( m [ 1 ] ) > 2 ) {
+        OOFEM_ERROR("Something wrong in the error checking rule (frame 0, 1 or 2 expected): %s\n", line.c_str() );
+    }
+    return std :: stoi( m [ 1 ] );
+}
+
+/// The line of rule "#ELEMENTFRAME ... frame # ..." as a line of rule #ELEMENT (without the frame).
+std :: string withoutFrame(const std :: string &line)
+{
+    return "#ELEMENT" + std :: regex_replace( line.substr(13), std :: regex("\\sframe\\s+[0-9]+"), "" );
+}
+}
+
+ElementFrameErrorCheckingRule :: ElementFrameErrorCheckingRule(const std :: string &line, double tol) :
+    ElementErrorCheckingRule(withoutFrame(line), tol), frame( giveRuleFrame(line) )
+{ }
+
+ElementFrameErrorCheckingRule :: ElementFrameErrorCheckingRule(const std::shared_ptr<InputRecord>& ir, double tol) :
+    ElementErrorCheckingRule(ir, tol)
+{
+    int f;
+    ir->giveField(f, "frame");
+    if ( f < 0 || f > 2 ) {
+        OOFEM_ERROR("%s: frame 0, 1 or 2 expected in the error checking rule ELEMENTFRAME", ir->giveLocation().c_str() );
+    }
+    frame = f;
+}
+
+void
+ElementFrameErrorCheckingRule :: giveElementValue(FloatArray &answer, Element *element, GaussPoint *gp, TimeStep *tStep)
+{
+    element->giveIPValueInFrame(answer, gp, ist, tStep, ( IPValueFrame ) frame);
 }
 
 
@@ -977,6 +1025,7 @@ void ErrorCheckingExportModule::readRulesFromRecords(DataReader& dr, const std::
         if (n=="LOADLEVEL") { rule=std::make_unique<LoadLevelErrorCheckingRule>(rir,tol); }
         if (n=="TIME") { rule=std::make_unique<TimeCheckingRule>(rir,tol); }
         if (n=="ELEMENTNODE") { rule=std::make_unique<InternalElementDofManErrorCheckingRule>(rir,tol); }
+        if (n=="ELEMENTFRAME") { rule=std::make_unique<ElementFrameErrorCheckingRule>(rir,tol); }
         if (n=="GLOBALNODE") { rule=std::make_unique<GlobalNodeErrorCheckingRule>(rir,tol); }
         if (n=="GLOBALREACTION") { rule=std::make_unique<GlobalReactionErrorCheckingRule>(rir,tol); }
         if(rule) errorCheckingRules.push_back(std::move(rule));
@@ -1133,6 +1182,8 @@ ErrorCheckingExportModule :: giveErrorCheck(std :: ifstream &stream, double erro
         return std::make_unique<GlobalReactionErrorCheckingRule>(line, errorTolerance);
     } else if ( line.compare(0, 5, "#NODE") == 0 ) {
         return std::make_unique<NodeErrorCheckingRule>(line, errorTolerance);
+    } else if ( line.compare(0, 13, "#ELEMENTFRAME") == 0 ) {
+        return std::make_unique<ElementFrameErrorCheckingRule>(line, errorTolerance);
     } else if ( line.compare(0, 12, "#ELEMENTNODE") == 0 ) {
         return std::make_unique<InternalElementDofManErrorCheckingRule>(line, errorTolerance);
     } else if ( line.compare(0, 8, "#ELEMENT") == 0 ) {

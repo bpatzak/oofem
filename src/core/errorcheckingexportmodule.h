@@ -55,6 +55,8 @@ namespace oofem {
 class Domain;
 class Element;
 class DofManager;
+class GaussPoint;
+class FloatArray;
 
 
 /**
@@ -108,12 +110,32 @@ protected:
     InternalStateType ist = IST_Undefined;
     int component = 0;
 
+    /// The checked integration point value (giveIPValue).
+    virtual void giveElementValue(FloatArray &answer, Element *element, GaussPoint *gp, TimeStep *tStep);
+
 public:
     ElementErrorCheckingRule(const std :: string &line, double tol);
     ElementErrorCheckingRule(const std::shared_ptr<InputRecord>& ir, double tol);
     bool check(Domain *domain, TimeStep *tStep) override;
     bool getValue(double& value, Domain* domain, TimeStep *tStep) override;
     const char *giveClassName() const override { return "ElementErrorCheckingRule"; }
+};
+
+/**
+ * Checks an integration point value in a given frame (rule #ELEMENTFRAME, the fields of #ELEMENT and "frame #"
+ * after gp): 0 the global axes, 1 the element axes, 2 the frame of the material status (the value of #ELEMENT).
+ * See Element::giveIPValueInFrame.
+ */
+class OOFEM_EXPORT ElementFrameErrorCheckingRule : public ElementErrorCheckingRule
+{
+protected:
+    int frame = 0; ///< IPValueFrame as its number (0 global, 1 element, 2 material status).
+    void giveElementValue(FloatArray &answer, Element *element, GaussPoint *gp, TimeStep *tStep) override;
+
+public:
+    ElementFrameErrorCheckingRule(const std :: string &line, double tol);
+    ElementFrameErrorCheckingRule(const std::shared_ptr<InputRecord>& ir, double tol);
+    const char *giveClassName() const override { return "ElementFrameErrorCheckingRule"; }
 };
 
 /// Checks an internal element dofman value

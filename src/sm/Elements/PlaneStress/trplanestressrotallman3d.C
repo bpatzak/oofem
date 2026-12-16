@@ -177,7 +177,8 @@ bool
 TrPlanestressRotAllman3d :: giveElementAxesAt(FloatMatrixF< 3, 3 > &answer, GaussPoint *gp)
 {
     // the lazily computed rotation is not thread safe; with matcs it is first computed serially by
-    // checkMaterialOrientation (postInitialize), without matcs this is not called
+    // checkMaterialOrientation (postInitialize); without matcs it is called only by the output in frames
+    // (giveIPValueInFrame), after the first stiffness evaluation has computed it
     answer = FloatMatrixF< 3, 3 >( * this->computeGtoLRotationMatrix() );
     return true;
 }

@@ -1,0 +1,47 @@
+<oofem version="2">
+  <Description>Integration point values in frames, XML records of the errorcheck rule ELEMENTFRAME (the problem of ipframe01.in: plane stress square, orthotropic material with the material axes at 30 deg (matcs), uniaxial stress sigma_x = 1; global stress (1, 0, 0, 0, 0, 0), material frame stress (0.75, 0.25, 0, 0, 0, -0.4330127), global strain (0.275, -0.075, 0, 0, 0, -0.2598076))</Description>
+  <Analysis _="LinearStatic" nsteps="1" />
+  <Domain domain="2dplanestress">
+    <OutputManager tstep_all="" dofman_all="" element_all="" />
+    <Nodes>
+      <Node id="1" coords="0. 0. 0."/>
+      <Node id="2" coords="1. 0. 0."/>
+      <Node id="3" coords="1. 1. 0."/>
+      <Node id="4" coords="0. 1. 0."/>
+    </Nodes>
+    <Elements>
+      <PlaneStress2d id="1" nodes="1 2 3 4" matcs="" lcs="0.86602540378443865 0.5 0. -0.5 0.86602540378443865 0."/>
+    </Elements>
+    <CrossSections>
+      <SimpleCS thick="1.0" material="1" set="1"/>
+    </CrossSections>
+    <Materials>
+      <OrthoLE d="1." Ex="10." Ey="2." Ez="5." NYyz="0." NYxz="0." NYxy="0." Gyz="1." Gxz="1." Gxy="1." tAlphaX="0." tAlphaY="0." tAlphaZ="0."/>
+    </Materials>
+    <BoundaryConditions>
+      <BoundaryCondition id="1" loadtimefunction="1" dofs="1 2" values="0. 0." set="2"/>
+      <BoundaryCondition id="2" loadtimefunction="1" dofs="1" values="0." set="3"/>
+      <NodalLoad id="3" loadtimefunction="1" dofs="1 2" components="0.5 0." set="4"/>
+    </BoundaryConditions>
+    <InitialConditions/>
+    <LoadTimeFunctions>
+      <ConstantFunction f_t_="1."/>
+    </LoadTimeFunctions>
+    <Sets>
+      <Set id="1" elements="1"/>
+      <Set id="2" nodes="1"/>
+      <Set id="3" nodes="4"/>
+      <Set id="4" nodes="2 3"/>
+    </Sets>
+  </Domain>
+  <ExportModules>
+    <errorcheck tolerance="1e-8">
+      <ELEMENTFRAME tStep="1" number="1" gp="1" frame="0" keyword="1" component="1" value="1.0"/>
+      <ELEMENTFRAME tStep="1" number="1" gp="1" frame="0" keyword="1" component="6" value="0.0"/>
+      <ELEMENTFRAME tStep="1" number="1" gp="1" frame="2" keyword="1" component="1" value="0.75"/>
+      <ELEMENTFRAME tStep="1" number="1" gp="1" frame="2" keyword="1" component="6" value="-4.3301270189e-01"/>
+      <ELEMENTFRAME tStep="1" number="1" gp="1" frame="0" keyword="4" component="2" value="-0.075"/>
+      <ELEMENTFRAME tStep="1" number="1" gp="1" frame="0" keyword="4" component="6" value="-2.5980762114e-01"/>
+    </errorcheck>
+  </ExportModules>
+</oofem>

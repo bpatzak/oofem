@@ -60,6 +60,7 @@
 #include "materialmapperinterface.h"
 #include "unknownnumberingscheme.h"
 #include "set.h"
+#include "cltypes.h"
 #include "parametermanager.h"
 
 #ifdef __OOFEG
@@ -1347,6 +1348,121 @@ StructuralElement :: condense(FloatMatrix *stiff, FloatMatrix *mass, FloatArray 
             }
         }
     }
+}
+
+
+StructuralElement :: IPValueRotation
+StructuralElement :: giveIPValueRotationType(InternalStateType type) const
+{
+    switch ( type ) {
+    // tensors in their own frames (cylindrical axes, shell and beam sections) and principal values
+    case IST_CylindricalStressTensor:
+    case IST_CylindricalStrainTensor:
+    case IST_ShellForceTensor:
+    case IST_ShellForceTensorTemp:
+    case IST_ShellMomentTensor:
+    case IST_ShellStrainTensor:
+    case IST_CurvatureTensor:
+    case IST_CurvatureTensorTemp:
+    case IST_MomentTensor:
+    case IST_MomentTensorTemp:
+    case IST_PrincipalDamageTensor:
+    case IST_PrincipalDamageTempTensor:
+    // materials store other data in the damage tensors (damage parameters per component or per mode, sizes other
+    // than 6, e.g. CompoDamageMat, ConcreteDPM2, MisesMat, MDM in 2D)
+    case IST_DamageTensor:
+    case IST_DamageTensorTemp:
+    case IST_DamageInvTensor:
+    case IST_DamageInvTensorTemp:
+        return IPValueRotation :: None;
+    // directions in the frame of the material status (IST_CrackDirs is not: its layout differs between materials)
+    case IST_CrackVector:
+    case IST_2ndCrackVector:
+    case IST_3rdCrackVector:
+    case IST_PrincStressVector1:
+    case IST_PrincStressVector2:
+    case IST_PrincStressVector3:
+        return IPValueRotation :: Vector;
+    default:
+        break;
+    }
+    InternalStateValueType valType = giveInternalStateValueType(type);
+    if ( valType == ISVT_TENSOR_S3 ) {
+        return IPValueRotation :: Tensor;
+    } else if ( valType == ISVT_TENSOR_S3E ) {
+        return IPValueRotation :: StrainTensor;
+    }
+    return IPValueRotation :: None;
+}
+
+
+bool
+StructuralElement :: giveIPValueRotationAt(FloatMatrixF< 3, 3 > &answer, GaussPoint *gp, IPValueFrame frame)
+{
+    if ( frame == IPValueFrame :: Material ) {
+        return false;
+    }
+    FloatMatrixF< 3, 3 >E; // rows: the element axes in global components
+    bool hasE = this->giveElementAxesAt(E, gp);
+    if ( this->matRotation ) {
+        // the status is in the material axes, whose columns are given in global components
+        answer = this->giveMaterialAxesAt(gp);
+        if ( frame == IPValueFrame :: Element && hasE ) {
+            answer = dot(E, answer);
+        }
+        return true;
+    }
+    // the status is in the element axes
+    if ( frame == IPValueFrame :: Global && hasE ) {
+        answer = transpose(E);
+        return true;
+    }
+    return false;
+}
+
+
+int
+StructuralElement :: giveIPValueInFrame(FloatArray &answer, GaussPoint *gp, InternalStateType type, TimeStep *tStep, IPValueFrame frame)
+{
+    if ( !this->giveIPValue(answer, gp, type, tStep) ) {
+        return 0;
+    }
+    if ( frame == IPValueFrame :: Material || !this->hasIPValueFrames() ) {
+        return 1;
+    }
+    IPValueRotation rotation = this->giveIPValueRotationType(type);
+    if ( rotation == IPValueRotation :: Vector ) {
+        // a direction in the xy plane (2D material modes) as a vector in 3D, in the element and global frames alike
+        if ( answer.giveSize() == 2 ) {
+            answer.resizeWithValues(3);
+        } else if ( answer.giveSize() != 3 ) {
+            answer.clear();
+            return 0;
+        }
+    }
+    FloatMatrixF< 3, 3 >R;
+    if ( rotation == IPValueRotation :: None || !this->giveIPValueRotationAt(R, gp, frame) ) {
+        return 1;
+    }
+    if ( rotation == IPValueRotation :: Vector ) {
+        answer = FloatArray( dot( R, FloatArrayF< 3 >(answer) ) );
+        return 1;
+    }
+    if ( answer.giveSize() != 6 ) {
+        answer.clear();
+        return 0;
+    }
+    // tensor components (engineering shear strains halved), rotated by R t R^T
+    double c = rotation == IPValueRotation :: StrainTensor ? 0.5 : 1.;
+    FloatMatrixF< 3, 3 >t = {
+        answer [ 0 ], c * answer [ 5 ], c * answer [ 4 ],
+        c * answer [ 5 ], answer [ 1 ], c * answer [ 3 ],
+        c * answer [ 4 ], c * answer [ 3 ], answer [ 2 ]
+    };
+    t = dot( dot(R, t), transpose(R) );
+    c = 1. / c;
+    answer = FloatArray :: fromIniList({ t(0, 0), t(1, 1), t(2, 2), c * t(1, 2), c * t(0, 2), c * t(0, 1) });
+    return 1;
 }
 
 

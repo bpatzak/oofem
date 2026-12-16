@@ -445,6 +445,47 @@ The other elements refuse ``matcs`` at the input. A material orientation at
 large deformations (``nlgeo``) is refused, as the first Piola-Kirchhoff
 stress is not rotated.
 
+Frames of integration point values
+----------------------------------
+`Element::giveIPValue` gives an integration point value in the frame of the
+material status: the material axes with ``matcs``, otherwise the element
+axes (the global axes for continua, the local axes for the plane stress
+elements in 3D space). `Element::giveIPValueInFrame(answer, gp, type,
+tStep, frame)` gives it in one of the frames `IPValueFrame::Global`,
+`IPValueFrame::Element` and `IPValueFrame::Material` (numbered 0, 1, 2);
+`giveGlobalIPValue` is the global case. The default of `Element` returns the
+value of `giveIPValue` unchanged, as the element does not know the frames of
+its values. `StructuralElement` rotates the value when the element knows its
+frames (`hasIPValueFrames`, true for `Structural2DElement` and
+`Structural3DElement`):
+
+- `giveIPValueRotationAt(R, gp, frame)`: the columns of R are the axes of
+  the frame of the status in the components of the requested frame, M (the
+  material axes) or E M for the global and element frames with ``matcs``,
+  E^T for the global frame without it; false if the frames coincide.
+- `giveIPValueRotationType(type)`: the tensors of the material status by
+  their value type (``ISVT_TENSOR_S3`` as R t R^T, ``ISVT_TENSOR_S3E`` with
+  the engineering shear components halved and doubled back), the crack and
+  principal stress directions as vectors (a direction (x, y) of a 2D
+  material mode becomes (x, y, 0) in the global and element frames), and
+  nothing else: scalars, invariants (principal values), the tensors in
+  their own frames (cylindrical, shell and moment tensors, principal damage
+  values), the damage tensors and ``IST_CrackDirs`` (materials store other
+  data in them or use other layouts). An element that computes a value of a
+  rotated type itself in another frame overrides it.
+
+The shell force and strain tensors of the plane stress elements in 3D space
+are computed by the elements in global components; they are not rotated, so
+all three frames give the global values. The plane stress strain of the
+material status has a zero thickness component (``StructuralMaterial``
+reports zz = 0 for ``_PlaneStress``), so the global strain of a plane stress
+element in a tilted plane holds the membrane strain only, without the
+thickness strain of a material with a Poisson effect.
+
+Shells, plates, beams and the other elements that do not override
+`hasIPValueFrames` return their values unchanged in every frame. The
+errorcheck rule ``#ELEMENTFRAME`` checks values in a frame.
+
 Example: 2D Truss element
 --------------------------
 In this section, we provide a simple, but complete example of a two-dimensional truss element implementation. 

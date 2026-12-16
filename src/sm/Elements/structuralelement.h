@@ -257,6 +257,52 @@ public:
     virtual void computeStrainVector(FloatArray &answer, GaussPoint *gp, TimeStep *tStep);
 
     int giveIPValue(FloatArray &answer, GaussPoint *gp, InternalStateType type, TimeStep *tStep) override;
+
+    /**
+     * @name Frames of the integration point values
+     * giveIPValue gives the values of the material status in its frame: the material axes with a material
+     * orientation (matcs), otherwise the element axes (giveElementAxesAt; the global axes for continua). Elements
+     * that know these frames (hasIPValueFrames) rotate the tensors and direction vectors of the material status to the
+     * global or element axes in giveIPValueInFrame; the others return their values unchanged.
+     */
+    //@{
+    /// How an integration point value is rotated between the frames (see giveIPValueRotationType).
+    enum class IPValueRotation {
+        None,         ///< Not rotated: scalars, invariants (principal values), values of the element in a fixed frame.
+        Tensor,       ///< Symmetric tensor in Voigt form (xx, yy, zz, yz, xz, xy), e.g. the stress.
+        StrainTensor, ///< Symmetric tensor in Voigt form with engineering shear components, e.g. the strain.
+        Vector,       ///< Vector (x, y, z), e.g. a crack direction; a vector (x, y) in the xy plane is extended by z = 0 (global and element frames).
+    };
+    /**
+     * Integration point value in the given frame: the value of giveIPValue (frame of the material status) rotated to
+     * the global or element axes if the element knows the frames (hasIPValueFrames) and the value is rotated
+     * (giveIPValueRotationType); otherwise the value of giveIPValue.
+     * @return Zero if the value is not available, or not in the full form needed by the rotation.
+     */
+    int giveIPValueInFrame(FloatArray &answer, GaussPoint *gp, InternalStateType type, TimeStep *tStep, IPValueFrame frame) override;
+    /**
+     * Whether the frames of the integration point values are known: the values of the material status are in the
+     * material axes (matcs) or in the element axes (giveElementAxesAt). False by default (shells, plates, beams,
+     * trusses, ...: their values are returned unchanged); true for the 2D and 3D solid families, including the
+     * plane stress elements in 3D space.
+     */
+    virtual bool hasIPValueFrames() const { return false; }
+    /**
+     * How an integration point value of the given type is rotated between the frames: by default the tensors of
+     * the material status by their value type (ISVT_TENSOR_S3, ISVT_TENSOR_S3E) and the crack and principal stress
+     * directions as vectors, not the tensors in their own frames (cylindrical, shell and moment tensors, principal
+     * damage values), the damage tensors (materials store other data in them) and the other values. Elements that compute a value of a rotated type themselves in another
+     * frame override it.
+     */
+    virtual IPValueRotation giveIPValueRotationType(InternalStateType type) const;
+    /**
+     * Rotation of the integration point values at gp from the frame of the material status to the given frame: the
+     * columns are the axes of the frame of the status in the components of the given frame (a tensor t is rotated by
+     * R t R^T, a vector v by R v).
+     * @return False if the frames coincide (answer is not set).
+     */
+    bool giveIPValueRotationAt(FloatMatrixF< 3, 3 > &answer, GaussPoint *gp, IPValueFrame frame);
+    //@}
     /**
      * Computes at given time (tStep) the the resulting temperature component array.
      * This is summation of all temperature load  components of  receiver.

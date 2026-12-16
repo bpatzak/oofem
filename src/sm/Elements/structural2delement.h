@@ -95,6 +95,8 @@ public:
      * elements that evaluate the material otherwise return false, and matcs is refused at the input.
      */
     bool supportsMaterialOrientation() const override { return true; }
+    /// The values of the material status are in the material axes (matcs) or in the element axes (giveElementAxesAt).
+    bool hasIPValueFrames() const override { return true; }
     /**
      * The material axes at gp (columns, global components): x in the element plane along the first axis of lcs
      * (projected to the plane and normalized) or along dx/dxi of the element, y the x axis rotated by 90 degrees in the

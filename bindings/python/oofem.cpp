@@ -1374,6 +1374,8 @@ PYBIND11_MODULE(oofempy, m) {
         .def("giveIntegrationRule", &oofem::Element::giveIntegrationRule, py::return_value_policy::reference)
         .def("giveDefaultIntegrationRulePtr", &oofem::Element::giveDefaultIntegrationRulePtr, py::return_value_policy::reference)
         .def("giveIPValue", &oofem::Element::giveIPValue)
+        .def("giveIPValueInFrame", &oofem::Element::giveIPValueInFrame)
+        .def("giveGlobalIPValue", &oofem::Element::giveGlobalIPValue)
         .def("giveLabel", &oofem::Element::giveLabel)
         .def("initializeFrom", (void (oofem::Element::*)(const std::shared_ptr<InputRecord> & , int)) &oofem::Element::initializeFrom)
         .def("postInitialize", &oofem::Element::postInitialize)
@@ -1707,6 +1709,12 @@ PYBIND11_MODULE(oofempy, m) {
     m.def("getClassFactory", &oofem::GiveClassFactory, py::return_value_policy::reference);
     m.def("InstanciateProblem", &oofem::InstanciateProblem);
     //std::unique_ptr<EngngModel> InstanciateProblem(DataReader &dr, problemMode mode, int contextFlag, EngngModel *master = 0, bool parallelFlag = false);
+
+    py::enum_<oofem::IPValueFrame>(m, "IPValueFrame")
+        .value("Global", oofem::IPValueFrame::Global)
+        .value("Element", oofem::IPValueFrame::Element)
+        .value("Material", oofem::IPValueFrame::Material)
+    ;
 
     py::enum_<oofem::FieldType>(m, "FieldType")
         .value("FT_Unknown", oofem::FieldType::FT_Unknown)

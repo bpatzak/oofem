@@ -95,6 +95,16 @@ enum elementParallelMode {
 
 
 /**
+ * Frames of integration point values (see Element::giveIPValueInFrame). The numbers 0, 1, 2 are used in the input
+ * (errorcheck rule ELEMENTFRAME).
+ */
+enum class IPValueFrame {
+    Global = 0,   ///< Global axes.
+    Element = 1,  ///< Element axes (the axes in which the element computes its strains; the global axes for continua).
+    Material = 2, ///< Frame of the material status: the material axes with a material orientation, else the element axes.
+};
+
+/**
  * Abstract base class for all finite elements. Derived classes should be  base
  * classes for specific analysis type (for example base class for structural analysis,
  * thermal analysis or magnetostatics one). These derived classes then declare
@@ -1028,6 +1038,20 @@ public:
      * @return Nonzero if o.k, zero otherwise.
      */
     virtual int giveIPValue(FloatArray &answer, GaussPoint *gp, InternalStateType type, TimeStep *tStep);
+    /**
+     * Returns the integration point value in full form in the given frame. giveIPValue gives the values in the frame
+     * of the material status (IPValueFrame::Material); elements that know the frames of their values rotate the
+     * tensors and direction vectors to the global or element axes (see StructuralElement). The default returns the
+     * value of giveIPValue unchanged (elements that do not know the frames of their values).
+     * @param answer Integration point value, zero sized if not available.
+     * @param gp Integration point.
+     * @param type Internal state type.
+     * @param tStep Time step.
+     * @param frame Frame of the answer.
+     * @return Nonzero if o.k., zero otherwise.
+     */
+    virtual int giveIPValueInFrame(FloatArray &answer, GaussPoint *gp, InternalStateType type, TimeStep *tStep, IPValueFrame frame);
+    /// Integration point value in the global axes (giveIPValueInFrame with IPValueFrame::Global).
     int giveGlobalIPValue(FloatArray &answer, GaussPoint *gp, InternalStateType type, TimeStep *tStep);
 
     // characteristic length in gp (for some material models)
