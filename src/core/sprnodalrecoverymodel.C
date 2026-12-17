@@ -74,7 +74,10 @@ SPRNodalRecoveryModel :: recoverValues(Set elementSet, InternalStateType type, T
     }
 
 #ifdef __MPI_PARALLEL_MODE
-    this->initCommMaps();
+    bool parallel = this->domain->giveEngngModel()->isParallel();
+    if ( parallel ) {
+        this->initCommMaps();
+    }
 #endif
 
     // clear nodal table
@@ -129,7 +132,9 @@ SPRNodalRecoveryModel :: recoverValues(Set elementSet, InternalStateType type, T
     }
 
 #ifdef __MPI_PARALLEL_MODE
-    this->exchangeDofManValues(dofManValues, dofManPatchCount, regionNodalNumbers, regionValSize);
+    if ( parallel ) {
+        this->exchangeDofManValues(dofManValues, dofManPatchCount, regionNodalNumbers, regionValSize);
+    }
 #endif
 
     // average  recovered values of active region
