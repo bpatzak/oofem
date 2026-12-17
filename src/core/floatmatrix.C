@@ -43,6 +43,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <cmath>
+#include <algorithm>
 #include <ostream>
 #include <iostream>
 #include <fstream>
@@ -1358,6 +1359,24 @@ void FloatMatrix :: plusProductSymmUpper(const FloatMatrix &a, const FloatMatrix
 
 
 
+#ifndef __LAPACK_MODULE
+/**
+ * Tolerance of the pivots of the Gaussian elimination in solveForRhs: 1e-20 times the largest absolute coefficient,
+ * so that it does not depend on the units (an absolute 1e-20 refused every matrix of coefficients below about 1e-20).
+ * It is far below the rounding noise of the elimination (about n eps max|a|), so it refuses (exactly or nearly)
+ * zero pivots only and does not detect near-singular matrices. A zero matrix gets 0, and a pivot <= 0 fails.
+ */
+static double givePivotTolerance(const std :: vector< double > &values)
+{
+    double maxAbs = 0.;
+    for ( double v : values ) {
+        maxAbs = std :: max( maxAbs, fabs(v) );
+    }
+    return 1.e-20 * maxAbs;
+}
+#endif
+
+
 bool FloatMatrix :: solveForRhs(const FloatArray &b, FloatArray &answer, bool transpose)
 // solves equation b = this * x
 {
@@ -1397,6 +1416,7 @@ bool FloatMatrix :: solveForRhs(const FloatArray &b, FloatArray &answer, bool tr
 
     answer = b;
 
+    const double pivTol = givePivotTolerance(mtrx->values);
     // initialize answer to be unity matrix;
     // lower triangle elimination by columns
     int nRows=this->rows();
@@ -1411,7 +1431,7 @@ bool FloatMatrix :: solveForRhs(const FloatArray &b, FloatArray &answer, bool tr
             }
         }
 
-        if ( piv < 1.e-20 ) {
+        if ( piv <= pivTol ) {
             return false;
         }
 
@@ -1438,7 +1458,7 @@ bool FloatMatrix :: solveForRhs(const FloatArray &b, FloatArray &answer, bool tr
     }
 
     // the last pivot is not checked by the elimination loop (nor the only one of a 1x1 matrix)
-    if ( nRows > 0 && fabs( mtrx->at(nRows, nRows) ) < 1.e-20 ) {
+    if ( nRows > 0 && fabs( mtrx->at(nRows, nRows) ) <= pivTol ) {
         return false;
     }
 
@@ -1500,6 +1520,7 @@ bool FloatMatrix :: solveForRhs(const FloatMatrix &b, FloatMatrix &answer, bool 
 
     nPs = b.giveNumberOfColumns();
     answer = b;
+    const double pivTol = givePivotTolerance(mtrx->values);
     int nRows=this->rows();
     // initialize answer to be unity matrix;
     // lower triangle elimination by columns
@@ -1514,7 +1535,7 @@ bool FloatMatrix :: solveForRhs(const FloatMatrix &b, FloatMatrix &answer, bool 
             }
         }
 
-        if ( fabs(piv) < 1.e-20 ) {
+        if ( piv <= pivTol ) {
             return false; //OOFEM_ERROR("pivot too small, cannot solve %d by %d matrix", nRows, nColumns);
         }
 
@@ -1546,7 +1567,7 @@ bool FloatMatrix :: solveForRhs(const FloatMatrix &b, FloatMatrix &answer, bool 
     }
 
     // the last pivot is not checked by the elimination loop (nor the only one of a 1x1 matrix)
-    if ( nRows > 0 && fabs( mtrx->at(nRows, nRows) ) < 1.e-20 ) {
+    if ( nRows > 0 && fabs( mtrx->at(nRows, nRows) ) <= pivTol ) {
         return false;
     }
 

@@ -35,7 +35,8 @@
 /*
  * Unit tests of FloatMatrix::solveForRhs (vector and matrix right-hand sides): regular systems are solved,
  * singular ones are refused (false). The singular cases have the zero pivot in the last row, which the
- * elimination loop of the built-in solver (used without LAPACK) does not check, or are 1x1.
+ * elimination loop of the built-in solver (used without LAPACK) does not check, or are 1x1. The tolerance of the
+ * pivots of the built-in solver is relative to the largest coefficient of the matrix.
  */
 #include "floatmatrix.h"
 #include "floatarray.h"
@@ -114,4 +115,38 @@ TEST_CASE("solveForRhs refuses a zero 1x1 matrix", "[floatmatrix]")
     c.at(1, 1) = 4.;
     REQUIRE(c.solveForRhs(b, x));
     CHECK_THAT(x.at(1), WithinAbs(0.25, 1.e-15));
+}
+
+TEST_CASE("solveForRhs: the pivot tolerance is relative to the largest coefficient", "[floatmatrix]")
+{
+    // a regular system with coefficients of order 1e-25 (an absolute tolerance of 1e-20 refused it): x = (1, -2, 3)
+    const double s = 1.e-25;
+    FloatMatrix a = matrix(3, { 4. * s, 1. * s, 0., 1. * s, 3. * s, 1. * s, 0., 1. * s, 2. * s });
+    FloatArray b = FloatArray::fromIniList({ 2. * s, -2. * s, 4. * s }), x;
+    REQUIRE(a.solveForRhs(b, x));
+    CHECK_THAT(x.at(1), WithinAbs(1., 1.e-12));
+    CHECK_THAT(x.at(2), WithinAbs(-2., 1.e-12));
+    CHECK_THAT(x.at(3), WithinAbs(3., 1.e-12));
+
+    FloatMatrix bm(3, 1), xm;
+    for ( int i = 1; i <= 3; i++ ) {
+        bm.at(i, 1) = b.at(i);
+    }
+    FloatMatrix a2 = matrix(3, { 4. * s, 1. * s, 0., 1. * s, 3. * s, 1. * s, 0., 1. * s, 2. * s });
+    REQUIRE(a2.solveForRhs(bm, xm));
+    CHECK_THAT(xm.at(2, 1), WithinAbs(-2., 1.e-12));
+
+#ifndef __LAPACK_MODULE
+    // a last pivot of 1e-10 next to a coefficient of 1e12 (a ratio of 1e-22, below the relative tolerance 1e-20):
+    // refused by the built-in solver (an absolute tolerance of 1e-20 accepted it); LAPACK refuses exact zero
+    // pivots only and solves this diagonal system, hence the condition
+    FloatMatrix c = matrix(2, { 1.e12, 0., 0., 1.e-10 });
+    FloatArray d = FloatArray::fromIniList({ 1., 1. });
+    CHECK_FALSE(c.solveForRhs(d, x));
+    FloatMatrix dm(2, 1);
+    dm.at(1, 1) = 1.;
+    dm.at(2, 1) = 1.;
+    FloatMatrix c2 = matrix(2, { 1.e12, 0., 0., 1.e-10 });
+    CHECK_FALSE(c2.solveForRhs(dm, xm));
+#endif
 }
