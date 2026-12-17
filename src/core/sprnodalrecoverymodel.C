@@ -100,18 +100,32 @@ SPRNodalRecoveryModel :: recoverValues(Set elementSet, InternalStateType type, T
     this->determinePatchAssemblyPoints(pap, regType, elementSet);
 
     int npap = pap.giveSize();
+    int nSkipped = 0;
     for ( int ipap = 1; ipap <= npap; ipap++ ) {
         int papNumber = pap.at(ipap);
-        int oldSize = regionValSize;
 
         this->initPatch(patchElems, dofManToDetermine, pap, papNumber, elementSet);
-        this->computePatch(a, patchElems, regionValSize, regType, type, tStep);
-        if ( oldSize == 0 ) {
+        // a patch without enough values (e.g. of elements that do not have the value) determines nothing;
+        // its nodes are left to other patches or reported as undetermined below
+        if ( !this->computePatch(a, patchElems, regionValSize, nSkipped, regType, type, tStep) ) {
+            continue;
+        }
+        if ( dofManValues.isEmpty() ) {
             dofManValues.resize(regionDofMans * regionValSize);
             dofManValues.zero();
         }
         this->determineValuesFromPatch(dofManValues, dofManPatchCount, regionNodalNumbers,
                                        dofManToDetermine, a, regType);
+    }
+
+    if ( nSkipped ) {
+        OOFEM_LOG_RELEVANT("SPRNodalRecoveryModel :: size mismatch for InternalStateType %s, integration point values of another size than %d ignored\n",
+                           __InternalStateTypeToString(type), regionValSize);
+    }
+    if ( dofManValues.isEmpty() ) {
+        // no patch determined: all values undetermined (zero)
+        dofManValues.resize(regionDofMans * regionValSize);
+        dofManValues.zero();
     }
 
 #ifdef __MPI_PARALLEL_MODE
@@ -129,7 +143,8 @@ SPRNodalRecoveryModel :: recoverValues(Set elementSet, InternalStateType type, T
                 for ( int j = 1; j <= regionValSize; j++ ) {
                     dofManValues.at(eq + j) /= dofManPatchCount.at( regionNodalNumbers.at(i) );
                 }
-            } else {
+            } else if ( regionValSize ) {
+                // no warning when no element of the region has the value (as ZZ and the nodal averaging)
                 OOFEM_WARNING("values of %s in dofmanager %d undetermined", __InternalStateTypeToString(type), i);
 
                 for ( int j = 1; j <= regionValSize; j++ ) {
@@ -464,11 +479,11 @@ SPRNodalRecoveryModel :: initPatch(IntArray &patchElems, IntArray &dofManToDeter
 
 
 
-void
-SPRNodalRecoveryModel :: computePatch(FloatMatrix &a, IntArray &patchElems, int &regionValSize,
+bool
+SPRNodalRecoveryModel :: computePatch(FloatMatrix &a, IntArray &patchElems, int &regionValSize, int &nSkipped,
                                       SPRPatchType regType, InternalStateType type, TimeStep *tStep)
 {
-    int nelem, neq;
+    int nelem, neq, nValues = 0;
     FloatArray ipVal, P;
     Coordinates coords;
     FloatMatrix A, rhs;
@@ -486,15 +501,20 @@ SPRNodalRecoveryModel :: computePatch(FloatMatrix &a, IntArray &patchElems, int 
         if ( element->giveInterface(SPRNodalRecoveryModelInterfaceType) ) {
             IntegrationRule *iRule = element->giveDefaultIntegrationRulePtr();
             for ( GaussPoint *gp: *iRule ) {
-                int hasVal = element->giveIPValueInFrame(ipVal, gp, type, tStep, this->recoveryFrame);
-                if ( !hasVal ) {
-                    ipVal.resize(regionValSize);
-                    ipVal.zero();
+                // points without the value, or with a value of another size, must not enter the fit at all:
+                // zero values with their polynomial terms would pull the fit towards zero (as the nodal
+                // averaging, the first size counts)
+                if ( !element->giveIPValueInFrame(ipVal, gp, type, tStep, this->recoveryFrame) || ipVal.isEmpty() ) {
+                    continue;
                 } else if ( regionValSize == 0 ) {
                     regionValSize = ipVal.giveSize();
                     rhs.resize(neq, regionValSize);
                     rhs.zero();
+                } else if ( ipVal.giveSize() != regionValSize ) {
+                    nSkipped++;
+                    continue;
                 }
+                nValues++;
 
                 element->computeGlobalCoordinates( coords, gp->giveSubPatchCoordinates() );
                 // compute ip contribution
@@ -512,7 +532,12 @@ SPRNodalRecoveryModel :: computePatch(FloatMatrix &a, IntArray &patchElems, int 
         }
     } // end loop over elements
 
-    A.solveForRhs(rhs, a);
+    if ( nValues < neq ) {
+        // the least squares fit is undetermined (singular A)
+        return false;
+    }
+    // A can still be singular when the points with the value are collinear (coplanar in 3D)
+    return A.solveForRhs(rhs, a);
 }
 
 void

@@ -98,7 +98,21 @@ private:
 
     void determinePatchAssemblyPoints(IntArray &pap, SPRPatchType regType, Set &elemset);
     void initPatch(IntArray &patchElems, IntArray &dofManToDetermine, IntArray &pap, int papNumber, Set &elementList);
-    void computePatch(FloatMatrix &a, IntArray &patchElems, int &regionValSize,
+    /**
+     * Fits the patch polynomial to the integration point values of the patch elements (least squares).
+     * Integration points without the value, or with a value of another size than the region one (set by
+     * the first value found), are skipped, as are their polynomial terms.
+     * @param a Polynomial coefficients, one column per value component.
+     * @param patchElems Elements of the patch.
+     * @param regionValSize Size of the recovered value, set by the first value found when zero.
+     * @param nSkipped Incremented for each integration point value of another size (counted per patch).
+     * @param regType Patch type.
+     * @param type Recovered value.
+     * @param tStep Time step.
+     * @return True if the patch has at least as many integration points with the value as the polynomial
+     * has coefficients; otherwise the fit is undetermined and the patch must not be used.
+     */
+    bool computePatch(FloatMatrix &a, IntArray &patchElems, int &regionValSize, int &nSkipped,
                       SPRPatchType regType, InternalStateType type, TimeStep *tStep);
     void determineValuesFromPatch(FloatArray &dofManValues, IntArray &dofManCount,
                                   IntArray &regionNodalNumbers, IntArray &dofManToDetermine,

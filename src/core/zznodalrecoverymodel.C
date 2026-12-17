@@ -99,6 +99,7 @@ ZZNodalRecoveryModel :: recoverValues(Set elementSet, InternalStateType type, Ti
     }
 
     regionValSize = 0;
+    int nSkipped = 0;
     lhs.resize(regionDofMans);
     lhs.zero();
     IntArray elements = elementSet.giveElementList();
@@ -124,23 +125,24 @@ ZZNodalRecoveryModel :: recoverValues(Set elementSet, InternalStateType type, Ti
           // skip element contribution if value type recognized by element
           continue;
         }
+        if ( nsig.giveNumberOfColumns() == 0 ) {
+            // an empty value is no value: its weight would pull the nodal values towards zero
+            continue;
+        } else if ( regionValSize == 0 ) {
+            regionValSize = nsig.giveNumberOfColumns();
+            rhs.resize(regionDofMans, regionValSize);
+            rhs.zero();
+        } else if ( regionValSize != nsig.giveNumberOfColumns() ) {
+            // skip the element as a whole: its values and also its weight in the lumped N^T N, which would
+            // otherwise pull the nodal values towards zero (as the nodal averaging, the first size counts)
+            nSkipped++;
+            continue;
+        }
+
         interface->ZZNodalRecoveryMI_computeNNMatrix(nn, type);
 
         // assemble contributions
         elemNodes = element->giveNumberOfDofManagers();
-
-        if ( regionValSize == 0 ) {
-            regionValSize = nsig.giveNumberOfColumns();
-            rhs.resize(regionDofMans, regionValSize);
-            rhs.zero();
-            if ( regionValSize == 0 ) {
-                OOFEM_LOG_RELEVANT( "ZZNodalRecoveryModel :: unknown size of InternalStateType %s\n", __InternalStateTypeToString(type) );
-            }
-        } else if ( regionValSize != nsig.giveNumberOfColumns() ) {
-            nsig.resize(regionDofMans, regionValSize);
-            nsig.zero();
-            OOFEM_LOG_RELEVANT( "ZZNodalRecoveryModel :: changing size of for InternalStateType %s. New sized results ignored (this shouldn't happen).\n", __InternalStateTypeToString(type) );
-        }
 
         //loc.resize ((elemNodes+elemSides)*regionValSize);
         int eq = 1;
@@ -154,6 +156,11 @@ ZZNodalRecoveryModel :: recoverValues(Set elementSet, InternalStateType type, Ti
             eq++;
         }
     } // end assemble element contributions
+
+    if ( nSkipped ) {
+        OOFEM_LOG_RELEVANT("ZZNodalRecoveryModel :: size mismatch for InternalStateType %s, %d elements with values of another size than %d ignored\n",
+                           __InternalStateTypeToString(type), nSkipped, regionValSize);
+    }
 
 #ifdef __MPI_PARALLEL_MODE
     if ( this->domain->giveEngngModel()->isParallel() ) {
@@ -175,8 +182,17 @@ ZZNodalRecoveryModel :: recoverValues(Set elementSet, InternalStateType type, Ti
                 sol.at(eq + j) = rhs.at(i, j) / lhs.at(i);
             } else {
                 missingDofManContribution = true;
-                unresolvedDofMans.insert( regionNodalNumbers.at(i) );
                 sol.at(eq + j) = 0.0;
+            }
+        }
+    }
+
+    if ( missingDofManContribution ) {
+        // regionNodalNumbers maps the domain numbers to the region ones; the message needs the domain numbers
+        for ( int inode = 1; inode <= nnodes; inode++ ) {
+            int r = regionNodalNumbers.at(inode);
+            if ( r && fabs( lhs.at(r) ) <= ZZNRM_ZERO_VALUE ) {
+                unresolvedDofMans.insert(inode);
             }
         }
     }

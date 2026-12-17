@@ -282,6 +282,17 @@ if (USE_SM)
                           COMMAND bash -c "$<TARGET_FILE:oofem> -Werror -f ${case}.in && ${Python3_EXECUTABLE} -I ipframe_check.py ${case}.out")
                 set_tests_properties ("${test_rel_dir}/output/${case}.in" PROPERTIES LABELS "sm")
             endforeach ()
+            # Nodal recovery (ZZ, SPR) of a value that some elements of a region do not have or have with another
+            # size; without -Werror: the nodes of those elements are undetermined and warned about
+            add_test (NAME "${test_rel_dir}/output/recovery01.in"
+                      WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/output
+                      COMMAND bash -c "$<TARGET_FILE:oofem> -f recovery01.in > recovery01.log 2>&1 && grep -q 'IST_DamageScalar: some values of some dofmanagers undetermined' recovery01.log && grep -q '^\\[7 8 \\]' recovery01.log && grep -q 'values of IST_DamageTensor in dofmanager 7 undetermined' recovery01.log && ${Python3_EXECUTABLE} -I recovery_check.py recovery01.out")
+            set_tests_properties ("${test_rel_dir}/output/recovery01.in" PROPERTIES LABELS "sm")
+            # ... and of a value that no element of the region has: zero, without warnings (-Werror)
+            add_test (NAME "${test_rel_dir}/output/recovery02.in"
+                      WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/output
+                      COMMAND bash -c "$<TARGET_FILE:oofem> -Werror -f recovery02.in && ${Python3_EXECUTABLE} -I recovery_check.py recovery02.out")
+            set_tests_properties ("${test_rel_dir}/output/recovery02.in" PROPERTIES LABELS "sm")
         endif ()
     endif()
 endif ()

@@ -401,7 +401,12 @@ Both output formats can be visualized with ParaView.
     integration points: ``0`` simple nodal averaging, generally supported only
     by triangular and tetrahedral elements; ``1`` Zienkiewicz-Zhu recovery, the
     default; ``2`` Superconvergent Patch Recovery (SPR), based on least-squares
-    fitting.
+    fitting.  All three methods use only the elements (integration points for
+    SPR) that have the value, with a single size in the region (that of the
+    first value found); the others do not count.  Nodes that only such elements
+    share are in general undetermined: they are written as zero, with a
+    warning.  If no element of the region has the value, all its nodal values
+    are zero, without a warning.
 
 :optparam:`setmembership{}`
     Triggers the export of set membership information for dof managers and
