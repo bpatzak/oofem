@@ -1,4 +1,5 @@
 2026-12-17 Borek Patzak <Borek.Patzak@fsv.cvut.cz>
+	* Fixed: Logger in MPI builds called MPI_Comm_rank (and MPI_Reduce in printStatistics) also when MPI was not initialized or already finalized, which aborts the program, e.g. the unit test test_blockdiagpre or a Python script of an MPI build that logs; MPI is now called only between MPI_Init and MPI_Finalize
 	* Fixed: errorcheck rules #NODE and #ELEMENTNODE naming a dof that the dof manager does not have read past the end of its dof list (a crash or a garbage value, in Debug an error); they now fail with the warning "Dof d of dof manager n not found". #GLOBALNODE in parallel passed when the node was present but the value could not be computed; it now fails. Tests: errors/errorcheck_missing_dof, output/errorcheck_par01 (MPI and PETSc builds)
 
 2026-12-16 Borek Patzak <Borek.Patzak@fsv.cvut.cz>

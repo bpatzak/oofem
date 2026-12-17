@@ -49,6 +49,19 @@ namespace oofem {
 // Default log output
 Logger oofem_logger(Logger :: LOG_LEVEL_INFO);
 
+#ifdef __MPI_PARALLEL_MODE
+/// True between MPI_Init and MPI_Finalize. An MPI build of the library also logs without MPI (unit tests, Python
+/// scripts, serial runs before the initialization) or after its finalization, where MPI calls other than these two
+/// abort the program.
+static bool isMPIActive()
+{
+    int initialized = 0, finalized = 0;
+    MPI_Initialized(& initialized);
+    MPI_Finalized(& finalized);
+    return initialized && !finalized;
+}
+#endif
+
 Logger :: Logger(logLevelType level) :
     logStream(stdout),
     errStream(stderr),
@@ -150,7 +163,9 @@ Logger :: writeLogMsg(logLevelType level, const char *format, ...)
     int rank = 0;
 
 #ifdef __MPI_PARALLEL_MODE
-    MPI_Comm_rank(this->comm, & rank);
+    if ( isMPIActive() ) {
+        MPI_Comm_rank(this->comm, & rank);
+    }
 #endif
     (void)rank;//prevent a warning about unused variable
     FILE *stream = this->logStream;
@@ -256,14 +271,13 @@ Logger :: printStatistics()
 {
     int rank = 0;
 
-#ifdef __MPI_PARALLEL_MODE
-    MPI_Comm_rank(this->comm, & rank);
-#endif
-
     int totalNumberOfErr = numberOfErr, totalNumberOfWrn = numberOfWrn;
 #ifdef __MPI_PARALLEL_MODE
-    MPI_Reduce(& numberOfErr, & totalNumberOfErr, 1, MPI_INT, MPI_SUM, 0, this->comm);
-    MPI_Reduce(& numberOfWrn, & totalNumberOfWrn, 1, MPI_INT, MPI_SUM, 0, this->comm);
+    if ( isMPIActive() ) {
+        MPI_Comm_rank(this->comm, & rank);
+        MPI_Reduce(& numberOfErr, & totalNumberOfErr, 1, MPI_INT, MPI_SUM, 0, this->comm);
+        MPI_Reduce(& numberOfWrn, & totalNumberOfWrn, 1, MPI_INT, MPI_SUM, 0, this->comm);
+    }
 #endif
     if ( rank == 0 ) {
         // force output
