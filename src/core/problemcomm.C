@@ -38,10 +38,17 @@
 #include "engngm.h"
 #include "element.h"
 #include "dofmanager.h"
+#include "dof.h"
+#include "domain.h"
 
 #ifdef __USE_MPI
  #include <mpi.h>
 #endif
+
+#include <algorithm>
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 #define  __VERBOSE_PARALLEL
 
@@ -362,6 +369,144 @@ WARNING: NOT SUPPORTED MESSAGE PARSING LIBRARY
         VERBOSEPARALLEL_PRINT("ProblemCommunicator::setUpCommunicationMaps", "Receiving broadcasted send maps finished", rank);
 #endif
     } // end loop over domains
+
+    initialized = true;
+}
+
+RemoteDofManCommunicator :: RemoteDofManCommunicator(EngngModel *emodel, CommunicatorBuff *b, int rank, int size) :
+    NodeCommunicator(emodel, b, rank, size)
+{ }
+
+
+/**
+ * Signature of the packed dofs of a dof manager: their number and a hash of their ids and of whether they have a
+ * boundary condition, in the order of the dof manager (the order of EngngModel::packDofManagers). Input properties
+ * only, so the equation numbering need not exist yet.
+ */
+static void giveDofSignature(DofManager *dman, int &count, int &hash)
+{
+    unsigned int h = 0;
+    count = 0;
+    for ( Dof *dof : *dman ) {
+        if ( dof->isPrimaryDof() ) {
+            count++;
+            h = h * 31u + 2u * ( unsigned int ) dof->giveDofID() + ( dof->giveBcId() ? 1u : 0u );
+        }
+    }
+    hash = ( int ) ( h & 0x7fffffffu );
+}
+
+
+void
+RemoteDofManCommunicator :: setUpCommunicationMaps(EngngModel *pm, bool excludeSelfCommFlag, bool forceReinit)
+{
+    if ( !forceReinit && initialized ) {
+        return;
+    }
+
+    Domain *domain = pm->giveDomain(1);
+    int ndofman = domain->giveNumberOfDofManagers();
+    int size = this->processComms.size();
+    std :: string problem; // the first inconsistency found in this partition
+
+    // receive maps: the remote dof managers by the partition of their original; the requests (global number, owner,
+    // dof count, dof signature)
+    std :: vector< std :: vector< int > > recvMaps(size), sendMaps(size);
+    std :: vector< int > requests;
+    for ( int i = 1; i <= ndofman; i++ ) {
+        DofManager *dman = domain->giveDofManager(i);
+        if ( dman->giveParallelMode() != DofManager_remote ) {
+            continue;
+        }
+        const IntArray *partitions = dman->givePartitionList();
+        int owner = partitions->giveSize() == 1 ? partitions->at(1) : -1;
+        if ( owner < 0 || owner >= size || owner == this->rank ) {
+            if ( problem.empty() ) {
+                problem = "remote dof manager " + std :: to_string( dman->giveGlobalNumber() ) + " of partition " +
+                          std :: to_string(this->rank) + " needs exactly one other partition in its partition list";
+            }
+            continue;
+        }
+        int count, hash;
+        giveDofSignature(dman, count, hash);
+        recvMaps [ owner ].push_back(i);
+        requests.insert(requests.end(), { dman->giveGlobalNumber(), owner, count, hash });
+    }
+
+    // all requests to all partitions
+    int nreq = ( int ) requests.size();
+    std :: vector< int > counts(size), displs(size);
+    MPI_Allgather(& nreq, 1, MPI_INT, counts.data(), 1, MPI_INT, MPI_COMM_WORLD);
+    int total = 0;
+    for ( int p = 0; p < size; p++ ) {
+        displs [ p ] = total;
+        total += counts [ p ];
+    }
+    std :: vector< int > allRequests( std :: max(total, 1) );
+    MPI_Allgatherv(requests.data(), nreq, MPI_INT, allRequests.data(), counts.data(), displs.data(), MPI_INT, MPI_COMM_WORLD);
+    // the same in all partitions, so that the exchanges can be skipped collectively
+    this->active = total > 0;
+
+    // send maps: the originals here (local or shared dof managers) of the requests addressed to this partition
+    std :: unordered_map< int, int > originals; // global number -> local number
+    for ( int i = 1; i <= ndofman; i++ ) {
+        DofManager *dman = domain->giveDofManager(i);
+        dofManagerParallelMode mode = dman->giveParallelMode();
+        if ( mode == DofManager_local || mode == DofManager_shared ) {
+            originals [ dman->giveGlobalNumber() ] = i;
+        }
+    }
+    for ( int p = 0; p < size; p++ ) {
+        if ( p == this->rank ) {
+            continue;
+        }
+        for ( int k = displs [ p ]; k < displs [ p ] + counts [ p ]; k += 4 ) {
+            if ( allRequests [ k + 1 ] != this->rank ) {
+                continue;
+            }
+            auto it = originals.find(allRequests [ k ]);
+            if ( it == originals.end() ) {
+                if ( problem.empty() ) {
+                    problem = "partition " + std :: to_string(p) + " has dof manager " + std :: to_string(allRequests [ k ]) +
+                              " as a remote one of partition " + std :: to_string(this->rank) + ", which does not own it";
+                }
+                continue;
+            }
+            int count, hash;
+            giveDofSignature(domain->giveDofManager(it->second), count, hash);
+            if ( count != allRequests [ k + 2 ] || hash != allRequests [ k + 3 ] ) {
+                if ( problem.empty() ) {
+                    problem = "dof manager " + std :: to_string(allRequests [ k ]) + " has other dofs or boundary conditions in "
+                              "partition " + std :: to_string(this->rank) + " than its remote copy in partition " +
+                              std :: to_string(p);
+                }
+                continue;
+            }
+            sendMaps [ p ].push_back(it->second);
+        }
+    }
+
+    // fail on all partitions (an error on one partition only would leave the others waiting)
+    int bad = !problem.empty(), anyBad = 0;
+    MPI_Allreduce(& bad, & anyBad, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+    if ( anyBad ) {
+        if ( bad ) {
+            OOFEM_ERROR("element cut partitioning: %s", problem.c_str());
+        }
+        OOFEM_ERROR("element cut partitioning: inconsistent remote dof managers in another partition");
+    }
+
+    for ( int p = 0; p < size; p++ ) {
+        IntArray send( ( int ) sendMaps [ p ].size() ), recv( ( int ) recvMaps [ p ].size() );
+        for ( int k = 0; k < send.giveSize(); k++ ) {
+            send [ k ] = sendMaps [ p ] [ k ];
+        }
+        for ( int k = 0; k < recv.giveSize(); k++ ) {
+            recv [ k ] = recvMaps [ p ] [ k ];
+        }
+        this->setProcessCommunicatorToSendArry(this->giveProcessCommunicator(p), send);
+        this->setProcessCommunicatorToRecvArry(this->giveProcessCommunicator(p), recv);
+    }
 
     initialized = true;
 }

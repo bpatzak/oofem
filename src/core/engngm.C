@@ -171,6 +171,7 @@ EngngModel :: ~EngngModel()
 #ifdef __MPI_PARALLEL_MODE
     delete communicator;
     delete nonlocCommunicator;
+    remoteDofManCommunicator.reset(); // before the buffer it uses
     delete commBuff;
 #endif
 }
@@ -2445,6 +2446,9 @@ EngngModel :: initializeCommMaps(bool forceInit)
     if ( nonlocalExt ) {
         nonlocCommunicator->setUpCommunicationMaps(this, true, forceInit);
     }
+    if ( remoteDofManCommunicator ) {
+        remoteDofManCommunicator->setUpCommunicationMaps(this, true, forceInit);
+    }
 #else
     OOFEM_ERROR("Can't set up comm maps, parallel support not compiled");
 #endif
@@ -2486,6 +2490,27 @@ EngngModel :: updateSharedDofManagers(FloatArray &answer, const UnknownNumbering
         return 1;
     }
 
+}
+
+
+int
+EngngModel :: updateRemoteDofManagers(FloatArray &answer, const UnknownNumberingScheme &s, int ExchangeTag)
+{
+#ifdef __MPI_PARALLEL_MODE
+    // skipped in all partitions alike when no partition has a remote dof manager (isActive is the same everywhere)
+    if ( isParallel() && remoteDofManCommunicator && remoteDofManCommunicator->isActive() ) {
+        ArrayWithNumbering tmp;
+        tmp.array = & answer;
+        tmp.numbering = & s;
+        int result = remoteDofManCommunicator->packAllData(this, & tmp, & EngngModel :: packDofManagers);
+        result &= remoteDofManCommunicator->initExchange(ExchangeTag);
+        // unpackDofManagers copies the received values into the remote dof managers
+        result &= remoteDofManCommunicator->unpackAllData(this, & tmp, & EngngModel :: unpackDofManagers);
+        result &= remoteDofManCommunicator->finishExchange();
+        return result;
+    }
+#endif
+    return 1;
 }
 
 

@@ -1,0 +1,20 @@
+elementcut_mismatch.oofem.out.1
+Negative test, partition 1: the partitions of partests/dyn_elementcut01 with the mirror of node 5 in partition 0 lacking
+# the boundary condition of its original (y fixed) in partition 1, which would corrupt the exchange: refused
+NlDEIDynamic nsteps 20 dumpcoef 0.0 deltaT 0.1 nmodules 0
+domain 2dPlaneStress
+OutputManager tstep_all dofman_all element_all
+ndofman 6 nelem 2 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 1
+node 3 coords 3 1. 0. 0. bc 2 0 1 Remote partitions 1 0
+node 4 coords 3 1. 1. 0. Remote partitions 1 0
+node 5 coords 3 2. 0. 0. bc 2 0 1
+node 6 coords 3 2. 1. 0.
+node 7 coords 3 3. 0. 0. bc 2 0 1
+node 8 coords 3 3. 1. 0. load 1 2
+PlaneStress2d 2 nodes 4 3 5 6 4 crossSect 1 mat 1
+PlaneStress2d 3 nodes 4 5 7 8 6 crossSect 1 mat 1
+SimpleCS 1 thick 1.0
+IsoLE 1 d 1. E 10. n 0.25 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 prescribedvalue 0.
+NodalLoad 2 loadTimeFunction 1 components 2 0.5 1.
+ConstantFunction 1 f(t) 1.

@@ -192,7 +192,18 @@ the partition.
 :optparam:`remote{}`
     The dof manager in the active domain is only a mirror of a remote dof
     manager, so the remote values have to be copied into the local ones.
-    Typical of the element cut; see :numref:`fig-elementcut-lm`.
+    Typical of the element cut; see :numref:`fig-elementcut-lm`.  The
+    :param:`partitions` list gives the one partition owning the original (a
+    local or shared dof manager there), which must have all the elements
+    connected to it: the elements on the cut are local in all partitions
+    holding them.  The original must have the same dofs, boundary conditions
+    and initial conditions as its mirror (the dofs and the presence of
+    boundary conditions are checked); a shared original lists only the partitions sharing it, not
+    those holding its mirrors.  Supported by :ref:`NlDEIDynamic`, which
+    copies the increments of the unknowns and the reactions of the originals
+    into the mirrors after each step.  The other engineering models exchange
+    the shared dof managers only: they accept remote ones but give wrong
+    results without notice.
 
 :optparam:`null{}`
     A so-called null dof manager, which should be shared only by remote

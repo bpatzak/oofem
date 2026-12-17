@@ -239,6 +239,15 @@ if (USE_SM)
                   COMMAND bash -c "$<TARGET_FILE:oofem> -f errorcheck_missing_dof.in 2>&1 | grep -q 'Dof 2 of dof manager 2 not found'")
         set_tests_properties ("${test_rel_dir}/errors/errorcheck_missing_dof.in" PROPERTIES LABELS "sm")
 
+        # An element cut partitioning whose remote dof manager differs from its original in the boundary conditions is
+        # refused in all partitions (MPI, two ranks)
+        if (USE_MPI_PARALLEL)
+            add_test (NAME "${test_rel_dir}/errors/elementcut_mismatch"
+                      WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/errors/elementcut_mismatch
+                      COMMAND bash -c "mpirun --oversubscribe -np 2 $<TARGET_FILE:oofem> -p -f elementcut_mismatch.oofem.in > run.log 2>&1; grep -q 'dof manager 5 has other dofs or boundary conditions in partition 1 than its remote copy in partition 0' run.log && grep -q 'inconsistent remote dof managers in another partition' run.log")
+            set_tests_properties ("${test_rel_dir}/errors/elementcut_mismatch" PROPERTIES LABELS "sm")
+        endif ()
+
         # Frames of the integration point values in the export modules (ipcs, regionipcs): negative tests
         add_test (NAME "${test_rel_dir}/errors/ipcs_mixed_axes.in"
                   WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/errors

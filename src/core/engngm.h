@@ -125,6 +125,7 @@ class LoadBalancer;
 class LoadBalancerMonitor;
 class oofegGraphicContext;
 class ProblemCommunicator;
+class RemoteDofManCommunicator;
 class ProcessCommunicatorBuff;
 class CommunicatorBuff;
 class ProcessCommunicator;
@@ -333,9 +334,13 @@ protected:
 
     /// NonLocal Communicator. Necessary when nonlocal constitutive models are used.
     ProblemCommunicator *nonlocCommunicator;
+    /// Communicator of the remote dof managers of an element cut partitioning (RemoteDofManCommunicator), created by
+    /// the engineering models supporting it; see updateRemoteDofManagers.
+    std :: unique_ptr< RemoteDofManCommunicator > remoteDofManCommunicator;
 #endif
     /// Message tags
-    enum { InternalForcesExchangeTag, MassExchangeTag, LoadExchangeTag, ReactionExchangeTag, RemoteElementExchangeTag };
+    enum { InternalForcesExchangeTag, MassExchangeTag, LoadExchangeTag, ReactionExchangeTag, RemoteElementExchangeTag,
+           RemoteDofManExchangeTag };
     /// List where parallel contexts are stored.
     std :: vector< ParallelContext > parallelContextList;
 
@@ -616,6 +621,16 @@ public:
      * @return Nonzero if successful.
      */
     int updateSharedDofManagers(FloatArray &answer, const UnknownNumberingScheme &s, int ExchangeTag);
+    /**
+     * Copies the values of the dof managers owned by other partitions into their remote mirrors in this partition
+     * (element cut partitioning, see RemoteDofManCommunicator). Does nothing if the receiver has no remote dof
+     * manager communicator or does not run in parallel.
+     * @param answer Array whose values of the remote dof managers are replaced by those of their originals.
+     * @param s Numbering of the array.
+     * @param ExchangeTag Exchange tag used by communicator.
+     * @return Nonzero if successful.
+     */
+    int updateRemoteDofManagers(FloatArray &answer, const UnknownNumberingScheme &s, int ExchangeTag);
     /**
      * Exchanges necessary remote element data with remote partitions. The receiver's nonlocalExt flag must be set.
      * Uses receiver nonlocCommunicator to perform the task using packRemoteElementData and unpackRemoteElementData

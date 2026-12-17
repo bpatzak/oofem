@@ -1,7 +1,11 @@
 #%BEGIN_CHECK% tolerance 1.e-8
+## step 5 of the central difference scheme of NlDEIDynamic (masses 20 and 10 at nodes 2 and 3, EA/L = 0.5, unit force);
+## element cut: element 2 is local in both partitions, node 3 is a mirror in partition 0 and node 2 in partition 1
+#NODE tStep 5 number 2 dof 3 unknown d value 3.5771875e-2
+#ELEMENT tStep 5 number 1 gp 1 keyword 1 component 1  value 1.78859375e-2
 #NODE tStep 5 number 1 dof 3 unknown v value 0.0
-#NODE tStep 5 number 2 dof 3 unknown v value 1.25e-3
-#NODE tStep 5 number 3 dof 3 unknown v value 1.475e-1
-#NODE tStep 5 number 3 dof 3 unknown a value 9.5e-2
-#ELEMENT tStep 5 number 2 gp 1 keyword 1 component 1  value 5.e-2
+#NODE tStep 5 number 2 dof 3 unknown v value 3.42225e-2
+#NODE tStep 5 number 3 dof 3 unknown v value 3.79923203125e-1
+#NODE tStep 5 number 3 dof 3 unknown a value 5.540890625e-2
+#ELEMENT tStep 5 number 2 gp 1 keyword 1 component 1  value 4.459109375e-1
 #%END_CHECK%

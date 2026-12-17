@@ -137,6 +137,38 @@ public:
     int setProcessCommunicatorToRecvArry(ProcessCommunicator *processComm, IntArray &map) override;
 };
 
+/**
+ * Communicator of the remote dof managers of an element cut partitioning: a remote dof manager is a mirror of a dof
+ * manager owned (local or shared) by the partition given in its partition list, and receives the values of the
+ * original. The cut elements are local in all partitions holding them, so that the owner of a node has all the
+ * elements connected to it. The receive maps (of the mirrors) are built from the partition lists; the owners do not
+ * know their mirrors, so each partition sends the global numbers of its remote dof managers with their owners to all
+ * others (MPI_Allgatherv), and the owners build their send maps from them. The maps are sorted by the global numbers,
+ * so both sides pack and unpack in the same order (EngngModel::packDofManagers, unpackDofManagers copies the values
+ * into remote dof managers). The packed values are those of the primary dofs with an equation number, so the original
+ * and the mirror must have the same dofs with the same boundary conditions; the dofs and the presence of boundary
+ * conditions are checked when the maps are set up.
+ */
+class OOFEM_EXPORT RemoteDofManCommunicator : public NodeCommunicator
+{
+protected:
+    /// True if some partition has a remote dof manager (the same in all partitions), set by setUpCommunicationMaps.
+    bool active = false;
+
+public:
+    RemoteDofManCommunicator(EngngModel * emodel, CommunicatorBuff * b, int rank, int size);
+    virtual ~RemoteDofManCommunicator() {}
+
+    /**
+     * Collective: all partitions must call it. Fails on all partitions if a requested original is not found or its
+     * dofs or boundary conditions differ from those of the mirror. A partition never communicates with itself, so
+     * excludeSelfCommFlag is ignored.
+     */
+    void setUpCommunicationMaps(EngngModel *emodel, bool excludeSelfCommFlag, bool forceReinit = false) override;
+    /// True if some partition has a remote dof manager; the same answer in all partitions (collective decisions).
+    bool isActive() const { return active; }
+};
+
 } // end namespace oofem
 
 #endif // problemcomm_h

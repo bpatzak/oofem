@@ -323,6 +323,10 @@ StructuralEngngModel :: computeReaction(FloatArray &answer, TimeStep *tStep, int
     this->computeExternalLoadReactionContribution(contribution, tStep, di);
     answer.subtract(contribution);
     this->updateSharedDofManagers(answer, EModelDefaultPrescribedEquationNumbering(), ReactionExchangeTag);
+    // the reactions of the remote dof managers (element cut) are those of their originals
+    if ( !this->updateRemoteDofManagers(answer, EModelDefaultPrescribedEquationNumbering(), RemoteDofManExchangeTag) ) {
+        OOFEM_ERROR("exchange of the reactions of the remote dof managers failed");
+    }
 }
 
 

@@ -101,6 +101,9 @@ NlDEIDynamic :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
     commBuff = new CommunicatorBuff( this->giveNumberOfProcesses() );
     communicator = new NodeCommunicator(this, commBuff, this->giveRank(),
                                         this->giveNumberOfProcesses());
+    // element cut partitionings: the remote dof managers take the values of their originals after each step
+    remoteDofManCommunicator = std :: make_unique< RemoteDofManCommunicator >(this, commBuff, this->giveRank(),
+                                                                            this->giveNumberOfProcesses());
 
     if ( ir->hasField(_IFT_NlDEIDynamic_nonlocalext) ) {
         nonlocalExt = 1;
@@ -447,10 +450,21 @@ void NlDEIDynamic :: solveYourselfAt(TimeStep *tStep)
     //    }
 
 
+    FloatArray incrementOfDisplacementVector(neq);
+    for ( int i = 1; i <= neq; i++ ) {
+        incrementOfDisplacementVector.at(i) = loadVector.at(i) /
+        ( massMatrix.at(i) * ( 1. / ( deltaT * deltaT ) + dumpingCoef / ( 2. * deltaT ) ) );
+    }
+    // Element cut: a remote dof manager has only the mass and forces of the local elements here; it takes the
+    // increment of its original, so that (from equal initial values) its displacement, velocity and acceleration
+    // follow those of the original.
+    if ( !this->updateRemoteDofManagers(incrementOfDisplacementVector, EModelDefaultEquationNumbering(), RemoteDofManExchangeTag) ) {
+        OOFEM_ERROR("exchange of the remote dof managers failed");
+    }
+
     for ( int i = 1; i <= neq; i++ ) {
         double prevIncrOfDisplacement = previousIncrementOfDisplacementVector.at(i);
-        double incrOfDisplacement = loadVector.at(i) /
-        ( massMatrix.at(i) * ( 1. / ( deltaT * deltaT ) + dumpingCoef / ( 2. * deltaT ) ) );
+        double incrOfDisplacement = incrementOfDisplacementVector.at(i);
 
         accelerationVector.at(i) = ( incrOfDisplacement - prevIncrOfDisplacement ) / ( deltaT * deltaT );
         velocityVector.at(i)     = ( incrOfDisplacement + prevIncrOfDisplacement ) / ( 2. * deltaT );
