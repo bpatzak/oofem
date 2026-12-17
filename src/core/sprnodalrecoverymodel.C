@@ -157,10 +157,10 @@ SPRNodalRecoveryModel :: recoverValues(Set elementSet, InternalStateType type, T
         if ( abortFlag ) {
             abort();
         }
-
-        // update recovered values
-        this->updateRegionRecoveredValues(regionNodalNumbers, regionValSize, dofManValues);
     }
+
+    // update recovered values (once, after all nodes are averaged)
+    this->updateRegionRecoveredValues(regionNodalNumbers, regionValSize, dofManValues);
 
     this->valType = type;
     this->stateCounter = tStep->giveSolutionStateCounter();
