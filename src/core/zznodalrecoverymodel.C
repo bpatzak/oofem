@@ -202,17 +202,16 @@ ZZNodalRecoveryModel :: recoverValues(Set elementSet, InternalStateType type, Ti
 
     if ( missingDofManContribution ) {
         std :: ostringstream msg;
+        // at most 20 nodes, "..." if there are more
         int i = 0;
         for ( int dman: unresolvedDofMans ) {
-            msg << this->domain->giveDofManager(dman)->giveLabel() << ' ';
             if ( ++i > 20 ) {
+                msg << "...";
                 break;
             }
+            msg << this->domain->giveDofManager(dman)->giveLabel() << ' ';
         }
-        if ( i > 20 ) {
-            msg << "...";
-        }
-        OOFEM_WARNING("InternalStateType %s: some values of some dofmanagers undetermined (in global numbers) \n[%s] for ", __InternalStateTypeToString(type), msg.str().c_str());
+        OOFEM_WARNING("InternalStateType %s: some values of some dofmanagers undetermined (in global numbers) \n[%s]", __InternalStateTypeToString(type), msg.str().c_str());
     }
 
 

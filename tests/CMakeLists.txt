@@ -293,6 +293,11 @@ if (USE_SM)
                       WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/output
                       COMMAND bash -c "$<TARGET_FILE:oofem> -Werror -f recovery02.in && ${Python3_EXECUTABLE} -I recovery_check.py recovery02.out")
             set_tests_properties ("${test_rel_dir}/output/recovery02.in" PROPERTIES LABELS "sm")
+            # ... the ZZ warning lists at most 20 undetermined nodes (here 21 of them) and then "..."
+            add_test (NAME "${test_rel_dir}/output/recovery03.in"
+                      WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/output
+                      COMMAND bash -c "$<TARGET_FILE:oofem> -f recovery03.in > recovery03.log 2>&1 && grep -q '^\\[1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 \\.\\.\\.\\]$' recovery03.log")
+            set_tests_properties ("${test_rel_dir}/output/recovery03.in" PROPERTIES LABELS "sm")
         endif ()
     endif()
 endif ()
