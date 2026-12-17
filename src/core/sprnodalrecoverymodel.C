@@ -641,23 +641,6 @@ SPRPatchType SPRNodalRecoveryModel :: determinePatchType(Set &elementList)
 #ifdef __MPI_PARALLEL_MODE
 
 void
-SPRNodalRecoveryModel :: initCommMaps()
-{
- #ifdef __MPI_PARALLEL_MODE
-    if ( initCommMap ) {
-        EngngModel *emodel = domain->giveEngngModel();
-        commBuff = new CommunicatorBuff(emodel->giveNumberOfProcesses(), CBT_dynamic);
-        communicator = new NodeCommunicator(emodel, commBuff, emodel->giveRank(),
-                                            emodel->giveNumberOfProcesses());
-        communicator->setUpCommunicationMaps(domain->giveEngngModel(), true, true);
-        OOFEM_LOG_INFO("SPRNodalRecoveryModel :: initCommMaps: initialized comm maps");
-        initCommMap = false;
-    }
-
- #endif
-}
-
-void
 SPRNodalRecoveryModel :: exchangeDofManValues(FloatArray &dofManValues, IntArray &dofManPatchCount,
                                               IntArray &regionNodalNumbers, int &regionValSize)
 {

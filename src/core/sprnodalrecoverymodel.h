@@ -122,7 +122,6 @@ private:
     SPRPatchType determinePatchType(Set &elementList);
 
 #ifdef __MPI_PARALLEL_MODE
-    void initCommMaps();
     /**
      * Adds the contributions of the remote partitions to the shared nodes: the sums of the patch values and the
      * numbers of patches. The partitions send the size of their values (0: no contribution); a partition without

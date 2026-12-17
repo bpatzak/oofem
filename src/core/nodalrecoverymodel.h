@@ -45,6 +45,7 @@
 #include "set.h"
 
 #include <map>
+#include <memory>
 #include <vector>
 
 namespace oofem {
@@ -83,12 +84,10 @@ protected:
     Domain *domain;
 
 #ifdef __MPI_PARALLEL_MODE
-    /// Common Communicator buffer.
-    CommunicatorBuff *commBuff;
-    /// Communicator.
-    ProblemCommunicator *communicator;
-    /// Communication init flag.
-    bool initCommMap;
+    /// Common Communicator buffer (declared before the communicator, which uses it, so destroyed after it).
+    std :: unique_ptr< CommunicatorBuff > commBuff;
+    /// Communicator of the shared nodes, set up by initCommMaps.
+    std :: unique_ptr< ProblemCommunicator > communicator;
 #endif
 
 public:
@@ -143,6 +142,12 @@ public:
     std :: string errorInfo(const char *func) { return std :: string(this->giveClassName()) + func; }
 
 protected:
+#ifdef __MPI_PARALLEL_MODE
+    /**
+     * Sets up the communicator of the shared nodes on the first call (parallel runs only, see EngngModel::isParallel).
+     */
+    void initCommMaps();
+#endif
     /**
      * Determine local region node numbering and determine and check nodal values size.
      * @param regionNodalNumbers on Return array containing for each dofManager its local region number.

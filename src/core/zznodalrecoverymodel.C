@@ -300,23 +300,6 @@ ZZNodalRecoveryModelInterface :: ZZNodalRecoveryMI_computeNNMatrix(FloatArray &a
 #ifdef __MPI_PARALLEL_MODE
 
 void
-ZZNodalRecoveryModel :: initCommMaps()
-{
- #ifdef __MPI_PARALLEL_MODE
-    if ( initCommMap ) {
-        EngngModel *emodel = domain->giveEngngModel();
-        commBuff = new CommunicatorBuff(emodel->giveNumberOfProcesses(), CBT_dynamic);
-        communicator = new NodeCommunicator(emodel, commBuff, emodel->giveRank(),
-                                            emodel->giveNumberOfProcesses());
-        communicator->setUpCommunicationMaps(domain->giveEngngModel(), true, true);
-        OOFEM_LOG_INFO("ZZNodalRecoveryModel :: initCommMaps: initialized comm maps");
-        initCommMap = false;
-    }
-
- #endif
-}
-
-void
 ZZNodalRecoveryModel :: exchangeDofManValues(FloatArray &lhs, FloatMatrix &rhs, IntArray &rn)
 {
     parallelStruct ls( &lhs, &rhs, &rn);

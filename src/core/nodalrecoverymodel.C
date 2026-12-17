@@ -38,6 +38,8 @@
 #include "dofmanager.h"
 
 #ifdef __MPI_PARALLEL_MODE
+ #include "engngm.h"
+ #include "communicator.h"
  #include "problemcomm.h"
 #endif
 
@@ -48,22 +50,28 @@ NodalRecoveryModel :: NodalRecoveryModel(Domain *d) : nodalValList()
     stateCounter = 0;
     domain = d;
     this->valType = IST_Undefined;
-
-#ifdef __MPI_PARALLEL_MODE
-    communicator = NULL;
-    commBuff = NULL;
-    initCommMap = true;
-#endif
 }
 
 
+// out of line: the unique_ptr members point to types that are incomplete in the header
 NodalRecoveryModel :: ~NodalRecoveryModel()
-{
+{ }
+
+
 #ifdef __MPI_PARALLEL_MODE
-    delete communicator;
-    delete commBuff;
-#endif
+void
+NodalRecoveryModel :: initCommMaps()
+{
+    if ( !communicator ) {
+        EngngModel *emodel = domain->giveEngngModel();
+        commBuff = std :: make_unique< CommunicatorBuff >(emodel->giveNumberOfProcesses(), CBT_dynamic);
+        communicator = std :: make_unique< NodeCommunicator >(emodel, commBuff.get(), emodel->giveRank(),
+                                                              emodel->giveNumberOfProcesses());
+        communicator->setUpCommunicationMaps(emodel, true, true);
+        OOFEM_LOG_INFO("%s :: initCommMaps: initialized comm maps\n", this->giveClassName());
+    }
 }
+#endif
 
 
 int

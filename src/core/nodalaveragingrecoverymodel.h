@@ -77,7 +77,6 @@ public:
 
 private:
 #ifdef __MPI_PARALLEL_MODE
-    void initCommMaps();
     /**
      * Adds the contributions of the remote partitions to the shared nodes. The partitions send the size of their
      * values (0: no contribution); a partition without the value takes the received size (regionValSize is

@@ -164,20 +164,6 @@ NodalAveragingRecoveryModel :: recoverValues(Set elementSet, InternalStateType t
 #ifdef __MPI_PARALLEL_MODE
 
 void
-NodalAveragingRecoveryModel :: initCommMaps()
-{
-    if ( initCommMap ) {
-        EngngModel *emodel = domain->giveEngngModel();
-        commBuff = new CommunicatorBuff(emodel->giveNumberOfProcesses(), CBT_dynamic);
-        communicator = new NodeCommunicator(emodel, commBuff, emodel->giveRank(),
-                                            emodel->giveNumberOfProcesses());
-        communicator->setUpCommunicationMaps(domain->giveEngngModel(), true, true);
-        OOFEM_LOG_INFO("NodalAveragingRecoveryModel :: initCommMaps: initialized comm maps\n");
-        initCommMap = false;
-    }
-}
-
-void
 NodalAveragingRecoveryModel :: exchangeDofManValues(FloatArray &lhs, IntArray &regionDofMansConnectivity,
                                                     IntArray &regionNodalNumbers, int &regionValSize)
 {
