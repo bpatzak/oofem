@@ -1437,6 +1437,11 @@ bool FloatMatrix :: solveForRhs(const FloatArray &b, FloatArray &answer, bool tr
         }
     }
 
+    // the last pivot is not checked by the elimination loop (nor the only one of a 1x1 matrix)
+    if ( nRows > 0 && fabs( mtrx->at(nRows, nRows) ) < 1.e-20 ) {
+        return false;
+    }
+
     // back substitution
     for ( Index i = nRows; i >= 1; i-- ) {
         help = 0.;
@@ -1538,6 +1543,11 @@ bool FloatMatrix :: solveForRhs(const FloatMatrix &b, FloatMatrix &answer, bool 
                 answer.at(j, k) -= answer.at(i, k) * linkomb;
             }
         }
+    }
+
+    // the last pivot is not checked by the elimination loop (nor the only one of a 1x1 matrix)
+    if ( nRows > 0 && fabs( mtrx->at(nRows, nRows) ) < 1.e-20 ) {
+        return false;
     }
 
     // back substitution
