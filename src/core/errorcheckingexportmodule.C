@@ -58,6 +58,19 @@
 #endif
 
 namespace oofem {
+
+/// Returns the dof with the given id of a dof manager, or nullptr with a warning when the dof manager has no such dof
+/// (a rule naming a dof the element type does not use, e.g. dof 2 in a 2dTruss domain with dofs 1 and 3).
+static Dof *giveCheckedDof(DofManager *dman, int dofid)
+{
+    auto pos = dman->findDofWithDofId( ( DofIDItem ) dofid );
+    if ( pos == dman->end() ) {
+        OOFEM_WARNING("Dof %d of dof manager %d not found.", dofid, dman->giveLabel());
+        return nullptr;
+    }
+    return *pos;
+}
+
 REGISTER_ExportModule(ErrorCheckingExportModule)
 
 
@@ -147,7 +160,10 @@ NodeErrorCheckingRule :: getValue(double &answer, Domain *domain, TimeStep *tSte
         return false;
     }
 
-    Dof *dof = dman->giveDofWithID(dofid);
+    Dof *dof = giveCheckedDof(dman, dofid);
+    if ( !dof ) {
+        return false;
+    }
     answer = dof->giveUnknown(mode, tStep);
     return true;
 }
@@ -175,7 +191,10 @@ NodeErrorCheckingRule :: check(Domain *domain, TimeStep *tStep)
         return true;
     }
 
-    Dof *dof = dman->giveDofWithID(dofid);
+    Dof *dof = giveCheckedDof(dman, dofid);
+    if ( !dof ) {
+        return false;
+    }
 
     double dmanValue = dof->giveUnknown(mode, tStep);
     bool check = checkValue(dmanValue);
@@ -251,7 +270,10 @@ InternalElementDofManErrorCheckingRule :: check(Domain *domain, TimeStep *tStep)
         return false;
     }
 
-    Dof *dof = dman->giveDofWithID(dofid);
+    Dof *dof = giveCheckedDof(dman, dofid);
+    if ( !dof ) {
+        return false;
+    }
 
     double dmanValue = dof->giveUnknown(mode, tStep);
     bool check = checkValue(dmanValue);
@@ -285,8 +307,10 @@ InternalElementDofManErrorCheckingRule :: getValue(double &answer, Domain *domai
         return false;
     }
 
-    Dof *dof = dman->giveDofWithID(dofid);
-
+    Dof *dof = giveCheckedDof(dman, dofid);
+    if ( !dof ) {
+        return false;
+    }
     answer = dof->giveUnknown(mode, tStep);
     return true;
 }
@@ -758,8 +782,10 @@ GlobalNodeErrorCheckingRule :: check(Domain *domain, TimeStep *tStep)
     }
     double dmanValue;
     if ( !this->getValue(dmanValue, domain, tStep) ) {
-        // remote nodes are checked by their own partition
-        return domain->giveEngngModel()->isParallel();
+        // nodes absent or remote here are checked by their own partition; any other failure (warned by getValue) fails
+        DofManager *dman = domain->giveGlobalDofManager(number);
+        return domain->giveEngngModel()->isParallel() &&
+               ( !dman || dman->giveParallelMode() == DofManager_remote || dman->giveParallelMode() == DofManager_null );
     }
     bool check = checkValue(dmanValue);
     if ( !check ) {

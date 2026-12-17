@@ -76,7 +76,14 @@ Record syntax
    #%END_CHECK%
 
 Every record except ``#TIME`` may also end with ``tolerance #``, as described
-above.  The records not found in ``extractor.py`` are:
+above.  A ``#NODE`` or ``#ELEMENTNODE`` record naming a ``dof`` that the dof
+manager does not have fails with a warning (e.g. ``dof 2`` in a ``2dTruss``
+domain, whose nodes have the dofs 1 and 3).  In a parallel run a ``#NODE``,
+``#ELEMENT``, ``#ELEMENTNODE`` or ``#GLOBALNODE`` record of a node or element
+that is not in the partition, or is remote there, is checked by the partition
+that owns it; ``#REACTION`` and ``#GLOBALREACTION`` records pass in a
+partition where the reaction is not found.  The records not found in ``extractor.py``
+are:
 
 ``#ELEMENTNODE``
     An unknown of an internal dof manager of an element, which is not a node of

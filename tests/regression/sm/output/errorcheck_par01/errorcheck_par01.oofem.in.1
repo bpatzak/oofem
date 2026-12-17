@@ -1,0 +1,15 @@
+errorcheck_par01.oofem.out.1
+Negative test of #GLOBALNODE in parallel, partition 1 (see errorcheck_par01.oofem.in)
+LinearStatic nsteps 1 lstype 3 smtype 7 nmodules 1
+errorcheck filename "errorcheck_par01.oofem.in"
+domain 1dTruss
+OutputManager tstep_all dofman_all element_all
+ndofman 2 nelem 1 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 1
+node 2 coords 3 1. 0. 0. Shared partitions 1 0
+node 3 coords 3 2. 0. 0. load 1 2
+Truss1d 2 nodes 2 2 3 crossSect 1 mat 1
+SimpleCS 1 area 1.
+IsoLE 1 d 0. E 1. n 0. tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 prescribedvalue 0.
+NodalLoad 2 loadTimeFunction 1 components 1 1.
+ConstantFunction 1 f(t) 1.

@@ -232,6 +232,13 @@ if (USE_SM)
             set_tests_properties ("${test_rel_dir}/errors/${case}.in" PROPERTIES LABELS "sm")
         endforeach ()
 
+        # An errorcheck rule naming a dof that the node does not have fails with a warning (before: read past the end of
+        # the dof list); the deck also checks the existing dof, so the exit status alone would not show the difference
+        add_test (NAME "${test_rel_dir}/errors/errorcheck_missing_dof.in"
+                  WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/errors
+                  COMMAND bash -c "$<TARGET_FILE:oofem> -f errorcheck_missing_dof.in 2>&1 | grep -q 'Dof 2 of dof manager 2 not found'")
+        set_tests_properties ("${test_rel_dir}/errors/errorcheck_missing_dof.in" PROPERTIES LABELS "sm")
+
         # Frames of the integration point values in the export modules (ipcs, regionipcs): negative tests
         add_test (NAME "${test_rel_dir}/errors/ipcs_mixed_axes.in"
                   WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/errors
@@ -309,6 +316,11 @@ if (USE_SM)
                               COMMAND bash -c "mpirun --oversubscribe -np 2 $<TARGET_FILE:oofem> -p -f ${case}.oofem.in -ksp_type cg > run.log 2>&1 && ${${case}_grep} ${Python3_EXECUTABLE} -I ../recovery_check.py ${case}.oofem.out")
                     set_tests_properties ("${test_rel_dir}/output/${case}" PROPERTIES LABELS "sm")
                 endforeach ()
+                # #GLOBALNODE in parallel: a rule that cannot be evaluated on a node the rank owns fails (before it passed)
+                add_test (NAME "${test_rel_dir}/output/errorcheck_par01"
+                          WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/output/errorcheck_par01
+                          COMMAND bash -c "! mpirun --oversubscribe -np 2 $<TARGET_FILE:oofem> -p -f errorcheck_par01.oofem.in -ksp_type cg > run.log 2>&1 && grep -q 'Global value of node 1 dof 10: not a node or not a vector DOF' run.log && grep -q 'Rule not passed' run.log")
+                set_tests_properties ("${test_rel_dir}/output/errorcheck_par01" PROPERTIES LABELS "sm")
             endif ()
         endif ()
     endif()
