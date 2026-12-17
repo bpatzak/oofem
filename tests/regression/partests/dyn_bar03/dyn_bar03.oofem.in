@@ -20,8 +20,9 @@ NodalLoad 2 loadTimeFunction 1 dofs 1 1 components 1 1.0 set 3
 ConstantFunction 1 f(t) 1.0 
 
 #%BEGIN_CHECK%
-#NODE tStep 1000 number 2 dof 1 unknown d value 6.64668000e-02
-#NODE tStep 1000 number 2 dof 1 unknown v value 9.98999000e-03
-#ELEMENT tStep 1000 number 1 gp 1 keyword 1 component 1  value 6.3281e-02
+## step s reports the state at time (s-1)*deltaT (step 0 initializes)
+#NODE tStep 999 number 2 dof 1 unknown d value 6.64668000e-02
+#NODE tStep 999 number 2 dof 1 unknown v value 9.98999000e-03
+#ELEMENT tStep 999 number 1 gp 1 keyword 1 component 1  value 6.3281e-02
 #%END_CHECK%
 
