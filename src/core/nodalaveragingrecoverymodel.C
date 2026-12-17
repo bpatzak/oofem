@@ -145,7 +145,8 @@ NodalAveragingRecoveryModel :: recoverValues(Set elementSet, InternalStateType t
                 if ( regionDofMansConnectivity.at( regionNodalNumbers.at(inode) ) > 0 ) {
                     lhs.at(eq + i) /= regionDofMansConnectivity.at( regionNodalNumbers.at(inode) );
                 } else {
-                    OOFEM_WARNING("values of dofmanager %d undetermined", inode);
+                    // the label: the number in the input (the global number in parallel)
+                    OOFEM_WARNING("values of dofmanager %d undetermined", domain->giveDofManager(inode)->giveLabel());
                     lhs.at(eq + i) = 0.0;
                 }
             }
@@ -178,7 +179,7 @@ NodalAveragingRecoveryModel :: initCommMaps()
 
 void
 NodalAveragingRecoveryModel :: exchangeDofManValues(FloatArray &lhs, IntArray &regionDofMansConnectivity,
-                                                    IntArray &regionNodalNumbers, int regionValSize)
+                                                    IntArray &regionNodalNumbers, int &regionValSize)
 {
     parallelStruct ls( &lhs, &regionDofMansConnectivity, &regionNodalNumbers, regionValSize);
 
@@ -187,6 +188,8 @@ NodalAveragingRecoveryModel :: exchangeDofManValues(FloatArray &lhs, IntArray &r
     communicator->initExchange(789);
     communicator->unpackAllData(this, & ls, & NodalAveragingRecoveryModel :: unpackSharedDofManData);
     communicator->finishExchange();
+    // a partition without the value takes the size received from its neighbours
+    regionValSize = ls.regionValSize;
 }
 
 int
@@ -200,9 +203,11 @@ NodalAveragingRecoveryModel :: packSharedDofManData(parallelStruct *s, ProcessCo
         // toSendMap contains all shared dofmans with remote partition
         // one has to check, if particular shared node value is available for given region
         int indx = s->regionNodalNumbers->at( inode );
-        if ( indx ) {
-            // pack "1" to indicate that for given shared node this is a valid contribution
-            result &= pcbuff->write(1);
+        if ( indx && s->regionValSize && s->regionDofMansConnectivity->at(indx) ) {
+            // pack the size of the values to indicate that for given shared node this is a valid contribution
+            // (the receiver must know how many values to read, also if it has no value itself); a node without
+            // contribution sends none, so that the receiver does not take its size
+            result &= pcbuff->write(s->regionValSize);
             result &= pcbuff->write( s->regionDofMansConnectivity->at(indx) );
             int eq = ( indx - 1 ) * s->regionValSize;
             for ( int j = 1; j <= s->regionValSize; j++ ) {
@@ -221,7 +226,7 @@ int
 NodalAveragingRecoveryModel :: unpackSharedDofManData(parallelStruct *s, ProcessCommunicator &processComm)
 {
     int result = 1;
-    int flag, intValue;
+    int size, intValue;
     const IntArray &toRecvMap = processComm.giveToRecvMap();
     ProcessCommunicatorBuff *pcbuff = processComm.giveProcessCommunicatorBuff();
 
@@ -229,20 +234,27 @@ NodalAveragingRecoveryModel :: unpackSharedDofManData(parallelStruct *s, Process
         int indx = s->regionNodalNumbers->at( inode );
         // toRecvMap contains all shared dofmans with remote partition
         // one has to check, if particular shared node received contribution is available for given region
-        result &= pcbuff->read(flag);
-        if ( flag ) {
-            // "1" to indicates that for given shared node this is a valid contribution
+        result &= pcbuff->read(size);
+        if ( size ) {
+            // a valid contribution of "size" values
             result &= pcbuff->read(intValue);
-            // now check if we have a valid number
-            if ( indx ) {
+            if ( indx && s->regionValSize == 0 ) {
+                // no value in this partition: take the size of the neighbour
+                s->regionValSize = size;
+                s->lhs->resize(s->regionDofMansConnectivity->giveSize() * size);
+                s->lhs->zero();
+            }
+            // values of another size than the local ones are read and ignored
+            bool use = indx && size == s->regionValSize;
+            if ( use ) {
                 s->regionDofMansConnectivity->at(indx) += intValue;
             }
 
             int eq = ( indx - 1 ) * s->regionValSize;
-            for ( int j = 1; j <= s->regionValSize; j++ ) {
+            for ( int j = 1; j <= size; j++ ) {
                 double value;
                 result &= pcbuff->read(value);
-                if ( indx ) {
+                if ( use ) {
                     s->lhs->at(eq + j) += value;
                 }
             }

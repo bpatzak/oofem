@@ -145,7 +145,8 @@ SPRNodalRecoveryModel :: recoverValues(Set elementSet, InternalStateType type, T
                 }
             } else if ( regionValSize ) {
                 // no warning when no element of the region has the value (as ZZ and the nodal averaging)
-                OOFEM_WARNING("values of %s in dofmanager %d undetermined", __InternalStateTypeToString(type), i);
+                // the label: the number in the input (the global number in parallel)
+                OOFEM_WARNING("values of %s in dofmanager %d undetermined", __InternalStateTypeToString(type), domain->giveDofManager(i)->giveLabel());
 
                 for ( int j = 1; j <= regionValSize; j++ ) {
                     dofManValues.at(eq + j) = 0.0;
@@ -658,7 +659,7 @@ SPRNodalRecoveryModel :: initCommMaps()
 
 void
 SPRNodalRecoveryModel :: exchangeDofManValues(FloatArray &dofManValues, IntArray &dofManPatchCount,
-                                              IntArray &regionNodalNumbers, int regionValSize)
+                                              IntArray &regionNodalNumbers, int &regionValSize)
 {
     parallelStruct ls( &dofManValues, &dofManPatchCount, &regionNodalNumbers, regionValSize);
 
@@ -667,6 +668,8 @@ SPRNodalRecoveryModel :: exchangeDofManValues(FloatArray &dofManValues, IntArray
     communicator->initExchange(789);
     communicator->unpackAllData(this, & ls, & SPRNodalRecoveryModel :: unpackSharedDofManData);
     communicator->finishExchange();
+    // a partition without the value takes the size received from its neighbours
+    regionValSize = ls.regionValSize;
 }
 
 int
@@ -680,9 +683,12 @@ SPRNodalRecoveryModel :: packSharedDofManData(parallelStruct *s, ProcessCommunic
         // toSendMap contains all shared dofmans with remote partition
         // one has to check, if particular shared node value is available for given region
         int indx = s->regionNodalNumbers->at( inode );
-        if ( indx && s->dofManPatchCount->at(indx) ) {
-            // pack "1" to indicate that for given shared node this is a valid contribution
-            result &= pcbuff->write(1);
+        if ( indx && s->regionValSize && s->dofManPatchCount->at(indx) ) {
+            // pack the size of the values to indicate that for given shared node this is a valid contribution
+            // (the receiver must know how many values to read, also if it has no value itself), then the
+            // number of patches summed in the values
+            result &= pcbuff->write(s->regionValSize);
+            result &= pcbuff->write( s->dofManPatchCount->at(indx) );
             int eq = ( indx - 1 ) * s->regionValSize;
             for ( int j = 1; j <= s->regionValSize; j++ ) {
                 result &= pcbuff->write( s->dofManValues->at(eq + j) );
@@ -700,7 +706,7 @@ int
 SPRNodalRecoveryModel :: unpackSharedDofManData(parallelStruct *s, ProcessCommunicator &processComm)
 {
     int result = 1;
-    int flag;
+    int size, count;
     const IntArray &toRecvMap = processComm.giveToRecvMap();
     ProcessCommunicatorBuff *pcbuff = processComm.giveProcessCommunicatorBuff();
 
@@ -708,20 +714,29 @@ SPRNodalRecoveryModel :: unpackSharedDofManData(parallelStruct *s, ProcessCommun
         int indx = s->regionNodalNumbers->at( inode );
         // toRecvMap contains all shared dofmans with remote partition
         // one has to check, if particular shared node received contribution is available for given region
-        result &= pcbuff->read(flag);
-        if ( flag ) {
-            // "1" to indicates that for given shared node this is a valid contribution
+        result &= pcbuff->read(size);
+        if ( size ) {
+            // a valid contribution: "size" values summed over "count" patches
+            result &= pcbuff->read(count);
+            if ( indx && s->regionValSize == 0 ) {
+                // no value in this partition: take the size of the neighbour
+                s->regionValSize = size;
+                s->dofManValues->resize(s->dofManPatchCount->giveSize() * size);
+                s->dofManValues->zero();
+            }
+            // values of another size than the local ones are read and ignored
+            bool use = indx && size == s->regionValSize;
             int eq = ( indx - 1 ) * s->regionValSize;
-            for ( int j = 1; j <= s->regionValSize; j++ ) {
+            for ( int j = 1; j <= size; j++ ) {
                 double value;
                 result &= pcbuff->read(value);
-                if ( indx ) {
+                if ( use ) {
                     s->dofManValues->at(eq + j) += value;
                 }
             }
 
-            if ( indx ) {
-                s->dofManPatchCount->at(indx)++;
+            if ( use ) {
+                s->dofManPatchCount->at(indx) += count;
             }
         }
     }

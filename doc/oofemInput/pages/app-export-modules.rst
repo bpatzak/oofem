@@ -406,7 +406,10 @@ Both output formats can be visualized with ParaView.
     first value found); the others do not count.  Nodes that only such elements
     share are in general undetermined: they are written as zero, with a
     warning.  If no element of the region has the value, all its nodal values
-    are zero, without a warning.
+    are zero, without a warning.  In parallel, the values of shared nodes are
+    exchanged between the partitions; a partition without the value takes
+    them from its neighbours, but partitions with values of different sizes
+    each keep their own size.
 
 :optparam:`setmembership{}`
     Triggers the export of set membership information for dof managers and

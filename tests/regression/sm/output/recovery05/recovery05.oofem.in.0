@@ -1,0 +1,28 @@
+recovery05.oofem.out.0
+Nodal recovery in parallel (MPI) of a value that one partition does not have, nodal averaging: the strip of
+# recovery04 with each square split into two TrPlaneStress2d triangles, elements 3, 4 (IsoLE, no damage value, x 0..1)
+# on rank 0 and elements 1, 2 (idm1, damaged, x 1..2) on rank 1, sharing nodes 1 and 4; u = x prescribed, nu = 0.
+# Nodal averaging (module 1) and ZZ (module 2) of IST_DamageScalar: rank 0 receives the values of the shared nodes from
+# rank 1 although it has none itself; expected: the damage of elements 1, 2 at nodes 1-4, zero (undetermined) at
+# nodes 5 and 6. Checked by recovery_check.py.
+NonLinearStatic nsteps 1 controlmode 1 rtolv 1.e-6 maxiter 20 lstype 3 smtype 7 nmodules 3
+vtkxml tstep_all vars 1 52 cellvars 1 52 stype 0
+vtkxml tstep_all vars 1 52 stype 1
+errorcheck filename "recovery05.oofem.in"
+domain 2dPlaneStress
+OutputManager tstep_all dofman_all element_all
+ndofman 4 nelem 2 ncrosssect 2 nmat 2 nbc 3 nic 0 nltf 1
+node 1 coords 3 1. 0. 0. bc 2 2 0 Shared partitions 1 1
+node 4 coords 3 1. 1. 0. bc 2 2 0 Shared partitions 1 1
+node 5 coords 3 0. 0. 0. bc 2 1 1
+node 6 coords 3 0. 1. 0. bc 2 1 0
+TrPlaneStress2d 3 nodes 3 5 1 4 crossSect 2
+TrPlaneStress2d 4 nodes 3 5 4 6 crossSect 2
+SimpleCS 1 thick 1.0 material 1
+SimpleCS 2 thick 1.0 material 2
+idm1 1 d 0. E 10. n 0. e0 0.5 wf 4. equivstraintype 0 damlaw 0 talpha 0.
+IsoLE 2 d 0. E 10. n 0. tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 prescribedvalue 0.
+BoundaryCondition 2 loadTimeFunction 1 prescribedvalue 1.
+BoundaryCondition 3 loadTimeFunction 1 prescribedvalue 2.
+ConstantFunction 1 f(t) 1.

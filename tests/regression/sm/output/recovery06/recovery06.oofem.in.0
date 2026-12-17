@@ -1,0 +1,42 @@
+recovery06.oofem.out.0
+Nodal recovery in parallel (MPI) where both partitions have the value: a 4 x 2 strip of squares (x 0..4, y 0..2),
+# each split into two TrPlaneStress2d triangles, all idm1, u = x prescribed (uniform strain 1, nu = 0, uniform damage).
+# Columns x 0..2 (elements 1-8) on rank 0, x 2..4 (elements 9-16) on rank 1, sharing nodes 7-9 (x = 2). Nodal averaging
+# (module 1), ZZ (module 2) and SPR (module 3) of IST_DamageScalar; with one integration point per triangle, SPR
+# determines the shared nodes from several patches on each rank, which send the number of patches with their sum.
+# Expected: the damage of the elements at all nodes of both ranks. Checked by recovery_check.py.
+NonLinearStatic nsteps 1 controlmode 1 rtolv 1.e-6 maxiter 20 lstype 3 smtype 7 nmodules 4
+vtkxml tstep_all vars 1 52 cellvars 1 52 stype 0
+vtkxml tstep_all vars 1 52 stype 1
+vtkxml tstep_all vars 1 52 stype 2
+errorcheck filename "recovery06.oofem.in"
+domain 2dPlaneStress
+OutputManager tstep_all dofman_all element_all
+ndofman 9 nelem 8 ncrosssect 2 nmat 2 nbc 5 nic 0 nltf 1
+node 1 coords 3 0. 0. 0. bc 2 1 1
+node 2 coords 3 0. 1. 0. bc 2 1 0
+node 3 coords 3 0. 2. 0. bc 2 1 0
+node 4 coords 3 1. 0. 0. bc 2 2 0
+node 5 coords 3 1. 1. 0. bc 2 2 0
+node 6 coords 3 1. 2. 0. bc 2 2 0
+node 7 coords 3 2. 0. 0. bc 2 3 0 Shared partitions 1 1
+node 8 coords 3 2. 1. 0. bc 2 3 0 Shared partitions 1 1
+node 9 coords 3 2. 2. 0. bc 2 3 0 Shared partitions 1 1
+TrPlaneStress2d 1 nodes 3 1 4 5 crossSect 1
+TrPlaneStress2d 2 nodes 3 1 5 2 crossSect 1
+TrPlaneStress2d 3 nodes 3 2 5 6 crossSect 1
+TrPlaneStress2d 4 nodes 3 2 6 3 crossSect 1
+TrPlaneStress2d 5 nodes 3 4 7 8 crossSect 1
+TrPlaneStress2d 6 nodes 3 4 8 5 crossSect 1
+TrPlaneStress2d 7 nodes 3 5 8 9 crossSect 1
+TrPlaneStress2d 8 nodes 3 5 9 6 crossSect 1
+SimpleCS 1 thick 1.0 material 1
+SimpleCS 2 thick 1.0 material 2
+idm1 1 d 0. E 10. n 0. e0 0.5 wf 4. equivstraintype 0 damlaw 0 talpha 0.
+MisesMat 2 d 0. E 10. n 0. sig0 1.e6 H 1. omega_crit 0. a 0. tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 prescribedvalue 0.
+BoundaryCondition 2 loadTimeFunction 1 prescribedvalue 1.
+BoundaryCondition 3 loadTimeFunction 1 prescribedvalue 2.
+BoundaryCondition 4 loadTimeFunction 1 prescribedvalue 3.
+BoundaryCondition 5 loadTimeFunction 1 prescribedvalue 4.
+ConstantFunction 1 f(t) 1.

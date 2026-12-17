@@ -165,6 +165,8 @@ ZZNodalRecoveryModel :: recoverValues(Set elementSet, InternalStateType type, Ti
 #ifdef __MPI_PARALLEL_MODE
     if ( this->domain->giveEngngModel()->isParallel() ) {
         this->exchangeDofManValues(lhs, rhs, regionNodalNumbers);
+        // a partition without the value takes the size received from its neighbours
+        regionValSize = rhs.giveNumberOfColumns();
     }
 #endif
 
@@ -338,9 +340,11 @@ ZZNodalRecoveryModel :: packSharedDofManData(parallelStruct *s, ProcessCommunica
         // toSendMap contains all shared dofmans with remote partition
         // one has to check, if particular shared node value is available for given region
         int indx = s->regionNodalNumbers->at( inode );
-        if ( indx ) {
-            // pack "1" to indicate that for given shared node this is a valid contribution
-            result &= pcbuff->write(1);
+        if ( indx && nc && s->lhs->at(indx) != 0. ) {
+            // pack the number of value components to indicate that for given shared node this is a valid
+            // contribution (the receiver must know how many values to read, also if it has no value itself);
+            // a node without contribution (zero weight) sends none, so that the receiver does not take its size
+            result &= pcbuff->write(nc);
             result &= pcbuff->write( s->lhs->at(indx) );
             for ( int j = 1; j <= nc; j++ ) {
                 result &= pcbuff->write( s->rhs->at(indx, j) );
@@ -361,28 +365,33 @@ int
 ZZNodalRecoveryModel :: unpackSharedDofManData(parallelStruct *s, ProcessCommunicator &processComm)
 {
     int result = 1;
-    int flag;
+    int size;
     const IntArray &toRecvMap = processComm.giveToRecvMap();
     ProcessCommunicatorBuff *pcbuff = processComm.giveProcessCommunicatorBuff();
     double value;
-    int nc = s->rhs->giveNumberOfColumns();
 
     for ( int inode : toRecvMap ) {
         int indx = s->regionNodalNumbers->at( inode );
         // toRecvMap contains all shared dofmans with remote partition
         // one has to check, if particular shared node received contribution is available for given region
-        result &= pcbuff->read(flag);
-        if ( flag ) {
-            // "1" to indicates that for given shared node this is a valid contribution
+        result &= pcbuff->read(size);
+        if ( size ) {
+            // a valid contribution of "size" value components
+            if ( indx && s->rhs->giveNumberOfColumns() == 0 ) {
+                // no value in this partition: take the size of the neighbour
+                s->rhs->resize(s->lhs->giveSize(), size);
+                s->rhs->zero();
+            }
+            // values of another size than the local ones are read and ignored, with their weight
+            bool use = indx && size == s->rhs->giveNumberOfColumns();
             result &= pcbuff->read(value);
-            // now check if we have a valid number
-            if ( indx ) {
+            if ( use ) {
                 s->lhs->at(indx) += value;
             }
 
-            for ( int j = 1; j <= nc; j++ ) {
+            for ( int j = 1; j <= size; j++ ) {
                 result &= pcbuff->read(value);
-                if ( indx ) {
+                if ( use ) {
                     s->rhs->at(indx, j) += value;
                 }
             }

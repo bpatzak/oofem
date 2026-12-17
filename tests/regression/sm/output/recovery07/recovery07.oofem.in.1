@@ -1,0 +1,41 @@
+recovery07.oofem.out.1
+Nodal recovery in parallel (MPI) where the partitions have the value with different sizes: the strip of recovery06,
+# rank 0 (x 0..2) MisesMat, elastic (IST_DamageTensor of size 1, zero), rank 1 (x 2..4) idm1, damaged (size 6). Nodal
+# averaging (module 1), ZZ (module 2) and SPR (module 3) of IST_DamageTensor: each rank keeps its size and ignores the
+# values of the other size received for the shared nodes 7-9. Expected: zero at the nodes of rank 0, the damage tensor
+# of the elements at the nodes of rank 1. Checked by recovery_check.py.
+NonLinearStatic nsteps 1 controlmode 1 rtolv 1.e-6 maxiter 20 lstype 3 smtype 7 nmodules 4
+vtkxml tstep_all vars 1 13 cellvars 1 13 stype 0
+vtkxml tstep_all vars 1 13 stype 1
+vtkxml tstep_all vars 1 13 stype 2
+errorcheck filename "recovery07.oofem.in"
+domain 2dPlaneStress
+OutputManager tstep_all dofman_all element_all
+ndofman 9 nelem 8 ncrosssect 2 nmat 2 nbc 5 nic 0 nltf 1
+node 7 coords 3 2. 0. 0. bc 2 3 0 Shared partitions 1 0
+node 8 coords 3 2. 1. 0. bc 2 3 0 Shared partitions 1 0
+node 9 coords 3 2. 2. 0. bc 2 3 0 Shared partitions 1 0
+node 10 coords 3 3. 0. 0. bc 2 4 0
+node 11 coords 3 3. 1. 0. bc 2 4 0
+node 12 coords 3 3. 2. 0. bc 2 4 0
+node 13 coords 3 4. 0. 0. bc 2 5 0
+node 14 coords 3 4. 1. 0. bc 2 5 0
+node 15 coords 3 4. 2. 0. bc 2 5 0
+TrPlaneStress2d 9 nodes 3 7 10 11 crossSect 1
+TrPlaneStress2d 10 nodes 3 7 11 8 crossSect 1
+TrPlaneStress2d 11 nodes 3 8 11 12 crossSect 1
+TrPlaneStress2d 12 nodes 3 8 12 9 crossSect 1
+TrPlaneStress2d 13 nodes 3 10 13 14 crossSect 1
+TrPlaneStress2d 14 nodes 3 10 14 11 crossSect 1
+TrPlaneStress2d 15 nodes 3 11 14 15 crossSect 1
+TrPlaneStress2d 16 nodes 3 11 15 12 crossSect 1
+SimpleCS 1 thick 1.0 material 1
+SimpleCS 2 thick 1.0 material 2
+idm1 1 d 0. E 10. n 0. e0 0.5 wf 4. equivstraintype 0 damlaw 0 talpha 0.
+MisesMat 2 d 0. E 10. n 0. sig0 1.e6 H 1. omega_crit 0. a 0. tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 prescribedvalue 0.
+BoundaryCondition 2 loadTimeFunction 1 prescribedvalue 1.
+BoundaryCondition 3 loadTimeFunction 1 prescribedvalue 2.
+BoundaryCondition 4 loadTimeFunction 1 prescribedvalue 3.
+BoundaryCondition 5 loadTimeFunction 1 prescribedvalue 4.
+ConstantFunction 1 f(t) 1.

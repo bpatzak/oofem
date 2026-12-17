@@ -123,9 +123,14 @@ private:
 
 #ifdef __MPI_PARALLEL_MODE
     void initCommMaps();
+    /**
+     * Adds the contributions of the remote partitions to the shared nodes: the sums of the patch values and the
+     * numbers of patches. The partitions send the size of their values (0: no contribution); a partition without
+     * the value takes the received size (regionValSize is updated), values of another size are ignored.
+     */
     void exchangeDofManValues(FloatArray &dofManValues,
                               IntArray &dofManPatchCount, IntArray &regionNodalNumbers,
-                              int regionValSize);
+                              int &regionValSize);
     int packSharedDofManData(parallelStruct *s, ProcessCommunicator &processComm);
     int unpackSharedDofManData(parallelStruct *s, ProcessCommunicator &processComm);
 #endif

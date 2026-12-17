@@ -298,6 +298,18 @@ if (USE_SM)
                       WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/output
                       COMMAND bash -c "$<TARGET_FILE:oofem> -f recovery03.in > recovery03.log 2>&1 && grep -q '^\\[1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 \\.\\.\\.\\]$' recovery03.log")
             set_tests_properties ("${test_rel_dir}/output/recovery03.in" PROPERTIES LABELS "sm")
+            # ... in parallel (MPI, two ranks, PETSc solver): a rank without the value (04, 05; the warnings give the
+            # node labels 5, 6, not the local numbers 3, 4), both ranks with the value (06), values of different sizes (07)
+            if (USE_MPI_PARALLEL AND USE_PETSC)
+                set (recovery04_grep "grep -q 'values of IST_DamageScalar in dofmanager 5 undetermined' run.log &&")
+                set (recovery05_grep "grep -q 'values of dofmanager 5 undetermined' run.log &&")
+                foreach (case recovery04 recovery05 recovery06 recovery07)
+                    add_test (NAME "${test_rel_dir}/output/${case}"
+                              WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/output/${case}
+                              COMMAND bash -c "mpirun --oversubscribe -np 2 $<TARGET_FILE:oofem> -p -f ${case}.oofem.in -ksp_type cg > run.log 2>&1 && ${${case}_grep} ${Python3_EXECUTABLE} -I ../recovery_check.py ${case}.oofem.out")
+                    set_tests_properties ("${test_rel_dir}/output/${case}" PROPERTIES LABELS "sm")
+                endforeach ()
+            endif ()
         endif ()
     endif()
 endif ()

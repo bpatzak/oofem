@@ -87,6 +87,11 @@ private:
 
 #ifdef __MPI_PARALLEL_MODE
     void initCommMaps();
+    /**
+     * Adds the contributions of the remote partitions to the shared nodes. The partitions send the number of
+     * value components (0: no contribution); a partition without the value takes the received size (rhs is
+     * resized), values of another size are ignored together with their weight.
+     */
     void exchangeDofManValues(FloatArray &lhs, FloatMatrix &rhs, IntArray &rn);
     int packSharedDofManData(parallelStruct *s, ProcessCommunicator &processComm);
     int unpackSharedDofManData(parallelStruct *s, ProcessCommunicator &processComm);
