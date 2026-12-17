@@ -82,8 +82,10 @@ domain, whose nodes have the dofs 1 and 3).  In a parallel run a ``#NODE``,
 ``#ELEMENT``, ``#ELEMENTNODE`` or ``#GLOBALNODE`` record of a node or element
 that is not in the partition, or is remote there, is checked by the partition
 that owns it; ``#REACTION`` and ``#GLOBALREACTION`` records pass in a
-partition where the reaction is not found.  The records not found in ``extractor.py``
-are:
+partition where the reaction is not found.  A record whose ``tStep`` is never
+reached (e.g. the analysis ends before it) fails the run at its end, except for
+the steps before the first step solved in the run (e.g. before a restart) and in
+an analysis stopped on purpose (e.g. by adaptivity).  The records not found in ``extractor.py`` are:
 
 ``#ELEMENTNODE``
     An unknown of an internal dof manager of an element, which is not a node of
