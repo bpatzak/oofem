@@ -305,6 +305,11 @@ if (USE_SM)
                       WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/output
                       COMMAND bash -c "$<TARGET_FILE:oofem> -f recovery03.in > recovery03.log 2>&1 && grep -q '^\\[1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 \\.\\.\\.\\]$' recovery03.log")
             set_tests_properties ("${test_rel_dir}/output/recovery03.in" PROPERTIES LABELS "sm")
+            # ... the nodal averaging warns once per undetermined node, not once per component (6 here)
+            add_test (NAME "${test_rel_dir}/output/recovery08.in"
+                      WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/output
+                      COMMAND bash -c "$<TARGET_FILE:oofem> -f recovery08.in > recovery08.log 2>&1 && test $(grep -c 'values of dofmanager 5 undetermined' recovery08.log) -eq 1 && test $(grep -c 'values of dofmanager 6 undetermined' recovery08.log) -eq 1")
+            set_tests_properties ("${test_rel_dir}/output/recovery08.in" PROPERTIES LABELS "sm")
             # ... in parallel (MPI, two ranks, PETSc solver): a rank without the value (04, 05; the warnings give the
             # node labels 5, 6, not the local numbers 3, 4), both ranks with the value (06), values of different sizes (07)
             if (USE_MPI_PARALLEL AND USE_PETSC)

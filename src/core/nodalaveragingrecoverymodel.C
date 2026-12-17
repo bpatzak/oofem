@@ -141,12 +141,15 @@ NodalAveragingRecoveryModel :: recoverValues(Set elementSet, InternalStateType t
     for ( int inode = 1; inode <= nnodes; inode++ ) {
         if ( regionNodalNumbers.at(inode) ) {
             int eq = ( regionNodalNumbers.at(inode) - 1 ) * regionValSize;
-            for ( int i = 1; i <= regionValSize; i++ ) {
-                if ( regionDofMansConnectivity.at( regionNodalNumbers.at(inode) ) > 0 ) {
-                    lhs.at(eq + i) /= regionDofMansConnectivity.at( regionNodalNumbers.at(inode) );
-                } else {
-                    // the label: the number in the input (the global number in parallel)
-                    OOFEM_WARNING("values of dofmanager %d undetermined", domain->giveDofManager(inode)->giveLabel());
+            int connectivity = regionDofMansConnectivity.at( regionNodalNumbers.at(inode) );
+            if ( connectivity > 0 ) {
+                for ( int i = 1; i <= regionValSize; i++ ) {
+                    lhs.at(eq + i) /= connectivity;
+                }
+            } else if ( regionValSize ) {
+                // one warning per node; the label: the number in the input (the global number in parallel)
+                OOFEM_WARNING("values of dofmanager %d undetermined", domain->giveDofManager(inode)->giveLabel());
+                for ( int i = 1; i <= regionValSize; i++ ) {
                     lhs.at(eq + i) = 0.0;
                 }
             }

@@ -1,4 +1,5 @@
 2026-12-17 Borek Patzak <Borek.Patzak@fsv.cvut.cz>
+	* Fixed: the nodal averaging printed its warning about an undetermined node once per component of the value; now once per node. Test: output/recovery08
 	* FloatMatrix::solveForRhs without LAPACK: the tolerance of the pivots is 1e-20 times the largest absolute coefficient of the matrix instead of an absolute 1e-20, so it does not depend on the units: a regular matrix of tiny coefficients is solved (before refused), and a pivot below 1e-20 times the largest coefficient is refused also when the coefficients are large. This is far below rounding noise, so near-singular matrices are still not detected
 	* SPRNodalRecoveryModel: the communicator of the shared nodes is set up and the shared node values are exchanged only in parallel runs (EngngModel::isParallel), as ZZ and the nodal averaging do (before also in serial runs of MPI builds)
 	* Nodal recovery models: the communicator of the shared nodes is set up by NodalRecoveryModel::initCommMaps (before three copies in the nodal averaging, ZZ and SPR) and owned by std::unique_ptr
