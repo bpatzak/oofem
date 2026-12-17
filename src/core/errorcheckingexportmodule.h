@@ -72,6 +72,8 @@ protected:
     double tolerance = 0.;
     double value = 0.; // expected value
     double computedValue = 0.;
+    /// True once the rule has been checked in its solution step
+    bool evaluated = false;
 
 public:
     ErrorCheckingRule(double tol) : tolerance(tol) { }
@@ -83,6 +85,9 @@ public:
     virtual bool getValue(double& value, Domain* domain, TimeStep *tStep)=0;
 
     bool checkValue(double computedValue);
+    /// Returns true if the rule's solution step has been reached and checked
+    bool wasEvaluated() const { return evaluated; }
+    int giveTimeStepNumber() const { return tstep; }
     virtual const char *giveClassName() const = 0;
 };
 
@@ -268,6 +273,8 @@ protected:
     std :: string filename;
     std :: vector< std :: unique_ptr< ErrorCheckingRule > > errorCheckingRules;
     bool allPassed = true;
+    /// Number of the first step checked in this run (-1 if none)
+    int firstCheckedStep = -1;
     bool writeChecks = false;
     IntArray writeIST;
     bool extractorMode = false;
