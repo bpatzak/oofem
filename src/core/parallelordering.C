@@ -38,6 +38,10 @@
 #include "unknownnumberingscheme.h"
 #include "combuff.h"
 #include "mathfem.h"
+#include "floatarray.h"
+#include "problemcomm.h"
+
+#include <cmath>
 
 namespace oofem {
 bool
@@ -218,13 +222,24 @@ Natural2GlobalOrdering :: init(EngngModel *emodel, int di, const UnknownNumberin
             }
 
             //} else if (dman->giveParallelMode() == DofManager_local) {
-        } else {
+        } else if ( dman->giveParallelMode() != DofManager_remote ) {
             for ( auto &dof: *dman ) {
                 if ( dof->isPrimaryDof() ) {
                     int eq = dof->giveEquationNumber(n);
 
                     if ( eq ) {
                         locGlobMap.at(eq) = globeq++;
+                    }
+                }
+            }
+        } else {
+            // a remote dof manager (element cut) is numbered by the partition owning its original, see below
+            for ( auto &dof: *dman ) {
+                if ( dof->isPrimaryDof() ) {
+                    int eq = dof->giveEquationNumber(n);
+
+                    if ( eq ) {
+                        locGlobMap.at(eq) = -1;
                     }
                 }
             }
@@ -433,12 +448,68 @@ Natural2GlobalOrdering :: init(EngngModel *emodel, int di, const UnknownNumberin
 #endif
 
 
-    // build reverse map
+    // Remote dof managers (element cut) take the global numbers of their originals from the partitions owning them
+    // (after the exchange of the shared numbers above, so that shared originals have theirs). The numbers are exact
+    // in the doubles of the exchanged array. Without the communicator (a model not supporting remote dof managers)
+    // they stay -1.
+    // The communicator of the remote dof managers serves domain 1 only.
     int lneq = emodel->giveNumberOfDomainEquations(di, n);
+    RemoteDofManCommunicator *remoteComm = emodel->giveRemoteDofManCommunicator();
+    if ( di != 1 && remoteComm && remoteComm->isActive() ) {
+        for ( int i = 1; i <= ndofman; i++ ) {
+            if ( d->giveDofManager(i)->giveParallelMode() == DofManager_remote ) {
+                OOFEM_ERROR("remote dof managers are supported in domain 1 only (domain %d)", di);
+            }
+        }
+    }
+    if ( di == 1 && remoteComm && remoteComm->isActive() ) {
+        FloatArray globalNumbers(lneq);
+        for ( int i = 1; i <= lneq; i++ ) {
+            globalNumbers.at(i) = locGlobMap.at(i);
+        }
+        if ( !emodel->updateRemoteDofManagers(globalNumbers, n) ) {
+            OOFEM_ERROR("exchange of the global equation numbers of the remote dof managers failed");
+        }
+        for ( int i = 1; i <= ndofman; i++ ) {
+            dman = d->giveDofManager(i);
+            if ( dman->giveParallelMode() != DofManager_remote ) {
+                continue;
+            }
+            for ( Dof *dof: *dman ) {
+                int eq = dof->isPrimaryDof() ? dof->giveEquationNumber(n) : 0;
+                if ( eq ) {
+                    locGlobMap.at(eq) = ( int ) std :: lround( globalNumbers.at(eq) );
+                    if ( locGlobMap.at(eq) < 0 || locGlobMap.at(eq) >= g_neqs ) {
+                        OOFEM_ERROR("remote dof manager %d got the invalid global equation number %d",
+                                    dman->giveGlobalNumber(), locGlobMap.at(eq));
+                    }
+                }
+            }
+        }
+    }
 
+    // a remote dof manager left without a global number (a model not supporting them, or another domain than 1)
+    // would have its equations dropped without notice
+    for ( int i = 1; i <= ndofman; i++ ) {
+        dman = d->giveDofManager(i);
+        if ( dman->giveParallelMode() != DofManager_remote ) {
+            continue;
+        }
+        for ( Dof *dof: *dman ) {
+            int eq = dof->isPrimaryDof() ? dof->giveEquationNumber(n) : 0;
+            if ( eq && locGlobMap.at(eq) < 0 ) {
+                OOFEM_ERROR("remote dof manager %d (element cut) is not supported by %s (domain %d)",
+                            dman->giveGlobalNumber(), emodel->giveClassName(), di);
+            }
+        }
+    }
+
+    // build reverse map (equations without a global number, -1, are left out)
     globLocMap.clear();
     for ( int i = 1; i <= lneq; i++ ) {
-        globLocMap [ locGlobMap.at(i) ] = i;
+        if ( locGlobMap.at(i) >= 0 ) {
+            globLocMap [ locGlobMap.at(i) ] = i;
+        }
     }
 
     for ( int p = 0; p < nproc; p++ ) {

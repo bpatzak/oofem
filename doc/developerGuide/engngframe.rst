@@ -238,6 +238,16 @@ The order matters for solvers with a profile storage (the skyline: profile size)
 (zero diagonal entries of Lagrange multipliers). Analyses that number their equations differently override
 `forceEquationNumbering` (`FluidModel`, `PFEM`).
 
+In parallel runs, `forceEquationNumbering` also sets up the parallel contexts: `Natural2GlobalOrdering` gives each
+equation its global number. Local dof managers are numbered by their partition, shared ones by the lowest-ranked
+partition sharing them. A remote dof manager (element cut partitioning, a mirror of a dof manager
+owned by the partition in its partition list) takes the global numbers of its original from the owning partition
+through the `RemoteDofManCommunicator` (src/core/problemcomm.h). An analysis supporting remote dof managers declares
+`EngngModel::supportsRemoteDofManagers`; `EngngModel::giveRemoteDofManCommunicator` creates the communicator once the
+equations are numbered, and `EngngModel::updateRemoteDofManagers` copies the values of the originals into the mirrors
+(e.g. `NlDEIDynamic` copies the displacement increments after each step, `StructuralEngngModel::computeReaction` the
+reactions).
+
 Numerial Method Interface
 -------------------------
 The `EngngModel` needs to solve the underlying discrete problem. This is done by the suitable instance of `NumericalMethod` class.

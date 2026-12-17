@@ -336,8 +336,8 @@ protected:
 
     /// NonLocal Communicator. Necessary when nonlocal constitutive models are used.
     ProblemCommunicator *nonlocCommunicator;
-    /// Communicator of the remote dof managers of an element cut partitioning (RemoteDofManCommunicator), created by
-    /// the engineering models supporting it; see updateRemoteDofManagers.
+    /// Communicator of the remote dof managers of an element cut partitioning, created on demand by
+    /// giveRemoteDofManCommunicator (for the models supporting them); see updateRemoteDofManagers.
     std :: unique_ptr< RemoteDofManCommunicator > remoteDofManCommunicator;
 #endif
     /// Message tags
@@ -635,6 +635,24 @@ public:
      * @return Nonzero if successful.
      */
     int updateRemoteDofManagers(FloatArray &answer, const UnknownNumberingScheme &s, int ExchangeTag);
+    /// updateRemoteDofManagers with the message tag of the remote dof managers (for helpers outside the class).
+    int updateRemoteDofManagers(FloatArray &answer, const UnknownNumberingScheme &s)
+    { return this->updateRemoteDofManagers(answer, s, RemoteDofManExchangeTag); }
+    /**
+     * True if the receiver supports remote dof managers (element cut partitionings, see RemoteDofManCommunicator):
+     * it takes the values of their originals where needed. False by default.
+     */
+    virtual bool supportsRemoteDofManagers() const { return false; }
+#ifdef __MPI_PARALLEL_MODE
+    /**
+     * Returns the communicator of the remote dof managers, creating it and setting up its maps on the first call
+     * after the equations are numbered (collective: all partitions must call it at the same point; the numbering
+     * creates it through the parallel orderings). Created from the current communicator buffer, which the models
+     * create when reading their input. Null before the equations are numbered, and if the receiver does not run in
+     * parallel, has no communicator buffer or does not support remote dof managers.
+     */
+    RemoteDofManCommunicator *giveRemoteDofManCommunicator();
+#endif
     /**
      * Exchanges necessary remote element data with remote partitions. The receiver's nonlocalExt flag must be set.
      * Uses receiver nonlocCommunicator to perform the task using packRemoteElementData and unpackRemoteElementData

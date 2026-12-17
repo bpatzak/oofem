@@ -2506,6 +2506,8 @@ EngngModel :: initializeCommMaps(bool forceInit)
     }
     if ( remoteDofManCommunicator ) {
         remoteDofManCommunicator->setUpCommunicationMaps(this, true, forceInit);
+    } else {
+        this->giveRemoteDofManCommunicator(); // created and set up here if supported and the equations are numbered
     }
 #else
     OOFEM_ERROR("Can't set up comm maps, parallel support not compiled");
@@ -2551,11 +2553,30 @@ EngngModel :: updateSharedDofManagers(FloatArray &answer, const UnknownNumbering
 }
 
 
+#ifdef __MPI_PARALLEL_MODE
+RemoteDofManCommunicator *
+EngngModel :: giveRemoteDofManCommunicator()
+{
+    // Created only once the equations are numbered: the first numbering is a point that all partitions reach
+    // together (the set-up is collective), and its parallel orderings are the first users of the communicator.
+    // Never number here: asked from initializeCommMaps, that would happen before the first time step (null step).
+    if ( !remoteDofManCommunicator && equationNumberingCompleted && this->isParallel() && commBuff &&
+         this->supportsRemoteDofManagers() ) {
+        remoteDofManCommunicator = std :: make_unique< RemoteDofManCommunicator >(this, commBuff, this->giveRank(),
+                                                                                this->giveNumberOfProcesses());
+        remoteDofManCommunicator->setUpCommunicationMaps(this, true);
+    }
+    return remoteDofManCommunicator.get();
+}
+#endif
+
+
 int
 EngngModel :: updateRemoteDofManagers(FloatArray &answer, const UnknownNumberingScheme &s, int ExchangeTag)
 {
 #ifdef __MPI_PARALLEL_MODE
     // skipped in all partitions alike when no partition has a remote dof manager (isActive is the same everywhere)
+    RemoteDofManCommunicator *remoteDofManCommunicator = this->giveRemoteDofManCommunicator();
     if ( isParallel() && remoteDofManCommunicator && remoteDofManCommunicator->isActive() ) {
         ArrayWithNumbering tmp;
         tmp.array = & answer;

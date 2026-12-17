@@ -101,9 +101,6 @@ NlDEIDynamic :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
     commBuff = new CommunicatorBuff( this->giveNumberOfProcesses() );
     communicator = new NodeCommunicator(this, commBuff, this->giveRank(),
                                         this->giveNumberOfProcesses());
-    // element cut partitionings: the remote dof managers take the values of their originals after each step
-    remoteDofManCommunicator = std :: make_unique< RemoteDofManCommunicator >(this, commBuff, this->giveRank(),
-                                                                            this->giveNumberOfProcesses());
 
     if ( ir->hasField(_IFT_NlDEIDynamic_nonlocalext) ) {
         nonlocalExt = 1;
