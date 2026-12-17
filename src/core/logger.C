@@ -267,7 +267,7 @@ Logger :: setComm(MPI_Comm comm)
 #endif
 
 void
-Logger :: printStatistics()
+Logger :: printStatistics(bool collective)
 {
     int rank = 0;
 
@@ -275,11 +275,16 @@ Logger :: printStatistics()
 #ifdef __MPI_PARALLEL_MODE
     if ( isMPIActive() ) {
         MPI_Comm_rank(this->comm, & rank);
+    }
+    if ( collective && isMPIActive() ) {
         MPI_Reduce(& numberOfErr, & totalNumberOfErr, 1, MPI_INT, MPI_SUM, 0, this->comm);
         MPI_Reduce(& numberOfWrn, & totalNumberOfWrn, 1, MPI_INT, MPI_SUM, 0, this->comm);
     }
 #endif
-    if ( rank == 0 ) {
+    if ( !collective ) {
+        // the numbers of this process (rank 0 in serial runs)
+        fprintf(logStream, "Total %d error(s) and %d warning(s) reported (process %d)\n", totalNumberOfErr, totalNumberOfWrn, rank);
+    } else if ( rank == 0 ) {
         // force output
         fprintf(logStream, "Total %d error(s) and %d warning(s) reported\n", totalNumberOfErr, totalNumberOfWrn);
     }

@@ -248,6 +248,15 @@ if (USE_SM)
             set_tests_properties ("${test_rel_dir}/errors/elementcut_mismatch" PROPERTIES LABELS "sm")
         endif ()
 
+        # An error raised in one process only aborts all processes (MPI, two ranks); the error in partition 0, the root of
+        # the error statistics, used to leave the run hanging (timeout exit status 124)
+        if (USE_MPI_PARALLEL)
+            add_test (NAME "${test_rel_dir}/errors/mpi_onerank_error"
+                      WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/errors/mpi_onerank_error
+                      COMMAND bash -c "timeout 120 mpirun --oversubscribe -np 2 $<TARGET_FILE:oofem> -p -f mpi_onerank_error.oofem.in > run.log 2>&1; r=$?; test $r -ne 0 && test $r -ne 124 && grep -q 'reported (process 0)' run.log")
+            set_tests_properties ("${test_rel_dir}/errors/mpi_onerank_error" PROPERTIES LABELS "sm")
+        endif ()
+
         # Frames of the integration point values in the export modules (ipcs, regionipcs): negative tests
         add_test (NAME "${test_rel_dir}/errors/ipcs_mixed_axes.in"
                   WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/errors

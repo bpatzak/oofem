@@ -1139,7 +1139,7 @@ PYBIND11_MODULE(oofempy, m) {
     ;
     
     py::class_<oofem::Logger  SHARED_PTR_HOLDER(oofem::Logger)>(m, "Logger")
-        .def("printStatistics", &oofem::Logger::printStatistics)
+        .def("printStatistics", [](oofem::Logger &self) { self.printStatistics(); })
     ;
 
     py::class_<oofem::InputRecord  SHARED_PTR_HOLDER(InputRecord)>(m, "InputRecord")

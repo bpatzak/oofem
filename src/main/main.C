@@ -56,6 +56,7 @@
 
 #ifdef __MPI_PARALLEL_MODE
  #include "dyncombuff.h"
+ #include <mpi.h>
 #endif
 
 #ifdef __PETSC_MODULE
@@ -79,6 +80,7 @@
 #include <cstring>
 #include <new>
 #include <sstream>
+#include <string>
 // For passing PETSc/SLEPc arguments.
 #include <fstream>
 #include <iostream>
@@ -118,12 +120,34 @@ void exception_handler() {
         }
     } catch (const RuntimeException& e) {
 
-        fprintf(stderr, "%s\nOOFEM Error exception: %s\n%s", LOG_ERR_HEADER, e.what(), LOG_ERR_TAIL);
+        // one write, so that the messages of processes failing at the same time do not interleave
+        std :: string msg = std :: string(LOG_ERR_HEADER) + "\nOOFEM Error exception: " + e.what() + "\n" + LOG_ERR_TAIL;
+        fputs(msg.c_str(), stderr);
+        fflush(stderr);
     #ifdef __GNUC__
         print_stacktrace();
     #endif
         oofem_logger.incrementErrorCounter();
+#ifdef __MPI_PARALLEL_MODE
+        // The error may be raised in one process only: the collective statistics would wait for the others forever.
+        // Print the numbers of this process and abort all processes.
+        int initialized = 0, finalized = 0, size = 1;
+        MPI_Initialized(& initialized);
+        MPI_Finalized(& finalized);
+        if ( initialized && !finalized ) {
+            MPI_Comm_size(MPI_COMM_WORLD, & size);
+        }
+        if ( size > 1 ) {
+            oofem_logger.printStatistics(false);
+            oofem_logger.flush(); // the log may be a buffered file (-qo), which MPI_Abort would discard
+            fflush(stdout);
+            fflush(stderr);
+            MPI_Abort(MPI_COMM_WORLD, 1);
+            std :: abort(); // MPI_Abort does not return; never fall through into the collective statistics
+        }
+#endif
         oofem_logger.printStatistics();
+        oofem_logger.flush();
 
     } catch(const std::exception& e) {
         fprintf(stderr, "Caught exception: %s\n", e.what());

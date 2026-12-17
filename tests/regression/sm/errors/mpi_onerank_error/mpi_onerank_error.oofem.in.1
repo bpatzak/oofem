@@ -1,0 +1,23 @@
+#
+# partition 1
+# Negative test: an error raised in one process only (Young's modulus missing in partition 0, the root of the
+# reduction of the error statistics) aborts all processes; before, partition 0 waited in the collective error
+# statistics while partition 1 waited in the set-up of the communication, and the run hung.
+#
+mpi_onerank_error.oofem.out.1
+Error in one process of a parallel run
+#
+NlDEIDynamic nsteps 3 dumpcoef 0.0 deltaT 1.0 NodeCutMode nmodules 0
+domain 2dTruss
+#
+OutputManager tstep_all dofman_all element_all
+ndofman 2 nelem 1 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 1
+#
+Node 2 coords 3 0. 0. 2. bc 2 1 0  Shared partitions 1 0
+Node 3 coords 3 0. 0. 4. bc 2 1 0  load 1 2 
+Truss2d 2 nodes 2 2 3 mat 1 crossSect 1
+SimpleCS 1 thick 0.1 width 10.0
+IsoLE 1  tAlpha 0.000012  d 10.0  E 1.0  n 0.2  
+BoundaryCondition  1 loadTimeFunction 1 prescribedvalue 0.0
+NodalLoad 2 loadTimeFunction 1 Components 2 0. 1.0
+ConstantFunction 1 f(t) 1.0

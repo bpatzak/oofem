@@ -116,8 +116,12 @@ public:
     void setLogLevel(int level);
     /// Increment error count by one
     void incrementErrorCounter() {numberOfErr++;}
-    /// Prints number of errors and warning logged.
-    void printStatistics();
+    /**
+     * Prints number of errors and warning logged.
+     * @param collective In MPI runs, sum the numbers over the processes of the communicator (a collective call, all
+     * processes must make it); otherwise print the numbers of this process only, e.g. after an error on one process.
+     */
+    void printStatistics(bool collective = true);
     /// Returns local (mpi-process) statistics
     void getNumberOfWarningsAndErrors(int& nwrns, int &nerrs) {
       nwrns = numberOfWrn;
