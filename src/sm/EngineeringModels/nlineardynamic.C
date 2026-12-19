@@ -75,6 +75,9 @@ NonLinearDynamic :: NonLinearDynamic(int i, EngngModel *_master) : StructuralEng
     ndomains                = 1;
     internalVarUpdateStamp  = 0;
     initFlag = commInitFlag = 1;
+    // read in the first step (updateInternalRHS), in a branch with collective calls: all partitions must agree
+    currentIterations = 0;
+    totIterations = 0;
 }
 
 
@@ -428,6 +431,8 @@ NonLinearDynamic :: proceedStep(int di, TimeStep *tStep)
     }
 
     massMatrix->times(help, rhs);
+    // the mass matrix is local (each partition has the mass of its elements): sum the rows of shared dof managers
+    this->updateSharedDofManagers(rhs, EModelDefaultEquationNumbering(), MassExchangeTag);
 
     if ( delta != 0 ) {
         //help.beScaled(a4 * delta, previousVelocityVector);
@@ -573,6 +578,8 @@ void NonLinearDynamic :: updateInternalRHS(FloatArray &answer, TimeStep *tStep, 
 
         if (!( tStep->isTheFirstStep() && initFlag )) {
             massMatrix->times(help, rhs2);
+            // sum the rows of shared dof managers (the mass matrix is local)
+            this->updateSharedDofManagers(rhs2, EModelDefaultEquationNumbering(), MassExchangeTag);
 
             forcesVector = internalForces;
             forcesVector.add(rhs2);
@@ -677,6 +684,8 @@ void NonLinearDynamic :: updateComponent(TimeStep *tStep, NumericalCmpn cmpn, Do
                 help.beScaled(a0 + eta * a1, incrementOfDisplacement);
 
                 massMatrix->times(help, rhs2);
+                // sum the rows of shared dof managers (the mass matrix is local)
+                this->updateSharedDofManagers(rhs2, EModelDefaultEquationNumbering(), MassExchangeTag);
 
                 forcesVector = internalForces;
                 forcesVector.add(rhs2);
