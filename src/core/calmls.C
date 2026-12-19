@@ -531,7 +531,7 @@ CylindricalALM :: checkConvergence(const FloatArray &R, const FloatArray *R0, co
                     if ( ccDofGroups.at(_dg - 1).find( _idofptr->giveDofID() ) != ccDofGroups.at(_dg - 1).end() ) {
                         int _eq = _idofptr->giveEquationNumber(dn);
 
-                        if ( _eq ) {
+                        if ( !_eq ) { // prescribed dof: no equation
                             continue;
                         }
                         dg_forceErr.at(_dg) += rhs.at(_eq) * rhs.at(_eq);
@@ -564,7 +564,7 @@ CylindricalALM :: checkConvergence(const FloatArray &R, const FloatArray *R0, co
                         if ( ccDofGroups.at(_dg - 1).find( _idofptr->giveDofID() ) != ccDofGroups.at(_dg - 1).end() ) {
                             int _eq = _idofptr->giveEquationNumber(dn);
 
-                            if ( _eq ) {
+                            if ( !_eq ) { // prescribed dof: no equation
                                 continue;
                             }
                             dg_forceErr.at(_dg) += rhs.at(_eq) * rhs.at(_eq);
