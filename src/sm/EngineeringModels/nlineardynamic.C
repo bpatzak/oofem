@@ -776,6 +776,12 @@ void NonLinearDynamic :: saveContext(DataStream &stream, ContextMode mode)
     if ( ( iores = accelerationVector.storeYourself(stream) ) != CIO_OK ) {
         THROW_CIOERR(iores);
     }
+
+    // the internal forces of the last converged step: the first step after a restart takes them as the previous
+    // internal forces, which enter the effective load and with it the relative force error of the solver
+    if ( ( iores = internalForces.storeYourself(stream) ) != CIO_OK ) {
+        THROW_CIOERR(iores);
+    }
 }
 
 
@@ -798,6 +804,10 @@ void NonLinearDynamic :: restoreContext(DataStream &stream, ContextMode mode)
     }
 
     if ( ( iores = accelerationVector.restoreYourself(stream) ) != CIO_OK ) {
+        THROW_CIOERR(iores);
+    }
+
+    if ( ( iores = internalForces.restoreYourself(stream) ) != CIO_OK ) {
         THROW_CIOERR(iores);
     }
 }
