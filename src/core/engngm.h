@@ -643,6 +643,15 @@ public:
      * it takes the values of their originals where needed. False by default.
      */
     virtual bool supportsRemoteDofManagers() const { return false; }
+    /// True if load balancing is active (lbflag); always false without MPI.
+    bool isLoadBalancingActive() const
+    {
+#ifdef __MPI_PARALLEL_MODE
+        return loadBalancingFlag;
+#else
+        return false;
+#endif
+    }
 #ifdef __MPI_PARALLEL_MODE
     /**
      * Returns the communicator of the remote dof managers, creating it and setting up its maps on the first call

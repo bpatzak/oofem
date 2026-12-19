@@ -255,7 +255,15 @@ solution reaches the mirrors through the global-to-local scatter, as they carry 
 (`LinearStatic` needs nothing more). A model declaring `supportsRemoteDofManagers` that assembles a sparse matrix must
 use the PETSc matrix (other matrices would add the rows of the mirrors locally), or else exchange the values of the
 mirrors itself as `NlDEIDynamic` does; in either case it must not use the rows of remote dof managers in local vectors
-(e.g. in norms), which hold partial sums only.
+(e.g. in norms), which hold partial sums only. `ParallelContext::localNorm` and `localDotProduct` take the owned rows
+only (a shared dof manager counts in the lowest-ranked partition sharing it); `ParallelContext::isLocal`, used by the
+loops of the solvers over the dof managers (e.g. the dof group norms of `NRSolver`), is false for remote dof managers
+(a shared dof manager counts in every partition sharing it); and `EngngModel::assembleVector` leaves the positions of
+remote dof managers out of the norms of the element contributions (`eNorms`), so that a cut element counts once, in the
+partitions owning its dof managers (`NonLinearStatic` and `StaticStructural` rely on these). A slave dof counts with
+the dof manager of its master, so the partition owning a master must hold the elements using its slaves. Not covered:
+the norms of active boundary conditions (`ActiveBoundaryCondition::assembleVector`) and the internal dof managers of
+cut elements, which every partition holding the element has a copy of.
 
 Numerial Method Interface
 -------------------------

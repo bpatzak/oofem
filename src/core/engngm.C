@@ -106,6 +106,84 @@
 #endif
 
 namespace oofem {
+namespace {
+/**
+ * Numbering that marks the dofs of remote dof managers (mirrors of the dof managers of other partitions, element cut):
+ * 1 for their dofs (free or prescribed; a slave dof gives the marks of its masters), 0 for all others. A location array
+ * in this numbering tells which positions of a contribution belong to remote dof managers.
+ */
+class RemoteDofMarkNumbering : public UnknownNumberingScheme
+{
+public:
+    bool isDefault() const override { return false; }
+    int giveDofEquationNumber(Dof *dof) const override
+    {
+        return dof->giveDofManager()->giveParallelMode() == DofManager_remote ? 1 : 0;
+    }
+};
+
+/**
+ * Leaves the positions of remote dof managers out of the norms of the element contributions (eNorms of
+ * assembleVector). An element at the cut is local in every partition that holds it, and the owner of each of its dof
+ * managers holds it too: counting the contribution of an element to a dof manager only in the partition owning the dof
+ * manager counts it once over all partitions (the partial norms are summed over the partitions), as in a serial run.
+ * Inactive, and without effect, when the domain has no remote dof managers or the norms are not needed.
+ */
+class RemoteDofNormMask
+{
+    bool active = false;
+    RemoteDofMarkNumbering marks;
+
+public:
+    /**
+     * @param d Domain.
+     * @param needed False if the norms are not assembled or the analysis is serial.
+     */
+    RemoteDofNormMask(Domain *d, bool needed)
+    {
+        if ( needed ) {
+            for ( auto &dman : d->giveDofManagers() ) {
+                if ( dman->giveParallelMode() == DofManager_remote ) {
+                    active = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    bool isActive() const { return active; }
+    /// Numbering marking the dofs of remote dof managers (for the location arrays passed to apply).
+    const UnknownNumberingScheme &giveMarkNumbering() const { return marks; }
+
+    /**
+     * The dof ids of the positions of a contribution, with 0 (not counted in the norms) at the positions of remote
+     * dof managers.
+     * @param mark Location array of the contribution in giveMarkNumbering() (used only if isActive()).
+     * @param dofids Dof ids of the positions.
+     * @param work Storage of the masked copy.
+     * @return dofids itself when inactive, otherwise work.
+     */
+    const IntArray &apply(const IntArray &mark, const IntArray &dofids, IntArray &work) const
+    {
+        if ( !active ) {
+            return dofids;
+        }
+#ifndef NDEBUG
+        if ( mark.giveSize() != dofids.giveSize() ) {
+            OOFEM_ERROR("location arrays of different sizes (%d, %d)", mark.giveSize(), dofids.giveSize());
+        }
+#endif
+        work = dofids;
+        for ( int i = 1; i <= mark.giveSize(); i++ ) {
+            if ( mark.at(i) ) {
+                work.at(i) = 0;
+            }
+        }
+        return work;
+    }
+};
+} // end anonymous namespace
+
 EngngModel :: EngngModel(int i, EngngModel *_master) : domainNeqs(), domainPrescribedNeqs(),
     exportModuleManager(this),
     initModuleManager(this),
@@ -1431,7 +1509,8 @@ void EngngModel :: assembleVectorFromDofManagers(FloatArray &answer, TimeStep *t
 #endif
                 {
                     answer.assemble(charVec, loc);
-                    if ( eNorms ) {
+                    // the load of a remote dof manager counts in the norms of its owner (see RemoteDofNormMask)
+                    if ( eNorms && node->giveParallelMode() != DofManager_remote ) {
                         node->giveCompleteMasterDofIDArray(dofids);
                         eNorms->assembleSquared(charVec, dofids);
                     }
@@ -1454,6 +1533,9 @@ void EngngModel :: assembleVectorFromBC(FloatArray &answer, TimeStep *tStep,
     omp_init_lock(&writelock);
 #endif
 
+    // positions of remote dof managers left out of the norms (element cut, see RemoteDofNormMask)
+    const RemoteDofNormMask rmask(domain, eNorms && this->isParallel());
+
     this->timer.resumeTimer(EngngModelTimer :: EMTT_NetComputationalStepTimer);
 #ifdef _OPENMP
 #pragma omp parallel for shared(answer, eNorms)
@@ -1471,7 +1553,7 @@ void EngngModel :: assembleVectorFromBC(FloatArray &answer, TimeStep *tStep,
 #endif
         } else if ( bc->giveSetNumber() && ( load = dynamic_cast< Load * >(bc) ) && bc->isImposed(tStep) ) {
             // Now we assemble the corresponding load type fo the respective components in the set:
-            IntArray dofids, loc;
+            IntArray dofids, loc, mark, markIds, maskedIds;
             FloatArray charVec;
             FloatMatrix R;
             BodyLoad *bodyLoad;
@@ -1494,12 +1576,15 @@ void EngngModel :: assembleVectorFromBC(FloatArray &answer, TimeStep *tStep,
                             }
 
                             va.locationFromElement(loc, *element, s, & dofids);
+                            if ( rmask.isActive() ) {
+                                va.locationFromElement(mark, *element, rmask.giveMarkNumbering());
+                            }
 #ifdef _OPENMP
                 			omp_set_lock(&writelock);
 #endif
                             answer.assemble(charVec, loc);
                             if ( eNorms ) {
-                                eNorms->assembleSquared(charVec, dofids);
+                                eNorms->assembleSquared(charVec, rmask.apply(mark, dofids, maskedIds));
                             }
 #ifdef _OPENMP
             			    omp_unset_lock(&writelock);
@@ -1525,13 +1610,16 @@ void EngngModel :: assembleVectorFromBC(FloatArray &answer, TimeStep *tStep,
                             }
 
                             va.locationFromElementNodes(loc, *element, bNodes, s, & dofids);
+                            if ( rmask.isActive() ) {
+                                va.locationFromElementNodes(mark, *element, bNodes, rmask.giveMarkNumbering(), & markIds);
+                            }
 #ifdef _OPENMP
                   			omp_set_lock(&writelock);
 #endif                            
                             answer.assemble(charVec, loc);
 
                             if ( eNorms ) {
-                                eNorms->assembleSquared(charVec, dofids);
+                                eNorms->assembleSquared(charVec, rmask.apply(mark, dofids, maskedIds));
                             }
 #ifdef _OPENMP
             			    omp_unset_lock(&writelock);
@@ -1556,13 +1644,16 @@ void EngngModel :: assembleVectorFromBC(FloatArray &answer, TimeStep *tStep,
                             }
 
                             va.locationFromElementNodes(loc, *element, bNodes, s, & dofids);
+                            if ( rmask.isActive() ) {
+                                va.locationFromElementNodes(mark, *element, bNodes, rmask.giveMarkNumbering(), & markIds);
+                            }
 #ifdef _OPENMP
             			    omp_set_lock(&writelock);
 #endif                            
                             answer.assemble(charVec, loc);
 
                             if ( eNorms ) {
-                                eNorms->assembleSquared(charVec, dofids);
+                                eNorms->assembleSquared(charVec, rmask.apply(mark, dofids, maskedIds));
                             }
 #ifdef _OPENMP
             			    omp_unset_lock(&writelock);
@@ -1583,12 +1674,16 @@ void EngngModel :: assembleVectorFromBC(FloatArray &answer, TimeStep *tStep,
                         }
 
                         node->giveLocationArray(nLoad->giveDofIDs(), loc, s);
+                        if ( eNorms ) {
+                            node->giveMasterDofIDArray(nLoad->giveDofIDs(), dofids);
+                        }
 #ifdef _OPENMP
             			omp_set_lock(&writelock);
 #endif                        
                         answer.assemble(charVec, loc);
 
-                        if ( eNorms ) {
+                        // the load of a remote dof manager counts in the norms of its owner (see RemoteDofNormMask)
+                        if ( eNorms && node->giveParallelMode() != DofManager_remote ) {
                             eNorms->assembleSquared(charVec, dofids);
                         }
 #ifdef _OPENMP
@@ -1630,6 +1725,8 @@ void EngngModel :: assembleVectorFromElements(FloatArray &answer, TimeStep *tSte
     // load. OMP_SCHEDULE=static makes the assembled vector bitwise reproducible for a given number
     // of threads (the matrices are still assembled in a critical section, in a varying order).
     ThreadPrivateVector acc(answer, eNorms);
+    // positions of remote dof managers left out of the norms (element cut, see RemoteDofNormMask)
+    const RemoteDofNormMask rmask(domain, eNorms && this->isParallel());
 
     // batched elements (see BatchManager): their contributions come from the batches (evaluated by the
     // threads of the region below, before the element loop), the element loop skips them
@@ -1640,7 +1737,7 @@ void EngngModel :: assembleVectorFromElements(FloatArray &answer, TimeStep *tSte
  #pragma omp parallel num_threads(acc.giveNumberOfThreads())
 #endif
     {
-        IntArray loc, dofids;
+        IntArray loc, dofids, mark, markIds, maskedIds;
         FloatMatrix R;
         FloatArray charVec;
         FloatArray &localAnswer = acc.local();
@@ -1688,7 +1785,10 @@ void EngngModel :: assembleVectorFromElements(FloatArray &answer, TimeStep *tSte
                 }
                 localAnswer.assemble(charVec, * cloc);
                 if ( localNorms ) {
-                    localNorms->assembleSquared(charVec, * cdofids);
+                    if ( rmask.isActive() ) {
+                        va.locationFromElement(mark, *element, rmask.giveMarkNumbering());
+                    }
+                    localNorms->assembleSquared(charVec, rmask.apply(mark, * cdofids, maskedIds));
                 }
             }
         }
@@ -1724,7 +1824,10 @@ void EngngModel :: assembleVectorFromElements(FloatArray &answer, TimeStep *tSte
                         va.locationFromElement(loc, *element, s, & dofids);
                         localAnswer.assemble(charVec, loc);
                         if ( localNorms ) {
-                            localNorms->assembleSquared(charVec, dofids);
+                            if ( rmask.isActive() ) {
+                                va.locationFromElement(mark, *element, rmask.giveMarkNumbering());
+                            }
+                            localNorms->assembleSquared(charVec, rmask.apply(mark, dofids, maskedIds));
                         }
                     }
                 }
@@ -1788,7 +1891,10 @@ void EngngModel :: assembleVectorFromElements(FloatArray &answer, TimeStep *tSte
                     va.locationFromElementNodes(loc, *element, bNodes, s, & dofids);
                     localAnswer.assemble(charVec, loc);
                     if ( localNorms ) {
-                        localNorms->assembleSquared(charVec, dofids);
+                        if ( rmask.isActive() ) {
+                            va.locationFromElementNodes(mark, *element, bNodes, rmask.giveMarkNumbering(), & markIds);
+                        }
+                        localNorms->assembleSquared(charVec, rmask.apply(mark, dofids, maskedIds));
                     }
                 }
             } // end loop over element boundary loads

@@ -81,6 +81,12 @@ public:
 
     ///@name Convenience functions for working with distributed arrays.
     //@{
+    /**
+     * Whether the dof manager counts in the norms and sums over the dof managers of this partition.
+     * False only for remote dof managers (mirrors of the dof managers of other partitions, element cut);
+     * shared dof managers count in every partition that shares them.
+     * @param dman Dof manager of the domain of the receiver.
+     */
     bool isLocal(DofManager *dman);
     /**
      * Norm for a locally distributed array.

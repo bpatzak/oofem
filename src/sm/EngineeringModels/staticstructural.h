@@ -128,6 +128,12 @@ public:
     void restoreContext(DataStream &stream, ContextMode mode) override;
 
     int estimateMaxPackSize(IntArray &commMap, DataStream &buff, int packUnpackType) override;
+    /**
+     * Element cut partitionings (remote dof managers) with the PETSc matrix (smtype 7, which only the PETSc
+     * solvers take); not with the nonlocal extension (nonlocalext) or load balancing (lbflag).
+     */
+    bool supportsRemoteDofManagers() const override
+    { return sparseMtrxType == SMT_PetscMtrx && !nonlocalExt && !this->isLoadBalancingActive(); }
 
 
     void restartYourself(TimeStep *tS) override;

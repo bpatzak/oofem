@@ -34,6 +34,7 @@
 
 #include "parallelcontext.h"
 #include "engngm.h"
+#include "dofmanager.h"
 #include "mathfem.h"
 #include "unknownnumberingscheme.h"
 
@@ -112,14 +113,11 @@ ParallelContext :: giveNumberOfNaturalEqs()
 bool
 ParallelContext :: isLocal(DofManager *dman)
 {
-#ifdef __PARALLE_MODE
-    if ( emodel->isParallel() ) {
-        return this->giveN2GMap()->isLocal(dman); // Either map is fine.
-    }
-#else
-    return true;
-
-#endif
+    // Excludes only the mirrors of dof managers owned by another partition (element cut): their rows of the
+    // local vectors hold partial (or no) contributions, the owner holds the complete ones.
+    // Shared dof managers (node cut) count in every partition that shares them, unlike ParallelOrdering::isLocal
+    // (the lowest sharing rank only), which the convergence norms of the node cut analyses have never used.
+    return !emodel->isParallel() || dman->giveParallelMode() != DofManager_remote;
 }
 
 

@@ -18,7 +18,10 @@ use :ref:`LinearStatic` instead.
 
 By default all material nonlinearities are taken into account, geometrical ones
 are not.  To include geometrically nonlinear effects, specify the level of
-non-linearity in the element records.
+non-linearity in the element records.  In parallel, with the PETSc matrix
+(``smtype 7``) and without :param:`nonlocalext` and load balancing, the
+partitions may also be cut through elements (remote dof managers, see
+:ref:`parallel-dofmanagers`).
 
 .. record::
 
@@ -365,7 +368,10 @@ Non-linear static analysis.  The problem can be solved under direct load or
 displacement control, indirect control, or any combination of the two.  By
 default all material nonlinearities are included, geometrical ones are not; to
 include geometrically nonlinear effects, specify the level of non-linearity in
-the element records.
+the element records.  In parallel, with the PETSc solver and matrix
+(``lstype 3 smtype 7``) and without :param:`nonlocalext` and load balancing,
+the partitions may also be cut through elements (remote dof managers, see
+:ref:`parallel-dofmanagers`).
 
 There are two ways of supplying the parameters: the *extended* syntax, which
 uses meta-steps, and the *standard* syntax, which puts everything in the

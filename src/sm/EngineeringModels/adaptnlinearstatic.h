@@ -142,6 +142,8 @@ public:
     void updateDomainLinks() override;
 
     const char *giveClassName() const override { return "AdaptiveNonLinearStatic"; }
+    /// Element cut partitionings (remote dof managers) are not supported (yet).
+    bool supportsRemoteDofManagers() const override { return false; }
     const char *giveInputRecordName() const override { return _IFT_AdaptiveNonLinearStatic_Name; }
 
 #ifdef __MPI_PARALLEL_MODE
