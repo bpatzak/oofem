@@ -33,6 +33,7 @@
  */
 
 #include "sm/EngineeringModels/staticstructural.h"
+#include "parallelcontext.h"
 #include "sm/Elements/structuralelement.h"
 #include "sm/Elements/structuralelementevaluator.h"
 #include "dofmanager.h"
@@ -273,6 +274,8 @@ void StaticStructural :: solveYourselfAt(TimeStep *tStep)
                              VM_Unknown, EModelDefaultEquationNumbering(), this->giveDomain(di) );
 #endif
         extrapolatedForces.negated();
+        // in parallel, the rows of shared dof managers get the contributions of all partitions sharing them
+        this->updateSharedDofManagers(extrapolatedForces, EModelDefaultEquationNumbering(), LoadExchangeTag);
         ///@todo Need to find a general way to support this before enabling it by default.
         //this->assembleVector(extrapolatedForces, tStep, LinearizedDilationForceAssembler(), VM_Incremental, EModelDefaultEquationNumbering(), this->giveDomain(di) );
 #if 0
@@ -282,7 +285,8 @@ void StaticStructural :: solveYourselfAt(TimeStep *tStep)
         this->assembleVectorFromElements(this->internalForces, tStep, InternalForceAssembler(), VM_Total, EModelDefaultEquationNumbering(), this->giveDomain(di));
         this->internalForces.printYourself("internal forces");
 #endif
-        if ( extrapolatedForces.computeNorm() > 0. ) {
+        // the norm over all partitions: the solve below is collective, so all of them must take the same branch
+        if ( this->giveParallelContext(di)->localNorm(extrapolatedForces) > 0. ) {
 
             if( this->giveProblemScale() == macroScale ) {
                 OOFEM_LOG_RELEVANT("Computing old tangent\n");

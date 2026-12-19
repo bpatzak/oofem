@@ -1,0 +1,105 @@
+ss_nodecut01.oofem.out
+StaticStructural on a node cut partitioning, prescribed displacement in one partition: serial model
+# StaticStructural (PETSc) on a node cut partitioning: the 2x2 mesh of partests/ss_elementcut01 (PlaneStress2d of
+# MisesMat, nodes 1-9 row by row, bottom on rollers, left edge fixed in x, forces at nodes 8 and 9, loaded into
+# plasticity and partly unloaded) with the prescribed x displacement at node 3. Partition 0 has elements 1, 2,
+# partition 1 elements 3, 4; nodes 4, 5, 6 are shared. Only partition 0 has elements at node 3, so only there
+# the prescribed displacement increments give forces for the tangent initial guess (initialguess 1, the
+# default): the decision to solve for the initial guess is taken on the global norm, and the forces of the
+# shared nodes are summed before the solve. Serial model with the direct solver; the partitions use lstype 3
+# smtype 7, with the PETSc options (-ksp_rtol 1e-12) in .petscrc in this folder (read from the working
+# directory).
+StaticStructural nsteps 4 rtolv 1e-10 maxiter 20 manrmsteps 1 treductiontype simplereduction dtmin 1. dtmax 1. nmaxrestarts 0 minrequirediter 0 maxrequirediter 1000 nmodules 1
+errorcheck
+domain 2dPlaneStress
+OutputManager tstep_all dofman_all element_all
+ndofman 9 nelem 4 ncrosssect 1 nmat 1 nbc 4 nic 0 nltf 2
+node 1 coords 3 0. 0. 0. bc 2 1 1
+node 2 coords 3 1. 0. 0. bc 2 0 1
+node 3 coords 3 2. 0. 0. bc 2 3 1
+node 4 coords 3 0. 1. 0. bc 2 1 0
+node 5 coords 3 1. 1. 0.
+node 6 coords 3 2. 1. 0.
+node 7 coords 3 0. 2. 0. bc 2 1 0
+node 8 coords 3 1. 2. 0. load 1 4
+node 9 coords 3 2. 2. 0. load 1 2
+PlaneStress2d 1 nodes 4 1 2 5 4 crossSect 1 mat 1
+PlaneStress2d 2 nodes 4 2 3 6 5 crossSect 1 mat 1
+PlaneStress2d 3 nodes 4 4 5 8 7 crossSect 1 mat 1
+PlaneStress2d 4 nodes 4 5 6 9 8 crossSect 1 mat 1
+SimpleCS 1 thick 1.0
+MisesMat 1 d 1. E 10. n 0.25 sig0 0.6 H 1. tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 prescribedvalue 0.
+NodalLoad 2 loadTimeFunction 2 components 2 0.5 1.
+BoundaryCondition 3 loadTimeFunction 2 prescribedvalue 0.01
+NodalLoad 4 loadTimeFunction 2 components 2 -0.2 0.3
+ConstantFunction 1 f(t) 1.
+PiecewiseLinFunction 2 nPoints 5 t 5 0. 1. 2. 3. 4. f(t) 5 0. 0.5 1. 1.2 0.7
+#%BEGIN_CHECK% tolerance 1.e-6
+#NODE tStep 2 number 2 dof 1 unknown d value +3.55408402e-02
+#NODE tStep 2 number 4 dof 2 unknown d value -7.52449101e-03
+#NODE tStep 2 number 5 dof 1 unknown d value +6.60585644e-02
+#NODE tStep 2 number 5 dof 2 unknown d value +1.23138948e-01
+#NODE tStep 2 number 6 dof 1 unknown d value -1.06300759e-01
+#NODE tStep 2 number 6 dof 2 unknown d value +4.61490860e-01
+#NODE tStep 2 number 7 dof 2 unknown d value +9.82855689e-03
+#NODE tStep 2 number 8 dof 1 unknown d value -1.48299924e-01
+#NODE tStep 2 number 8 dof 2 unknown d value +1.53372773e-01
+#NODE tStep 2 number 9 dof 1 unknown d value -1.09840397e-01
+#NODE tStep 2 number 9 dof 2 unknown d value +1.80252558e+00
+#ELEMENT tStep 2 number 1 gp 1 keyword 1 component 1 value +5.47488650e-01
+#ELEMENT tStep 2 number 1 gp 1 keyword 1 component 6 value +1.43632224e-01
+#ELEMENT tStep 2 number 1 gp 1 keyword 27 component 1 value +2.17484171e-02
+#ELEMENT tStep 2 number 2 gp 2 keyword 1 component 1 value +3.25546592e-01
+#ELEMENT tStep 2 number 2 gp 2 keyword 1 component 6 value +9.80597806e-02
+#ELEMENT tStep 2 number 2 gp 2 keyword 27 component 1 value -6.36457123e-02
+#ELEMENT tStep 2 number 3 gp 1 keyword 1 component 1 value -6.55059055e-01
+#ELEMENT tStep 2 number 3 gp 1 keyword 1 component 6 value +6.85887932e-02
+#ELEMENT tStep 2 number 3 gp 1 keyword 27 component 1 value -3.89141310e-02
+#ELEMENT tStep 2 number 4 gp 1 keyword 1 component 1 value +8.33771713e-01
+#ELEMENT tStep 2 number 4 gp 1 keyword 1 component 6 value +4.19737318e-01
+#ELEMENT tStep 2 number 4 gp 1 keyword 27 component 1 value -4.46081327e-02
+#ELEMENT tStep 2 number 4 gp 3 keyword 1 component 1 value +2.98470180e-01
+#ELEMENT tStep 2 number 4 gp 3 keyword 1 component 6 value +5.44446056e-01
+#ELEMENT tStep 2 number 4 gp 3 keyword 27 component 1 value -1.89547803e-02
+#REACTION tStep 2 number 1 dof 1 value -3.38369631e-01
+#REACTION tStep 2 number 1 dof 2 value -2.93731746e-01
+#REACTION tStep 2 number 2 dof 2 value -6.17536350e-01
+#REACTION tStep 2 number 3 dof 1 value +1.26977621e-02
+#REACTION tStep 2 number 3 dof 2 value -3.88731904e-01
+#REACTION tStep 2 number 4 dof 1 value -2.53656105e-01
+#REACTION tStep 2 number 7 dof 1 value +2.79327974e-01
+#NODE tStep 4 number 2 dof 1 unknown d value +5.09496893e-02
+#NODE tStep 4 number 4 dof 2 unknown d value -1.85507345e-02
+#NODE tStep 4 number 5 dof 1 unknown d value +9.00095158e-02
+#NODE tStep 4 number 5 dof 2 unknown d value +1.75906627e-01
+#NODE tStep 4 number 6 dof 1 unknown d value -1.59170309e-01
+#NODE tStep 4 number 6 dof 2 unknown d value +6.64365398e-01
+#NODE tStep 4 number 7 dof 2 unknown d value +7.76759250e-03
+#NODE tStep 4 number 8 dof 1 unknown d value -2.33306727e-01
+#NODE tStep 4 number 8 dof 2 unknown d value +2.12895256e-01
+#NODE tStep 4 number 9 dof 1 unknown d value -1.92897732e-01
+#NODE tStep 4 number 9 dof 2 unknown d value +2.32024369e+00
+#ELEMENT tStep 4 number 1 gp 1 keyword 1 component 1 value +4.07988405e-01
+#ELEMENT tStep 4 number 1 gp 1 keyword 1 component 6 value +7.16318350e-02
+#ELEMENT tStep 4 number 1 gp 1 keyword 27 component 1 value +5.29732442e-02
+#ELEMENT tStep 4 number 2 gp 2 keyword 1 component 1 value +3.53208862e-01
+#ELEMENT tStep 4 number 2 gp 2 keyword 1 component 6 value +4.57848213e-02
+#ELEMENT tStep 4 number 2 gp 2 keyword 27 component 1 value -1.04954092e-01
+#ELEMENT tStep 4 number 3 gp 1 keyword 1 component 1 value -5.71719230e-01
+#ELEMENT tStep 4 number 3 gp 1 keyword 1 component 6 value +2.72871080e-02
+#ELEMENT tStep 4 number 3 gp 1 keyword 27 component 1 value -1.12480012e-01
+#ELEMENT tStep 4 number 4 gp 1 keyword 1 component 1 value +6.31448953e-01
+#ELEMENT tStep 4 number 4 gp 1 keyword 1 component 6 value +2.88920677e-01
+#ELEMENT tStep 4 number 4 gp 1 keyword 27 component 1 value -5.27723949e-02
+#ELEMENT tStep 4 number 4 gp 3 keyword 1 component 1 value +1.22894768e-01
+#ELEMENT tStep 4 number 4 gp 3 keyword 1 component 6 value +4.18057356e-01
+#ELEMENT tStep 4 number 4 gp 3 keyword 27 component 1 value -2.11844465e-02
+#REACTION tStep 4 number 1 dof 1 value -2.55980300e-01
+#REACTION tStep 4 number 1 dof 2 value -2.16434647e-01
+#REACTION tStep 4 number 2 dof 2 value -4.23446153e-01
+#REACTION tStep 4 number 3 dof 1 value +5.76878634e-02
+#REACTION tStep 4 number 3 dof 2 value -2.70119200e-01
+#REACTION tStep 4 number 4 dof 1 value -2.49730574e-01
+#REACTION tStep 4 number 7 dof 1 value +2.38023011e-01
+#%END_CHECK%
