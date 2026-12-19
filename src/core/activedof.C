@@ -134,7 +134,9 @@ void ActiveDof :: giveMasterDofManArray(IntArray &answer)
 
     IntArray subMasterDofManArray;
 
-    answer.resize( this->giveNumberOfPrimaryMasterDofs() );
+    // Start empty: the master lists are appended below (resize would leave leading zeros)
+    answer.preallocate( this->giveNumberOfPrimaryMasterDofs() );
+    answer.clear();
     int countOfMasterDofs = this->giveNumberOfMasterDofs();
     for ( int i = 1; i <= countOfMasterDofs; i++ ) {
         this->giveMasterDof(i)->giveMasterDofManArray(subMasterDofManArray);
