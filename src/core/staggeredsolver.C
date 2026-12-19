@@ -482,6 +482,16 @@ StaggeredSolver :: checkConvergenceDofIdArray(FloatArray &RT, FloatArray &F, Flo
         dg_totalLoadLevel = collectiveErr;
         parallel_context->accumulate(dg_totalDisp,      collectiveErr);
         dg_totalDisp      = collectiveErr;
+        // the groups in use over all partitions: a partition without dofs of a group must still check it, or the
+        // partitions could decide differently whether the step has converged (and wait for each other forever)
+        FloatArray localIdsInUse(nccdg), collectiveIdsInUse;
+        for ( int dg = 1; dg <= nccdg; dg++ ) {
+            localIdsInUse.at(dg) = idsInUse.at(dg);
+        }
+        parallel_context->accumulate(localIdsInUse, collectiveIdsInUse);
+        for ( int dg = 1; dg <= nccdg; dg++ ) {
+            idsInUse.at(dg) = collectiveIdsInUse.at(dg) > 0. ? 1 : 0;
+        }
 
         OOFEM_LOG_INFO("StaggeredSolver: %-5d", nite);
         //bool zeroNorm = false;

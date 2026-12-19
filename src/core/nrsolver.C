@@ -824,6 +824,16 @@ NRSolver :: checkConvergence(FloatArray &RT, FloatArray &F, FloatArray &rhs,  Fl
         dg_totalLoadLevel = collectiveErr;
         parallel_context->accumulate(dg_totalDisp,      collectiveErr);
         dg_totalDisp      = collectiveErr;
+        // the numbers of dofs of the groups too: a partition without dofs of a group must still check it, or the
+        // partitions could decide differently whether the step has converged (and wait for each other forever)
+        FloatArray localIdsInUse(nccdg), collectiveIdsInUse;
+        for ( int dg = 1; dg <= nccdg; dg++ ) {
+            localIdsInUse.at(dg) = idsInUse.at(dg);
+        }
+        parallel_context->accumulate(localIdsInUse, collectiveIdsInUse);
+        for ( int dg = 1; dg <= nccdg; dg++ ) {
+            idsInUse.at(dg) = (int)std::lround( collectiveIdsInUse.at(dg) );
+        }
 
         if ( engngModel->giveProblemScale() == macroScale ) {
             OOFEM_LOG_INFO("NRSolver: %-5d", nite);
