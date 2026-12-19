@@ -321,8 +321,7 @@ NonLinearDynamic :: initializeYourself(TimeStep *tStep)
         previousInternalForces.resize(neq);
         previousInternalForces.zero();
 
-        TimeStep *stepWhenIcApply = new TimeStep(giveNumberOfTimeStepWhenIcApply(), this, 0,
-                                                 -deltaT, deltaT, 0);
+        TimeStep stepWhenIcApply(giveNumberOfTimeStepWhenIcApply(), this, 0, -deltaT, deltaT, 0);
 
         // Considering initial conditions.
         for ( auto &node : domain->giveDofManagers() ) {
@@ -335,9 +334,9 @@ NonLinearDynamic :: initializeYourself(TimeStep *tStep)
 
                 int jj = dof->__giveEquationNumber();
                 if ( jj ) {
-                    totalDisplacement.at(jj)  = dof->giveUnknown(VM_Total, stepWhenIcApply);
-                    velocityVector.at(jj)     = dof->giveUnknown(VM_Velocity, stepWhenIcApply);
-                    accelerationVector.at(jj) = dof->giveUnknown(VM_Acceleration, stepWhenIcApply);
+                    totalDisplacement.at(jj)  = dof->giveUnknown(VM_Total, & stepWhenIcApply);
+                    velocityVector.at(jj)     = dof->giveUnknown(VM_Velocity, & stepWhenIcApply);
+                    accelerationVector.at(jj) = dof->giveUnknown(VM_Acceleration, & stepWhenIcApply);
                 }
             }
         }
