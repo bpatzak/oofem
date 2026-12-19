@@ -504,6 +504,24 @@ Natural2GlobalOrdering :: init(EngngModel *emodel, int di, const UnknownNumberin
         }
     }
 
+    // rows assembled here: all but those of the remote dof managers
+    locGlobRowMap.clear();
+    for ( int i = 1; i <= ndofman; i++ ) {
+        dman = d->giveDofManager(i);
+        if ( dman->giveParallelMode() != DofManager_remote ) {
+            continue;
+        }
+        for ( Dof *dof: *dman ) {
+            int eq = dof->isPrimaryDof() ? dof->giveEquationNumber(n) : 0;
+            if ( eq ) {
+                if ( locGlobRowMap.isEmpty() ) {
+                    locGlobRowMap = locGlobMap;
+                }
+                locGlobRowMap.at(eq) = -1;
+            }
+        }
+    }
+
     // build reverse map (equations without a global number, -1, are left out)
     globLocMap.clear();
     for ( int i = 1; i <= lneq; i++ ) {
@@ -558,6 +576,22 @@ Natural2GlobalOrdering :: map2New(IntArray &answer, const IntArray &src, int bas
         } else {
             answer.at(i) = ( -1 ) + baseOffset;
         }
+    }
+}
+
+
+void
+Natural2GlobalOrdering :: map2NewRows(IntArray &answer, const IntArray &src, int baseOffset)
+{
+    if ( locGlobRowMap.isEmpty() ) {
+        this->map2New(answer, src, baseOffset);
+        return;
+    }
+    int n = src.giveSize();
+    answer.resize(n);
+    for ( int i = 1; i <= n; i++ ) {
+        int indx = src.at(i);
+        answer.at(i) = ( indx ? locGlobRowMap.at(indx) : -1 ) + baseOffset;
     }
 }
 

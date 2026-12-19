@@ -1,0 +1,59 @@
+static_elementcut02.oofem.out
+LinearStatic on an element cut partitioning, 4 partitions: serial model
+# LinearStatic (PETSc) on an element cut partitioning with 4 partitions: a 2x2 mesh of PlaneStress2d (nodes
+# 1-9 row by row), bottom on rollers, left edge fixed in x, prescribed x displacement 0.01 of node 6, forces
+# at nodes 8 and 9. Partition 0 owns nodes 1, 2, 4, 5 and has all elements (node 5 touches them all);
+# partitions 1, 2, 3 own nodes 3, 6 / 7, 8 / 9 and have elements 2, 4 / 3, 4 / 4. Element 4 is local in all
+# four partitions, node 5 is mirrored in three of them. Serial model with the direct solver; the partitions
+# use lstype 3 smtype 7, with the PETSc options (-ksp_rtol 1e-12) in .petscrc in this folder (read from the
+# working directory).
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 2dPlaneStress
+OutputManager tstep_all dofman_all element_all
+ndofman 9 nelem 4 ncrosssect 1 nmat 1 nbc 4 nic 0 nltf 1
+node 1 coords 3 0. 0. 0. bc 2 1 1
+node 2 coords 3 1. 0. 0. bc 2 0 1
+node 3 coords 3 2. 0. 0. bc 2 0 1
+node 4 coords 3 0. 1. 0. bc 2 1 0
+node 5 coords 3 1. 1. 0.
+node 6 coords 3 2. 1. 0. bc 2 3 0
+node 7 coords 3 0. 2. 0. bc 2 1 0
+node 8 coords 3 1. 2. 0. load 1 4
+node 9 coords 3 2. 2. 0. load 1 2
+PlaneStress2d 1 nodes 4 1 2 5 4 crossSect 1 mat 1
+PlaneStress2d 2 nodes 4 2 3 6 5 crossSect 1 mat 1
+PlaneStress2d 3 nodes 4 4 5 8 7 crossSect 1 mat 1
+PlaneStress2d 4 nodes 4 5 6 9 8 crossSect 1 mat 1
+SimpleCS 1 thick 1.0
+IsoLE 1 d 1. E 10. n 0.25 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 prescribedvalue 0.
+NodalLoad 2 loadTimeFunction 1 components 2 0.5 1.
+BoundaryCondition 3 loadTimeFunction 1 prescribedvalue 0.01
+NodalLoad 4 loadTimeFunction 1 components 2 -0.2 0.3
+ConstantFunction 1 f(t) 1.
+#%BEGIN_CHECK% tolerance 1.e-6
+#NODE tStep 1 number 2 dof 1 unknown d value +2.67290388e-02
+#NODE tStep 1 number 3 dof 1 unknown d value +2.47609551e-02
+#NODE tStep 1 number 4 dof 2 unknown d value -4.26480370e-03
+#NODE tStep 1 number 5 dof 1 unknown d value +3.87801866e-02
+#NODE tStep 1 number 5 dof 2 unknown d value +5.79546234e-02
+#NODE tStep 1 number 6 dof 2 unknown d value +1.23415318e-01
+#NODE tStep 1 number 7 dof 2 unknown d value +2.00761474e-03
+#NODE tStep 1 number 8 dof 1 unknown d value -6.36340198e-02
+#NODE tStep 1 number 8 dof 2 unknown d value +7.08368626e-02
+#NODE tStep 1 number 9 dof 1 unknown d value -9.17906372e-03
+#NODE tStep 1 number 9 dof 2 unknown d value +3.34923187e-01
+#ELEMENT tStep 1 number 1 gp 1 keyword 1 component 1 value +5.05973411e-01
+#ELEMENT tStep 1 number 2 gp 2 keyword 1 component 2 value +1.14851529e+00
+#ELEMENT tStep 1 number 3 gp 1 keyword 1 component 1 value -4.17279962e-01
+#ELEMENT tStep 1 number 4 gp 1 keyword 1 component 1 value +8.45318767e-01
+#ELEMENT tStep 1 number 4 gp 3 keyword 1 component 6 value +4.15907498e-01
+#REACTION tStep 1 number 1 dof 1 value -2.74042925e-01
+#REACTION tStep 1 number 1 dof 2 value -2.05810087e-01
+#REACTION tStep 1 number 2 dof 2 value -6.35599186e-01
+#REACTION tStep 1 number 3 dof 2 value -4.58590727e-01
+#REACTION tStep 1 number 4 dof 1 value -2.13088239e-01
+#REACTION tStep 1 number 6 dof 1 value +1.39547285e-02
+#REACTION tStep 1 number 7 dof 1 value +1.73176435e-01
+#%END_CHECK%

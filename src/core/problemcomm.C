@@ -496,6 +496,16 @@ RemoteDofManCommunicator :: setUpCommunicationMaps(EngngModel *pm, bool excludeS
         OOFEM_ERROR("element cut partitioning: inconsistent remote dof managers in another partition");
     }
 
+    // number of primary dofs of the dof managers of a map (an upper bound of the values packed for them)
+    auto primaryDofs = [ domain ](const std :: vector< int > &map) {
+        int count = 0;
+        for ( int i : map ) {
+            for ( Dof *dof : *domain->giveDofManager(i) ) {
+                count += dof->isPrimaryDof() ? 1 : 0;
+            }
+        }
+        return count;
+    };
     for ( int p = 0; p < size; p++ ) {
         IntArray send( ( int ) sendMaps [ p ].size() ), recv( ( int ) recvMaps [ p ].size() );
         for ( int k = 0; k < send.giveSize(); k++ ) {
@@ -506,6 +516,14 @@ RemoteDofManCommunicator :: setUpCommunicationMaps(EngngModel *pm, bool excludeS
         }
         this->setProcessCommunicatorToSendArry(this->giveProcessCommunicator(p), send);
         this->setProcessCommunicatorToRecvArry(this->giveProcessCommunicator(p), recv);
+
+        // The models size the buffers for their own exchanges (e.g. LinearStatic for the prescribed values only);
+        // the values of the remote dof managers may be those of any primary dof (free unknowns, global equation
+        // numbers, reactions), so make room for all of them, one double packed at a time. The buffers are shared and
+        // never shrink.
+        ProcessCommunicatorBuff *pcb = this->giveProcessCommunicator(p)->giveProcessCommunicatorBuff();
+        pcb->resizeSendBuffer( pcb->giveSendBuff().givePackSizeOfDouble(1) * primaryDofs(sendMaps [ p ]) );
+        pcb->resizeReceiveBuffer( pcb->giveRecvBuff().givePackSizeOfDouble(1) * primaryDofs(recvMaps [ p ]) );
     }
 
     initialized = true;

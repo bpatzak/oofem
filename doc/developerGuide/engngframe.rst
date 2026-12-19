@@ -246,7 +246,16 @@ through the `RemoteDofManCommunicator` (src/core/problemcomm.h). An analysis sup
 `EngngModel::supportsRemoteDofManagers`; `EngngModel::giveRemoteDofManCommunicator` creates the communicator once the
 equations are numbered, and `EngngModel::updateRemoteDofManagers` copies the values of the originals into the mirrors
 (e.g. `NlDEIDynamic` copies the displacement increments after each step, `StructuralEngngModel::computeReaction` the
-reactions).
+reactions). In an element cut partitioning the cut elements are local in all partitions holding them, and the owner of
+a dof manager holds all elements connected to it, so its rows are complete after the local assembly.
+`PetscSparseMtrx::assemble` maps the rows with `Natural2GlobalOrdering::map2NewRows`, which gives -1 (ignored by PETSc)
+for the equations of remote dof managers, and the columns with `map2New`: each row is assembled once, by the partition
+owning it. Vectors enter PETSc through `PetscSparseMtrx::scatterL2G`, which takes the owned rows only (`n2l`), and the
+solution reaches the mirrors through the global-to-local scatter, as they carry their originals' global numbers
+(`LinearStatic` needs nothing more). A model declaring `supportsRemoteDofManagers` that assembles a sparse matrix must
+use the PETSc matrix (other matrices would add the rows of the mirrors locally), or else exchange the values of the
+mirrors itself as `NlDEIDynamic` does; in either case it must not use the rows of remote dof managers in local vectors
+(e.g. in norms), which hold partial sums only.
 
 Numerial Method Interface
 -------------------------

@@ -106,6 +106,8 @@ public:
 
     // identification
     const char *giveClassName() const override { return "AdaptiveLinearStatic"; }
+    /// Element cut partitionings (remote dof managers) are not supported (yet).
+    bool supportsRemoteDofManagers() const override { return false; }
     const char *giveInputRecordName() const override { return _IFT_AdaptiveLinearStatic_Name; }
 
 protected:

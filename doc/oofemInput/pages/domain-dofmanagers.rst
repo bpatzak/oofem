@@ -201,9 +201,12 @@ the partition.
     boundary conditions are checked); a shared original lists only the partitions sharing it, not
     those holding its mirrors.  Supported by :ref:`NlDEIDynamic`, which
     copies the increments of the unknowns and the reactions of the originals
-    into the mirrors after each step.  The other engineering models exchange
-    the shared dof managers only: they accept remote ones but give wrong
-    results without notice.
+    into the mirrors after each step, and by :ref:`LinearStatic` with the
+    PETSc solver and matrix (``lstype 3 smtype 7``), where each partition
+    assembles the rows of its own equations and the mirrors get the solution
+    of their originals.  The other engineering models, and LinearStatic with
+    other solvers, do not support remote dof managers and stop with an error
+    when numbering the equations.
 
 :optparam:`null{}`
     A so-called null dof manager, which should be shared only by remote

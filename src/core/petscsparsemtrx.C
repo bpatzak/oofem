@@ -744,10 +744,17 @@ PetscSparseMtrx :: assemble(const IntArray &loc, const FloatMatrix &mat)
 #ifdef __MPI_PARALLEL_MODE
     if ( emodel->isParallel() ) {
         // translate local code numbers to global ones
-        emodel->giveParallelContext(this->di)->giveN2Gmap()->map2New(gloc, loc, 0);
-
-        //fprintf (stderr, "[?] gloc=");
-        //for (int i=1; i<=ndofe; i++) fprintf (stderr, "%d ", gloc.at(i));
+        Natural2GlobalOrdering *n2g = emodel->giveParallelContext(this->di)->giveN2Gmap();
+        n2g->map2New(gloc, loc, 0);
+        if ( n2g->hasRemoteEquations() ) {
+            // element cut: the rows of remote dof managers are assembled by the partitions owning their originals
+            IntArray grloc;
+            n2g->map2NewRows(grloc, loc, 0);
+            this->version++;
+            this->newValues = true;
+            MatSetValues(this->mtrx, ndofe, grloc.givePointer(), ndofe, gloc.givePointer(), mat.givePointer(), ADD_VALUES);
+            return 1;
+        }
     } else
 #endif
     {
@@ -798,7 +805,8 @@ PetscSparseMtrx :: assemble(const IntArray &rloc, const IntArray &cloc, const Fl
     if ( emodel->isParallel() ) {
         // translate eq numbers
         IntArray grloc( rloc.giveSize() ), gcloc( cloc.giveSize() );
-        emodel->giveParallelContext(this->di)->giveN2Gmap()->map2New(grloc, rloc, 0);
+        // rows of remote dof managers (element cut) are assembled by the partitions owning their originals
+        emodel->giveParallelContext(this->di)->giveN2Gmap()->map2NewRows(grloc, rloc, 0);
         emodel->giveParallelContext(this->di)->giveN2Gmap()->map2New(gcloc, cloc, 0);
 
         MatSetValues(this->mtrx, grloc.giveSize(), grloc.givePointer(),

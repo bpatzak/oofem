@@ -104,6 +104,12 @@ protected:
     IntArray locGlobMap;
     /// New to old mapping.
     std :: map< int, int >globLocMap;
+    /**
+     * Old to new mapping of the rows assembled by this partition: locGlobMap with -1 at the equations of remote dof
+     * managers (element cut), whose rows are assembled by the partitions owning their originals. Empty if this
+     * partition has no remote dof manager.
+     */
+    IntArray locGlobRowMap;
 
     /// Number of local and global eqs.
     int l_neqs, g_neqs;
@@ -119,6 +125,14 @@ public:
 
     void map2New(IntArray &answer, const IntArray &src, int baseOffset = 0) override;
     void map2Old(IntArray &answer, const IntArray &src, int baseOffset = 0) override;
+    /**
+     * As map2New, for the rows that this partition assembles: the equations of remote dof managers (element cut)
+     * map to -1 (ignored by PETSc), as their originals' partitions assemble those rows; a cut element is local in
+     * all partitions holding it, so each of its rows is added exactly once. Columns use map2New.
+     */
+    void map2NewRows(IntArray &answer, const IntArray &src, int baseOffset = 0);
+    /// True if this partition has equations of remote dof managers (map2NewRows differs from map2New).
+    bool hasRemoteEquations() const { return !locGlobRowMap.isEmpty(); }
 
     int giveNumberOfLocalEqs() override { return l_neqs; }
     int giveNumberOfGlobalEqs() override { return g_neqs; }

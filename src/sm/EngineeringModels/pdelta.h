@@ -80,6 +80,8 @@ public:
     // identification
     const char *giveInputRecordName() const override { return _IFT_Pdelta_Name; }
     const char *giveClassName() const override { return "Pdelta"; }
+    /// Element cut partitionings (remote dof managers) are not supported (yet).
+    bool supportsRemoteDofManagers() const override { return false; }
 };
 } // end namespace oofem
 #endif // pdelta_h

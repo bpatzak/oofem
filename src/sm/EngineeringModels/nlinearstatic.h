@@ -170,6 +170,8 @@ public:
 
     // identification
     const char *giveClassName() const override { return "NonLinearStatic"; }
+    /// Element cut partitionings (remote dof managers) are not supported (yet).
+    bool supportsRemoteDofManagers() const override { return false; }
     fMode giveFormulation() override { return nonLinFormulation; }
     int useNonlocalStiffnessOption() override { return this->nonlocalStiffnessFlag; }
     /// For load balancing purposes we store all values so hash is computed from mode value only

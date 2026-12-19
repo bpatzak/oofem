@@ -99,6 +99,12 @@ public:
     // identification
     virtual const char *giveInputRecordName() const { return _IFT_LinearStatic_Name; }
     const char *giveClassName() const override { return "LinearStatic"; }
+    /**
+     * Element cut partitionings with the PETSc solver and matrix (lstype 3, smtype 7): each partition assembles the
+     * rows of its own equations, the remote dof managers get the solution of their originals (same global numbers).
+     */
+    bool supportsRemoteDofManagers() const override
+    { return solverType == ST_Petsc && sparseMtrxType == SMT_PetscMtrx; }
     fMode giveFormulation() override { return TL; }
 
     int estimateMaxPackSize(IntArray &commMap, DataStream &buff, int packUnpackType) override;

@@ -103,7 +103,9 @@ Linear static analysis.  The problem supports multiple load cases: the number of
 load cases equals the number of solution steps, and the individual load vectors
 are formed in the individual time steps.  The static system, however, is assumed
 to be the same for all load cases.  For each load case an auxiliary time step is
-generated whose time equals the load case number.
+generated whose time equals the load case number.  In parallel, with the PETSc
+solver and matrix (``lstype 3 smtype 7``), the partitions may also be cut
+through elements (remote dof managers, see :ref:`parallel-dofmanagers`).
 
 .. record::
 

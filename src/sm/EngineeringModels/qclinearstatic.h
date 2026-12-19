@@ -136,6 +136,8 @@ public:
     // identification
     const char *giveInputRecordName() const override { return _IFT_QClinearStatic_Name; }
     const char *giveClassName() const override { return "QClinearStatic"; }
+    /// Element cut partitionings (remote dof managers) are not supported (yet).
+    bool supportsRemoteDofManagers() const override { return false; }
     fMode giveFormulation() override { return TL; }
 
     virtual void updateNodeTypes(Domain *d);
