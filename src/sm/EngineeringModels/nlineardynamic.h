@@ -148,6 +148,17 @@ public:
     // Identification
     const char *giveInputRecordName() const { return _IFT_NonLinearDynamic_Name; }
     const char *giveClassName() const override { return "NonLinearDynamic"; }
+    /**
+     * Element cut partitionings (remote dof managers) with the PETSc solver and matrix (lstype 3 smtype 7): the mirrors
+     * take the initial values of their originals and get the displacement increments of the solution, from which
+     * they compute the same velocities and accelerations; not with the nonlocal extension (nonlocalext) or load
+     * balancing (lbflag). The mass matrix stays local (SMT_CompCol): its products are used only in owned rows,
+     * which are complete since the owner of a dof manager holds all elements connected to it.
+     */
+    bool supportsRemoteDofManagers() const override
+    {
+        return solverType == ST_Petsc && sparseMtrxType == SMT_PetscMtrx && !nonlocalExt && !this->isLoadBalancingActive();
+    }
     fMode giveFormulation() override { return nonLinFormulation; }
     int useNonlocalStiffnessOption() override { return this->nonlocalStiffnessFlag; }
     int giveUnknownDictHashIndx(ValueModeType mode, TimeStep *tStep) override { return ( int ) mode; }

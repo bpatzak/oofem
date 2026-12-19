@@ -341,6 +341,13 @@ NonLinearDynamic :: initializeYourself(TimeStep *tStep)
                 }
             }
         }
+        // element cut: the mirrors (remote dof managers) take the initial values of their originals, whatever their
+        // own initial conditions (collective, all partitions get here in the first step)
+        if ( !this->updateRemoteDofManagers(totalDisplacement, EModelDefaultEquationNumbering()) ||
+             !this->updateRemoteDofManagers(velocityVector, EModelDefaultEquationNumbering()) ||
+             !this->updateRemoteDofManagers(accelerationVector, EModelDefaultEquationNumbering()) ) {
+            OOFEM_ERROR("exchange of the initial values of the remote dof managers failed");
+        }
         this->updateInternalRHS(internalForces, tStep, domain, &this->internalForcesEBENorm);
     }
 }

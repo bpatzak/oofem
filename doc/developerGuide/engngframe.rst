@@ -252,15 +252,16 @@ a dof manager holds all elements connected to it, so its rows are complete after
 for the equations of remote dof managers, and the columns with `map2New`: each row is assembled once, by the partition
 owning it. Vectors enter PETSc through `PetscSparseMtrx::scatterL2G`, which takes the owned rows only (`n2l`), and the
 solution reaches the mirrors through the global-to-local scatter, as they carry their originals' global numbers
-(`LinearStatic` needs nothing more). A model declaring `supportsRemoteDofManagers` that assembles a sparse matrix must
-use the PETSc matrix (other matrices would add the rows of the mirrors locally), or else exchange the values of the
-mirrors itself as `NlDEIDynamic` does; in either case it must not use the rows of remote dof managers in local vectors
+(`LinearStatic` needs nothing more). A model declaring `supportsRemoteDofManagers` that assembles a sparse matrix to be
+solved must use the PETSc matrix (other matrices would add the rows of the mirrors locally), or else exchange the values
+of the mirrors itself as `NlDEIDynamic` does; a local matrix used only in products is fine (e.g. the mass matrix of
+`NonLinearDynamic`), since only the owned rows of the products are used; in either case it must not use the rows of remote dof managers in local vectors
 (e.g. in norms), which hold partial sums only. `ParallelContext::localNorm` and `localDotProduct` take the owned rows
 only (a shared dof manager counts in the lowest-ranked partition sharing it); `ParallelContext::isLocal`, used by the
 loops of the solvers over the dof managers (e.g. the dof group norms of `NRSolver`), is false for remote dof managers
 (a shared dof manager counts in every partition sharing it); and `EngngModel::assembleVector` leaves the positions of
 remote dof managers out of the norms of the element contributions (`eNorms`), so that a cut element counts once, in the
-partitions owning its dof managers (`NonLinearStatic` and `StaticStructural` rely on these). A slave dof counts with
+partitions owning its dof managers (`NonLinearStatic`, `StaticStructural` and `NonLinearDynamic` rely on these). A slave dof counts with
 the dof manager of its master, so the partition owning a master must hold the elements using its slaves. Not covered:
 the norms of active boundary conditions (`ActiveBoundaryCondition::assembleVector`) and the internal dof managers of
 cut elements, which every partition holding the element has a copy of.
