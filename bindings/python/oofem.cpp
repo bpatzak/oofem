@@ -1362,6 +1362,7 @@ PYBIND11_MODULE(oofempy, m) {
         .def("giveMaterial", &oofem::Element::giveMaterial, py::return_value_policy::reference)
         .def("giveCrossSection", &oofem::Element::giveCrossSection, py::return_value_policy::reference)
         .def("giveMaterialNumber", &oofem::Element::giveMaterialNumber)
+        .def("giveCrossSectionNumber", &oofem::Element::giveCrossSectionNumber)
         .def("giveNumber", &oofem::Element::giveNumber)
         .def("giveNumberOfDofManagers", &oofem::Element::giveNumberOfDofManagers)
         .def("giveNumberOfNodes", &oofem::Element::giveNumberOfNodes)

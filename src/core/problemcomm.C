@@ -46,8 +46,10 @@
 #endif
 
 #include <algorithm>
+#include <functional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #define  __VERBOSE_PARALLEL
@@ -379,9 +381,9 @@ RemoteDofManCommunicator :: RemoteDofManCommunicator(EngngModel *emodel, Communi
 
 
 /**
- * Signature of the packed dofs of a dof manager: their number and a hash of their ids and of whether they have a
- * boundary condition, in the order of the dof manager (the order of EngngModel::packDofManagers). Input properties
- * only, so the equation numbering need not exist yet.
+ * Signature of the packed dofs of a dof manager: their number and a hash of their ids and boundary conditions, in the
+ * order of the dof manager (the order of EngngModel::packDofManagers). Input properties only, so the equation
+ * numbering need not exist yet. The initial conditions are not compared: the models take them from the originals.
  */
 static void giveDofSignature(DofManager *dman, int &count, int &hash)
 {
@@ -390,10 +392,73 @@ static void giveDofSignature(DofManager *dman, int &count, int &hash)
     for ( Dof *dof : *dman ) {
         if ( dof->isPrimaryDof() ) {
             count++;
-            h = h * 31u + 2u * ( unsigned int ) dof->giveDofID() + ( dof->giveBcId() ? 1u : 0u );
+            h = h * 31u + ( unsigned int ) dof->giveDofID();
+            h = h * 31u + ( unsigned int ) dof->giveBcId();
         }
     }
     hash = ( int ) ( h & 0x7fffffffu );
+}
+
+/**
+ * Hash of the nodal loads of a dof manager and of its slave dofs (dof ids, the global numbers of the dof managers of
+ * their masters and the ids of the master dofs; not the weights): the loads of a mirror are not assembled (the rows are
+ * its owner's), and its slaves must be those of its original.
+ */
+static int giveLoadAndSlaveSignature(DofManager *dman)
+{
+    unsigned int h = 0;
+    for ( int load : *dman->giveLoadArray() ) {
+        h = h * 31u + ( unsigned int ) load;
+    }
+    IntArray masters, masterIds;
+    for ( Dof *dof : *dman ) {
+        if ( dof->isPrimaryDof() ) {
+            continue;
+        }
+        h = h * 31u + 7u * ( unsigned int ) dof->giveDofID();
+        dof->giveMasterDofManArray(masters);
+        for ( int m : masters ) {
+            h = h * 31u + ( unsigned int ) dman->giveDomain()->giveDofManager(m)->giveGlobalNumber();
+        }
+        dof->giveDofIDs(masterIds);
+        for ( int id : masterIds ) {
+            h = h * 31u + ( unsigned int ) id;
+        }
+    }
+    return ( int ) ( h & 0x7fffffffu );
+}
+
+/**
+ * Description of an element at an element cut (an element with a remote dof manager), appended to answer:
+ * its global number, a hash of its class, its material and cross section numbers, its dof managers (global number,
+ * and the partition owning it if it is a remote dof manager, -1 otherwise) and its body and boundary loads, preceded
+ * by the length of the record.
+ */
+static void appendCutElementRecord(std :: vector< int > &answer, Element *elem)
+{
+    std :: vector< int > rec;
+    rec.push_back( elem->giveGlobalNumber() );
+    rec.push_back( ( int ) ( std :: hash< std :: string >{}( elem->giveClassName() ) & 0x7fffffffu ) );
+    rec.push_back( elem->giveMaterialNumber() );
+    rec.push_back( elem->giveCrossSectionNumber() );
+    rec.push_back( elem->giveNumberOfDofManagers() );
+    for ( int k = 1; k <= elem->giveNumberOfDofManagers(); k++ ) {
+        DofManager *dman = elem->giveDofManager(k);
+        rec.push_back( dman->giveGlobalNumber() );
+        // the owner of a remote dof manager (a malformed partition list is reported by the caller)
+        const IntArray *partitions = dman->givePartitionList();
+        rec.push_back( dman->giveParallelMode() == DofManager_remote && partitions->giveSize() == 1 ? partitions->at(1) : -1 );
+    }
+    rec.push_back( elem->giveBodyLoadList().giveSize() );
+    for ( int l : elem->giveBodyLoadList() ) {
+        rec.push_back(l);
+    }
+    rec.push_back( elem->giveBoundaryLoadList().giveSize() );
+    for ( int l : elem->giveBoundaryLoadList() ) {
+        rec.push_back(l);
+    }
+    answer.push_back( ( int ) rec.size() );
+    answer.insert( answer.end(), rec.begin(), rec.end() );
 }
 
 
@@ -410,7 +475,7 @@ RemoteDofManCommunicator :: setUpCommunicationMaps(EngngModel *pm, bool excludeS
     std :: string problem; // the first inconsistency found in this partition
 
     // receive maps: the remote dof managers by the partition of their original; the requests (global number, owner,
-    // dof count, dof signature)
+    // dof count, dof signature, load and slave signature)
     std :: vector< std :: vector< int > > recvMaps(size), sendMaps(size);
     std :: vector< int > requests;
     for ( int i = 1; i <= ndofman; i++ ) {
@@ -430,20 +495,20 @@ RemoteDofManCommunicator :: setUpCommunicationMaps(EngngModel *pm, bool excludeS
         int count, hash;
         giveDofSignature(dman, count, hash);
         recvMaps [ owner ].push_back(i);
-        requests.insert(requests.end(), { dman->giveGlobalNumber(), owner, count, hash });
+        requests.insert(requests.end(), { dman->giveGlobalNumber(), owner, count, hash, giveLoadAndSlaveSignature(dman) });
     }
 
     // all requests to all partitions
     int nreq = ( int ) requests.size();
     std :: vector< int > counts(size), displs(size);
-    MPI_Allgather(& nreq, 1, MPI_INT, counts.data(), 1, MPI_INT, MPI_COMM_WORLD);
+    MPI_Allgather(& nreq, 1, MPI_INT, counts.data(), 1, MPI_INT, pm->giveParallelComm());
     int total = 0;
     for ( int p = 0; p < size; p++ ) {
         displs [ p ] = total;
         total += counts [ p ];
     }
     std :: vector< int > allRequests( std :: max(total, 1) );
-    MPI_Allgatherv(requests.data(), nreq, MPI_INT, allRequests.data(), counts.data(), displs.data(), MPI_INT, MPI_COMM_WORLD);
+    MPI_Allgatherv(requests.data(), nreq, MPI_INT, allRequests.data(), counts.data(), displs.data(), MPI_INT, pm->giveParallelComm());
     // the same in all partitions, so that the exchanges can be skipped collectively
     this->active = total > 0;
 
@@ -460,7 +525,7 @@ RemoteDofManCommunicator :: setUpCommunicationMaps(EngngModel *pm, bool excludeS
         if ( p == this->rank ) {
             continue;
         }
-        for ( int k = displs [ p ]; k < displs [ p ] + counts [ p ]; k += 4 ) {
+        for ( int k = displs [ p ]; k < displs [ p ] + counts [ p ]; k += 5 ) {
             if ( allRequests [ k + 1 ] != this->rank ) {
                 continue;
             }
@@ -482,13 +547,103 @@ RemoteDofManCommunicator :: setUpCommunicationMaps(EngngModel *pm, bool excludeS
                 }
                 continue;
             }
+            if ( giveLoadAndSlaveSignature( domain->giveDofManager(it->second) ) != allRequests [ k + 4 ] ) {
+                if ( problem.empty() ) {
+                    problem = "dof manager " + std :: to_string(allRequests [ k ]) + " has other nodal loads or slave dofs "
+                              "in partition " + std :: to_string(this->rank) + " than its remote copy in partition " +
+                              std :: to_string(p);
+                }
+                continue;
+            }
             sendMaps [ p ].push_back(it->second);
+        }
+    }
+
+    // the elements at the cut: every partition holding one must have the same element (dof managers, class, material,
+    // cross section, loads); the owner of each of its remote dof managers must hold it (the owner assembles the rows of
+    // the dof manager from its own elements); and no two partitions holding it may share one of its dof managers
+    // (the shared rows are summed over the partitions, the element would count twice)
+    // Every partition describes all its elements connected to a mirrored dof manager (remote in some partition, known
+    // from the requests), so that the partitions holding such an element see each other's records.
+    std :: unordered_set< int > mirrored; // global numbers of the dof managers with a remote copy somewhere
+    for ( int k = 0; k < total; k += 5 ) {
+        mirrored.insert(allRequests [ k ]);
+    }
+    std :: vector< int > records;
+    std :: unordered_map< int, Element * > elements; // global number -> local element
+    for ( auto &elem : domain->giveElements() ) {
+        if ( elem->giveParallelMode() != Element_local ) {
+            continue;
+        }
+        elements [ elem->giveGlobalNumber() ] = elem.get();
+        for ( int k = 1; k <= elem->giveNumberOfDofManagers(); k++ ) {
+            if ( mirrored.count( elem->giveDofManager(k)->giveGlobalNumber() ) ) {
+                appendCutElementRecord(records, elem.get());
+                break;
+            }
+        }
+    }
+    int nrec = ( int ) records.size();
+    MPI_Allgather(& nrec, 1, MPI_INT, counts.data(), 1, MPI_INT, pm->giveParallelComm());
+    total = 0;
+    for ( int p = 0; p < size; p++ ) {
+        displs [ p ] = total;
+        total += counts [ p ];
+    }
+    std :: vector< int > allRecords( std :: max(total, 1) );
+    MPI_Allgatherv(records.data(), nrec, MPI_INT, allRecords.data(), counts.data(), displs.data(), MPI_INT, pm->giveParallelComm());
+    for ( int p = 0; p < size && problem.empty(); p++ ) {
+        if ( p == this->rank ) {
+            continue;
+        }
+        for ( int k = displs [ p ]; k < displs [ p ] + counts [ p ] && problem.empty(); k += 1 + allRecords [ k ] ) {
+            const int *r = & allRecords [ k + 1 ];
+            int egn = r [ 0 ], nd = r [ 4 ];
+            auto it = elements.find(egn);
+            if ( it == elements.end() ) {
+                for ( int j = 0; j < nd; j++ ) {
+                    if ( r [ 5 + 2 * j + 1 ] == this->rank ) {
+                        problem = "partition " + std :: to_string(p) + " has element " + std :: to_string(egn) +
+                                  " at the cut, connected to dof manager " + std :: to_string(r [ 5 + 2 * j ]) +
+                                  " owned by partition " + std :: to_string(this->rank) + ", which does not hold the element "
+                                  "(the owner of a dof manager must hold all elements connected to it)";
+                        break;
+                    }
+                }
+                continue;
+            }
+            Element *elem = it->second;
+            std :: vector< int > mine;
+            appendCutElementRecord(mine, elem);
+            // the same element, apart from which of its dof managers are remote (and where)
+            bool same = mine [ 0 ] == allRecords [ k ] && nd == elem->giveNumberOfDofManagers();
+            for ( int j = 0; same && j < 5 + 2 * nd; j++ ) {
+                same = ( j >= 5 && ( j - 5 ) % 2 == 1 ) || mine [ 1 + j ] == r [ j ];
+            }
+            for ( int j = 5 + 2 * nd; same && j < allRecords [ k ]; j++ ) {
+                same = mine [ 1 + j ] == r [ j ];
+            }
+            if ( !same ) {
+                problem = "element " + std :: to_string(egn) + " at the cut differs between partitions " +
+                          std :: to_string(this->rank) + " and " + std :: to_string(p) +
+                          " (dof managers, class, material, cross section or loads)";
+                break;
+            }
+            for ( int j = 1; j <= nd; j++ ) {
+                DofManager *dman = elem->giveDofManager(j);
+                if ( dman->giveParallelMode() == DofManager_shared && dman->givePartitionList()->findFirstIndexOf(p) > 0 ) {
+                    problem = "element " + std :: to_string(egn) + " at the cut is held by partitions " +
+                              std :: to_string(this->rank) + " and " + std :: to_string(p) + ", which share its dof manager " +
+                              std :: to_string( dman->giveGlobalNumber() ) + " (its contributions would be added twice)";
+                    break;
+                }
+            }
         }
     }
 
     // fail on all partitions (an error on one partition only would leave the others waiting)
     int bad = !problem.empty(), anyBad = 0;
-    MPI_Allreduce(& bad, & anyBad, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+    MPI_Allreduce(& bad, & anyBad, 1, MPI_INT, MPI_MAX, pm->giveParallelComm());
     if ( anyBad ) {
         if ( bad ) {
             OOFEM_ERROR("element cut partitioning: %s", problem.c_str());

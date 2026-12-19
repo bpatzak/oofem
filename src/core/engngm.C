@@ -660,6 +660,13 @@ EngngModel :: forceEquationNumbering()
         this->numberOfPrescribedEquations += domainPrescribedNeqs.at(i);
     }
 
+#ifdef __MPI_PARALLEL_MODE
+    if ( this->isParallel() ) {
+        // before the parallel orderings, whose set-up exchanges data of the remote dof managers
+        this->checkRemoteDofManagers();
+    }
+#endif
+
     for ( std :: size_t i = 1; i <= parallelContextList.size(); i++ ) {
         this->parallelContextList[i-1].init((int)i);
     }
@@ -2666,13 +2673,107 @@ EngngModel :: giveRemoteDofManCommunicator()
     // Created only once the equations are numbered: the first numbering is a point that all partitions reach
     // together (the set-up is collective), and its parallel orderings are the first users of the communicator.
     // Never number here: asked from initializeCommMaps, that would happen before the first time step (null step).
+    // remoteDofManagersInUse is the same in all partitions (unlike supportsRemoteDofManagers, which depends on the input
+    // of each partition, e.g. in a node cut run), so that the set-up below, which is collective, starts everywhere alike
     if ( !remoteDofManCommunicator && equationNumberingCompleted && this->isParallel() && commBuff &&
-         this->supportsRemoteDofManagers() ) {
+         remoteDofManagersInUse && this->supportsRemoteDofManagers() ) {
         remoteDofManCommunicator = std :: make_unique< RemoteDofManCommunicator >(this, commBuff, this->giveRank(),
                                                                                 this->giveNumberOfProcesses());
         remoteDofManCommunicator->setUpCommunicationMaps(this, true);
     }
     return remoteDofManCommunicator.get();
+}
+#endif
+
+
+#ifdef __MPI_PARALLEL_MODE
+void
+EngngModel :: checkRemoteDofManagers()
+{
+    bool hasRemote = false;
+    std :: string problem; // the first feature of this partition that does not work with remote dof managers
+    for ( int di = 1; di <= this->giveNumberOfDomains(); di++ ) {
+        Domain *d = this->giveDomain(di);
+        bool remoteHere = false;
+        for ( auto &dman : d->giveDofManagers() ) {
+            if ( dman->giveParallelMode() == DofManager_remote ) {
+                remoteHere = true;
+                break;
+            }
+        }
+        hasRemote = hasRemote || remoteHere;
+        // the features are checked in every partition (a partition without remote dof managers takes part in the
+        // element cut analysis too); they matter only if some partition has remote dof managers
+        if ( remoteHere && di > 1 && problem.empty() ) {
+            problem = "remote dof managers in domain " + std :: to_string(di) + " (supported in the first domain only)";
+        }
+        if ( problem.empty() ) {
+            for ( auto &bc : d->giveBcs() ) {
+                if ( dynamic_cast< ActiveBoundaryCondition * >( bc.get() ) ) {
+                    problem = "active boundary condition " + std :: to_string( bc->giveNumber() );
+                    break;
+                }
+            }
+        }
+        if ( problem.empty() && d->hasXfemManager() ) {
+            problem = "XFEM (domain " + std :: to_string(di) + ")";
+        }
+        if ( problem.empty() && !d->giveContactSurface().empty() ) {
+            problem = "contact surfaces (domain " + std :: to_string(di) + ")";
+        }
+        // a slave dof assembles into the rows of its masters: rows of mirrors are assembled by their owners, which need
+        // not hold the elements of the slave. Scanned only next to remote dof managers and without active boundary
+        // conditions (their dofs need not have masters among the dof managers of the domain)
+        for ( auto &dman : d->giveDofManagers() ) {
+            if ( !remoteHere || !problem.empty() ) {
+                break;
+            }
+            if ( dman->giveParallelMode() == DofManager_remote ) {
+                continue;
+            }
+            IntArray masters;
+            for ( Dof *dof : *dman ) {
+                if ( dof->isPrimaryDof() ) {
+                    continue;
+                }
+                dof->giveMasterDofManArray(masters);
+                for ( int m : masters ) {
+                    if ( d->giveDofManager(m)->giveParallelMode() == DofManager_remote ) {
+                        problem = "a slave dof of dof manager " + std :: to_string( dman->giveGlobalNumber() ) +
+                                  " with a master on the remote dof manager " +
+                                  std :: to_string( d->giveDofManager(m)->giveGlobalNumber() );
+                        break;
+                    }
+                }
+                if ( !problem.empty() ) {
+                    break;
+                }
+            }
+        }
+    }
+
+    // any remote dof manager, any partition not supporting them, any supporting them, any problem
+    bool supported = this->supportsRemoteDofManagers();
+    int local [ 4 ] = { hasRemote, !supported, supported, !problem.empty() }, global [ 4 ];
+    MPI_Allreduce(local, global, 4, MPI_INT, MPI_MAX, this->comm);
+    remoteDofManagersInUse = global [ 0 ];
+    if ( !global [ 0 ] ) {
+        return; // no element cut partitioning
+    }
+    if ( global [ 1 ] ) {
+        if ( global [ 2 ] ) {
+            OOFEM_ERROR("element cut partitioning: the partitions disagree whether %s supports remote dof managers "
+                        "(their input differs in the solver, the matrix, nonlocalext or lbflag)", this->giveClassName() );
+        }
+        OOFEM_ERROR("element cut partitioning: remote dof managers are not supported by %s with this input (see the "
+                    "remote dof managers in the input manual: solver, matrix, nonlocalext, lbflag)", this->giveClassName() );
+    }
+    if ( global [ 3 ] ) {
+        if ( !problem.empty() ) {
+            OOFEM_ERROR("element cut partitioning: not supported with %s (partition %d)", problem.c_str(), this->giveRank() );
+        }
+        OOFEM_ERROR("element cut partitioning: not supported with a feature of another partition");
+    }
 }
 #endif
 

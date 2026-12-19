@@ -339,6 +339,8 @@ protected:
     /// Communicator of the remote dof managers of an element cut partitioning, created on demand by
     /// giveRemoteDofManCommunicator (for the models supporting them); see updateRemoteDofManagers.
     std :: unique_ptr< RemoteDofManCommunicator > remoteDofManCommunicator;
+    /// True if any partition has remote dof managers (set collectively by checkRemoteDofManagers).
+    bool remoteDofManagersInUse = false;
 #endif
     /// Message tags
     enum { InternalForcesExchangeTag, MassExchangeTag, LoadExchangeTag, ReactionExchangeTag, RemoteElementExchangeTag,
@@ -661,6 +663,16 @@ public:
      * parallel, has no communicator buffer or does not support remote dof managers.
      */
     RemoteDofManCommunicator *giveRemoteDofManCommunicator();
+    /**
+     * Checks, collectively in all partitions, that an element cut partitioning (remote dof managers in any partition)
+     * is supported: all partitions must support it (supportsRemoteDofManagers, the same answer everywhere), the remote
+     * dof managers must be in the first domain, and the features that do not work with them yet must be absent (active
+     * boundary conditions, XFEM, contact surfaces, slave dofs of local or shared dof managers with masters on remote
+     * ones). Raises the error in all partitions (an error in one partition only would leave the others waiting).
+     * Called when the equations are numbered, before the parallel orderings are set up; records whether any partition
+     * has remote dof managers (remoteDofManagersInUse).
+     */
+    void checkRemoteDofManagers();
 #endif
     /**
      * Exchanges necessary remote element data with remote partitions. The receiver's nonlocalExt flag must be set.

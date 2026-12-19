@@ -267,6 +267,20 @@ the dof manager of its master, so the partition owning a master must hold the el
 the norms of active boundary conditions (`ActiveBoundaryCondition::assembleVector`) and the internal dof managers of
 cut elements, which every partition holding the element has a copy of.
 
+An element cut partitioning is checked collectively when the equations are numbered, so that an inconsistency stops all
+partitions with the same error (an error in one partition only would leave the others waiting in a collective call).
+`EngngModel::checkRemoteDofManagers` (before the parallel orderings are set up) requires that all partitions answer
+`supportsRemoteDofManagers` alike and refuses the features that do not work with remote dof managers yet (remote dof
+managers in another than the first domain, active boundary conditions, XFEM, contact surfaces, slave dofs of local or
+shared dof managers with masters on remote ones), and records whether any partition has remote dof managers: only then
+is the `RemoteDofManCommunicator` created (its set-up is collective, and `supportsRemoteDofManagers` may differ between
+the partitions of a node cut run). `RemoteDofManCommunicator::setUpCommunicationMaps` then compares each mirror with its
+original (dofs and boundary conditions, nodal loads and slave dofs) and exchanges a description of each element
+connected to a mirrored dof manager, from every partition holding it: the owner of each of its remote dof managers must
+hold it, all partitions holding it must have the same element (dof managers, class, material, cross section, element
+loads), and no two of them may share one of its dof managers. The comparisons use record numbers, not the contents of
+the records.
+
 Numerial Method Interface
 -------------------------
 The `EngngModel` needs to solve the underlying discrete problem. This is done by the suitable instance of `NumericalMethod` class.

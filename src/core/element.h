@@ -773,6 +773,8 @@ public:
     int giveMaterialNumber() const {return material;}
     /// @return Reference to the associated crossSection of element.
     CrossSection *giveCrossSection();
+    /// @return Cross section number (0 if the element has none).
+    int giveCrossSectionNumber() const { return crossSection; }
 
 
     /**

@@ -196,10 +196,32 @@ the partition.
     :param:`partitions` list gives the one partition owning the original (a
     local or shared dof manager there), which must have all the elements
     connected to it: the elements on the cut are local in all partitions
-    holding them.  The original must have the same dofs, boundary conditions
-    and initial conditions as its mirror (the dofs and the presence of
-    boundary conditions are checked); a shared original lists only the partitions sharing it, not
-    those holding its mirrors.  Supported by :ref:`NlDEIDynamic`, which
+    holding them.  The original must have the same dofs, boundary conditions,
+    nodal loads and slave dofs (the same masters) as its mirror, and the same
+    initial conditions (NonLinearDynamic takes them from the original, the
+    other models do not check them); the loads of a mirror are not applied,
+    those of its original are.  A shared original lists only the partitions
+    sharing it, not those holding its mirrors; the partition named by the
+    mirror must itself hold all the elements connected to it.  An element on
+    the cut must be the same in all partitions holding it (dof managers,
+    element type, material, cross section and element loads), and no two
+    partitions holding it may share one of its dof managers (its
+    contributions would be added twice).  All this is checked when the
+    equations are numbered, and an inconsistency stops the analysis in all
+    partitions.  The checks compare record numbers: all partitions must number
+    the boundary conditions, loads, materials and cross sections alike (the
+    records themselves are not compared).  Not supported, and refused in the
+    same way: remote dof managers in another than the first domain, active
+    boundary conditions, XFEM, contact surfaces, and slave dofs of other dof
+    managers with masters on remote ones.  Not checked: the other parameters of the elements on the cut (e.g.
+    integration rules, local coordinate systems, activity functions), the
+    weights of slave dofs, loads given through sets (the sets must hold the
+    same elements and nodes in all partitions), and models whose state may differ
+    between the copies of a cut element (nonlocal materials without
+    ``nonlocalext``, random material fields).  Internal dof managers
+    of elements on the cut are allowed (each partition solves for its own
+    copy; their convergence norms count once per copy).  Supported by
+    :ref:`NlDEIDynamic`, which
     copies the increments of the unknowns and the reactions of the originals
     into the mirrors after each step, and by :ref:`LinearStatic`,
     :ref:`NonLinearStatic`, :ref:`StaticStructural` and ``NonLinearDynamic``

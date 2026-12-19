@@ -248,6 +248,32 @@ if (USE_SM)
             set_tests_properties ("${test_rel_dir}/errors/elementcut_mismatch" PROPERTIES LABELS "sm")
         endif ()
 
+        # Element cut partitionings that are not supported or not consistent are refused in all partitions, before
+        # any result (MPI, two ranks; the strip of partests/static_elementcut01 with one defect each). Each entry:
+        # test name | message expected in the output
+        if (USE_MPI_PARALLEL AND USE_PETSC)
+            set (elementcut_errors
+            "elementcut_unsupported|remote dof managers are not supported by LinearStatic with this input"
+            "elementcut_disagree|the partitions disagree whether LinearStatic supports remote dof managers"
+            "elementcut_bcid|dof manager 5 has other dofs or boundary conditions in partition 1 than its remote copy in partition 0"
+            "elementcut_load|dof manager 6 has other nodal loads or slave dofs in partition 1 than its remote copy in partition 0"
+            "elementcut_missing|partition 0 has element 2 at the cut, connected to dof manager 5 owned by partition 1, which does not hold the element"
+            "elementcut_differs|element 2 at the cut differs between partitions"
+            "elementcut_sharedcut|which share its dof manager 4"
+            "elementcut_slave|a slave dof of dof manager 4 with a master on the remote dof manager 5"
+            "elementcut_activebc|not supported with active boundary condition 5 (partition 0)"
+            "elementcut_nopartitions|remote dof manager 5 of partition 0 needs exactly one other partition in its partition list")
+            foreach (item ${elementcut_errors})
+                string (REPLACE "|" ";" parts "${item}")
+                list (GET parts 0 case)
+                list (GET parts 1 pattern)
+                add_test (NAME "${test_rel_dir}/errors/${case}"
+                          WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/errors/${case}
+                          COMMAND bash -c "timeout 120 mpirun --oversubscribe -np 2 $<TARGET_FILE:oofem> -p -f ${case}.oofem.in > run.log 2>&1; r=$?; test $r -ne 0 && test $r -ne 124 && grep -qF '${pattern}' run.log")
+                set_tests_properties ("${test_rel_dir}/errors/${case}" PROPERTIES LABELS "sm" PROCESSORS 2)
+            endforeach ()
+        endif ()
+
         # An error raised in one process only aborts all processes (MPI, two ranks); the error in partition 0, the root of
         # the error statistics, used to leave the run hanging (timeout exit status 124)
         if (USE_MPI_PARALLEL)
