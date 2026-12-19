@@ -85,6 +85,12 @@ class BCTracker {
 
   /// Builds the records, once (later calls return immediately). Thread safe.
   void initialize ();
+  /**
+   * Drops the records, so that the next initialize() or getElementRecords() builds them again (after the
+   * elements or the boundary conditions of the domain have changed, e.g. by a load balancing migration).
+   * Not thread safe: no other thread may read the records meanwhile.
+   */
+  void reset ();
   /// Returns the records of the given element, building all records first if necessary. Thread safe.
   const entryListType& getElementRecords (int elem);
 };

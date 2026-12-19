@@ -72,6 +72,16 @@ BCTracker::initialize() {
     this->elemList[ie].clear();
   }
 
+  // the records of element eid; the sets are checked, as they are not renumbered when elements migrate (load
+  // balancing), so a stale element number must not write past the list
+  auto recordsOf = [this] (int eid, int ibc, int setNum) -> entryListType & {
+    if ( eid < 1 || eid > (int)this->elemList.size() ) {
+      OOFEM_ERROR("set %d of boundary condition %d refers to element %d, the domain has %d elements",
+                  setNum, ibc, eid, (int)this->elemList.size());
+    }
+    return this->elemList[eid - 1];
+  };
+
   int nbc = domain->giveNumberOfBoundaryConditions();
   for ( int ibc = 1; ibc <= nbc; ++ibc ) {
     GeneralBoundaryCondition *bc = domain->giveBc(ibc);
@@ -89,7 +99,7 @@ BCTracker::initialize() {
         const IntArray &elements = set->giveElementList();
         for ( int ielem = 1; ielem <= elements.giveSize(); ++ielem ) {
           Entry entry (ibc, 0);
-          this->elemList[elements.at(ielem)-1].push_back(entry);
+          recordsOf(elements.at(ielem), ibc, bc->giveSetNumber()).push_back(entry);
         }
       } else if ( ( bLoad = dynamic_cast< BoundaryLoad * >(bc) ) ) { // Boundary load:
         const IntArray &boundaries = set->giveBoundaryList();
@@ -97,7 +107,7 @@ BCTracker::initialize() {
           int eid = boundaries.at(ibnd * 2 - 1) ;
           int bid = boundaries.at(ibnd * 2);
           Entry entry (ibc, bid);
-          this->elemList[eid-1].push_back(entry);
+          recordsOf(eid, ibc, bc->giveSetNumber()).push_back(entry);
         }
 
         ///@todo Should we have a seperate entry for edge loads? Just sticking to the general "boundaryload" for now.
@@ -106,7 +116,7 @@ BCTracker::initialize() {
           int eid = edgeBoundaries.at(ibnd * 2 - 1) ;
           int bid = edgeBoundaries.at(ibnd * 2);
           Entry entry(ibc, bid);
-          this->elemList[eid-1].push_back(entry);
+          recordsOf(eid, ibc, bc->giveSetNumber()).push_back(entry);
         }
       }
 #ifdef __SM_MODULE
@@ -114,7 +124,7 @@ BCTracker::initialize() {
         const IntArray &elements = set->giveElementList();
         for ( int ielem = 1; ielem <= elements.giveSize(); ++ielem ) {
           Entry entry (ibc, 0);
-          this->elemList[elements.at(ielem)-1].push_back(entry);
+          recordsOf(elements.at(ielem), ibc, bc->giveSetNumber()).push_back(entry);
         }
       }
 #endif
@@ -122,7 +132,14 @@ BCTracker::initialize() {
   }// end loop over BCs
   this->initialized.store(true, std::memory_order_release);
 }
-  
+
+void
+BCTracker::reset() {
+  std::lock_guard< std::mutex > guard(initMutex);
+  this->elemList.clear();
+  this->initialized.store(false, std::memory_order_release);
+}
+
 const BCTracker::entryListType&
 BCTracker::getElementRecords (int elem) {
   // not elemList.empty(): elemList is resized before it is filled, so a non-empty list may still

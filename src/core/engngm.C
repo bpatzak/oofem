@@ -678,8 +678,8 @@ EngngModel :: forceEquationNumbering()
 void
 EngngModel::initializeYourself (TimeStep *tStep)
 {
-    // needed only of BCs are changing, no way to get this information now
-    // so to be safe, we alvays reinitialize
+    // builds the records of the element loads (once; BCTracker::reset drops them when the elements change,
+    // e.g. Domain::commitTransactions after a load balancing migration)
 #ifdef _OPENMP
 #pragma omp single
 #endif

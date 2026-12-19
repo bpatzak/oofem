@@ -1845,6 +1845,8 @@ int Domain :: commitTransactions(DomainTransactionManager *tm)
 
     this->giveConnectivityTable()->reset();
     this->giveSpatialLocalizer()->init(true);
+    // the records of the element loads belong to the old elements
+    this->bcTracker.reset();
     return 1;
 }
 

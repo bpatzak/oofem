@@ -161,6 +161,26 @@ catch_discover_tests(test_activedof
         LABELS "unit"
 )
 
+# BCTracker: element records rebuilt after reset
+add_executable(test_bctracker test_bctracker.C)
+target_link_libraries(test_bctracker PRIVATE Catch2::Catch2WithMain liboofem)
+if (WIN32 AND USE_SHARED_LIB)
+    add_custom_command(
+        TARGET test_bctracker
+        POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            $<TARGET_FILE:liboofem>
+            $<TARGET_FILE_DIR:test_bctracker>
+        COMMENT "Copying oofem.dll to test directory"
+    )
+endif()
+catch_discover_tests(test_bctracker
+    TEST_LIST bctracker_tests
+    PROPERTIES
+        ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
+        LABELS "unit"
+)
+
 # Parsing of arrays and matrices in text and XML input records
 add_executable(test_inputrecord test_inputrecord.C)
 target_link_libraries(test_inputrecord PRIVATE Catch2::Catch2WithMain liboofem)
