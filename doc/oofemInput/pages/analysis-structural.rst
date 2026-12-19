@@ -537,7 +537,11 @@ represents the time at which equilibrium was found.
     Degrees of freedom whose displacements are controlled.  With *N* such DOFs,
     the array has the form ``2*N dofman1 idof1 dofman2 idof2 ... dofmanN
     idofN``, where *dofmani* is the number of the *i*-th dof manager and
-    *idofi* the corresponding DOF number.
+    *idofi* the corresponding DOF number.  The pairs may come in any order.
+    The DOFs must not have boundary conditions, and every dof manager must
+    exist in the model.  In parallel runs the dof
+    managers are given by their global numbers, and each partition controls
+    those it holds (with the PETSc solver, the partition owning the equation).
 
 :optparam:`ddv{ra}`
     Relative weights of the controlled displacements; its size should be *N*.

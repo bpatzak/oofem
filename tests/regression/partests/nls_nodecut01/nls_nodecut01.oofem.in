@@ -1,0 +1,101 @@
+nls_nodecut01.oofem.out
+NonLinearStatic with direct displacement control (ddm) on a node cut partitioning: serial model
+# NonLinearStatic (PETSc) with NRSolver direct displacement control (ddm) on a node cut partitioning: a 2x2 mesh
+# of PlaneStress2d of MisesMat (nodes 1-9 row by row, bottom on rollers, left edge fixed in x) loaded only
+# through the controlled dofs: node 9 y 0.3, node 5 x -0.03, node 6 y 0.1 (times load time function 2), listed
+# out of the order of the nodes. Partition 0 has elements 1, 2, partition 1 elements 3, 4; nodes 4, 5, 6 are
+# shared, owned by partition 0 (the lowest rank). The controlled dofs of nodes 5 and 6 are held by both
+# partitions, their rows of the PETSc matrix are set by partition 0 only; node 9 is in partition 1 only.
+# Serial model with the direct solver; the partitions use lstype 3 smtype 7, with the PETSc options
+# (-ksp_rtol 1e-12) in .petscrc in this folder (read from the working directory).
+NonLinearStatic nsteps 3 controlmode 1 stiffmode 0 rtolv 1e-10 maxiter 20 manrmsteps 1 ddm 6 9 2 5 1 6 2 ddv 3 0.3 -0.03 0.1 ddltf 2 treductiontype simplereduction dtmin 1. dtmax 1. nmaxrestarts 0 minrequirediter 0 maxrequirediter 1000 nmodules 1
+errorcheck
+domain 2dPlaneStress
+OutputManager tstep_all dofman_all element_all
+ndofman 9 nelem 4 ncrosssect 1 nmat 1 nbc 1 nic 0 nltf 2
+node 1 coords 3 0. 0. 0. bc 2 1 1
+node 2 coords 3 1. 0. 0. bc 2 0 1
+node 3 coords 3 2. 0. 0. bc 2 0 1
+node 4 coords 3 0. 1. 0. bc 2 1 0
+node 5 coords 3 1. 1. 0.
+node 6 coords 3 2. 1. 0.
+node 7 coords 3 0. 2. 0. bc 2 1 0
+node 8 coords 3 1. 2. 0.
+node 9 coords 3 2. 2. 0.
+PlaneStress2d 1 nodes 4 1 2 5 4 crossSect 1 mat 1
+PlaneStress2d 2 nodes 4 2 3 6 5 crossSect 1 mat 1
+PlaneStress2d 3 nodes 4 4 5 8 7 crossSect 1 mat 1
+PlaneStress2d 4 nodes 4 5 6 9 8 crossSect 1 mat 1
+SimpleCS 1 thick 1.0
+MisesMat 1 d 1. E 10. n 0.25 sig0 0.6 H 1. tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 prescribedvalue 0.
+ConstantFunction 1 f(t) 1.
+PiecewiseLinFunction 2 nPoints 4 t 4 0. 1. 2. 3. f(t) 4 0. 0.5 1. 1.5
+#%BEGIN_CHECK% tolerance 1.e-6
+#NODE tStep 2 number 2 dof 1 unknown d value +1.01596177e-02
+#NODE tStep 2 number 3 dof 1 unknown d value -3.43711524e-03
+#NODE tStep 2 number 4 dof 2 unknown d value -6.99586851e-03
+#NODE tStep 2 number 5 dof 1 unknown d value -1.49999995e-02
+#NODE tStep 2 number 5 dof 2 unknown d value +1.28250749e-02
+#NODE tStep 2 number 6 dof 1 unknown d value -6.11186025e-03
+#NODE tStep 2 number 6 dof 2 unknown d value +5.00000524e-02
+#NODE tStep 2 number 7 dof 2 unknown d value +5.82960454e-03
+#NODE tStep 2 number 8 dof 1 unknown d value -3.48515569e-02
+#NODE tStep 2 number 8 dof 2 unknown d value +5.87906183e-03
+#NODE tStep 2 number 9 dof 1 unknown d value -8.19691092e-02
+#NODE tStep 2 number 9 dof 2 unknown d value +1.50000061e-01
+#ELEMENT tStep 2 number 1 gp 1 keyword 1 component 1 value -8.02564542e-02
+#ELEMENT tStep 2 number 1 gp 1 keyword 1 component 6 value -1.06773474e-02
+#ELEMENT tStep 2 number 1 gp 1 keyword 27 component 1 value +0.00000000e+00
+#ELEMENT tStep 2 number 2 gp 2 keyword 1 component 1 value +1.80361972e-02
+#ELEMENT tStep 2 number 2 gp 2 keyword 1 component 6 value +1.86812307e-02
+#ELEMENT tStep 2 number 2 gp 2 keyword 27 component 1 value +0.00000000e+00
+#ELEMENT tStep 2 number 3 gp 1 keyword 1 component 1 value -3.34382729e-01
+#ELEMENT tStep 2 number 3 gp 1 keyword 1 component 6 value +3.76865951e-05
+#ELEMENT tStep 2 number 3 gp 1 keyword 27 component 1 value +0.00000000e+00
+#ELEMENT tStep 2 number 4 gp 1 keyword 1 component 1 value -8.75185799e-02
+#ELEMENT tStep 2 number 4 gp 1 keyword 1 component 6 value +1.18972251e-01
+#ELEMENT tStep 2 number 4 gp 1 keyword 27 component 1 value -1.30546907e-02
+#ELEMENT tStep 2 number 4 gp 3 keyword 1 component 1 value -3.34598101e-01
+#ELEMENT tStep 2 number 4 gp 3 keyword 1 component 6 value +1.71174341e-01
+#ELEMENT tStep 2 number 4 gp 3 keyword 27 component 1 value +0.00000000e+00
+#REACTION tStep 2 number 1 dof 1 value -8.00388327e-03
+#REACTION tStep 2 number 1 dof 2 value +1.06396608e-02
+#REACTION tStep 2 number 2 dof 2 value -1.75965721e-01
+#REACTION tStep 2 number 3 dof 2 value -1.88098420e-01
+#REACTION tStep 2 number 4 dof 1 value +1.37400149e-01
+#REACTION tStep 2 number 7 dof 1 value +1.46682516e-01
+#NODE tStep 3 number 2 dof 1 unknown d value +1.81676851e-02
+#NODE tStep 3 number 3 dof 1 unknown d value -5.48954992e-03
+#NODE tStep 3 number 4 dof 2 unknown d value -8.79376265e-03
+#NODE tStep 3 number 5 dof 1 unknown d value -3.00000001e-02
+#NODE tStep 3 number 5 dof 2 unknown d value +1.62673284e-02
+#NODE tStep 3 number 6 dof 1 unknown d value -1.82611627e-02
+#NODE tStep 3 number 6 dof 2 unknown d value +1.00000099e-01
+#NODE tStep 3 number 7 dof 2 unknown d value +1.04682108e-02
+#NODE tStep 3 number 8 dof 1 unknown d value -4.92330402e-02
+#NODE tStep 3 number 8 dof 2 unknown d value +1.10758436e-02
+#NODE tStep 3 number 9 dof 1 unknown d value -1.61071325e-01
+#NODE tStep 3 number 9 dof 2 unknown d value +3.00000131e-01
+#ELEMENT tStep 3 number 1 gp 1 keyword 1 component 1 value -1.82166895e-01
+#ELEMENT tStep 3 number 1 gp 1 keyword 1 component 6 value -4.62131884e-02
+#ELEMENT tStep 3 number 1 gp 1 keyword 27 component 1 value +0.00000000e+00
+#ELEMENT tStep 3 number 2 gp 2 keyword 1 component 1 value +7.82800001e-02
+#ELEMENT tStep 3 number 2 gp 2 keyword 1 component 6 value +3.31958541e-02
+#ELEMENT tStep 3 number 2 gp 2 keyword 27 component 1 value -7.70542281e-03
+#ELEMENT tStep 3 number 3 gp 1 keyword 1 component 1 value -4.81862249e-01
+#ELEMENT tStep 3 number 3 gp 1 keyword 1 component 6 value +1.28713674e-02
+#ELEMENT tStep 3 number 3 gp 1 keyword 27 component 1 value +0.00000000e+00
+#ELEMENT tStep 3 number 4 gp 1 keyword 1 component 1 value -1.13202110e-01
+#ELEMENT tStep 3 number 4 gp 1 keyword 1 component 6 value +1.55124300e-01
+#ELEMENT tStep 3 number 4 gp 1 keyword 27 component 1 value -5.97463742e-02
+#ELEMENT tStep 3 number 4 gp 3 keyword 1 component 1 value -4.83125988e-01
+#ELEMENT tStep 3 number 4 gp 3 keyword 1 component 6 value +2.27643739e-01
+#ELEMENT tStep 3 number 4 gp 3 keyword 27 component 1 value -3.60977360e-02
+#REACTION tStep 3 number 1 dof 1 value +6.86133700e-03
+#REACTION tStep 3 number 1 dof 2 value +3.33418210e-02
+#REACTION tStep 3 number 2 dof 2 value -2.85261806e-01
+#REACTION tStep 3 number 3 dof 2 value -2.84040712e-01
+#REACTION tStep 3 number 4 dof 1 value +2.24655651e-01
+#REACTION tStep 3 number 7 dof 1 value +2.25439501e-01
+#%END_CHECK%

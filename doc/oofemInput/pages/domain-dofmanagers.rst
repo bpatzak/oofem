@@ -209,8 +209,8 @@ the partition.
     convergence norms leave the mirrors out, and count each cut element once.
     NonLinearStatic and StaticStructural do not support them together with
     ``nonlocalext`` or ``lbflag``; they are tested with the Newton-Raphson
-    solver under direct load and displacement control (the line search and
-    ``ddm`` of the solver do not work in parallel runs).  The other
+    solver under load and displacement control, with direct displacement
+    control (``ddm``); its line search does not work in parallel runs.  The other
     engineering models, and these with other solvers or matrices, do not
     support remote dof managers and stop with an error when numbering the
     equations.

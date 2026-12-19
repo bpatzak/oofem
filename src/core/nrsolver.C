@@ -47,6 +47,7 @@
 #include "exportmodulemanager.h"
 #include "engngm.h"
 #include "parallelcontext.h"
+#include "parallelordering.h"
 #include "unknownnumberingscheme.h"
 #include "convergenceexception.h"
 #include "perfscope.h"
@@ -60,6 +61,7 @@
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include <map>
 
 namespace oofem {
 #define nrsolver_ERROR_NORM_SMALL_NUM 1.e-6
@@ -168,6 +170,8 @@ NRSolver :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
     if ( numberOfPrescribedDofs != prescribedDofsValues.giveSize() ) {
         OOFEM_ERROR("direct displacement mask size mismatch");
     }
+    // collected again with these dofs and values (e.g. read again for a new metastep)
+    prescribedEqsInitFlag = false;
 
     if ( numberOfPrescribedDofs ) {
         prescribedDofsFlag = true;
@@ -480,7 +484,8 @@ NRSolver :: solve(SparseMtrx &k, FloatArray &R, FloatArray *R0,
                 reaction += R0->at( prescribedEqs.at(i) );
             }
             lastReactions.at(i) = reaction;
-            OOFEM_LOG_INFO("NRSolver:     %-15d %-15d %-+15.5e %-+15.5e\n", prescribedDofs.at(2 * i - 1), prescribedDofs.at(2 * i),
+            int entry = prescribedEqsEntry.at(i);
+            OOFEM_LOG_INFO("NRSolver:     %-15d %-15d %-+15.5e %-+15.5e\n", prescribedDofs.at(2 * entry - 1), prescribedDofs.at(2 * entry),
                            X.at( prescribedEqs.at(i) ), reaction);
         }
         OOFEM_LOG_INFO("\n");
@@ -524,33 +529,85 @@ NRSolver :: initPrescribedEqs()
 {
     EModelDefaultEquationNumbering dn;
     ParallelContext *parallel_context = engngModel->giveParallelContext( this->domain->giveNumber() );
-    int count = 0, ndofman = domain->giveNumberOfDofManagers();
-    IntArray localPrescribedEqs(numberOfPrescribedDofs);
+    const int nentries = prescribedDofs.giveSize() / 2;
 
-    for ( int j = 1; j <= ndofman; j++ ) {
-        if ( !parallel_context->isLocal( domain->giveNode(j) ) ) {
-            continue;
-        }
-        int jglobnum = domain->giveNode(j)->giveGlobalNumber();
-        for ( int i = 1; i <= numberOfPrescribedDofs; i++ ) {
-            int inode = prescribedDofs.at(2 * i - 1);
-            int idofid = prescribedDofs.at(2 * i);
-            if ( inode == jglobnum ) {
-                localPrescribedEqs.at(++count) = domain->giveNode(j)->giveDofWithID(idofid)->giveEquationNumber(dn);
-                continue;
-            }
+    // dof managers by their global numbers (the input numbers); in parallel, only those counted in this partition
+    std :: map< int, DofManager * >byGlobalNumber;
+    for ( auto &dman : domain->giveDofManagers() ) {
+        if ( parallel_context->isLocal( dman.get() ) ) {
+            byGlobalNumber [ dman->giveGlobalNumber() ] = dman.get();
         }
     }
 
-    prescribedEqs.resize(count);
-    for ( int i = 1; i <= count; i++ ) {
-        prescribedEqs.at(i) = localPrescribedEqs.at(i);
+    // the entries keep the order of the input, so that each equation gets its own prescribed value
+    int count = 0;
+    prescribedEqs.resize(nentries);
+    prescribedEqsValues.resize(nentries);
+    prescribedEqsEntry.resize(nentries);
+    FloatArray found(nentries), foundAll;
+    found.zero();
+    for ( int i = 1; i <= nentries; i++ ) {
+        auto it = byGlobalNumber.find( prescribedDofs.at(2 * i - 1) );
+        if ( it == byGlobalNumber.end() ) {
+            continue; // held by another partition
+        }
+        found.at(i) = 1.;
+        int idofid = prescribedDofs.at(2 * i);
+        int eq = it->second->giveDofWithID(idofid)->giveEquationNumber(dn);
+        if ( eq == 0 ) {
+            OOFEM_ERROR("dof %d of dof manager %d under direct displacement control (ddm) has a boundary condition",
+                        idofid, prescribedDofs.at(2 * i - 1) );
+        }
+        count++;
+        prescribedEqs.at(count) = eq;
+        prescribedEqsValues.at(count) = prescribedDofsValues.at(i);
+        prescribedEqsEntry.at(count) = i;
+    }
+    prescribedEqs.resizeWithValues(count);
+    prescribedEqsValues.resizeWithValues(count);
+    prescribedEqsEntry.resizeWithValues(count);
+
+    // every entry must name a dof manager of the model (collective: called by all partitions alike)
+    parallel_context->accumulate(found, foundAll);
+    for ( int i = 1; i <= nentries; i++ ) {
+        if ( foundAll.at(i) == 0. ) {
+            OOFEM_ERROR("dof manager %d under direct displacement control (ddm) not found", prescribedDofs.at(2 * i - 1) );
+        }
     }
 
     numberOfPrescribedDofs = count;
 
     this->prescribedEqsInitFlag = true;
 }
+
+
+#ifdef __PETSC_MODULE
+int
+NRSolver :: givePetscRow(PetscSparseMtrx &k, int eq, int &local) const
+{
+ #ifdef __MPI_PARALLEL_MODE
+    if ( engngModel->isParallel() ) {
+        // local equations are not PETSc rows in parallel: the row is the global number of the equation, and only the
+        // partition owning it (Natural2LocalOrdering) holds its diagonal value
+        ParallelContext *pc = engngModel->giveParallelContext( domain->giveNumber() );
+        local = -1;
+        if ( !pc->giveN2Lmap()->giveNewEq(eq) ) {
+            return -1;
+        }
+        int row = pc->giveN2Gmap()->giveNewEq(eq);
+        PetscInt rstart, rend;
+        MatGetOwnershipRange(* k.giveMtrx(), & rstart, & rend);
+        if ( row < rstart || row >= rend ) {
+            OOFEM_ERROR("row %d of equation %d is not owned by this partition (%d-%d)", row, eq, (int)rstart, (int)rend);
+        }
+        local = row - (int)rstart;
+        return row;
+    }
+ #endif
+    local = eq - 1;
+    return eq - 1;
+}
+#endif
 
 
 void
@@ -571,15 +628,20 @@ NRSolver :: applyConstraintsToStiffness(SparseMtrx &k)
         MatGetDiagonal(* lhs->giveMtrx(), diag);
         VecGetArray(diag, & ptr);
         for ( int i = 1; i <= numberOfPrescribedDofs; i++ ) {
-            eq = prescribedEqs.at(i) - 1;
-            MatSetValue(* ( lhs->giveMtrx() ), eq, eq, ptr [ eq ] * 1.e6, INSERT_VALUES);
+            // the row in the PETSc matrix, set by the partition owning it only (the diagonal is local there)
+            int local;
+            eq = this->givePetscRow(* lhs, prescribedEqs.at(i), local);
+            if ( eq >= 0 ) {
+                MatSetValue(* ( lhs->giveMtrx() ), eq, eq, ptr [ local ] * 1.e6, INSERT_VALUES);
+            }
         }
 
+        // collective: all partitions get here, whatever the number of their controlled dofs
         MatAssemblyBegin(* lhs->giveMtrx(), MAT_FINAL_ASSEMBLY);
         MatAssemblyEnd(* lhs->giveMtrx(), MAT_FINAL_ASSEMBLY);
         VecRestoreArray(diag, & ptr);
         VecDestroy(& diag);
-        if ( numberOfPrescribedDofs ) {
+        if ( prescribedDofsFlag ) {
             this->smConstraintVersion = k.giveVersion();
         }
 
@@ -591,7 +653,7 @@ NRSolver :: applyConstraintsToStiffness(SparseMtrx &k)
         k.at( prescribedEqs.at(i), prescribedEqs.at(i) ) *= 1.e6;
     }
 
-    if ( numberOfPrescribedDofs ) {
+    if ( prescribedDofsFlag ) {
         this->smConstraintVersion = k.giveVersion();
     }
 }
@@ -617,7 +679,7 @@ NRSolver :: applyConstraintsToLoadIncrement(int nite, const SparseMtrx &k, Float
             //IntArray* map = n2lpm->giveN2Lmap();
             for ( i = 1; i <= prescribedEqs.giveSize(); i++ ) {
                 eq = prescribedEqs.at(i);
-                R.at(eq) = prescribedDofsValues.at(i) * factor; // local eq
+                R.at(eq) = prescribedEqsValues.at(i) * factor; // local eq
             }
 
             return;
@@ -635,8 +697,10 @@ NRSolver :: applyConstraintsToLoadIncrement(int nite, const SparseMtrx &k, Float
             VecGetArray(diag, & ptr);
 
             for ( int i = 1; i <= numberOfPrescribedDofs; i++ ) {
-                int eq = prescribedEqs.at(i) - 1;
-                R.at(eq + 1) = ptr [ eq ] * prescribedDofsValues.at(i) * factor;
+                int local;
+                if ( this->givePetscRow(* const_cast< PetscSparseMtrx * >(lhs), prescribedEqs.at(i), local) >= 0 ) {
+                    R.at( prescribedEqs.at(i) ) = ptr [ local ] * prescribedEqsValues.at(i) * factor;
+                }
             }
 
             VecRestoreArray(diag, & ptr);
@@ -647,7 +711,7 @@ NRSolver :: applyConstraintsToLoadIncrement(int nite, const SparseMtrx &k, Float
 #endif
         for ( int i = 1; i <= numberOfPrescribedDofs; i++ ) {
             int eq = prescribedEqs.at(i);
-            R.at(eq) = k.at(eq, eq) * prescribedDofsValues.at(i) * factor;
+            R.at(eq) = k.at(eq, eq) * prescribedEqsValues.at(i) * factor;
         }
     } else {
         for ( int i = 1; i <= numberOfPrescribedDofs; i++ ) {
@@ -672,7 +736,8 @@ NRSolver :: printState(FILE *outputStream)
     double reaction;
     for ( int i = 1; i <= numberOfPrescribedDofs; i++ ) {
         reaction = lastReactions.at(i);
-        fprintf(outputStream, "%6d  %3d   %+11.5e\n", prescribedDofs.at(2 * i - 1), prescribedDofs.at(2 * i), reaction);
+        int entry = prescribedEqsEntry.at(i);
+        fprintf(outputStream, "%6d  %3d   %+11.5e\n", prescribedDofs.at(2 * entry - 1), prescribedDofs.at(2 * entry), reaction);
     }
     fprintf(outputStream, "============================\n\n");
 #endif

@@ -1,0 +1,20 @@
+nls_nodecut01.oofem.out.0
+Node cut partition 0 of 2 (see nls_nodecut01.oofem.in)
+NonLinearStatic nsteps 3 controlmode 1 stiffmode 0 rtolv 1e-10 maxiter 20 manrmsteps 1 ddm 6 9 2 5 1 6 2 ddv 3 0.3 -0.03 0.1 ddltf 2 treductiontype simplereduction dtmin 1. dtmax 1. nmaxrestarts 0 minrequirediter 0 maxrequirediter 1000 lstype 3 smtype 7 nmodules 1
+errorcheck filename "nls_nodecut01.oofem.in"
+domain 2dPlaneStress
+OutputManager tstep_all dofman_all element_all
+ndofman 6 nelem 2 ncrosssect 1 nmat 1 nbc 1 nic 0 nltf 2
+node 1 coords 3 0. 0. 0. bc 2 1 1
+node 2 coords 3 1. 0. 0. bc 2 0 1
+node 3 coords 3 2. 0. 0. bc 2 0 1
+node 4 coords 3 0. 1. 0. bc 2 1 0 Shared partitions 1 1
+node 5 coords 3 1. 1. 0. Shared partitions 1 1
+node 6 coords 3 2. 1. 0. Shared partitions 1 1
+PlaneStress2d 1 nodes 4 1 2 5 4 crossSect 1 mat 1
+PlaneStress2d 2 nodes 4 2 3 6 5 crossSect 1 mat 1
+SimpleCS 1 thick 1.0
+MisesMat 1 d 1. E 10. n 0.25 sig0 0.6 H 1. tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 prescribedvalue 0.
+ConstantFunction 1 f(t) 1.
+PiecewiseLinFunction 2 nPoints 4 t 4 0. 1. 2. 3. f(t) 4 0. 0.5 1. 1.5

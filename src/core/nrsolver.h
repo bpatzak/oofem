@@ -82,6 +82,9 @@
 //@}
 
 namespace oofem {
+#ifdef __PETSC_MODULE
+class PetscSparseMtrx;
+#endif
 class Domain;
 class EngngModel;
 
@@ -119,13 +122,12 @@ protected:
     LinSystSolverType solverType;
     /// sparse matrix version, used to control constrains application to stiffness
     SparseMtrx :: SparseMtrxVersionType smConstraintVersion;
-    /// number of prescribed displacement
+    /// Number of the dofs under direct displacement control held by this partition (entries of prescribedEqs).
     int numberOfPrescribedDofs;
     /**
-     * Flag indicating that some dofs are controlled under displacement control.
-     * In parallel mode, numberOfPrescribedDofs is local (related to specific partition)
-     * so its nonzero value does not mean that there are no prescribed dofs on
-     * other partitions.
+     * Flag indicating that some dofs are controlled under displacement control (given in the input, the same in
+     * all partitions). In parallel mode, numberOfPrescribedDofs is local (related to specific partition)
+     * so its zero value does not mean that there are no prescribed dofs on other partitions.
      */
     bool prescribedDofsFlag;
 
@@ -135,8 +137,12 @@ protected:
     FloatArray prescribedDofsValues;
     /// Load Time Function of prescribed values
     int prescribedDisplacementTF;
-    /// Array of prescribed equations
+    /// Equations of the dofs under direct displacement control held by this partition, in the order of the input.
     IntArray prescribedEqs;
+    /// Prescribed values of the entries of prescribedEqs.
+    FloatArray prescribedEqsValues;
+    /// Index of each entry of prescribedEqs in the input (pair number in prescribedDofs).
+    IntArray prescribedEqsEntry;
     /// Flag indicating that prescribedEqs were initialized
     bool prescribedEqsInitFlag;
     /// Computed reactions. They are stored in order to print them in printState method.
@@ -233,6 +239,17 @@ protected:
 
     /// Initiates prescribed equations
     void initPrescribedEqs();
+#ifdef __PETSC_MODULE
+    /**
+     * Row of a dof under direct displacement control in a PETSc matrix, and its index in the local part of a PETSc
+     * vector of the same layout (e.g. the diagonal of the matrix).
+     * @param k PETSc matrix.
+     * @param eq Local equation number of the dof.
+     * @param[out] local Index of the row in the local part of a global vector, if this partition owns the row.
+     * @return The 0-based global row, or -1 if another partition owns it.
+     */
+    int givePetscRow(PetscSparseMtrx &k, int eq, int &local) const;
+#endif
     void applyConstraintsToStiffness(SparseMtrx &k);
     void applyConstraintsToLoadIncrement(int nite, const SparseMtrx &k, FloatArray &R,
                                          referenceLoadInputModeType rlm, TimeStep *tStep);
