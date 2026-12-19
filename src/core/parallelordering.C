@@ -498,7 +498,8 @@ Natural2GlobalOrdering :: init(EngngModel *emodel, int di, const UnknownNumberin
         for ( Dof *dof: *dman ) {
             int eq = dof->isPrimaryDof() ? dof->giveEquationNumber(n) : 0;
             if ( eq && locGlobMap.at(eq) < 0 ) {
-                OOFEM_ERROR("remote dof manager %d (element cut) is not supported by %s (domain %d)",
+                OOFEM_ERROR("remote dof manager %d (element cut) is not supported by %s (domain %d) with this input "
+                            "(see the remote dof managers in the input manual: solver, matrix, nonlocalext, lbflag)",
                             dman->giveGlobalNumber(), emodel->giveClassName(), di);
             }
         }

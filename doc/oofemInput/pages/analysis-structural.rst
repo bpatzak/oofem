@@ -18,10 +18,10 @@ use :ref:`LinearStatic` instead.
 
 By default all material nonlinearities are taken into account, geometrical ones
 are not.  To include geometrically nonlinear effects, specify the level of
-non-linearity in the element records.  In parallel, with the PETSc matrix
-(``smtype 7``) and without :param:`nonlocalext` and load balancing, the
-partitions may also be cut through elements (remote dof managers, see
-:ref:`parallel-dofmanagers`).
+non-linearity in the element records.  In parallel, with the PETSc solver
+and matrix (``lstype 3 smtype 7``), the solver ``nrsolver`` or ``calm`` and
+without :param:`nonlocalext` and load balancing, the partitions may also be
+cut through elements (remote dof managers, see :ref:`parallel-dofmanagers`).
 
 .. record::
 

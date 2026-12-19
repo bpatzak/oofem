@@ -42,6 +42,7 @@
 #include "sparsemtrx.h"
 #include "nummet.h"
 #include "nrsolver.h"
+#include "calmls.h"
 #include "staggeredsolver.h"
 #include "dynamicrelaxationsolver.h"
 #include "primaryfield.h"
@@ -63,6 +64,9 @@
  #include "communicator.h"
 #endif
 
+#include <algorithm>
+#include <cctype>
+
 namespace oofem {
 REGISTER_EngngModel(StaticStructural);
 
@@ -70,6 +74,7 @@ StaticStructural :: StaticStructural(int i, EngngModel *master) : StructuralEngn
     internalForces(),
     eNorm(),
     sparseMtrxType(SMT_Skyline),
+    linSolverType(ST_Direct),
     solverType(),
     stiffMode(TangentStiffness),
     loadLevel(0.),
@@ -110,6 +115,9 @@ StaticStructural :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
     int val = SMT_Skyline;
     IR_GIVE_OPTIONAL_FIELD(ir, val, _IFT_EngngModel_smtype);
     sparseMtrxType = ( SparseMtrxType ) val;
+    val = ST_Direct;
+    IR_GIVE_OPTIONAL_FIELD(ir, val, _IFT_EngngModel_lstype);
+    linSolverType = ( LinSystSolverType ) val;
 
     prescribedTimes.clear();
     IR_GIVE_OPTIONAL_FIELD(ir, prescribedTimes, _IFT_StaticStructural_prescribedTimes);
@@ -165,6 +173,9 @@ StaticStructural :: updateAttributes(MetaStep *mStep)
     int val = SMT_Skyline;
     IR_GIVE_OPTIONAL_FIELD(ir, val, _IFT_EngngModel_smtype);
     sparseMtrxType = ( SparseMtrxType ) val;
+    val = ST_Direct;
+    IR_GIVE_OPTIONAL_FIELD(ir, val, _IFT_EngngModel_lstype);
+    linSolverType = ( LinSystSolverType ) val;
 
     prescribedTimes.clear();
 
@@ -184,6 +195,16 @@ StaticStructural :: updateAttributes(MetaStep *mStep)
     this->initialGuessType = ( InitialGuess ) _val;
 
     mRecomputeStepAfterPropagation = ir->hasField(_IFT_StaticStructural_recomputeaftercrackpropagation);
+
+    // a metastep may change the solver or the matrix, without new equation numbers (where support is checked)
+    if ( this->isParallel() && !this->supportsRemoteDofManagers() ) {
+        for ( auto &dman : this->giveDomain(1)->giveDofManagers() ) {
+            if ( dman->giveParallelMode() == DofManager_remote ) {
+                OOFEM_ERROR("metastep %d: remote dof managers (element cut) are not supported by StaticStructural with "
+                            "this input (see the remote dof managers in the input manual)", mStep->giveNumber() );
+            }
+        }
+    }
 
     EngngModel :: updateAttributes(mStep1);
 }
@@ -523,6 +544,18 @@ StaticStructural :: requiresEquationRenumbering(TimeStep *tStep)
     }
     return false;
 }
+
+bool
+StaticStructural :: supportsRemoteDofManagers() const
+{
+    // the solver names are case insensitive (ClassFactory)
+    std :: string solver = this->solverType;
+    std :: transform(solver.begin(), solver.end(), solver.begin(), [](unsigned char c) { return std :: tolower(c); });
+    return sparseMtrxType == SMT_PetscMtrx && linSolverType == ST_Petsc &&
+           ( solver == _IFT_NRSolver_Name || solver == _IFT_CylindricalALM_Name ) && !nonlocalExt &&
+           !this->isLoadBalancingActive();
+}
+
 
 int
 StaticStructural :: estimateMaxPackSize(IntArray &commMap, DataStream &buff, int packUnpackType)

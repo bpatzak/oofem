@@ -1,0 +1,102 @@
+ss_elementcut03.oofem.out
+StaticStructural with the arc-length solver on an element cut partitioning, 4 partitions: serial model
+# StaticStructural (PETSc) with the arc-length solver (solvertype "calm") on the element cut partitioning of
+# partests/ss_elementcut01 (2x2 mesh of PlaneStress2d of MisesMat, 4 partitions, element 4 local in all of
+# them, node 5 mirrored in three; x displacement of node 6 held at zero, forces at nodes 8 and 9 scaled by the
+# load level). Serial model with the direct solver; the partitions use lstype 3 smtype 7,
+# with the PETSc options (-ksp_rtol 1e-12) in .petscrc in this folder (read from the working directory).
+StaticStructural nsteps 4 solvertype "calm" steplength 0.3 minsteplength 0.3 reqiterations 30 Psi 0. rtolv 1e-9 maxiter 30 manrmsteps 1 treductiontype simplereduction dtmin 1. dtmax 1. nmaxrestarts 0 minrequirediter 0 maxrequirediter 1000 nmodules 1
+errorcheck
+domain 2dPlaneStress
+OutputManager tstep_all dofman_all element_all
+ndofman 9 nelem 4 ncrosssect 1 nmat 1 nbc 4 nic 0 nltf 1
+node 1 coords 3 0. 0. 0. bc 2 1 1
+node 2 coords 3 1. 0. 0. bc 2 0 1
+node 3 coords 3 2. 0. 0. bc 2 0 1
+node 4 coords 3 0. 1. 0. bc 2 1 0
+node 5 coords 3 1. 1. 0.
+node 6 coords 3 2. 1. 0. bc 2 3 0
+node 7 coords 3 0. 2. 0. bc 2 1 0
+node 8 coords 3 1. 2. 0. load 1 4
+node 9 coords 3 2. 2. 0. load 1 2
+PlaneStress2d 1 nodes 4 1 2 5 4 crossSect 1 mat 1
+PlaneStress2d 2 nodes 4 2 3 6 5 crossSect 1 mat 1
+PlaneStress2d 3 nodes 4 4 5 8 7 crossSect 1 mat 1
+PlaneStress2d 4 nodes 4 5 6 9 8 crossSect 1 mat 1
+SimpleCS 1 thick 1.0
+MisesMat 1 d 1. E 10. n 0.25 sig0 0.6 H 1. tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 prescribedvalue 0.
+NodalLoad 2 loadTimeFunction 1 components 2 0.5 1. reference
+BoundaryCondition 3 loadTimeFunction 1 prescribedvalue 0.
+NodalLoad 4 loadTimeFunction 1 components 2 -0.2 0.3 reference
+ConstantFunction 1 f(t) 1.
+#%BEGIN_CHECK% tolerance 1.e-6
+#LOADLEVEL tStep 2 value +5.90542670e-01
+#NODE tStep 2 number 2 dof 1 unknown d value +1.56364982e-02
+#NODE tStep 2 number 3 dof 1 unknown d value +1.71035967e-02
+#NODE tStep 2 number 4 dof 2 unknown d value -5.56762620e-03
+#NODE tStep 2 number 5 dof 1 unknown d value +2.84756222e-02
+#NODE tStep 2 number 5 dof 2 unknown d value +3.69741159e-02
+#NODE tStep 2 number 6 dof 2 unknown d value +8.05091316e-02
+#NODE tStep 2 number 7 dof 2 unknown d value -2.85073414e-04
+#NODE tStep 2 number 8 dof 1 unknown d value -4.11439124e-02
+#NODE tStep 2 number 8 dof 2 unknown d value +3.67742049e-02
+#NODE tStep 2 number 9 dof 1 unknown d value -2.92277257e-02
+#NODE tStep 2 number 9 dof 2 unknown d value +5.86656816e-01
+#ELEMENT tStep 2 number 1 gp 1 keyword 1 component 1 value +3.49422859e-01
+#ELEMENT tStep 2 number 1 gp 1 keyword 1 component 6 value +1.10761732e-01
+#ELEMENT tStep 2 number 1 gp 1 keyword 27 component 1 value +0.00000000e+00
+#ELEMENT tStep 2 number 2 gp 2 keyword 1 component 1 value +1.44628635e-01
+#ELEMENT tStep 2 number 2 gp 2 keyword 1 component 6 value +6.61350431e-02
+#ELEMENT tStep 2 number 2 gp 2 keyword 27 component 1 value -2.88005371e-03
+#ELEMENT tStep 2 number 3 gp 1 keyword 1 component 1 value -2.79380332e-01
+#ELEMENT tStep 2 number 3 gp 1 keyword 1 component 6 value +1.99629715e-02
+#ELEMENT tStep 2 number 3 gp 1 keyword 27 component 1 value +0.00000000e+00
+#ELEMENT tStep 2 number 4 gp 1 keyword 1 component 1 value +4.79772420e-01
+#ELEMENT tStep 2 number 4 gp 1 keyword 1 component 6 value +1.82689294e-01
+#ELEMENT tStep 2 number 4 gp 1 keyword 27 component 1 value -1.83803718e-02
+#ELEMENT tStep 2 number 4 gp 3 keyword 1 component 1 value +2.10177273e-01
+#ELEMENT tStep 2 number 4 gp 3 keyword 1 component 6 value +3.33044999e-01
+#ELEMENT tStep 2 number 4 gp 3 keyword 27 component 1 value -5.35621302e-03
+#REACTION tStep 2 number 1 dof 1 value -1.82538292e-01
+#REACTION tStep 2 number 1 dof 2 value -1.30724704e-01
+#REACTION tStep 2 number 2 dof 2 value -3.77673683e-01
+#REACTION tStep 2 number 3 dof 2 value -2.59307085e-01
+#REACTION tStep 2 number 4 dof 1 value -1.36073507e-01
+#REACTION tStep 2 number 6 dof 1 value +3.91898020e-02
+#REACTION tStep 2 number 7 dof 1 value +1.02259196e-01
+#LOADLEVEL tStep 4 value +8.06236184e-01
+#NODE tStep 4 number 2 dof 1 unknown d value +3.06176223e-02
+#NODE tStep 4 number 3 dof 1 unknown d value +1.62978073e-02
+#NODE tStep 4 number 4 dof 2 unknown d value -7.50247033e-03
+#NODE tStep 4 number 5 dof 1 unknown d value +4.76827318e-02
+#NODE tStep 4 number 5 dof 2 unknown d value +6.21064076e-02
+#NODE tStep 4 number 6 dof 2 unknown d value +2.14577721e-01
+#NODE tStep 4 number 7 dof 2 unknown d value -1.13107828e-03
+#NODE tStep 4 number 8 dof 1 unknown d value -6.98762079e-02
+#NODE tStep 4 number 8 dof 2 unknown d value +7.16582828e-02
+#NODE tStep 4 number 9 dof 1 unknown d value -6.50023081e-02
+#NODE tStep 4 number 9 dof 2 unknown d value +1.16708856e+00
+#ELEMENT tStep 4 number 1 gp 1 keyword 1 component 1 value +5.42335933e-01
+#ELEMENT tStep 4 number 1 gp 1 keyword 1 component 6 value +1.46541465e-01
+#ELEMENT tStep 4 number 1 gp 1 keyword 27 component 1 value +3.96255220e-03
+#ELEMENT tStep 4 number 2 gp 2 keyword 1 component 1 value +2.44930414e-01
+#ELEMENT tStep 4 number 2 gp 2 keyword 1 component 6 value +1.08488351e-01
+#ELEMENT tStep 4 number 2 gp 2 keyword 27 component 1 value -2.62905589e-02
+#ELEMENT tStep 4 number 3 gp 1 keyword 1 component 1 value -4.56673502e-01
+#ELEMENT tStep 4 number 3 gp 1 keyword 1 component 6 value +4.96785985e-02
+#ELEMENT tStep 4 number 3 gp 1 keyword 27 component 1 value +0.00000000e+00
+#ELEMENT tStep 4 number 4 gp 1 keyword 1 component 1 value +6.55617274e-01
+#ELEMENT tStep 4 number 4 gp 1 keyword 1 component 6 value +3.06422043e-01
+#ELEMENT tStep 4 number 4 gp 1 keyword 27 component 1 value -3.59596276e-02
+#ELEMENT tStep 4 number 4 gp 3 keyword 1 component 1 value +2.36687310e-01
+#ELEMENT tStep 4 number 4 gp 3 keyword 1 component 6 value +4.32284340e-01
+#ELEMENT tStep 4 number 4 gp 3 keyword 27 component 1 value -1.55426017e-02
+#REACTION tStep 4 number 1 dof 1 value -3.06230707e-01
+#REACTION tStep 4 number 1 dof 2 value -2.13775882e-01
+#REACTION tStep 4 number 2 dof 2 value -5.40323879e-01
+#REACTION tStep 4 number 3 dof 2 value -2.94007278e-01
+#REACTION tStep 4 number 4 dof 1 value -2.47604932e-01
+#REACTION tStep 4 number 6 dof 1 value +1.34061558e-01
+#REACTION tStep 4 number 7 dof 1 value +1.77903226e-01
+#%END_CHECK%

@@ -162,8 +162,11 @@ public:
     fMode giveFormulation() override { return TL; }
 
     int giveNumberOfFirstStep(bool force = false) override { return 0; }
-    /// Element cut partitionings: the remote dof managers take the unknowns of their originals after each step.
-    bool supportsRemoteDofManagers() const override { return true; }
+    /**
+     * Element cut partitionings: the remote dof managers take the unknowns of their originals after each step; not
+     * with the nonlocal extension (nonlocalext) or load balancing (lbflag).
+     */
+    bool supportsRemoteDofManagers() const override { return !nonlocalExt && !this->isLoadBalancingActive(); }
 
 protected:
     /**

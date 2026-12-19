@@ -73,6 +73,8 @@ protected:
     std :: unique_ptr< DofDistributedPrimaryField >field;
 
     SparseMtrxType sparseMtrxType;
+    /// Linear solver of the nonlinear solver (lstype, read from the same record), needed to tell element cut support.
+    LinSystSolverType linSolverType;
 
     std :: unique_ptr< SparseNonLinearSystemNM >nMethod;
     std :: string solverType;
@@ -129,11 +131,11 @@ public:
 
     int estimateMaxPackSize(IntArray &commMap, DataStream &buff, int packUnpackType) override;
     /**
-     * Element cut partitionings (remote dof managers) with the PETSc matrix (smtype 7, which only the PETSc
-     * solvers take); not with the nonlocal extension (nonlocalext) or load balancing (lbflag).
+     * Element cut partitionings (remote dof managers) with the PETSc solver and matrix (lstype 3 smtype 7) and the
+     * nonlinear solvers nrsolver or calm (the others do not work in parallel); not with the nonlocal extension
+     * (nonlocalext) or load balancing (lbflag).
      */
-    bool supportsRemoteDofManagers() const override
-    { return sparseMtrxType == SMT_PetscMtrx && !nonlocalExt && !this->isLoadBalancingActive(); }
+    bool supportsRemoteDofManagers() const override;
 
 
     void restartYourself(TimeStep *tS) override;

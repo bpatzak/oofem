@@ -101,10 +101,11 @@ public:
     const char *giveClassName() const override { return "LinearStatic"; }
     /**
      * Element cut partitionings with the PETSc solver and matrix (lstype 3, smtype 7): each partition assembles the
-     * rows of its own equations, the remote dof managers get the solution of their originals (same global numbers).
+     * rows of its own equations, the remote dof managers get the solution of their originals (same global numbers);
+     * not with load balancing (lbflag).
      */
     bool supportsRemoteDofManagers() const override
-    { return solverType == ST_Petsc && sparseMtrxType == SMT_PetscMtrx; }
+    { return solverType == ST_Petsc && sparseMtrxType == SMT_PetscMtrx && !this->isLoadBalancingActive(); }
     fMode giveFormulation() override { return TL; }
 
     int estimateMaxPackSize(IntArray &commMap, DataStream &buff, int packUnpackType) override;

@@ -253,7 +253,8 @@ for the equations of remote dof managers, and the columns with `map2New`: each r
 owning it. Vectors enter PETSc through `PetscSparseMtrx::scatterL2G`, which takes the owned rows only (`n2l`), and the
 solution reaches the mirrors through the global-to-local scatter, as they carry their originals' global numbers
 (`LinearStatic` needs nothing more). A model declaring `supportsRemoteDofManagers` that assembles a sparse matrix to be
-solved must use the PETSc matrix (other matrices would add the rows of the mirrors locally), or else exchange the values
+solved must use the PETSc matrix and solver (other matrices would add the rows of the mirrors locally, other solvers
+use local dot products), or else exchange the values
 of the mirrors itself as `NlDEIDynamic` does; a local matrix used only in products is fine (e.g. the mass matrix of
 `NonLinearDynamic`), since only the owned rows of the products are used; in either case it must not use the rows of remote dof managers in local vectors
 (e.g. in norms), which hold partial sums only. `ParallelContext::localNorm` and `localDotProduct` take the owned rows

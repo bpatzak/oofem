@@ -170,8 +170,13 @@ NRSolver :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
     if ( numberOfPrescribedDofs != prescribedDofsValues.giveSize() ) {
         OOFEM_ERROR("direct displacement mask size mismatch");
     }
-    // collected again with these dofs and values (e.g. read again for a new metastep)
+    // collected again with these dofs and values (e.g. read again for a new metastep); none if no ddm is given
     prescribedEqsInitFlag = false;
+    prescribedEqs.clear();
+    prescribedEqsValues.clear();
+    prescribedEqsEntry.clear();
+    lineSearchPrescribedEqs.clear();
+    lastReactions.clear();
 
     if ( numberOfPrescribedDofs ) {
         prescribedDofsFlag = true;

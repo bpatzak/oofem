@@ -115,8 +115,9 @@ ParallelContext :: isLocal(DofManager *dman)
 {
     // Excludes only the mirrors of dof managers owned by another partition (element cut): their rows of the
     // local vectors hold partial (or no) contributions, the owner holds the complete ones.
-    // Shared dof managers (node cut) count in every partition that shares them, unlike ParallelOrdering::isLocal
-    // (the lowest sharing rank only), which the convergence norms of the node cut analyses have never used.
+    // Shared dof managers (node cut) count in every partition that shares them (as before in the dof group norms of
+    // NRSolver and StaggeredSolver, and in the dof map of the HPC of CylindricalALM), unlike the lowest-rank rule of
+    // ParallelOrdering::isLocal, Natural2LocalOrdering (localNorm) and DofManager::isLocal (dof groups of CylindricalALM).
     return !emodel->isParallel() || dman->giveParallelMode() != DofManager_remote;
 }
 
