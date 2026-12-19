@@ -614,12 +614,15 @@ NonLinearStatic :: updateMatrix(SparseMtrx &mat, TimeStep *tStep, Domain *d)
         OOFEM_LOG_DEBUG("Assembling tangent stiffness matrix\n");
 #endif
         this->assemble(mat, tStep, TangentAssembler(TangentStiffness), EModelDefaultEquationNumbering(), d);
-    } else if ( ( stiffMode == nls_secantStiffness ) || ( stiffMode == nls_secantInitialStiffness && initFlag ) ) {
+    } else if ( ( stiffMode == nls_secantStiffness ) || ( stiffMode == nls_secantInitialStiffness && ( initFlag || secantStiffnessStep != tStep->giveNumber() ) ) ) {
 #ifdef VERBOSE
         OOFEM_LOG_DEBUG("Assembling secant stiffness matrix\n");
 #endif
         mat.zero(); // zero stiffness matrix
         this->assemble(mat, tStep, TangentAssembler(SecantStiffness), EModelDefaultEquationNumbering(), d);
+        // stiffmode 3: the step is not recorded here (initial guess): the linear solver factorizes this matrix in
+        // place, so the first request of the nonlinear solver assembles it again, before the penalty of the dofs
+        // under direct displacement control is put on its diagonal
         initFlag = 0;
     } else if ( ( stiffMode == nls_elasticStiffness ) && ( initFlag ||
                                                            ( this->giveMetaStep( tStep->giveMetaStepNumber() )->giveFirstStepNumber() == tStep->giveNumber() ) || ( updateElasticStiffnessFlag ) ) ) {
@@ -657,13 +660,15 @@ NonLinearStatic :: updateComponent(TimeStep *tStep, NumericalCmpn cmpn, Domain *
 #endif
             this->assemble(* stiffnessMatrix, tStep, TangentAssembler(TangentStiffness),
                            EModelDefaultEquationNumbering(), d);
-        } else if ( ( stiffMode == nls_secantStiffness ) || ( stiffMode == nls_secantInitialStiffness && initFlag ) ) {
+        } else if ( ( stiffMode == nls_secantStiffness ) || ( stiffMode == nls_secantInitialStiffness && ( initFlag || secantStiffnessStep != tStep->giveNumber() ) ) ) {
 #ifdef VERBOSE
             OOFEM_LOG_DEBUG("Assembling secant stiffness matrix\n");
 #endif
             stiffnessMatrix->zero(); // zero stiffness matrix
             this->assemble(* stiffnessMatrix, tStep, TangentAssembler(SecantStiffness),
                            EModelDefaultEquationNumbering(), d);
+            // stiffmode 3: kept during the iterations of this step (a new step, also of a new metastep, assembles again)
+            secantStiffnessStep = tStep->giveNumber();
             initFlag = 0;
         } else if ( ( stiffMode == nls_elasticStiffness ) && ( initFlag ||
                                                                ( this->giveMetaStep( tStep->giveMetaStepNumber() )->giveFirstStepNumber() == tStep->giveNumber() ) || ( updateElasticStiffnessFlag ) ) ) {

@@ -455,7 +455,9 @@ Meta-step record
     ``0`` (default) uses the tangent stiffness at the beginning of a new step
     and whenever the numerical method asks for a stiffness update.  ``1``
     forces the use of the secant stiffness in the same places.  ``2`` uses the
-    original elastic stiffness throughout the solution.
+    original elastic stiffness throughout the solution (assembled again at the
+    first step of each metastep).  ``3`` assembles the secant stiffness at the
+    beginning of each step and keeps it during the iterations of that step.
 
 :optparam:`refloadmode{in}`
     How the reference force load vector is obtained from the given total and

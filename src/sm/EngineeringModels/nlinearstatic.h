@@ -62,7 +62,7 @@ enum NonLinearStatic_stiffnessMode {
     nls_tangentStiffness = 0, ///< The tangent stiffness is used and updated whenever requested.
     nls_secantStiffness = 1, ///< The secant stiffness is used and updated whenever requested.
     nls_elasticStiffness = 2, ///< The initial elastic stiffness is used in the whole solution.
-    nls_secantInitialStiffness = 3, ///< The secant stiffness is used and updated only at the beginning of new load step.
+    nls_secantInitialStiffness = 3, ///< The secant stiffness is assembled at the beginning of each step and kept during its iterations.
 };
 /// Type determining type of loading control. This type determines the solver to be used.
 enum NonLinearStatic_controlType {
@@ -113,6 +113,8 @@ protected:
     int loadInitFlag;
     int nonlocalStiffnessFlag;
     bool updateElasticStiffnessFlag;
+    /// Number of the step whose secant stiffness the matrix holds (stiffmode 3; 0 before the first assembly).
+    int secantStiffnessStep = 0;
     ConvergedReason numMetStatus;
     /// Numerical method used to solve the problem.
     SparseNonLinearSystemNM *nMethod;
