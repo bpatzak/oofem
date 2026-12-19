@@ -143,6 +143,12 @@ protected:
     FloatArray prescribedEqsValues;
     /// Index of each entry of prescribedEqs in the input (pair number in prescribedDofs).
     IntArray prescribedEqsEntry;
+    /**
+     * Equations of all dofs under direct displacement control that this partition holds, the mirrors of dof managers
+     * of other partitions (element cut) included: the line search keeps the prescribed part of the correction exact
+     * there, so that a cut element gets the same displacements in all partitions holding it.
+     */
+    IntArray lineSearchPrescribedEqs;
     /// Flag indicating that prescribedEqs were initialized
     bool prescribedEqsInitFlag;
     /// Computed reactions. They are stored in order to print them in printState method.

@@ -405,7 +405,7 @@ NRSolver :: solve(SparseMtrx &k, FloatArray &R, FloatArray *R0,
             // when contact activates within a load step.
             LineSearchNM :: LS_status LSstatus;
             double eta;
-            this->giveLineSearchSolver()->solve(X, ddX, F, R, R0, prescribedEqs, 1.0, eta, LSstatus, tStep);
+            this->giveLineSearchSolver()->solve(X, ddX, F, R, R0, lineSearchPrescribedEqs, 1.0, eta, LSstatus, tStep);
             if (LSstatus == LineSearchNM::ls_failed) {
                 throw ConvergenceException(
                     "No admissible line-search correction; requesting time-step reduction");
@@ -566,6 +566,22 @@ NRSolver :: initPrescribedEqs()
     prescribedEqs.resizeWithValues(count);
     prescribedEqsValues.resizeWithValues(count);
     prescribedEqsEntry.resizeWithValues(count);
+
+    // the line search mask: the controlled equations held here, the mirrors (remote dof managers) included
+    lineSearchPrescribedEqs = prescribedEqs;
+    for ( auto &dman : domain->giveDofManagers() ) {
+        if ( dman->giveParallelMode() != DofManager_remote ) {
+            continue;
+        }
+        for ( int i = 1; i <= nentries; i++ ) {
+            if ( prescribedDofs.at(2 * i - 1) == dman->giveGlobalNumber() ) {
+                int eq = dman->giveDofWithID( prescribedDofs.at(2 * i) )->giveEquationNumber(dn);
+                if ( eq ) {
+                    lineSearchPrescribedEqs.followedBy(eq);
+                }
+            }
+        }
+    }
 
     // every entry must name a dof manager of the model (collective: called by all partitions alike)
     parallel_context->accumulate(found, foundAll);

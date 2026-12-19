@@ -40,6 +40,7 @@
 #include "convergedreason.h"
 #include "convergenceexception.h"
 #include "engngm.h"
+#include "parallelcontext.h"
 
 #include <algorithm>
 #include <cmath>
@@ -66,6 +67,9 @@ LineSearchNM :: solve(FloatArray &r, FloatArray &dr, FloatArray &F, FloatArray &
 {
     const int neq = r.giveSize();
     const FloatArray rb(r);
+    // In parallel runs all measures are global (sums over the equations owned by each partition), so that all
+    // partitions take the same decisions: each trial evaluates the internal forces, which exchanges data.
+    ParallelContext *pc = engngModel->giveParallelContext( domain->giveNumber() );
     FloatArray freeCorrection(dr);
     FloatArray prescribedCorrection(neq);
     prescribedCorrection.zero();
@@ -97,7 +101,7 @@ LineSearchNM :: solve(FloatArray &r, FloatArray &dr, FloatArray &F, FloatArray &
         for ( auto eq : eqnmask ) {
             g.at(eq) = 0.0;
         }
-        return TrialMeasure { g.dotProduct(freeCorrection), g.computeNorm() };
+        return TrialMeasure { pc->localDotProduct(g, freeCorrection), pc->localNorm(g) };
     };
 
     auto evaluateTrial = [&](double step) {
@@ -105,16 +109,22 @@ LineSearchNM :: solve(FloatArray &r, FloatArray &dr, FloatArray &F, FloatArray &
         r.add(step, freeCorrection);
         tStep->incrementStateCounter();
         engngModel->initForNewIteration(domain, tStep, 0, r);
+        bool failed = false;
         try {
             engngModel->updateComponent(tStep, InternalRhs, domain);
-            return computeResidualMeasure();
         } catch (const ConvergenceException &) {
-            const double invalid = std::numeric_limits<double>::quiet_NaN();
-            return TrialMeasure { invalid, invalid };
+            failed = true;
         } catch (const std::domain_error &) {
+            failed = true;
+        }
+        // a trial failed in one partition is invalid in all of them (if the failure left the exchanges of the internal
+        // forces complete, e.g. the same failure in a cut element in all partitions holding it; a failure in one
+        // partition only, before the exchange, still breaks it, as in the Newton iterations)
+        if ( pc->accumulate(failed ? 1.0 : 0.0) > 0.0 ) {
             const double invalid = std::numeric_limits<double>::quiet_NaN();
             return TrialMeasure { invalid, invalid };
         }
+        return computeResidualMeasure();
     };
 
     auto restoreUnperturbedState = [&]() {
@@ -126,7 +136,7 @@ LineSearchNM :: solve(FloatArray &r, FloatArray &dr, FloatArray &F, FloatArray &
 
     // The scalar stationarity function is the residual projected onto the
     // fixed Newton direction — the energy criterion of Bonet and Wood.
-    const bool hasPrescribedCorrection = prescribedCorrection.computeSquaredNorm() > 0.0;
+    const bool hasPrescribedCorrection = pc->localDotProduct(prescribedCorrection, prescribedCorrection) > 0.0;
     const TrialMeasure initial = hasPrescribedCorrection ? evaluateTrial(0.0) : computeResidualMeasure();
     if (!std::isfinite(initial.directional) || !std::isfinite(initial.norm)) {
         // The prescribed part of the increment alone inverted an element.
@@ -139,7 +149,7 @@ LineSearchNM :: solve(FloatArray &r, FloatArray &dr, FloatArray &F, FloatArray &
         return CR_DIVERGED_ITS;
     }
 
-    if (freeCorrection.computeSquaredNorm() < 1.e-60) {
+    if (pc->localDotProduct(freeCorrection, freeCorrection) < 1.e-60) {
         dr = prescribedCorrection;
         r = rb;
         etaValue = 1.0;
