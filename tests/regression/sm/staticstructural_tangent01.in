@@ -1,0 +1,99 @@
+staticstructural_tangent01.out
+StaticStructural: the first iteration reuses the tangent of the initial guess at small strains
+# A cube of 2x2x2 LSpace elements (idm1, the upper layer slightly weaker) in uniaxial tension under a prescribed
+# displacement of the top face growing over 8 steps into the softening branch (tools/bench/gen_cube.py --n 2 --elem
+# lspace --mat idm1 --model staticstructural --steps 8). With the tangent initial guess (the default) and small
+# strain elements only, the nonlinear solver starts from the tangent of the guess (NRSolver::setFirstTangentCurrent)
+# instead of assembling and factorizing it again: the same matrix, so the results are those of the former two
+# factorizations per step. The references come from the code before the change; the reactions (up to 7e3, 8
+# digits) are checked to 1e-4.
+StaticStructural nsteps 8 deltat 1.0 rtolv 1e-06 maxiter 1000 lstype 0 smtype 0 nmodules 1
+errorcheck
+domain 3d
+OutputManager tstep_all dofman_output {27} element_output {1}
+ndofman 27 nelem 8 ncrosssect 1 nmat 2 nbc 4 nic 0 nltf 2 nset 6
+node 1 coords 3 0 0 0
+node 2 coords 3 50 0 0
+node 3 coords 3 100 0 0
+node 4 coords 3 0 50 0
+node 5 coords 3 50 50 0
+node 6 coords 3 100 50 0
+node 7 coords 3 0 100 0
+node 8 coords 3 50 100 0
+node 9 coords 3 100 100 0
+node 10 coords 3 0 0 50
+node 11 coords 3 50 0 50
+node 12 coords 3 100 0 50
+node 13 coords 3 0 50 50
+node 14 coords 3 50 50 50
+node 15 coords 3 100 50 50
+node 16 coords 3 0 100 50
+node 17 coords 3 50 100 50
+node 18 coords 3 100 100 50
+node 19 coords 3 0 0 100
+node 20 coords 3 50 0 100
+node 21 coords 3 100 0 100
+node 22 coords 3 0 50 100
+node 23 coords 3 50 50 100
+node 24 coords 3 100 50 100
+node 25 coords 3 0 100 100
+node 26 coords 3 50 100 100
+node 27 coords 3 100 100 100
+LSpace 1 nodes 8 10 13 14 11 1 4 5 2 mat 1 crossSect 1
+LSpace 2 nodes 8 11 14 15 12 2 5 6 3 mat 1 crossSect 1
+LSpace 3 nodes 8 13 16 17 14 4 7 8 5 mat 1 crossSect 1
+LSpace 4 nodes 8 14 17 18 15 5 8 9 6 mat 1 crossSect 1
+LSpace 5 nodes 8 19 22 23 20 10 13 14 11 mat 2 crossSect 1
+LSpace 6 nodes 8 20 23 24 21 11 14 15 12 mat 2 crossSect 1
+LSpace 7 nodes 8 22 25 26 23 13 16 17 14 mat 2 crossSect 1
+LSpace 8 nodes 8 23 26 27 24 14 17 18 15 mat 2 crossSect 1
+SimpleCS 1
+idm1 1 d 0 E 30000 n 0.2 tAlpha 0. equivstraintype 0 damlaw 0 e0 0.0001 wf 0.05
+idm1 2 d 0 E 30000 n 0.2 tAlpha 0. equivstraintype 0 damlaw 0 e0 9.5e-05 wf 0.05
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 1 values 1 0. set 2
+BoundaryCondition 2 loadTimeFunction 1 dofs 1 2 values 1 0. set 3
+BoundaryCondition 3 loadTimeFunction 1 dofs 1 3 values 1 0. set 4
+BoundaryCondition 4 loadTimeFunction 2 dofs 1 3 values 1 0.04 set 5
+ConstantFunction 1 f(t) 1.0
+PiecewiseLinFunction 2 nPoints 2 t 2 0. 8 f(t) 2 0. 1.
+Set 1 elementranges {(1 8)}
+Set 2 nodes 9 1 4 7 10 13 16 19 22 25
+Set 3 nodes 9 1 2 3 10 11 12 19 20 21
+Set 4 nodes 9 1 2 3 4 5 6 7 8 9
+Set 5 nodes 9 19 20 21 22 23 24 25 26 27
+Set 6 noderanges {(1 27)}
+#%BEGIN_CHECK% tolerance 1.e-8
+#NODE tStep 2 number 27 dof 1 unknown d value -2.08401134e-03
+#NODE tStep 2 number 27 dof 2 unknown d value -2.08401134e-03
+#NODE tStep 2 number 18 dof 1 unknown d value -1.99469560e-03
+#NODE tStep 2 number 18 dof 2 unknown d value -1.99469560e-03
+#NODE tStep 2 number 18 dof 3 unknown d value +4.79821793e-03
+#NODE tStep 2 number 9 dof 1 unknown d value -1.91229042e-03
+#NODE tStep 2 number 9 dof 2 unknown d value -1.91229042e-03
+#REACTION tStep 2 number 27 dof 3 value +1.75240609e+03 tolerance 1.e-4
+#REACTION tStep 2 number 23 dof 3 value +7.08463265e+03 tolerance 1.e-4
+#ELEMENT tStep 2 number 1 gp 1 keyword 52 component 1 value +0.00000000e+00
+#ELEMENT tStep 2 number 8 gp 1 keyword 52 component 1 value +1.10384271e-01
+#NODE tStep 5 number 27 dof 1 unknown d value -6.89096454e-03
+#NODE tStep 5 number 27 dof 2 unknown d value -6.89096454e-03
+#NODE tStep 5 number 18 dof 1 unknown d value -2.52010128e-03
+#NODE tStep 5 number 18 dof 2 unknown d value -2.52010128e-03
+#NODE tStep 5 number 18 dof 3 unknown d value +4.41664130e-03
+#NODE tStep 5 number 9 dof 1 unknown d value -1.61805033e-03
+#NODE tStep 5 number 9 dof 2 unknown d value -1.61805033e-03
+#REACTION tStep 5 number 27 dof 3 value +1.14019770e+03 tolerance 1.e-4
+#REACTION tStep 5 number 23 dof 3 value +5.36115094e+03 tolerance 1.e-4
+#ELEMENT tStep 5 number 1 gp 1 keyword 52 component 1 value +0.00000000e+00
+#ELEMENT tStep 5 number 8 gp 1 keyword 52 component 1 value +8.47123981e-01
+#NODE tStep 8 number 27 dof 1 unknown d value -1.13327465e-02
+#NODE tStep 8 number 27 dof 2 unknown d value -1.13327465e-02
+#NODE tStep 8 number 18 dof 1 unknown d value -1.98172902e-03
+#NODE tStep 8 number 18 dof 2 unknown d value -1.98172902e-03
+#NODE tStep 8 number 18 dof 3 unknown d value +3.29521614e-03
+#NODE tStep 8 number 9 dof 1 unknown d value -1.19478215e-03
+#NODE tStep 8 number 9 dof 2 unknown d value -1.19478215e-03
+#REACTION tStep 8 number 27 dof 3 value +7.82343428e+02 tolerance 1.e-4
+#REACTION tStep 8 number 23 dof 3 value +3.87524920e+03 tolerance 1.e-4
+#ELEMENT tStep 8 number 1 gp 1 keyword 52 component 1 value +0.00000000e+00
+#ELEMENT tStep 8 number 8 gp 1 keyword 52 component 1 value +9.37920822e-01
+#%END_CHECK%

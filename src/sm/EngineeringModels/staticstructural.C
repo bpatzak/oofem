@@ -278,6 +278,9 @@ void StaticStructural :: solveYourselfAt(TimeStep *tStep)
         }
     }
 
+    // whether the stiffness matrix holds (factorized) the tangent of this step, so that the first iteration of the
+    // nonlinear solver may use it as it is (see NRSolver::setFirstTangentCurrent)
+    bool tangentCurrent = false;
     if ( this->initialGuessType == IG_Tangent && linSolver ) {
 
         if ( this->giveProblemScale() == macroScale ) {
@@ -320,6 +323,10 @@ void StaticStructural :: solveYourselfAt(TimeStep *tStep)
             }
 
             linSolver->solve(*stiffnessMatrix, extrapolatedForces, incrementOfSolution);
+            // the tangent was taken at the converged material state, and no stress is evaluated before the first
+            // iteration: unless it depends on the displacements of the guess, it is the tangent the iteration starts
+            // with (at small strains, it saves an assembly and a factorization per step)
+            tangentCurrent = this->isTangentIndependentOfDisplacements( this->giveDomain(di) );
 
             if( this->giveProblemScale() == macroScale ) {
                 OOFEM_LOG_RELEVANT("Initial guess found\n");
@@ -355,6 +362,12 @@ void StaticStructural :: solveYourselfAt(TimeStep *tStep)
 
     if ( this->giveProblemScale() == macroScale ) {
       OOFEM_LOG_INFO("\nStaticStructural :: solveYourselfAt - Solving Metastep %d,  Step %d, Starting Time %e, Time Increment %e, Final Time %e,  (neq = %d)\n",tStep->giveMetaStepNumber(), tStep->giveNumber(), tStep->giveIntrinsicTime() - tStep->giveTimeIncrement(), tStep->giveTimeIncrement(), tStep->giveIntrinsicTime(), neq);
+    }
+
+    if ( tangentCurrent ) {
+        if ( auto nr = dynamic_cast< NRSolver * >( this->nMethod.get() ) ) {
+            nr->setFirstTangentCurrent();
+        }
     }
 
     int currentIterations;
@@ -543,6 +556,31 @@ StaticStructural :: requiresEquationRenumbering(TimeStep *tStep)
         }
     }
     return false;
+}
+
+
+bool
+StaticStructural :: isTangentIndependentOfDisplacements(Domain *d)
+{
+    // counts the partitions in which the tangent may depend on the displacements (the decision must be the same in
+    // all of them: the assembly of a parallel matrix is collective)
+    double dependent = 0.;
+    for ( auto &bc : d->giveBcs() ) {
+        if ( dynamic_cast< ActiveBoundaryCondition * >( bc.get() ) ) {
+            dependent = 1.;
+            break;
+        }
+    }
+    if ( dependent == 0. ) {
+        for ( auto &elem : d->giveElements() ) {
+            auto selem = dynamic_cast< StructuralElement * >( elem.get() );
+            if ( !selem || !selem->isTangentIndependentOfDisplacements() ) {
+                dependent = 1.;
+                break;
+            }
+        }
+    }
+    return this->giveParallelContext( d->giveNumber() )->accumulate(dependent) == 0.;
 }
 
 bool

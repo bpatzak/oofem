@@ -197,6 +197,14 @@ public:
      */
     virtual void computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep);
     /**
+     * Whether the stiffness matrix of the element (computeStiffnessMatrix) depends on the state of its materials
+     * only, not on the current displacements: then two evaluations at the same material state give the same matrix,
+     * whatever the displacements in between (used by StaticStructural to reuse the tangent of its initial guess).
+     * False by default (unknown): elements answer true only for formulations whose strain-displacement matrix is
+     * independent of the displacements and which add no displacement dependent terms (e.g. not at large strains).
+     */
+    virtual bool isTangentIndependentOfDisplacements() const { return false; }
+    /**
      * @see giveStiffnessMatrix
      */
     void computeStiffnessMatrix_withIRulesAsSubcells(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep);

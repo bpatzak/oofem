@@ -118,6 +118,13 @@ public:
     //fMode giveFormulation() override { return TL; }
 
     bool requiresEquationRenumbering(TimeStep *tStep) override;
+    /**
+     * Whether the tangent of the domain depends on the material states only, not on the displacements: all elements
+     * are structural elements that say so (StructuralElement::isTangentIndependentOfDisplacements) and no active
+     * boundary condition (contact included) contributes to it. Collective in parallel runs: true in all partitions or
+     * in none.
+     */
+    bool isTangentIndependentOfDisplacements(Domain *d);
 
     int requiresUnknownsDictionaryUpdate() override { return true; }
     int giveUnknownDictHashIndx(ValueModeType mode, TimeStep *tStep) override;

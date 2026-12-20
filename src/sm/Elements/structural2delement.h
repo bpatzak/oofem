@@ -119,6 +119,12 @@ public:
      * formulation (see giveSmallStrainLoop), else generic.
      */
     void computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep) override;
+    /**
+     * True when computeStiffnessMatrix takes the fixed size small strain loop (see giveSmallStrainLoop) or the
+     * generic small strain path behind it: B does not depend on the displacements and the AL formulation, which adds
+     * the initial stress matrix, is not used.
+     */
+    bool isTangentIndependentOfDisplacements() const override;
     /// Strains and stresses by the fixed size loop under the conditions of computeStiffnessMatrix, else generic.
     void updateInternalState(TimeStep *tStep) override;
 

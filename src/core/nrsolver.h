@@ -159,6 +159,8 @@ protected:
     std :: unique_ptr< LineSearchNM >linesearchSolver;
     /// Flag indicating if the stiffness should be evaluated before the residual in the first iteration.
     bool mCalcStiffBeforeRes;
+    /// Whether the next solve may use the matrix it is given as its first tangent (see setFirstTangentCurrent).
+    bool firstTangentCurrent = false;
     /// Flag indicating whether to use constrained Newton
     bool constrainedNRFlag;
     /// Scale factor for dX, dX_new = alpha * dX
@@ -238,6 +240,15 @@ public:
     }
 
     SparseLinearSystemNM *giveLinearSolver() override;
+    /**
+     * Declares that the matrix passed to the next solve is the tangent at the state the solve starts from (the
+     * engineering model assembled it for this step, at the same material state, and its value does not depend on
+     * the displacements), possibly factorized already by the linear solver: the solve then skips its assembly of the
+     * tangent before the first residual (see calcstiffbeforeres), saving an assembly and a factorization. Valid for
+     * the next solve only; ignored when the tangent is evaluated after the residual (calcstiffbeforeres 0) or the
+     * solver adds constraints to the matrix (ddm).
+     */
+    void setFirstTangentCurrent() { this->firstTangentCurrent = true; }
 
 protected:
     /// Constructs and returns a line search solver.

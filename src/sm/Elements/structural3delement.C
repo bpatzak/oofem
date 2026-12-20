@@ -297,14 +297,22 @@ Structural3DElement::giveInternalForcesVector(FloatArray &answer, TimeStep *tSte
 }
 
 
-void
-Structural3DElement::computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep)
+bool
+Structural3DElement::isTangentIndependentOfDisplacements() const
 {
     // one integration rule as the first branch of the generic loop; the AL formulation adds the initial stress
     // matrix there (also at small strains), which the fixed size loop does not
+    return this->giveSmallStrainLoop() && nlGeometry == 0 && integrationRulesArray.size() == 1 &&
+           this->domain->giveEngngModel()->giveFormulation() != AL;
+}
+
+
+void
+Structural3DElement::computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep)
+{
+    // the conditions of the fixed size loop (see isTangentIndependentOfDisplacements)
     const Solid3dSmallStrainLoop *loop = this->giveSmallStrainLoop();
-    if ( loop && nlGeometry == 0 && integrationRulesArray.size() == 1 &&
-         this->domain->giveEngngModel()->giveFormulation() != AL ) {
+    if ( this->isTangentIndependentOfDisplacements() ) {
         if ( !this->isActivated(tStep) ) {
             answer.clear(); // as the generic loop
             return;

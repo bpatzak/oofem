@@ -62,7 +62,11 @@ cut through elements (remote dof managers, see :ref:`parallel-dofmanagers`).
     which is the better choice when prescribed displacements change.  With
     ``petscsnes``, this predictor uses a separate PETSc linear solver and SNES
     starts from the predicted solution.  Set ``initialguess 0`` to disable the
-    predictor.
+    predictor.  With ``nrsolver``, the first iteration reuses the tangent (and
+    its factorization) of the predictor when no element tangent depends on the
+    displacements (the small strain continuum elements, without ``nlgeo``) and
+    no active boundary condition or contact is present; otherwise it assembles
+    the tangent again.
 
 :optparam:`smtype{in}`
     Sparse matrix storage scheme.  Default ``0``, the symmetric skyline.  See

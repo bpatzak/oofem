@@ -304,7 +304,10 @@ NRSolver :: solve(SparseMtrx &k, FloatArray &R, FloatArray *R0,
     // cause divergence for some nonlinear problems. Therefore a flag is used to determine if
     // the stiffness should be evaluated before the residual (default yes). /ES
 
-    {
+    // the matrix given may be the current tangent already (see setFirstTangentCurrent), for this solve only
+    const bool reuseTangent = this->firstTangentCurrent && mCalcStiffBeforeRes && !this->prescribedDofsFlag;
+    this->firstTangentCurrent = false;
+    if ( !reuseTangent ) {
         OOFEM_PERF_SCOPE("nr.tangent");
         engngModel->updateComponent(tStep, NonLinearLhs, domain);
     }
