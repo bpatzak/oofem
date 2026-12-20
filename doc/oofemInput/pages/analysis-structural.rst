@@ -728,7 +728,13 @@ meta-step; this is necessary for restart and adaptivity to work.
     :ref:`nrsolver-params`.
 
 :optparam:`nccdg{in}`, :optparam:`ccdg1{ia}` ... :optparam:`ccdgN{ia}`
-    Convergence criteria DOF groups; see :ref:`nrsolver-params`.
+    Convergence criteria DOF groups; see :ref:`nrsolver-params`.  The force
+    error of a group is relative to the norm of the load of its DOFs; for a
+    group without load, it is relative to the norm of the element internal
+    forces of its DOF types, and absolute only when both vanish (as with the
+    default criteria for all DOFs).  The norms of a group run over the
+    equations of its DOFs, each counted once: slave DOFs contribute through
+    the equations of their masters.
 
 :param:`rtolv{rn}`
     Relative convergence norm, for both the iterative displacement change

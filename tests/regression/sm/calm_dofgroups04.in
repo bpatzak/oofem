@@ -1,0 +1,93 @@
+calm_dofgroups04.out
+CylindricalALM with convergence dof groups (nccdg): a linked node (SimpleSlaveDof) counts its equation once
+# NonLinearStatic with the arc-length solver (CALM) and two convergence dof groups (nccdg 2: D_u, D_v). The strip of
+# calm_dofgroups01 with node 6 split into two coincident nodes: element 3 uses node 9, whose both dofs are
+# SimpleSlaveDofs of node 6 (doftype 1, masterMask), so the discrete problem is that of calm_dofgroups01.
+# The equation of node 6 already holds the assembled contributions of node 9, so the group norms count it once, and
+# the errors of every iteration equal those of the model without the split. The tolerances (rtold 4e-4 of D_v) are
+# chosen so that a norm counting the equation for both nodes needs one more iteration in step 4 (the D_v
+# displacement error is 3.4e-4 counted once, 4.8e-4 counted twice), which changes the load level by 1.5e-7.
+# The references come from calm_dofgroups01 with the same tolerances (no slave dofs); node 9 equals node 6.
+NonLinearStatic nsteps 4 controlmode 0 stepLength 0.05 minsteplength 0.05 Psi 0. maxiter 50 manrmsteps 1 reqIterations 50 hpcmode 2 hpc 2 8 2 hpcw 1 1. nccdg 2 ccdg1 1 1 ccdg2 1 2 rtolf 2 1e-5 1e-5 rtold 2 4e-3 4e-4 nmodules 1
+errorcheck
+domain 2dPlaneStress
+OutputManager tstep_all dofman_all element_all
+ndofman 9 nelem 3 ncrosssect 1 nmat 1 nbc 3 nic 0 nltf 1
+node 1 coords 3 0. 0. 0. bc 2 1 1
+node 2 coords 3 0. 1. 0. bc 2 1 0
+node 3 coords 3 1. 0. 0. bc 2 0 1
+node 4 coords 3 1. 1. 0.
+node 5 coords 3 2. 0. 0. bc 2 0 1
+node 6 coords 3 2. 1. 0. load 1 3
+node 7 coords 3 3. 0. 0. bc 2 0 1
+node 8 coords 3 3. 1. 0. load 1 2
+node 9 coords 3 2. 1. 0. doftype 2 1 1 masterMask 2 6 6
+PlaneStress2d 1 nodes 4 1 3 4 2 crossSect 1 mat 1
+PlaneStress2d 2 nodes 4 3 5 6 4 crossSect 1 mat 1
+PlaneStress2d 3 nodes 4 5 7 8 9 crossSect 1 mat 1
+SimpleCS 1 thick 1.0
+MisesMat 1 d 1. E 10. n 0.25 sig0 0.6 H 1. tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 prescribedvalue 0.
+NodalLoad 2 loadTimeFunction 1 components 2 0.5 1.
+NodalLoad 3 loadTimeFunction 1 components 2 -0.2 0.3
+ConstantFunction 1 f(t) 1.
+#%BEGIN_CHECK% tolerance 1.e-8
+#LOADLEVEL tStep 2 value +3.49451531e-01
+#NODE tStep 2 number 2 dof 2 unknown d value -2.04643427e-03
+#NODE tStep 2 number 3 dof 1 unknown d value +1.11258883e-02
+#NODE tStep 2 number 4 dof 1 unknown d value +1.08442209e-02
+#NODE tStep 2 number 4 dof 2 unknown d value -7.20740820e-03
+#NODE tStep 2 number 5 dof 1 unknown d value +3.95476973e-02
+#NODE tStep 2 number 6 dof 1 unknown d value +3.11446773e-03
+#NODE tStep 2 number 6 dof 2 unknown d value +3.06577944e-03
+#NODE tStep 2 number 7 dof 1 unknown d value +2.35772037e-02
+#NODE tStep 2 number 8 dof 1 unknown d value +2.76503552e-02
+#NODE tStep 2 number 8 dof 2 unknown d value +1.00000000e-01
+#NODE tStep 2 number 9 dof 1 unknown d value +3.11446773e-03
+#NODE tStep 2 number 9 dof 2 unknown d value +3.06577944e-03
+#ELEMENT tStep 2 number 1 gp 1 keyword 1 component 1 value +9.99952287e-02
+#ELEMENT tStep 2 number 1 gp 1 keyword 27 component 1 value +0.00000000e+00
+#ELEMENT tStep 2 number 2 gp 1 keyword 1 component 1 value +1.42582086e-03
+#ELEMENT tStep 2 number 2 gp 1 keyword 27 component 1 value +0.00000000e+00
+#ELEMENT tStep 2 number 2 gp 3 keyword 1 component 1 value -1.43907862e-02
+#ELEMENT tStep 2 number 2 gp 3 keyword 27 component 1 value +0.00000000e+00
+#ELEMENT tStep 2 number 3 gp 2 keyword 1 component 1 value +1.44922939e-01
+#ELEMENT tStep 2 number 3 gp 2 keyword 27 component 1 value -5.51382607e-03
+#ELEMENT tStep 2 number 3 gp 4 keyword 1 component 1 value -1.62441647e-02
+#ELEMENT tStep 2 number 3 gp 4 keyword 27 component 1 value +0.00000000e+00
+#REACTION tStep 2 number 1 dof 1 value -4.72254593e-02
+#REACTION tStep 2 number 1 dof 2 value +1.08852828e-02
+#REACTION tStep 2 number 2 dof 1 value -5.76099999e-02
+#REACTION tStep 2 number 3 dof 2 value +4.19981360e-02
+#REACTION tStep 2 number 5 dof 2 value -2.68713028e-01
+#REACTION tStep 2 number 7 dof 2 value -2.38457348e-01
+#LOADLEVEL tStep 4 value +4.39404935e-01
+#NODE tStep 4 number 2 dof 2 unknown d value -2.06276197e-03
+#NODE tStep 4 number 3 dof 1 unknown d value +1.33982822e-02
+#NODE tStep 4 number 4 dof 1 unknown d value +1.44435870e-02
+#NODE tStep 4 number 4 dof 2 unknown d value -1.04386045e-02
+#NODE tStep 4 number 5 dof 1 unknown d value +5.72894336e-02
+#NODE tStep 4 number 6 dof 1 unknown d value -2.27297410e-03
+#NODE tStep 4 number 6 dof 2 unknown d value +6.06354094e-04
+#NODE tStep 4 number 7 dof 1 unknown d value +3.58187427e-02
+#NODE tStep 4 number 8 dof 1 unknown d value +2.04391325e-02
+#NODE tStep 4 number 8 dof 2 unknown d value +2.00000000e-01
+#NODE tStep 4 number 9 dof 1 unknown d value -2.27297410e-03
+#NODE tStep 4 number 9 dof 2 unknown d value +6.06354094e-04
+#ELEMENT tStep 4 number 1 gp 1 keyword 1 component 1 value +1.28592458e-01
+#ELEMENT tStep 4 number 1 gp 1 keyword 27 component 1 value +0.00000000e+00
+#ELEMENT tStep 4 number 2 gp 1 keyword 1 component 1 value -4.62994615e-02
+#ELEMENT tStep 4 number 2 gp 1 keyword 27 component 1 value +0.00000000e+00
+#ELEMENT tStep 4 number 2 gp 3 keyword 1 component 1 value -6.33042877e-02
+#ELEMENT tStep 4 number 2 gp 3 keyword 27 component 1 value +0.00000000e+00
+#ELEMENT tStep 4 number 3 gp 2 keyword 1 component 1 value +2.71508237e-01
+#ELEMENT tStep 4 number 3 gp 2 keyword 27 component 1 value -2.00274323e-02
+#ELEMENT tStep 4 number 3 gp 4 keyword 1 component 1 value -1.37814328e-02
+#ELEMENT tStep 4 number 3 gp 4 keyword 27 component 1 value -2.98099785e-04
+#REACTION tStep 4 number 1 dof 1 value -5.76510427e-02
+#REACTION tStep 4 number 1 dof 2 value +1.46610755e-02
+#REACTION tStep 4 number 2 dof 1 value -7.41704379e-02
+#REACTION tStep 4 number 3 dof 2 value +8.02832130e-02
+#REACTION tStep 4 number 5 dof 2 value -3.94022172e-01
+#REACTION tStep 4 number 7 dof 2 value -2.72148556e-01
+#%END_CHECK%

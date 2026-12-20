@@ -1,0 +1,92 @@
+calm_dofgroups03.out
+CylindricalALM with convergence dof groups (nccdg): slave dofs (hanging node) in the groups
+# NonLinearStatic with the arc-length solver (CALM) and two convergence dof groups (nccdg 2: D_u, D_v), as
+# calm_dofgroups01 (three PlaneStress2d of MisesMat, indirect control of the vertical displacement of node 8), with a
+# hanging node inside element 3 (both dofs slave, dofType 2) loaded by a nodal force. The group norms take the primary
+# dofs only: a slave dof has no equation of its own (before, a SlaveDof in a group stopped the analysis with an error).
+# The references (load levels, displacements of the nodes and of the hanging node, stresses, plastic strains,
+# reactions) come from the same model without dof groups (rtolv 1e-10).
+NonLinearStatic nsteps 4 controlmode 0 stepLength 0.05 minsteplength 0.05 Psi 0. maxiter 50 manrmsteps 1 reqIterations 50 hpcmode 2 hpc 2 8 2 hpcw 1 1. nccdg 2 ccdg1 1 1 ccdg2 1 2 rtolf 2 1e-10 1e-10 rtold 2 1e-10 1e-10 nmodules 1
+errorcheck
+domain 2dPlaneStress
+OutputManager tstep_all dofman_all element_all
+ndofman 9 nelem 3 ncrosssect 1 nmat 1 nbc 4 nic 0 nltf 1
+node 1 coords 3 0. 0. 0. bc 2 1 1
+node 2 coords 3 0. 1. 0. bc 2 1 0
+node 3 coords 3 1. 0. 0. bc 2 0 1
+node 4 coords 3 1. 1. 0.
+node 5 coords 3 2. 0. 0. bc 2 0 1
+node 6 coords 3 2. 1. 0. load 1 3
+node 7 coords 3 3. 0. 0. bc 2 0 1
+node 8 coords 3 3. 1. 0. load 1 2
+hangingnode 9 coords 3 2.5 0.5 0. masterElement 3 dofType 2 2 2 load 1 4
+PlaneStress2d 1 nodes 4 1 3 4 2 crossSect 1 mat 1
+PlaneStress2d 2 nodes 4 3 5 6 4 crossSect 1 mat 1
+PlaneStress2d 3 nodes 4 5 7 8 6 crossSect 1 mat 1
+SimpleCS 1 thick 1.0
+MisesMat 1 d 1. E 10. n 0.25 sig0 0.6 H 1. tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 prescribedvalue 0.
+NodalLoad 2 loadTimeFunction 1 components 2 0.5 1.
+NodalLoad 3 loadTimeFunction 1 components 2 -0.2 0.3
+NodalLoad 4 loadTimeFunction 1 components 2 0.1 -0.1
+ConstantFunction 1 f(t) 1.
+#%BEGIN_CHECK% tolerance 1.e-8
+#LOADLEVEL tStep 2 value +3.60289434e-01
+#NODE tStep 2 number 2 dof 2 unknown d value -2.98925672e-03
+#NODE tStep 2 number 3 dof 1 unknown d value +1.49790861e-02
+#NODE tStep 2 number 4 dof 1 unknown d value +1.48466117e-02
+#NODE tStep 2 number 4 dof 2 unknown d value -8.22670428e-03
+#NODE tStep 2 number 5 dof 1 unknown d value +4.77577152e-02
+#NODE tStep 2 number 6 dof 1 unknown d value +1.07403043e-02
+#NODE tStep 2 number 6 dof 2 unknown d value +1.62424752e-03
+#NODE tStep 2 number 7 dof 1 unknown d value +3.36638070e-02
+#NODE tStep 2 number 8 dof 1 unknown d value +3.88384385e-02
+#NODE tStep 2 number 8 dof 2 unknown d value +1.00000000e-01
+#ELEMENT tStep 2 number 1 gp 1 keyword 1 component 1 value +1.39676069e-01
+#ELEMENT tStep 2 number 1 gp 1 keyword 27 component 1 value +0.00000000e+00
+#ELEMENT tStep 2 number 2 gp 1 keyword 1 component 1 value +3.81228900e-02
+#ELEMENT tStep 2 number 2 gp 1 keyword 27 component 1 value +0.00000000e+00
+#ELEMENT tStep 2 number 2 gp 3 keyword 1 component 1 value +2.29563575e-02
+#ELEMENT tStep 2 number 2 gp 3 keyword 27 component 1 value +0.00000000e+00
+#ELEMENT tStep 2 number 3 gp 2 keyword 1 component 1 value +1.63092369e-01
+#ELEMENT tStep 2 number 3 gp 2 keyword 27 component 1 value -5.00094280e-03
+#ELEMENT tStep 2 number 3 gp 4 keyword 1 component 1 value +4.54071446e-03
+#ELEMENT tStep 2 number 3 gp 4 keyword 27 component 1 value +0.00000000e+00
+#REACTION tStep 2 number 1 dof 1 value -6.68057198e-02
+#REACTION tStep 2 number 1 dof 2 value +1.07398438e-02
+#REACTION tStep 2 number 2 dof 1 value -7.73100537e-02
+#REACTION tStep 2 number 3 dof 2 value +4.38580232e-02
+#REACTION tStep 2 number 5 dof 2 value -2.58799184e-01
+#REACTION tStep 2 number 7 dof 2 value -2.28146003e-01
+#LOADLEVEL tStep 4 value +4.53013651e-01
+#NODE tStep 4 number 2 dof 2 unknown d value -3.24444437e-03
+#NODE tStep 4 number 3 dof 1 unknown d value +1.82255738e-02
+#NODE tStep 4 number 4 dof 1 unknown d value +1.94866161e-02
+#NODE tStep 4 number 4 dof 2 unknown d value -1.17002200e-02
+#NODE tStep 4 number 5 dof 1 unknown d value +6.75668547e-02
+#NODE tStep 4 number 6 dof 1 unknown d value +7.37655675e-03
+#NODE tStep 4 number 6 dof 2 unknown d value -1.32057078e-03
+#NODE tStep 4 number 7 dof 1 unknown d value +4.91067029e-02
+#NODE tStep 4 number 8 dof 1 unknown d value +3.58815124e-02
+#NODE tStep 4 number 8 dof 2 unknown d value +2.00000000e-01
+#ELEMENT tStep 4 number 1 gp 1 keyword 1 component 1 value +1.78579204e-01
+#ELEMENT tStep 4 number 1 gp 1 keyword 27 component 1 value +0.00000000e+00
+#ELEMENT tStep 4 number 2 gp 1 keyword 1 component 1 value -2.53367557e-05
+#ELEMENT tStep 4 number 2 gp 1 keyword 27 component 1 value +0.00000000e+00
+#ELEMENT tStep 4 number 2 gp 3 keyword 1 component 1 value -1.60058522e-02
+#ELEMENT tStep 4 number 2 gp 3 keyword 27 component 1 value +0.00000000e+00
+#ELEMENT tStep 4 number 3 gp 2 keyword 1 component 1 value +2.87302679e-01
+#ELEMENT tStep 4 number 3 gp 2 keyword 27 component 1 value -1.79472553e-02
+#ELEMENT tStep 4 number 3 gp 4 keyword 1 component 1 value +1.91642996e-02
+#ELEMENT tStep 4 number 3 gp 4 keyword 27 component 1 value -5.63770348e-05
+#REACTION tStep 4 number 1 dof 1 value -8.22870703e-02
+#REACTION tStep 4 number 1 dof 2 value +1.43894669e-02
+#REACTION tStep 4 number 2 dof 1 value -9.89183900e-02
+#REACTION tStep 4 number 3 dof 2 value +8.27097459e-02
+#REACTION tStep 4 number 5 dof 2 value -3.81477693e-01
+#REACTION tStep 4 number 7 dof 2 value -2.59237901e-01
+#NODE tStep 2 number 9 dof 1 unknown d value +3.27500662e-02
+#NODE tStep 2 number 9 dof 2 unknown d value +2.54060619e-02
+#NODE tStep 4 number 9 dof 1 unknown d value +3.99829067e-02
+#NODE tStep 4 number 9 dof 2 unknown d value +4.96698573e-02
+#%END_CHECK%

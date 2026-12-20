@@ -517,26 +517,25 @@ CylindricalALM :: checkConvergence(const FloatArray &R, const FloatArray *R0, co
         dg_dispErr.zero();
         dg_totalLoadLevel.zero();
         dg_totalDisp.zero();
-        // loop over dof managers
-        for ( auto &dman : domain->giveDofManagers() ) {
-            if ( !dman->isLocal() ) {
-                continue;
-            }
-
-            // loop over individual dofs
+        // adds the contributions of the dofs of a dof manager to the norms of the groups their ids belong to
+        auto addDofs = [&](DofManager *dman) {
             for ( Dof *_idofptr : *dman ) {
+                // slave dofs are left out: their contributions are assembled into the equations of their masters,
+                // counted once with the masters (a SlaveDof has no equation of its own and refuses to give one,
+                // a SimpleSlaveDof would add its master's equation a second time)
+                if ( !_idofptr->isPrimaryDof() ) {
+                    continue;
+                }
+                int _eq = _idofptr->giveEquationNumber(dn);
+                if ( !_eq ) { // prescribed dof: no equation
+                    continue;
+                }
                 // loop over dof groups
                 for ( int _dg = 1; _dg <= _ng; _dg++ ) {
                     // test if dof ID is in active set
                     if ( ccDofGroups.at(_dg - 1).find( _idofptr->giveDofID() ) != ccDofGroups.at(_dg - 1).end() ) {
-                        int _eq = _idofptr->giveEquationNumber(dn);
-
-                        if ( !_eq ) { // prescribed dof: no equation
-                            continue;
-                        }
                         dg_forceErr.at(_dg) += rhs.at(_eq) * rhs.at(_eq);
                         dg_dispErr.at(_dg)  += ddX.at(_eq) * ddX.at(_eq);
-                        // missing - compute norms of total displacement and load vectors (but only for selected dofs)!
                         if ( R0 ) {
                             dg_totalLoadLevel.at(_dg) += R0->at(_eq) * R0->at(_eq);
                         }
@@ -546,41 +545,26 @@ CylindricalALM :: checkConvergence(const FloatArray &R, const FloatArray *R0, co
                     }
                 } // end loop over dof groups
             } // end loop over DOFs
-        } // end loop over dof managers
+        };
 
-        // loop over elements and their DOFs
+        // loop over dof managers
+        for ( auto &dman : domain->giveDofManagers() ) {
+            if ( !dman->isLocal() ) {
+                continue;
+            }
+            addDofs( dman.get() );
+        }
+
+        // loop over elements and their internal dof managers
         for ( auto &elem : domain->giveElements() ) {
             if ( elem->giveParallelMode() != Element_local ) {
                 continue;
             }
 
-            // loop over element internal Dofs
             for ( int _idofman = 1; _idofman <= elem->giveNumberOfInternalDofManagers(); _idofman++ ) {
-                // loop over individual dofs
-                for ( Dof *_idofptr : *elem->giveInternalDofManager(_idofman) ) {
-                    // loop over dof groups
-                    for ( int _dg = 1; _dg <= _ng; _dg++ ) {
-                        // test if dof ID is in active set
-                        if ( ccDofGroups.at(_dg - 1).find( _idofptr->giveDofID() ) != ccDofGroups.at(_dg - 1).end() ) {
-                            int _eq = _idofptr->giveEquationNumber(dn);
-
-                            if ( !_eq ) { // prescribed dof: no equation
-                                continue;
-                            }
-                            dg_forceErr.at(_dg) += rhs.at(_eq) * rhs.at(_eq);
-                            dg_dispErr.at(_dg)  += ddX.at(_eq) * ddX.at(_eq);
-                            // missing - compute norms of total displacement and load vectors (but only for selected dofs)!
-                            if ( R0 ) {
-                                dg_totalLoadLevel.at(_dg) += R0->at(_eq) * R0->at(_eq);
-                            }
-
-                            dg_totalLoadLevel.at(_dg) += R.at(_eq) * R.at(_eq) * Lambda * Lambda;
-                            dg_totalDisp.at(_dg) += X.at(_eq) * X.at(_eq);
-                        }
-                    } // end loop over dof groups
-                } // end loop over DOFs
-            } // end loop over internal element dofmans
-        } // end loop over elements
+                addDofs( elem->giveInternalDofManager(_idofman) );
+            }
+        }
 
         // exchange individual partition contributions (simultaneously for all groups)
         FloatArray collectiveErr;
@@ -596,11 +580,22 @@ CylindricalALM :: checkConvergence(const FloatArray &R, const FloatArray *R0, co
         OOFEM_LOG_INFO("CALMLS:       %-15d %-15e ", nite, Lambda);
         // loop over dof groups
         for ( int _dg = 1; _dg <= _ng; _dg++ ) {
-            //  compute a relative error norm
-            if ( ( dg_totalLoadLevel.at(_dg) ) < calm_SMALL_ERROR_NUM ) {
-                dg_forceErr.at(_dg) = sqrt( dg_forceErr.at(_dg) );
-            } else {
+            //  compute a relative error norm: as without groups, relative to the load of the group, or, for a
+            //  group without load, to the norm of the element internal forces of its dof ids (the norms of
+            //  internalForcesEBENorm are per dof id, summed over the partitions); absolute only if both vanish
+            double groupENorm = 0.;
+            for ( int _id : ccDofGroups.at(_dg - 1) ) {
+                if ( _id >= 1 && _id <= internalForcesEBENorm.giveSize() ) {
+                    groupENorm += internalForcesEBENorm.at(_id);
+                }
+            }
+
+            if ( dg_totalLoadLevel.at(_dg) >= calm_SMALL_ERROR_NUM ) {
                 dg_forceErr.at(_dg) = sqrt( dg_forceErr.at(_dg) / dg_totalLoadLevel.at(_dg) );
+            } else if ( groupENorm > calm_SMALL_ERROR_NUM ) {
+                dg_forceErr.at(_dg) = sqrt( dg_forceErr.at(_dg) / groupENorm );
+            } else {
+                dg_forceErr.at(_dg) = sqrt( dg_forceErr.at(_dg) );
             }
 
             //
