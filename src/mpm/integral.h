@@ -118,8 +118,17 @@ namespace oofem {
         }
         /// The contribution of the term on one element (see assembleElement_lhs) and its code numbers; false if it is empty.
         bool computeElement_lhs (FloatMatrix &contrib, IntArray &locr, IntArray &locc, MPElement *e, const UnknownNumberingScheme &s, TimeStep* tStep, double factor2 = 1.0) const {
-            contrib.clear(); // integrateTerm_dw adds to it
             this->getElementTermCodeNumbers(locr, locc, e, *this->term, s);
+            return this->evaluateElement_lhs(contrib, e, tStep, factor2);
+        }
+        /**
+         * The contribution of the term on one element to the lhs, without its code numbers (for callers that keep
+         * them, see assembleGroup_lhs); false if it is empty.
+         * @param contrib The contribution, scaled by factor and factor2; cleared first.
+         * @param factor2 Additional factor of the contribution.
+         */
+        bool evaluateElement_lhs (FloatMatrix &contrib, MPElement *e, TimeStep* tStep, double factor2 = 1.0) const {
+            contrib.clear(); // integrateTerm_dw adds to it
             // determine integration rule (this has to be set up on element, as we need to track history there)
             // the IR is created by term.initialize, we just need mechanism to get this IR
             // specific terms can have specific integration requirements (reduced integration, etc)
@@ -138,6 +147,17 @@ namespace oofem {
             IntArray locr, locc, dofIDs;
             FloatArray contrib;
             this->getElementTermCodeNumbers(locr, locc, e, *this->term, s, &dofIDs);
+            this->evaluateElement_rhs(contrib, e, tstep, factor2);
+            scatterElement_rhs(dest, contrib, locr, dofIDs, eNorms);
+        }
+        /**
+         * The contribution of the term on one element to the rhs, without its code numbers (for callers that keep
+         * them, see assembleGroup_rhs).
+         * @param contrib The contribution, scaled by factor and factor2 (empty if the term gives none); cleared first.
+         * @param factor2 Additional factor of the contribution.
+         */
+        void evaluateElement_rhs (FloatArray &contrib, MPElement *e, TimeStep* tstep, double factor2 = 1.0) const {
+            contrib.clear(); // integrateTerm_c adds to it
             // determine integration rule (this has to be set up on element, as we need to track history there)
             // the IR is created by term.initialize, we just need mechanism to get this IR
             // specific terms can have specific integration requirements (reduced integration, etc)
@@ -146,7 +166,12 @@ namespace oofem {
             IntegrationRule* ir =  this->term->giveElementIntegrationRule(e);
             e->integrateTerm_c(contrib, *this->term, ir, tstep); // @todo IR
             contrib.times(this->factor * factor2);
-            // assemble
+        }
+        /**
+         * Adds an element contribution to the rhs (see evaluateElement_rhs) to dest at the row code numbers locr and,
+         * if eNorms is given, its squares to the norms of the row dof ids dofIDs.
+         */
+        static void scatterElement_rhs (FloatArray &dest, const FloatArray &contrib, const IntArray &locr, const IntArray &dofIDs, FloatArray *eNorms) {
             if (contrib.isNotEmpty()) {
                 dest.assemble (contrib, locr);
             }
@@ -171,8 +196,10 @@ namespace oofem {
          * threads are available (EngngModel::useColoredAssembly), they are assembled by colours without a lock: two
          * elements whose code numbers (rows and columns of all the terms of the group acting on them) share an
          * equation have different colours (ConnectivityTable::colorByEquations). Otherwise the contributions are
-         * scattered under a lock. The colouring is cached per group of integrals, numbering scheme and equation
-         * numbering (Dof::giveNumberingEpoch). Serial when a material of the domain cannot be evaluated concurrently
+         * scattered under a lock. The code numbers of the members on each element and the colouring are cached per
+         * group of integrals, numbering scheme and equation numbering (Dof::giveNumberingEpoch); a numbering scheme
+         * without a location cache slot (UnknownNumberingScheme::giveLocationCacheSlot) builds them on every call.
+         * Serial when a material of the domain cannot be evaluated concurrently
          * with a gain (Material::supportsConcurrentEvaluation: the python materials, which hold the interpreter lock).
          */
         static void assembleGroup_lhs (SparseMtrx& dest, const std::vector<GroupMember> &group, const UnknownNumberingScheme &s, TimeStep* tStep);

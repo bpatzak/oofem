@@ -54,16 +54,27 @@
 namespace oofem {
 
 namespace {
+/// The code numbers of the term of an integral on an element (see Integral::getElementTermCodeNumbers).
+struct ElementCodes {
+    IntArray locr, locc;
+    /// The dof ids of the rows (for the norms of the rhs contributions).
+    IntArray rowDofIDs;
+};
+
 /**
- * The elements of a group of integrals (see Integral::groupByElement) and their colouring for the lock-free
- * assembly of matrices, kept for a group (its integrals in order), a numbering scheme (location cache slot) and an
- * equation numbering (Dof::giveNumberingEpoch). The colouring is built when first needed.
+ * The elements of a group of integrals (see Integral::groupByElement), the code numbers of the members acting on
+ * them and their colouring for the lock-free assembly of matrices, kept for a group (its integrals in order), a
+ * numbering scheme (location cache slot) and an equation numbering (Dof::giveNumberingEpoch). The code numbers depend
+ * on the equation numbering only; building them for every assembly made the assembly of the built-in terms about 1.25
+ * times slower (q1 plate, mpmnonstationaryproblem, 1 and 8 threads). The colouring is built when first needed.
  */
 struct GroupLayout {
     std::vector< const Integral * > integrals;
     int slot = -1;
     long epoch = -1;
     std::vector< std::pair< Element*, std::vector<int> > > elements;
+    /// The code numbers of each element of elements, for each of its members in the same order.
+    std::vector< std::vector< ElementCodes > > codes;
     /// Whether the elements are evaluated in parallel (see concurrentEvaluation).
     bool concurrent = true;
     bool colored = false;
@@ -96,6 +107,56 @@ bool concurrentEvaluation(const std::vector< std::pair< Element*, std::vector<in
 /// The layouts of the groups assembled so far (a model has a few: its lhs, rhs, residual groups).
 std::vector< GroupLayout > groupLayouts;
 
+/// Computes the code numbers of the members of a group on the elements of a layout (see GroupLayout::codes).
+void computeGroupCodes(std::vector< std::vector< ElementCodes > > &codes, const std::vector< std::pair< Element*, std::vector<int> > > &elements,
+                       const std::vector< Integral::GroupMember > &group, const UnknownNumberingScheme &s)
+{
+    codes.resize( elements.size() );
+    for ( std::size_t k = 0; k < elements.size(); k++ ) {
+        const auto &[elem, members] = elements [ k ];
+        codes [ k ].resize( members.size() );
+        for ( std::size_t j = 0; j < members.size(); j++ ) {
+            const Integral *integral = group [ members [ j ] ].integral;
+            ElementCodes &c = codes [ k ] [ j ];
+            integral->getElementTermCodeNumbers(c.locr, c.locc, elem, *integral->term, s, & c.rowDofIDs);
+        }
+    }
+}
+
+/// (Re)builds a layout for the current equation numbering epoch: its elements, code numbers, and no colouring yet.
+void buildGroupLayout(GroupLayout &l, const std::vector< Integral::GroupMember > &group, const UnknownNumberingScheme &s, long epoch)
+{
+    l.elements = Integral::groupByElement(group);
+    computeGroupCodes(l.codes, l.elements, group, s);
+    l.concurrent = concurrentEvaluation(l.elements);
+    l.colored = false;
+    l.colors.clear();
+    l.epoch = epoch;
+}
+
+#ifdef DEBUG
+/**
+ * Debug builds verify the cached code numbers on every use, so that a change of the equation numbering or of the
+ * DOFs which does not update Dof::giveNumberingEpoch() is detected by the regression tests.
+ */
+void checkGroupCodes(const GroupLayout &l, const std::vector< Integral::GroupMember > &group, const UnknownNumberingScheme &s)
+{
+    std::vector< std::vector< ElementCodes > > check;
+    computeGroupCodes(check, l.elements, group, s);
+    auto same = [] (const IntArray &a, const IntArray &b) {
+        return a.giveSize() == b.giveSize() && std :: equal( a.begin(), a.end(), b.begin() );
+    };
+    for ( std::size_t k = 0; k < check.size(); k++ ) {
+        for ( std::size_t j = 0; j < check [ k ].size(); j++ ) {
+            const ElementCodes &a = check [ k ] [ j ], &b = l.codes [ k ] [ j ];
+            if ( !same(a.locr, b.locr) || !same(a.locc, b.locc) || !same(a.rowDofIDs, b.rowDofIDs) ) {
+                OOFEM_ERROR("Stale cached code numbers of element %d (scheme slot %d)", l.elements [ k ].first->giveNumber(), l.slot);
+            }
+        }
+    }
+}
+#endif
+
 /**
  * The layout of a group (see GroupLayout), built or rebuilt if needed; nullptr if the scheme has no location cache
  * slot (a custom numbering, which may change without notice). Called outside of parallel regions.
@@ -113,13 +174,12 @@ GroupLayout *giveGroupLayout(const std::vector< Integral::GroupMember > &group, 
     long epoch = Dof :: giveNumberingEpoch();
     for ( auto &l : groupLayouts ) {
         if ( l.slot == slot && l.integrals == integrals ) {
-            if ( l.epoch != epoch ) { // renumbered: the colours (from code numbers) are stale
-                l.elements = Integral::groupByElement(group);
-                l.concurrent = concurrentEvaluation(l.elements);
-                l.colored = false;
-                l.colors.clear();
-                l.epoch = epoch;
+            if ( l.epoch != epoch ) { // renumbered: the code numbers and the colours (from them) are stale
+                buildGroupLayout(l, group, s, epoch);
             }
+#ifdef DEBUG
+            checkGroupCodes(l, group, s);
+#endif
             return & l;
         }
     }
@@ -127,23 +187,60 @@ GroupLayout *giveGroupLayout(const std::vector< Integral::GroupMember > &group, 
     // (deleting their DOFs changed the epoch): dropped, so that the list does not grow with every model
     groupLayouts.erase(std::remove_if(groupLayouts.begin(), groupLayouts.end(),
                                       [epoch](const GroupLayout &l) { return l.epoch != epoch; }), groupLayouts.end());
-    groupLayouts.push_back({ integrals, slot, epoch, Integral::groupByElement(group) });
-    groupLayouts.back().concurrent = concurrentEvaluation(groupLayouts.back().elements);
+    GroupLayout l;
+    l.integrals = std::move(integrals);
+    l.slot = slot;
+    buildGroupLayout(l, group, s, epoch);
+    groupLayouts.push_back( std::move(l) );
     return & groupLayouts.back();
+}
+
+/**
+ * The lhs contribution of member j of element k of a group (see Integral::evaluateElement_lhs) and its code numbers
+ * r, c: those of the layout, or computed into locr, locc without one (a numbering scheme without a location cache
+ * slot); false if it is empty.
+ */
+bool elementLhs(FloatMatrix &contrib, const IntArray * &r, const IntArray * &c, IntArray &locr, IntArray &locc,
+                const GroupLayout *layout, std::size_t k, std::size_t j, const Integral::GroupMember &member,
+                MPElement *e, const UnknownNumberingScheme &s, TimeStep *tStep)
+{
+    if ( layout ) {
+        const ElementCodes &codes = layout->codes [ k ] [ j ];
+        r = & codes.locr;
+        c = & codes.locc;
+        return member.integral->evaluateElement_lhs(contrib, e, tStep, member.factor2);
+    }
+    r = & locr;
+    c = & locc;
+    return member.integral->computeElement_lhs(contrib, locr, locc, e, s, tStep, member.factor2);
+}
+
+/**
+ * Adds the rhs contribution of member j of element k of a group to dest and its squares to eNorms (if given, see
+ * Integral::assembleElement_rhs), at the code numbers of the layout, or computed without one.
+ */
+void elementRhs(FloatArray &dest, FloatArray *eNorms, FloatArray &contrib, const GroupLayout *layout, std::size_t k,
+                std::size_t j, const Integral::GroupMember &member, MPElement *e, const UnknownNumberingScheme &s, TimeStep *tStep)
+{
+    if ( layout ) {
+        const ElementCodes &codes = layout->codes [ k ] [ j ];
+        member.integral->evaluateElement_rhs(contrib, e, tStep, member.factor2);
+        Integral::scatterElement_rhs(dest, contrib, codes.locr, codes.rowDofIDs, eNorms);
+    } else {
+        member.integral->assembleElement_rhs(dest, e, s, tStep, eNorms, member.factor2);
+    }
 }
 
 #ifdef _OPENMP // used by the coloured assembly only
 /// Colours the elements of a layout by the code numbers (rows and columns) of all the members acting on them.
-void colorGroupLayout(GroupLayout &l, const std::vector< Integral::GroupMember > &group, const UnknownNumberingScheme &s)
+void colorGroupLayout(GroupLayout &l)
 {
     std::vector< IntArray > locs( l.elements.size() );
-    IntArray locr, locc;
     for ( std::size_t k = 0; k < l.elements.size(); k++ ) {
         // rows and columns: with a symmetric storage an entry (i,j) and (j,i) is the same
-        for ( int m : l.elements [ k ].second ) {
-            group [ m ].integral->getElementTermCodeNumbers(locr, locc, l.elements [ k ].first, *group [ m ].integral->term, s);
-            locs [ k ].followedBy(locr);
-            locs [ k ].followedBy(locc);
+        for ( const ElementCodes &c : l.codes [ k ] ) {
+            locs [ k ].followedBy(c.locr);
+            locs [ k ].followedBy(c.locc);
         }
     }
     l.colors = ConnectivityTable :: colorByEquations(locs);
@@ -171,24 +268,26 @@ Integral::assembleGroup_lhs (SparseMtrx& dest, const std::vector<GroupMember> &g
     ThreadPrivateVector :: setDefaultLoopSchedule();
     if ( concurrent && layout && EngngModel :: useColoredAssembly(dest) ) {
         if ( !layout->colored ) {
-            colorGroupLayout(*layout, group, s);
+            colorGroupLayout(*layout);
         }
         // the elements of a colour share no equation: scattered from several threads without a lock
         dest.beginConcurrentAssembly();
  #pragma omp parallel
         {
-            IntArray locr, locc;
             FloatMatrix contrib;
             for ( const IntArray &color : layout->colors ) {
                 int nc = color.giveSize();
  #pragma omp for schedule(runtime)
-                for ( int k = 0; k < nc; k++ ) {
-                    const auto &[elem, members] = elements [ color [ k ] ];
+                for ( int i = 0; i < nc; i++ ) {
+                    const int k = color [ i ];
+                    const auto &[elem, members] = elements [ k ];
                     if ( MPElement *e = dynamic_cast< MPElement * >(elem) ) {
                         MPElement::EvaluationScope evalScope(*e);
-                        for ( int m : members ) {
-                            if ( group [ m ].integral->computeElement_lhs(contrib, locr, locc, e, s, tStep, group [ m ].factor2) ) {
-                                dest.assemble(locr, locc, contrib);
+                        for ( std::size_t j = 0; j < members.size(); j++ ) {
+                            const ElementCodes &codes = layout->codes [ k ] [ j ];
+                            const auto &member = group [ members [ j ] ];
+                            if ( member.integral->evaluateElement_lhs(contrib, e, tStep, member.factor2) ) {
+                                dest.assemble(codes.locr, codes.locc, contrib);
                             }
                         }
                     }
@@ -203,28 +302,34 @@ Integral::assembleGroup_lhs (SparseMtrx& dest, const std::vector<GroupMember> &g
  #pragma omp parallel if ( concurrent )
     {
         IntArray locr, locc;
+        const IntArray *r, *c;
         FloatMatrix contrib;
  #pragma omp for schedule(runtime)
         for ( int k = 0; k < n; k++ ) {
             const auto &[elem, members] = elements [ k ];
             if ( MPElement *e = dynamic_cast< MPElement * >(elem) ) {
                 MPElement::EvaluationScope evalScope(*e);
-                for ( int m : members ) {
-                    if ( group [ m ].integral->computeElement_lhs(contrib, locr, locc, e, s, tStep, group [ m ].factor2) ) {
+                for ( std::size_t j = 0; j < members.size(); j++ ) {
+                    if ( elementLhs(contrib, r, c, locr, locc, layout, k, j, group [ members [ j ] ], e, s, tStep) ) {
  #pragma omp critical (Integral_assembleGroup_lhs)
-                        dest.assemble(locr, locc, contrib);
+                        dest.assemble(*r, *c, contrib);
                     }
                 }
             }
         }
     }
 #else
+    IntArray locr, locc;
+    const IntArray *r, *c;
+    FloatMatrix contrib;
     for ( int k = 0; k < n; k++ ) {
         const auto &[elem, members] = elements [ k ];
         if ( MPElement *e = dynamic_cast< MPElement * >(elem) ) {
             MPElement::EvaluationScope evalScope(*e);
-            for ( int m : members ) {
-                group [ m ].integral->assembleElement_lhs(dest, e, s, tStep, group [ m ].factor2);
+            for ( std::size_t j = 0; j < members.size(); j++ ) {
+                if ( elementLhs(contrib, r, c, locr, locc, layout, k, j, group [ members [ j ] ], e, s, tStep) ) {
+                    dest.assemble(*r, *c, contrib);
+                }
             }
         }
     }
@@ -257,12 +362,14 @@ Integral::assembleGroup_rhs (FloatArray& dest, const std::vector<GroupMember> &g
     }
 
     if ( !oneNorms || !( layout ? layout->concurrent : concurrentEvaluation(elements) ) ) {
+        FloatArray contrib;
         for ( int k = 0; k < n; k++ ) {
             const auto &[elem, members] = elements [ k ];
             if ( MPElement *e = dynamic_cast< MPElement * >(elem) ) {
                 MPElement::EvaluationScope evalScope(*e);
-                for ( int m : members ) {
-                    group [ m ].integral->assembleElement_rhs(dest, e, s, tstep, group [ m ].eNorms, group [ m ].factor2);
+                for ( std::size_t j = 0; j < members.size(); j++ ) {
+                    const auto &member = group [ members [ j ] ];
+                    elementRhs(dest, member.eNorms, contrib, layout, k, j, member, e, s, tstep);
                 }
             }
         }
@@ -277,6 +384,7 @@ Integral::assembleGroup_rhs (FloatArray& dest, const std::vector<GroupMember> &g
     {
         FloatArray &localDest = acc.local();
         FloatArray *localNorms = acc.localNorms();
+        FloatArray contrib;
 #ifdef _OPENMP
  #pragma omp for schedule(runtime) nowait
 #endif
@@ -284,8 +392,9 @@ Integral::assembleGroup_rhs (FloatArray& dest, const std::vector<GroupMember> &g
             const auto &[elem, members] = elements [ k ];
             if ( MPElement *e = dynamic_cast< MPElement * >(elem) ) {
                 MPElement::EvaluationScope evalScope(*e);
-                for ( int m : members ) {
-                    group [ m ].integral->assembleElement_rhs(localDest, e, s, tstep, group [ m ].eNorms ? localNorms : nullptr, group [ m ].factor2);
+                for ( std::size_t j = 0; j < members.size(); j++ ) {
+                    const auto &member = group [ members [ j ] ];
+                    elementRhs(localDest, member.eNorms ? localNorms : nullptr, contrib, layout, k, j, member, e, s, tstep);
                 }
             }
         }
