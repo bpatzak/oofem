@@ -651,6 +651,9 @@ namespace oofem {
                 effectiveMatrix = classFactory.createSparseMtrx(sparseMtrxType);
                 effectiveMatrix->buildInternalStructure( this, 1, EModelDefaultEquationNumbering() );
             }
+            // the matrix of the previous step holds its stiffness (or, after a direct solve, its factorization):
+            // assembled anew
+            effectiveMatrix->zero();
             // loop over lhs integrals
             // lhs integrals, assembled element by element (see Integral::assembleGroup_lhs)
             Integral::assembleGroup_lhs(*effectiveMatrix, this->giveIntegralGroup(lhsIntegrals), EModelDefaultEquationNumbering(), tStep);
