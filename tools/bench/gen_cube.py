@@ -23,6 +23,21 @@
 # Thermo-mechanical problem (tmbrick11): same mechanical supports, prescribed temperature on
 # the top face, transient heat conduction with thermal expansion.
 #
+# Heat conduction (brick1ht, 8-node Brick1_ht, IsoHeat): temperature 0 on the bottom face, a
+# temperature growing linearly to 2 on the top face, initial temperature 0.
+#
+# Engineering model (--model), for the efficiency review of the models:
+#   lspace, ltrspace: nonlinearstatic (default), linearstatic, staticstructural (NRSolver like
+#     nonlinearstatic), deidynamic (explicit) and diidynamic (implicit Newmark). The dynamic
+#     models get a density and a uniform traction of 1 MPa on the top face (nodal forces)
+#     growing linearly over the run instead of the prescribed displacement; the time step is
+#     --dt, by default a fraction (deidynamic 0.5, diidynamic 5) of h / c, c the longitudinal
+#     wave speed.
+#   brick1ht: transient (TransientTransport, default), nonstationary (NonStationaryProblem),
+#     nltransient (NLTransientTransportProblem), stationary (StationaryProblem); time step
+#     --dt (default 1), alpha 0.5.
+#   tmbrick11: mpm (the only one).
+#
 # Usage:
 #   gen_cube.py --n 16 --elem lspace -o cube16.in
 #   gen_cube.py --n 32 --elem tmbrick11 --steps 10 -o tm32.in
@@ -79,7 +94,7 @@ def cells(n):
 def element_connectivity(elem, n):
     """Yields (cell k index, node list) for all elements."""
     for i, j, k in cells(n):
-        if elem in ('lspace', 'tmbrick11'):
+        if elem in ('lspace', 'tmbrick11', 'brick1ht'):
             yield k, [node_id(i + a, j + b, k + c, n) for a, b, c in HEXA_CORNERS]
         else:
             for path in KUHN_PATHS:
@@ -184,6 +199,20 @@ def generate2d(args):
     return '\n'.join(out) + '\n'
 
 
+# Engineering models of the problem families (the first one is the default), see --model.
+MODELS = {
+    'structural': ['nonlinearstatic', 'linearstatic', 'staticstructural', 'deidynamic', 'diidynamic'],
+    'heat': ['transient', 'nonstationary', 'nltransient', 'stationary'],
+    'mpm': ['mpm'],
+}
+# Material constants of the structural problems (MPa, mm, t/mm^3).
+YOUNG, DENSITY = 30000., 2.4e-9
+
+
+def family(elem):
+    return {'lspace': 'structural', 'ltrspace': 'structural', 'brick1ht': 'heat'}.get(elem, 'mpm')
+
+
 def generate(args):
     if args.elem in ELEMENTS_2D:
         return generate2d(args)
@@ -191,7 +220,16 @@ def generate(args):
     L = args.size
     h = L / n
     structural = args.elem in ('lspace', 'ltrspace')
-    symmetric = structural
+    heat = args.elem == 'brick1ht'
+    model = args.model or MODELS[family(args.elem)][0]
+    if model not in MODELS[family(args.elem)]:
+        raise SystemExit('model %s is not available for %s (%s)' % (model, args.elem, ', '.join(MODELS[family(args.elem)])))
+    dynamic = model in ('deidynamic', 'diidynamic')
+    dt = args.dt
+    if dt is None:
+        # explicit: below the critical step of the lumped mass hexahedra (about h / c)
+        dt = (0.5 if model == 'deidynamic' else 5.0) * h / (YOUNG / DENSITY) ** 0.5 if dynamic else 1.0
+    symmetric = structural or heat
     lstype, smtype = SOLVERS[args.solver][0 if symmetric else 1]
     conn = list(element_connectivity(args.elem, n))
     if args.shuffle is not None:
@@ -215,17 +253,39 @@ def generate(args):
     if args.batched:
         opts += ' batched %d' % args.batched
     nmodules = 0 if args.no_json else 1
-    if structural:
-        nr = ' manrmsteps 1' if args.regime == 'fullnr' else ''
+    nr = ' manrmsteps 1' if args.regime == 'fullnr' else ''
+    if model == 'nonlinearstatic':
         w('NonLinearStatic nsteps %d controlmode 1 stiffmode 0 rtolv %g maxiter %d%s%s nmodules %d'
           % (args.steps, args.rtol, args.maxiter, nr, opts, nmodules))
+    elif model == 'linearstatic':
+        w('LinearStatic nsteps %d%s nmodules %d' % (args.steps, opts, nmodules))
+    elif model == 'staticstructural':
+        w('StaticStructural nsteps %d deltat 1.0 rtolv %g maxiter %d%s%s nmodules %d'
+          % (args.steps, args.rtol, args.maxiter, nr, opts, nmodules))
+    elif model == 'deidynamic':
+        w('DEIDynamic nsteps %d deltat %.10g dumpcoef 0.%s nmodules %d' % (args.steps, dt, opts, nmodules))
+    elif model == 'diidynamic':
+        w('DIIDynamic nsteps %d deltat %.10g gamma 0.5 beta 0.25%s nmodules %d' % (args.steps, dt, opts, nmodules))
+    elif model == 'transient':
+        w('TransientTransport nsteps %d deltat %g alpha 0.5 rtolv %g maxiter %d%s nmodules %d'
+          % (args.steps, dt, args.rtol, args.maxiter, opts, nmodules))
+    elif model == 'nonstationary':
+        w('NonStationaryProblem nsteps %d deltat %g alpha 0.5%s nmodules %d' % (args.steps, dt, opts, nmodules))
+    elif model == 'nltransient':
+        w('NLTransientTransportProblem nsteps %d deltat %g alpha 0.5 rtol %g nsmax %d%s nmodules %d'
+          % (args.steps, dt, args.rtol, args.maxiter, opts, nmodules))
+    elif model == 'stationary':
+        w('StationaryProblem nsteps %d%s nmodules %d' % (args.steps, opts, nmodules))
     else:
         w('mpmnonstationaryproblem nsteps %d deltat 1.0 alpha 1.0 ptype "tm" rtolv %g maxiter %d%s nmodules %d'
           % (args.steps, args.rtol, args.maxiter, opts, nmodules))
     if not args.no_json:
-        # result check: displacements (and temperature) of the top face nodes, reactions
+        # result check: displacements (and temperature) of the top face nodes, reactions;
+        # heat: temperatures of the x = 0 face (the top face is prescribed)
         if structural:
             w('json tstep_all dofs 1 3 reactions node_sets 1 5')
+        elif heat:
+            w('json tstep_all dofs 1 10 node_sets 1 2')
         else:
             w('json tstep_all dofs 2 3 10 node_sets 1 5')
     w('domain %s' % ('3d' if structural else 'HeatTransfer'))
@@ -233,7 +293,7 @@ def generate(args):
     w('OutputManager tstep_all dofman_output {%d} element_output {1}' % nnodes)
     elastic = structural and args.mat == 'isole'
     nmat = 2 if structural and not elastic else 1
-    nbc = 4
+    nbc = 2 if heat else 4
     nic = 0 if structural else 1
     w('ndofman %d nelem %d ncrosssect 1 nmat %d nbc %d nic %d nltf 2 nset 6'
       % (nnodes, nelem, nmat, nbc, nic))
@@ -245,7 +305,7 @@ def generate(args):
                 w('node %d coords 3 %.10g %.10g %.10g%s' % (node_id(i, j, k, n), i * h, j * h, k * h, ic))
 
     weak = n // 2   # cell layer with the reduced damage threshold
-    name = {'lspace': 'LSpace', 'ltrspace': 'LTRSpace', 'tmbrick11': 'tmbrick11'}[args.elem]
+    name = {'lspace': 'LSpace', 'ltrspace': 'LTRSpace', 'tmbrick11': 'tmbrick11', 'brick1ht': 'brick1ht'}[args.elem]
     for e, (kc, nodes) in enumerate(conn, start=1):
         if structural:
             mat = 2 if kc == weak and not elastic else 1
@@ -253,25 +313,39 @@ def generate(args):
         else:
             w('%s %d nodes %d %s' % (name, e, len(nodes), ' '.join(map(str, nodes))))
 
+    rho = DENSITY if dynamic else 0.
     if elastic:
         w('SimpleCS 1')
-        w('isole 1 d 0. e 30000. n 0.2 talpha 0.')
+        w('isole 1 d %g e %g n 0.2 talpha 0.' % (rho, YOUNG))
     elif structural:
         w('SimpleCS 1')
         # concrete-like parameters in MPa and mm; e0 = ft/E with ft = 3 MPa
         e0 = 1.0e-4
-        mat = 'idm1 %d d 0. E 30000. n 0.2 tAlpha 0. equivstraintype 0 damlaw 0 e0 %g wf 0.05'
-        w(mat % (1, e0))
-        w(mat % (2, 0.95 * e0))
+        mat = 'idm1 %d d %g E %g n 0.2 tAlpha 0. equivstraintype 0 damlaw 0 e0 %g wf 0.05'
+        w(mat % (1, rho, YOUNG, e0))
+        w(mat % (2, rho, YOUNG, 0.95 * e0))
+    elif heat:
+        w('SimpleTransportCS 1 mat 1 set 1')
+        w('IsoHeat 1 d 1. k 1. c 1.')
     else:
         w('dummycs 1 mat 1 set 1')
         w('tmm 1 d 1.0 e 5. nu 0.3 lambda 0.2 c 0.5 alpha 1.0')
 
-    # supports: symmetry planes x=0, y=0, z=0
-    w('BoundaryCondition 1 loadTimeFunction 1 dofs 1 1 values 1 0. set 2')
-    w('BoundaryCondition 2 loadTimeFunction 1 dofs 1 2 values 1 0. set 3')
-    w('BoundaryCondition 3 loadTimeFunction 1 dofs 1 3 values 1 0. set 4')
-    if structural:
+    if heat:
+        w('BoundaryCondition 1 loadTimeFunction 1 dofs 1 10 values 1 0. set 4')
+        w('BoundaryCondition 2 loadTimeFunction 2 dofs 1 10 values 1 2.0 set 5')
+        w('InitialCondition 1 conditions 1 u 0.0 dofs 1 10 set 6')
+    else:
+        # supports: symmetry planes x=0, y=0, z=0
+        w('BoundaryCondition 1 loadTimeFunction 1 dofs 1 1 values 1 0. set 2')
+        w('BoundaryCondition 2 loadTimeFunction 1 dofs 1 2 values 1 0. set 3')
+        w('BoundaryCondition 3 loadTimeFunction 1 dofs 1 3 values 1 0. set 4')
+    if heat:
+        pass
+    elif dynamic:
+        # uniform traction of 1 MPa on the top face, as equal nodal forces (h^2 each)
+        w('NodalLoad 4 loadTimeFunction 2 dofs 1 3 components 1 %g set 5' % (h * h))
+    elif structural:
         # final displacement of the top face: average strain 4*e0, well in the softening branch
         w('BoundaryCondition 4 loadTimeFunction 2 dofs 1 3 values 1 %g set 5' % (4.0 * 1.0e-4 * L))
     else:
@@ -279,7 +353,7 @@ def generate(args):
         w('InitialCondition 1 conditions 1 u 0.0 dofs 1 10 set 6')
     w('ConstantFunction 1 f(t) 1.0')
     # load factor growing linearly from 0 at t=0 to 1 at the last step
-    t_end = float(args.steps)
+    t_end = args.steps * (dt if (dynamic or heat) else 1.0)
     w('PiecewiseLinFunction 2 nPoints 2 t 2 0. %g f(t) 2 0. 1.' % t_end)
 
     w('Set 1 elementranges {(1 %d)}' % nelem)
@@ -294,7 +368,11 @@ def generate(args):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__ or 'Generate a scalable OOFEM benchmark cube.')
     p.add_argument('--n', type=int, default=8, help='number of cells per edge (default 8)')
-    p.add_argument('--elem', choices=['lspace', 'ltrspace', 'tmbrick11'] + sorted(ELEMENTS_2D), default='lspace')
+    p.add_argument('--elem', choices=['lspace', 'ltrspace', 'tmbrick11', 'brick1ht'] + sorted(ELEMENTS_2D), default='lspace')
+    p.add_argument('--model', default=None, choices=sorted(set(sum(MODELS.values(), []))),
+                   help='engineering model (default: nonlinearstatic, transient for brick1ht, mpm for tmbrick11)')
+    p.add_argument('--dt', type=float, default=None,
+                   help='time step of the dynamic and heat models (default: see the header)')
     p.add_argument('--solver', choices=sorted(SOLVERS), default='skyline')
     p.add_argument('--steps', type=int, default=None,
                    help='number of steps (default 20 for structural, 10 for tm problems)')
@@ -319,7 +397,7 @@ def main(argv=None):
     p.add_argument('-o', '--output', default='-', help='output .in file (default stdout)')
     args = p.parse_args(argv)
     if args.steps is None:
-        args.steps = 10 if args.elem == 'tmbrick11' else 20
+        args.steps = 10 if args.elem in ('tmbrick11', 'brick1ht') else 20
     if args.name is None:
         args.name = 'cube' if args.output == '-' else args.output.rsplit('/', 1)[-1].rsplit('.in', 1)[0]
     text = generate(args)
