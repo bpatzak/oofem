@@ -10,7 +10,9 @@ Output file record
 ------------------
 
 A character string giving the path to the output file.  If a file of the same
-name already exists, it is overwritten.
+name already exists, it is overwritten.  Blanks at the start and end of the
+line, and the carriage return of a file saved with Windows line endings, are
+not part of the path.
 
 In parallel mode the partition name is **not** appended to this path, unlike the
 input file name given with ``-f`` (see :ref:`running-the-code`).  Each partition

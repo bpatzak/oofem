@@ -55,6 +55,12 @@ namespace oofem {
 
         if (!skipHeader) {
           this->giveRawLineFromInput(inputStream, lineNumber, outputFileName);
+          // blanks around the name, or the carriage return of an input saved with Windows line endings
+          // (getline keeps it), would otherwise become part of the name of the file written
+          const char *blanks = " \t\r\n\v\f";
+          const auto last = outputFileName.find_last_not_of(blanks);
+          outputFileName.erase(last == std :: string :: npos ? 0 : last + 1);
+          outputFileName.erase( 0, outputFileName.find_first_not_of(blanks) );
           this->giveRawLineFromInput(inputStream, lineNumber, description);
         }
         

@@ -203,6 +203,28 @@ catch_discover_tests(test_inputrecord
         LABELS "unit"
 )
 
+# Output file name read by the text input reader
+add_executable(test_txtdatareader test_txtdatareader.C)
+target_link_libraries(test_txtdatareader PRIVATE Catch2::Catch2WithMain liboofem)
+if (WIN32 AND USE_SHARED_LIB)
+    # catch_discover_tests runs the executable at build time (POST_BUILD), when oofem.dll is not on PATH;
+    # copy it next to the test to avoid exit code 0xc0000135 (DLL not found)
+    add_custom_command(
+        TARGET test_txtdatareader
+        POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            $<TARGET_FILE:liboofem>
+            $<TARGET_FILE_DIR:test_txtdatareader>
+        COMMENT "Copying oofem.dll to test directory"
+    )
+endif()
+catch_discover_tests(test_txtdatareader
+    TEST_LIST txtdatareader_tests
+    PROPERTIES
+        ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
+        LABELS "unit"
+)
+
 # Node blocks of the block diagonal preconditioner of the IML solver
 if (USE_IML)
     add_executable(test_blockdiagpre test_blockdiagpre.C)
