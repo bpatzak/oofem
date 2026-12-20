@@ -299,6 +299,11 @@ predefined terms, which are themselves functions of the defined variables.  The
 resulting nonlinear system is solved with the Newton-Raphson solver
 (``NRSolver``).
 
+The equations are numbered in the first step, and again only when a Dirichlet
+boundary condition is switched on or off (see :param:`isImposedTimeFunction{in}` in
+:ref:`LoadBoundaryInitialConditions`); the solution of the previous step, the initial
+guess of the next one, is kept over the renumbering.
+
 .. record::
 
    :descitem:`mpmsymbolicstationaryproblem` :elemparam:`nsteps{in}`

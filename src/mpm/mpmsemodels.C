@@ -479,12 +479,19 @@ NonStationaryMPMSProblem :: applyIC()
 bool
 NonStationaryMPMSProblem :: requiresEquationRenumbering(TimeStep *tStep)
 {
+    return mpmRequiresEquationRenumbering(this, tStep);
+}
+
+
+bool
+mpmRequiresEquationRenumbering(EngngModel *problem, TimeStep *tStep)
+{
     ///@todo This method should be set as the default behavior instead of relying on a user specified flag. Then this function should be removed.
     if ( tStep->isTheFirstStep() ) {
         return true;
     }
     // Check if Dirichlet b.c.s has changed.
-    Domain *d = this->giveDomain(1);
+    Domain *d = problem->giveDomain(1);
     for ( auto &gbc : d->giveBcs() ) {
         ActiveBoundaryCondition *active_bc = dynamic_cast< ActiveBoundaryCondition * >(gbc.get());
         BoundaryCondition *bc = dynamic_cast< BoundaryCondition * >(gbc.get());

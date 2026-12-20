@@ -68,16 +68,27 @@ namespace oofem {
  */
 void mpmUpdateMaterialTempState(EngngModel *problem, TimeStep *tStep);
 
+/**
+ * Whether the equations of an MPM problem have to be numbered (again) for a step (see
+ * EngngModel::requiresEquationRenumbering): in its first step, and when a Dirichlet boundary condition of domain 1
+ * (or an active one with active dofs or internal dof managers) was switched on or off (isImposed) since the previous
+ * step. Otherwise the numbering of the previous step stays valid, and so do the matrices and the code numbers kept
+ * for it (see Dof::giveNumberingEpoch).
+ */
+bool mpmRequiresEquationRenumbering(EngngModel *problem, TimeStep *tStep);
+
     class StationaryMPMSProblem : public EngngModel
     {
     protected:
 
         SparseMtrxType sparseMtrxType = SMT_Skyline;
         LinSystSolverType solverType = ST_Direct;
-        /// This field stores solution vector. For fixed size of problem, the PrimaryField is used, for growing/decreasing size, DofDistributedPrimaryField applies.
-        std :: unique_ptr< PrimaryField > unknownsField;
+        /// The unknowns, kept in the dofs, so that they survive a renumbering of the equations (see forceEquationNumbering).
+        std :: unique_ptr< DofDistributedPrimaryField > unknownsField;
 
+        /// The tangent matrix; dropped by forceEquationNumbering and built again for the new numbering.
         std :: unique_ptr< SparseMtrx > effectiveMatrix;
+        /// The solution of the current step in the current equation numbering, iterated by the solver.
         FloatArray solutionVector;
         FloatArray residualVector;
         FloatArray eNorm;
@@ -108,8 +119,7 @@ void mpmUpdateMaterialTempState(EngngModel *problem, TimeStep *tStep);
             IR_GIVE_FIELD(ir, lhsIntegrals, "lhsterms");
             IR_GIVE_FIELD(ir, rhsIntegrals, "rhsterms");
             if ( !unknownsField ) { 
-              //unknownsField = std::make_unique<DofDistributedPrimaryField>(this, 1, FT_Unknown, 0);
-              unknownsField = std::make_unique<PrimaryField>(this, 1, FT_Unknown, 0);
+              unknownsField = std::make_unique<DofDistributedPrimaryField>(this, 1, FT_Unknown, 0);
             }
         }
 
@@ -126,20 +136,18 @@ void mpmUpdateMaterialTempState(EngngModel *problem, TimeStep *tStep);
             // equilibrated one; see NonStationaryMPMSProblem::solveYourselfAt for the rationale.
             this->initStepIncrements();
 
-            unknownsField->advanceSolution(tStep);
-
-            this->forceEquationNumbering();
+            // the equations are numbered by EngngModel::solveYourself when needed (see requiresEquationRenumbering)
             int neq = this->giveNumberOfDomainEquations( 1, EModelDefaultEquationNumbering() );
 
             OOFEM_LOG_INFO("MPM Symbolic solver\n");
-            OOFEM_LOG_INFO("Number of equations %d\n", this->giveNumberOfDomainEquations( 1, EModelDefaultEquationNumbering()) );
+            OOFEM_LOG_INFO("Number of equations %d\n", neq);
 
-            if ( tStep->giveNumber() == 1 ) {
-                // allocate space for solution vector
-                FloatArray *solutionVector = unknownsField->giveSolutionVector(tStep);
-                solutionVector->resize(neq);
-                solutionVector->zero();
+            // the solution of the previous step as the initial guess, with the Dirichlet values of this step, in the
+            // current numbering
+            unknownsField->advanceSolution(tStep);
+            unknownsField->initialize(VM_Total, tStep, solutionVector, EModelDefaultEquationNumbering());
 
+            if ( !effectiveMatrix ) { // first step, or renumbered
                 effectiveMatrix = classFactory.createSparseMtrx(sparseMtrxType);
                 if ( !effectiveMatrix ) {
                     OOFEM_ERROR("LHS sparse matrix creation failed");
@@ -180,7 +188,7 @@ void mpmUpdateMaterialTempState(EngngModel *problem, TimeStep *tStep);
             this->nMethod->solve(*this->effectiveMatrix,
                                 rhs,
                                 NULL,
-                                *unknownsField->giveSolutionVector(tStep),
+                                solutionVector,
                                 incrementOfSolution,
                                 residualVector,
                                 this->eNorm,
@@ -188,10 +196,27 @@ void mpmUpdateMaterialTempState(EngngModel *problem, TimeStep *tStep);
                                 SparseNonLinearSystemNM :: rlm_total,
                                 currentIterations,
                                 tStep);
+            // the converged solution (the solver may have changed it after the last residual)
+            this->storeSolution(tStep);
+        }
+
+        /// Stores the solution vector in the dofs (the unknowns of the elements are read from them).
+        void storeSolution(TimeStep *tStep) {
+            unknownsField->update(VM_Total, tStep, solutionVector, EModelDefaultEquationNumbering());
+        }
+
+        bool requiresEquationRenumbering(TimeStep *tStep) override { return mpmRequiresEquationRenumbering(this, tStep); }
+
+        int forceEquationNumbering() override {
+            // the matrix has the structure of the old numbering (the unknowns are kept in the dofs)
+            this->effectiveMatrix = nullptr;
+            return EngngModel::forceEquationNumbering();
         }
 
         void updateComponent(TimeStep *tStep, NumericalCmpn cmpn, Domain *d) override
         {
+            // the elements read the iterated solution from the dofs
+            this->storeSolution(tStep);
             if ( cmpn == InternalRhs ) {
                 this->residualVector.zero();
                 int maxdofids = d->giveMaxDofID();
@@ -234,9 +259,13 @@ void mpmUpdateMaterialTempState(EngngModel *problem, TimeStep *tStep);
             if ( currentStep ) {
                 istep = currentStep->giveNumber() + 1;
                 counter = currentStep->giveSolutionStateCounter() + 1;
+                previousStep = std :: move(currentStep);
+            } else {
+                // the previous step of the first one is the step of the initial conditions (zero unknowns), from
+                // which the field advances (see DofDistributedPrimaryField::advanceSolution)
+                previousStep = std::make_unique<TimeStep>(giveNumberOfTimeStepWhenIcApply(), this, 1, 0., 0., 0);
             }
 
-            previousStep = std :: move(currentStep);
             currentStep = std::make_unique<TimeStep>(istep, this, 1, ( double ) istep, 0., counter);
             return currentStep.get();
         }
@@ -250,6 +279,8 @@ void mpmUpdateMaterialTempState(EngngModel *problem, TimeStep *tStep);
         void initForNewIteration(Domain *d, TimeStep *tStep, int iterationNumber, const FloatArray &solution) override
         {
             EngngModel::initForNewIteration(d, tStep, iterationNumber, solution);
+            // the state is pushed from the unknowns of this iteration
+            unknownsField->update(VM_Total, tStep, solution, EModelDefaultEquationNumbering());
             mpmUpdateMaterialTempState(this, tStep);
         }
 
@@ -262,19 +293,16 @@ void mpmUpdateMaterialTempState(EngngModel *problem, TimeStep *tStep);
         }
 
         double giveUnknownComponent(ValueModeType mode, TimeStep *tStep, Domain *d, Dof *dof) override
-        // returns unknown quantity like displacement, velocity of equation eq
-        // This function translates this request to numerical method language
+        // returns unknown quantity like displacement, velocity of the dof; prescribed dofs (without an equation)
+        // included, as their values are kept in the dofs too (see newDofHandling)
         {
-        #ifdef DEBUG
-            int eq = dof->__giveEquationNumber();
-            if ( eq == 0 ) {
-                OOFEM_ERROR("invalid equation number");
-            }
-        #endif
-
             if (mode == VM_TotalIntrinsic) mode = VM_Total;
             return unknownsField->giveUnknownValue(dof, mode, tStep);
         }
+        // the unknowns are kept in the dofs (see unknownsField), the Dirichlet values included
+        bool newDofHandling() override { return true; }
+        int requiresUnknownsDictionaryUpdate() override { return true; }
+        int giveUnknownDictHashIndx(ValueModeType mode, TimeStep *tStep) override { return tStep->giveNumber() % 2; }
         // identification
         const char *giveInputRecordName() const { return _IFT_StationaryMPMSProblem_Name; }
         const char *giveClassName() const override { return "StationaryMPMSProblem"; }

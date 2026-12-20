@@ -1,0 +1,126 @@
+mpms_renumber01.out
+Stationary symbolic MPM problem: equations numbered again when a Dirichlet condition is switched off
+# The stationary symbolic problem (mpms07, a plane stress cantilever of three q1 elements) in two steps, with a
+# roller (v = 0) at the free end imposed in step 1 only (isimposedtimefunction): the equations are numbered again in
+# step 2 (30 -> 32), and only then (before, in every step). Step 1 must give the cantilever with the roller, step 2
+# the one without it. Before, the matrix of step 1 was used with the numbering of step 2 and the run stopped.
+# The references come from the two configurations solved separately (one step each). The displacements reach
+# 4.5e3 and are given to 8 digits: tolerance 1e-4.
+mpmsymbolicstationaryproblem nsteps 2 nvariables 2 nterms 2 nintegrals 2 lhsterms 1 1 rhsterms 1 2 nmodules 1
+errorcheck
+#Variable name "u" interpolation "feilin" type 1 quantity 0 size 2 dofs 2 1 2 # temperature 
+#Variable name "w" interpolation "feilin" type 1 quantity 0 size 2 dofs 2 1 2 # test function
+Variable name "u" interpolation "feiquad" type 1 quantity "Displacements" size 2 dofs 2 1 2 # temperature 
+Variable name "w" interpolation "feiquad" type 1 quantity "Displacements" size 2 dofs 2 1 2 # test function
+SymbolicTerm 1 variable "u"  testvariable "w" mmode 6 lexpression "Grad_s(w,gp).T*MDer(gp,ts, MatResponseMode::TangentStiffness)*Grad_s(u,gp)" rexpression "Grad_s(w,gp).T*Sig(u,gp,ts)"
+SymbolicTerm 2 variable "u"  testvariable "w" mmode 6 lexpression "0.0" rexpression "N(w,gp).T*[[0.0],[-1.0]]" # constant heat source
+Integral 1 domain 1 set 1 term 1
+Integral 2 domain 1 set 3 term 2
+#
+domain HeatTransfer
+outputmanager tstep_all dofman_all element_all
+ndofman 8 nelem 6 nbc 2 ncrosssect 1 nic 0 nltf 2 nmat 1 nset 4
+node 1 coords 3 0.0 0.0 0.0
+node 2 coords 3 1.0 0.0 0.0
+node 3 coords 3 2.0 0.0 0.0
+node 4 coords 3 3.0 0.0 0.0
+node 5 coords 3 0.0 0.3 0.0
+node 6 coords 3 1.0 0.3 0.0
+node 7 coords 3 2.0 0.3 0.0
+node 8 coords 3 3.0 0.3 0.0
+#
+q1 1 nodes 4 1 2 6 5 mat 1 crosssect 1
+q1 2 nodes 4 2 3 7 6 mat 1 crosssect 1
+q1 3 nodes 4 3 4 8 7 mat 1 crosssect 1
+l1 4 nodes 2 5 6 mat 1 crosssect 1
+l1 5 nodes 2 6 7 mat 1 crosssect 1
+l1 6 nodes 2 7 8 mat 1 crosssect 1
+#
+simplecs 1 thick 1.0
+isole 1 d 1 e 1 n 0.3 talpha 1.
+# x-displacement
+boundarycondition 1 loadtimefunction 1 set 2 values 2 0 0  dofs 2 1 2
+boundarycondition 2 loadtimefunction 1 set 4 values 1 0 dofs 1 2 isimposedtimefunction 2
+#
+#
+constantfunction 1 f(t) 1
+piecewiselinfunction 2 npoints 2 t 2 1. 2. f(t) 2 1. 0.
+set 1 elements 3 1 2 3  
+# x-bc
+set 2 nodes 2 1 5
+set 3 elements 3 4 5 6
+set 4 nodes 2 4 8
+#%BEGIN_CHECK% tolerance 1.e-4
+#NODE tStep 1 number 1 dof 1 unknown d value 0.00000000e+00
+#NODE tStep 1 number 1 dof 2 unknown d value 0.00000000e+00
+#NODE tStep 1 number 2 dof 1 unknown d value -2.34382099e+01
+#NODE tStep 1 number 2 dof 2 unknown d value -1.17299763e+02
+#NODE tStep 1 number 3 dof 1 unknown d value 1.03616061e+01
+#NODE tStep 1 number 3 dof 2 unknown d value -1.73011020e+02
+#NODE tStep 1 number 4 dof 1 unknown d value 3.69746538e+01
+#NODE tStep 1 number 4 dof 2 unknown d value 0.00000000e+00
+#NODE tStep 1 number 5 dof 1 unknown d value 0.00000000e+00
+#NODE tStep 1 number 5 dof 2 unknown d value 0.00000000e+00
+#NODE tStep 1 number 6 dof 1 unknown d value 2.36770896e+01
+#NODE tStep 1 number 6 dof 2 unknown d value -1.17427817e+02
+#NODE tStep 1 number 7 dof 1 unknown d value -9.82049463e+00
+#NODE tStep 1 number 7 dof 2 unknown d value -1.73139074e+02
+#NODE tStep 1 number 8 dof 1 unknown d value -3.61946627e+01
+#NODE tStep 1 number 8 dof 2 unknown d value 0.00000000e+00
+#NODE tStep 1 number 9 dof 1 unknown d value -1.79844318e+01
+#NODE tStep 1 number 9 dof 2 unknown d value -4.00494399e+01
+#NODE tStep 1 number 10 dof 1 unknown d value 1.24037733e-01
+#NODE tStep 1 number 10 dof 2 unknown d value -1.17621276e+02
+#NODE tStep 1 number 11 dof 1 unknown d value 1.80718582e+01
+#NODE tStep 1 number 11 dof 2 unknown d value -4.02182673e+01
+#NODE tStep 1 number 12 dof 1 unknown d value -1.70832624e-02
+#NODE tStep 1 number 12 dof 2 unknown d value 1.06187695e+00
+#NODE tStep 1 number 13 dof 1 unknown d value -8.33362471e+00
+#NODE tStep 1 number 13 dof 2 unknown d value -1.74266610e+02
+#NODE tStep 1 number 14 dof 1 unknown d value 2.65957829e-01
+#NODE tStep 1 number 14 dof 2 unknown d value -1.73982127e+02
+#NODE tStep 1 number 15 dof 1 unknown d value 8.72362027e+00
+#NODE tStep 1 number 15 dof 2 unknown d value -1.74420061e+02
+#NODE tStep 1 number 16 dof 1 unknown d value 2.64856444e+01
+#NODE tStep 1 number 16 dof 2 unknown d value -1.09614450e+02
+#NODE tStep 1 number 17 dof 1 unknown d value 4.07078825e-01
+#NODE tStep 1 number 17 dof 2 unknown d value -3.79055039e-01
+#NODE tStep 1 number 18 dof 1 unknown d value -2.57930796e+01
+#NODE tStep 1 number 18 dof 2 unknown d value -1.09783277e+02
+#NODE tStep 2 number 1 dof 1 unknown d value 0.00000000e+00
+#NODE tStep 2 number 1 dof 2 unknown d value 0.00000000e+00
+#NODE tStep 2 number 2 dof 1 unknown d value -2.09900859e+02
+#NODE tStep 2 number 2 dof 2 unknown d value -7.70523529e+02
+#NODE tStep 2 number 3 dof 1 unknown d value -2.88296483e+02
+#NODE tStep 2 number 3 dof 2 unknown d value -2.47542031e+03
+#NODE tStep 2 number 4 dof 1 unknown d value -2.99580192e+02
+#NODE tStep 2 number 4 dof 2 unknown d value -4.45150125e+03
+#NODE tStep 2 number 5 dof 1 unknown d value 0.00000000e+00
+#NODE tStep 2 number 5 dof 2 unknown d value 0.00000000e+00
+#NODE tStep 2 number 6 dof 1 unknown d value 2.10142190e+02
+#NODE tStep 2 number 6 dof 2 unknown d value -7.70654162e+02
+#NODE tStep 2 number 7 dof 1 unknown d value 2.88838937e+02
+#NODE tStep 2 number 7 dof 2 unknown d value -2.47556759e+03
+#NODE tStep 2 number 8 dof 1 unknown d value 3.00419808e+02
+#NODE tStep 2 number 8 dof 2 unknown d value -4.45165030e+03
+#NODE tStep 2 number 9 dof 1 unknown d value -1.16332145e+02
+#NODE tStep 2 number 9 dof 2 unknown d value -2.11275605e+02
+#NODE tStep 2 number 10 dof 1 unknown d value 1.24175603e-01
+#NODE tStep 2 number 10 dof 2 unknown d value -7.67358040e+02
+#NODE tStep 2 number 11 dof 1 unknown d value 1.16420152e+02
+#NODE tStep 2 number 11 dof 2 unknown d value -2.11444033e+02
+#NODE tStep 2 number 12 dof 1 unknown d value -1.65782676e-02
+#NODE tStep 2 number 12 dof 2 unknown d value 5.72440119e+00
+#NODE tStep 2 number 13 dof 1 unknown d value -2.56224086e+02
+#NODE tStep 2 number 13 dof 2 unknown d value -1.55859371e+03
+#NODE tStep 2 number 14 dof 1 unknown d value 2.70110038e-01
+#NODE tStep 2 number 14 dof 2 unknown d value -2.47484055e+03
+#NODE tStep 2 number 15 dof 1 unknown d value 2.56611816e+02
+#NODE tStep 2 number 15 dof 2 unknown d value -1.55874544e+03
+#NODE tStep 2 number 16 dof 1 unknown d value -2.96253117e+02
+#NODE tStep 2 number 16 dof 2 unknown d value -3.45501603e+03
+#NODE tStep 2 number 17 dof 1 unknown d value 4.20420869e-01
+#NODE tStep 2 number 17 dof 2 unknown d value -4.45156858e+03
+#NODE tStep 2 number 18 dof 1 unknown d value 2.96943710e+02
+#NODE tStep 2 number 18 dof 2 unknown d value -3.45516654e+03
+#%END_CHECK%

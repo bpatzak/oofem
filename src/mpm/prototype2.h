@@ -11,6 +11,7 @@
 #include "dofdistributedprimaryfield.h"
 #include "unknownnumberingscheme.h"
 #include "integral.h"
+#include "mpmsemodels.h"
 #include "fei2dquadconst.h"
 #include "fei2dlineconst.h"
 #include "fei2dquadlin.h"
@@ -627,7 +628,7 @@ namespace oofem {
             i->initialize();
             */
 
-            this->forceEquationNumbering();
+            // the equations are numbered by EngngModel::solveYourself when needed (see requiresEquationRenumbering)
             OOFEM_LOG_INFO("MPM Symbolic solver\n");
             OOFEM_LOG_INFO("Number of equations %d\n", this->giveNumberOfDomainEquations( 1, EModelDefaultEquationNumbering()) );
 
@@ -674,6 +675,16 @@ namespace oofem {
             FloatArray internalForces(rhs.giveSize());
             internalForces.zero();
             Integral::assembleGroup_rhs(internalForces, this->giveIntegralGroup(lhsIntegrals), EModelDefaultEquationNumbering(), tStep);          
+        }
+
+        bool requiresEquationRenumbering(TimeStep *tStep) override { return mpmRequiresEquationRenumbering(this, tStep); }
+
+        int forceEquationNumbering() override {
+            // the matrix has the structure, and the solution the order, of the old numbering: a linear problem is
+            // solved anew in every step, so they are just dropped
+            this->effectiveMatrix = nullptr;
+            this->solution.clear();
+            return EngngModel::forceEquationNumbering();
         }
 
         TimeStep *giveNextStep() override
