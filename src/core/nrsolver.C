@@ -47,7 +47,11 @@
 #include "exportmodulemanager.h"
 #include "engngm.h"
 #include "parallelcontext.h"
-#include "parallelordering.h"
+#ifdef __MPI_PARALLEL_MODE
+// parallelordering.C is compiled in parallel builds only: MSVC emits the vtables of these exported classes wherever
+// their definition is seen, and a serial build would not link
+ #include "parallelordering.h"
+#endif
 #include "unknownnumberingscheme.h"
 #include "convergenceexception.h"
 #include "perfscope.h"
