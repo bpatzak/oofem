@@ -67,6 +67,8 @@ public:
     void giveDofManDofIDMask(int inode, IntArray &answer) const override;
     void giveCharacteristicVector(FloatArray &answer, CharType mtrx, ValueModeType mode, TimeStep *tStep) override;
     void giveCharacteristicMatrix(FloatMatrix &answer, CharType mtrx, TimeStep *tStep) override;
+    /// False: the element computes its matrices in its own way.
+    bool isTangentIndependentOfState() override { return false; }
     void computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode mode, TimeStep *tStep);
 
     void computeGaussPoints() override;

@@ -150,6 +150,34 @@ the local
 equilibrium and non-temporary ones, corresponding to the global equilibrium). The corresponding services
 for accessing, setting, initializing, and updating these attributes are provided.
 
+Transport materials with a constant matrix
+------------------------------------------
+
+The transport models (stationary, ``TransientTransport`` and the nonlinear
+transient problem) keep their assembled and factorized matrix from step to step
+when it cannot change.  The decision is taken by
+``transportTangentIsIndependentOfState`` (``src/tm/Elements/transportelement.h``)
+when the matrix is created, from three hooks that default to "may change":
+
+- ``TransportMaterial::isTangentIndependentOfState``: the conductivity, the
+  capacity and the tangent of the internal source are the same in every state
+  and at every time.  ``IsotropicHeatTransferMaterial`` answers true when its
+  ``k``, ``c`` and density are constants; a class derived from it, or from
+  ``IsotropicLinMoistureTransferMaterial`` or
+  ``AnisotropicMassTransferMaterial``, whose properties depend on the state or
+  on time (as the hydrating materials) must override it to answer false.
+- ``TransportElement::isTangentIndependentOfState``: answers the material's
+  answer; an element computing its matrices in its own way overrides it to
+  answer false (``Tr1Darcy``, the lattice transport elements).
+- ``BoundaryLoad::isPropertyConstant`` and
+  ``GeneralBoundaryCondition::isImposedConstant``: a convection load enters the
+  matrix, so its coefficient and its being imposed must not change; a load
+  overriding ``giveProperty`` or ``isImposed`` with a dependence on time or state
+  overrides these to answer false.
+
+Elements with an activity time function, active boundary conditions and
+radiation loads always make the matrix be assembled in every step.
+
 Isotropic Damage Model - Example
 --------------------------------
 In this section, the implementation of ann isotropic damage model will be

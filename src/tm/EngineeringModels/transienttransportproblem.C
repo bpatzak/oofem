@@ -217,6 +217,8 @@ void TransientTransportProblem :: solveYourselfAt(TimeStep *tStep)
     if ( !effectiveMatrix ) {
         effectiveMatrix = classFactory.createSparseMtrx(sparseMtrxType);
         effectiveMatrix->buildInternalStructure( this, 1, EModelDefaultEquationNumbering() );
+        this->tangentConstant = transportTangentIsIndependentOfState(d);
+        this->hasTangent = false;
     }
 
     OOFEM_LOG_INFO("Assembling external forces\n");
@@ -290,12 +292,23 @@ void
 TransientTransportProblem :: updateMatrix(SparseMtrx &mat, TimeStep *tStep, Domain *d)
 {
     // K_eff = (a*K + C/dt)
-    if ( !this->keepTangent || !this->hasTangent ) {
+    if ( !this->isTangentKept(tStep) ) {
         mat.zero();
         this->assemble(mat, tStep, EffectiveTangentAssembler(TangentStiffness, lumped, this->alpha, 1./tStep->giveTimeIncrement()),
                        EModelDefaultEquationNumbering(), d );
         this->hasTangent = true;
+        this->tangentDeltaT = tStep->giveTimeIncrement();
     }
+}
+
+
+bool
+TransientTransportProblem :: isTangentKept(TimeStep *tStep) const
+{
+    // keeptangent: the user states that the tangent is constant; otherwise it is kept when it is known to be constant
+    // and C/dt has not changed
+    return this->hasTangent &&
+           ( this->keepTangent || ( this->tangentConstant && tStep->giveTimeIncrement() == this->tangentDeltaT ) );
 }
 
 
@@ -343,11 +356,12 @@ TransientTransportProblem :: updateComponent(TimeStep *tStep, NumericalCmpn cmpn
 
     } else if ( cmpn == NonLinearLhs ) {
         // K_eff = (a*K + C/dt)
-        if ( !this->keepTangent || !this->hasTangent ) {
+        if ( !this->isTangentKept(tStep) ) {
             this->effectiveMatrix->zero();
             this->assemble( *effectiveMatrix, tStep, EffectiveTangentAssembler(TangentStiffness, lumped, this->alpha, 1./tStep->giveTimeIncrement()),
                                                                                EModelDefaultEquationNumbering(), d );
             this->hasTangent = true;
+            this->tangentDeltaT = tStep->giveTimeIncrement();
         }
     } else {
         OOFEM_ERROR("Unknown component");

@@ -77,6 +77,8 @@ public:
                                    TimeStep *tStep) const override;
 
     virtual double giveMaturityT0() const { return maturityT0; }
+    /// True when k, c and d are constants (not expressions of the temperature or time, nor time functions).
+    bool isTangentIndependentOfState() const override;
 
     int giveIPValue(FloatArray &answer, GaussPoint *gp, InternalStateType type, TimeStep *tStep) override;
 

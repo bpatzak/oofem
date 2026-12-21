@@ -175,6 +175,8 @@ void StationaryTransportProblem :: solveYourselfAt(TimeStep *tStep)
         }
 
         conductivityMatrix->buildInternalStructure( this, 1, EModelDefaultEquationNumbering() );
+        this->tangentConstant = transportTangentIsIndependentOfState( this->giveDomain(1) );
+        this->hasTangent = false;
         if ( this->keepTangent ) {
             this->conductivityMatrix->zero();
             this->assemble( *conductivityMatrix, tStep, TangentAssembler(TangentStiffness),
@@ -253,6 +255,15 @@ StationaryTransportProblem :: updateMatrix(SparseMtrx &mat, TimeStep *tStep, Dom
 }
 
 
+int
+StationaryTransportProblem :: forceEquationNumbering()
+{
+    // a kept matrix belongs to the old numbering
+    this->hasTangent = false;
+    return EngngModel :: forceEquationNumbering();
+}
+
+
 void
 StationaryTransportProblem :: updateComponent(TimeStep *tStep, NumericalCmpn cmpn, Domain *d)
 {
@@ -263,11 +274,13 @@ StationaryTransportProblem :: updateComponent(TimeStep *tStep, NumericalCmpn cmp
         this->updateSharedDofManagers(this->internalForces, EModelDefaultEquationNumbering(), InternalForcesExchangeTag);
         return;
     } else if ( cmpn == NonLinearLhs ) {
-        if ( !this->keepTangent ) {
-            // Optimization for linear problems, we can keep the old matrix (which could save its factorization)
+        // Optimization for linear problems: the old matrix (and its factorization) is kept with keeptangent (assembled in
+        // the first step) and when the matrix is known to be constant
+        if ( !this->keepTangent && !( this->tangentConstant && this->hasTangent ) ) {
             this->conductivityMatrix->zero();
             this->assemble( *conductivityMatrix, tStep, TangentAssembler(TangentStiffness),
                            EModelDefaultEquationNumbering(), this->giveDomain(1) );
+            this->hasTangent = true;
         }
         return;
     } else {

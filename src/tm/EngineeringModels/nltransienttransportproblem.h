@@ -66,6 +66,8 @@ protected:
     nlttp_ModeType NR_Mode = nrsolverModifiedNRM;
     int MANRMSteps = 0;
     int currentIterations = 0;
+    /// Time increment of the assembled matrix (a constant matrix is kept for the same increment, see tangentConstant).
+    double tangentDeltaT = 0.;
 
 public:
     NLTransientTransportProblem(int i, EngngModel * _master);

@@ -53,6 +53,9 @@ public:
 
     void initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority) override;
 
+    /// False: the lattice elements compute their conductivity and capacity matrices in their own way.
+    bool isTangentIndependentOfState() override { return false; }
+
     /**
      * Returns the cross-sectional area of the lattice element.
      * @return Cross-section area.

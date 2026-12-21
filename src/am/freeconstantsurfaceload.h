@@ -89,6 +89,8 @@ public:
     double giveLoadOffset() { return this->loadOffset; }
 
     bool isImposed(TimeStep *tStep) override;
+    /// False: the load is switched off where the face becomes internal (see isImposed).
+    bool isImposedConstant() const override { return false; }
 
 private:
     void computeNArray(FloatArray &answer, const FloatArray &coords) const override { answer.clear(); }

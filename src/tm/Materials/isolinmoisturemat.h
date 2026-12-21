@@ -64,6 +64,8 @@ public:
     double givePermeability(GaussPoint *gp, TimeStep *tStep) const override;
     double giveMoistureCapacity(GaussPoint *gp, TimeStep *tStep) const override;
 
+    /// True: constant permeability and moisture capacity.
+    bool isTangentIndependentOfState() const override { return true; }
     const char *giveInputRecordName() const override { return _IFT_IsotropicLinMoistureTransferMaterial_Name; }
     const char *giveClassName() const override { return "IsotropicLinMoistureTransferMaterial"; }
 };

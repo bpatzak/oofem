@@ -83,6 +83,8 @@ public:
 
     /// Return true if hydration heat source is present.
     bool hasInternalSource() const override;
+    /// False: the hydration heat and its tangent change with the degree of hydration.
+    bool isTangentIndependentOfState() const override { return false; }
     void computeInternalSourceVector(FloatArray &val, GaussPoint *gp, TimeStep *tStep, ValueModeType mode) const override;
     void updateInternalState(const FloatArray &state, GaussPoint *gp, TimeStep *tStep) override;
 

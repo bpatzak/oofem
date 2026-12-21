@@ -155,6 +155,12 @@ BoundaryLoad :: giveProperty(int aProperty, TimeStep *tStep) const
     return this->giveProperty(aProperty, tStep, {});
 }
 
+bool
+BoundaryLoad :: isPropertyConstant(int aProperty) const
+{
+    return !propertyTimeFunctDictionary.includes(aProperty) && !propertyMultExpr.isDefined();
+}
+
 double
 BoundaryLoad :: giveTemperOffset(void)
 {

@@ -97,6 +97,8 @@ public:
     const char *giveClassName() const override { return "CemhydMat"; }
 
     bool hasInternalSource() const override { return true; }
+    /// False: the hydration heat and the properties change with the degree of hydration.
+    bool isTangentIndependentOfState() const override { return false; }
     void computeInternalSourceVector(FloatArray &val, GaussPoint *gp, TimeStep *tStep, ValueModeType mode) const override;
     /// Returns cycle number at the closest cycle after the target time
     virtual int giveCycleNumber(GaussPoint *gp);

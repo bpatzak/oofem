@@ -105,6 +105,8 @@ void NLTransientTransportProblem :: solveYourselfAt(TimeStep *tStep)
         }
 
         conductivityMatrix->buildInternalStructure( this, 1, EModelDefaultEquationNumbering() );
+        this->tangentConstant = transportTangentIsIndependentOfState( this->giveDomain(1) );
+        this->hasTangent = false;
 #ifdef VERBOSE
         OOFEM_LOG_INFO("Assembling conductivity and capacity matrices\n");
 #endif
@@ -157,7 +159,12 @@ void NLTransientTransportProblem :: solveYourselfAt(TimeStep *tStep)
         // printf("\nAssembling conductivity and capacity matrices");
 #endif
 
-        if ( ( nite == 1 ) || ( NR_Mode == nrsolverFullNRM ) || ( ( NR_Mode == nrsolverAccelNRM ) && ( nite % MANRMSteps == 0 ) ) ) {
+        // a constant matrix (see transportTangentIsIndependentOfState) assembled for the same time increment is kept,
+        // with its factorization
+        const bool keptTangent = this->tangentConstant && this->hasTangent && dTTau == this->tangentDeltaT;
+        if ( !keptTangent && ( ( nite == 1 ) || ( NR_Mode == nrsolverFullNRM ) || ( ( NR_Mode == nrsolverAccelNRM ) && ( nite % MANRMSteps == 0 ) ) ) ) {
+            this->hasTangent = true;
+            this->tangentDeltaT = dTTau;
             conductivityMatrix->zero();
             //Assembling left hand side - start with conductivity matrix
             this->assemble( *conductivityMatrix, & TauStep, IntSourceLHSAssembler(),

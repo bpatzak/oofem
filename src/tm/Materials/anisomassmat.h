@@ -70,6 +70,8 @@ public:
 
     double giveCharacteristicValue(MatResponseMode mode, GaussPoint *gp, TimeStep *tStep) const override;
 
+    /// True: constant conductivity tensor.
+    bool isTangentIndependentOfState() const override { return true; }
     const char *giveInputRecordName() const override { return _IFT_AnisotropicMassTransferMaterial_Name; }
     const char *giveClassName() const override { return "AnisotropicMassTransferMaterial"; }
 };

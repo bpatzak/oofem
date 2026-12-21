@@ -96,6 +96,14 @@ IsotropicHeatTransferMaterial :: computeTangent3D(MatResponseMode mode, GaussPoi
 }
 
 
+bool
+IsotropicHeatTransferMaterial :: isTangentIndependentOfState() const
+{
+    // without d, the density is a constant of the material record (Material::give)
+    return conductivity.isConstant() && capacity.isConstant() && ( !density.isDefined() || density.isConstant() );
+}
+
+
 double
 IsotropicHeatTransferMaterial :: giveIsotropicConductivity(GaussPoint *gp, TimeStep *tStep) const
 {

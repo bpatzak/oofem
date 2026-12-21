@@ -166,6 +166,12 @@ public:
     bcType giveType() const override { return lType; }
     virtual double giveProperty(int aProperty, TimeStep *tStep, const std :: map< std :: string, FunctionArgument > &valDict) const;
     double giveProperty(int aProperty, TimeStep *tStep) const override;
+    /**
+     * Whether giveProperty answers the same value for aProperty at every time and state: no time function is
+     * registered for it (propertytf) and no propertymultexpr is given.
+     * @param aProperty Property key, e.g. 'a' for the transfer coefficient of a convection load.
+     */
+    virtual bool isPropertyConstant(int aProperty) const;
     /// Return temperature offset
     virtual double giveTemperOffset(void);
     /// Expression to multiply all properties

@@ -282,6 +282,13 @@ public:
      */
     virtual bool hasInternalSource() const { return false; }
     /**
+     * Whether the conductivity, the capacity and the tangent of the internal source of the receiver are the same
+     * in every state and at every time: they then depend on the integration point only, and the transport models
+     * keep the assembled (and factorized) matrix from step to step (see TransportElement::isTangentIndependentOfState).
+     * Answer true only when this holds for every input; the default is false.
+     */
+    virtual bool isTangentIndependentOfState() const { return false; }
+    /**
      * Computes the internal source vector of receiver.
      * @param val Contains response.
      * @param gp Integration point.

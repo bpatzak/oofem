@@ -56,6 +56,9 @@
 #include "function.h"
 #include "parametermanager.h"
 #include "paramkey.h"
+#include "activebc.h"
+#include "engngm.h"
+#include "parallelcontext.h"
 
 #ifdef __CEMHYD_MODULE
  #include "tm/Materials/cemhyd/cemhydmat.h"
@@ -1433,6 +1436,13 @@ TransportElement :: giveMaterial()
     return static_cast< TransportCrossSection* >( this->giveCrossSection() )->giveMaterial();
 }
 
+bool
+TransportElement :: isTangentIndependentOfState()
+{
+    auto mat = dynamic_cast< TransportMaterial * >( this->giveMaterial() );
+    return mat && mat->isTangentIndependentOfState();
+}
+
 double
 TransportElement::computeVof(TimeStep *tStep)
 {
@@ -1473,4 +1483,42 @@ TransportElement :: giveInternalStateAtNode(FloatArray &answer, InternalStateTyp
 }
 
 #endif
+
+bool
+transportTangentIsIndependentOfState(Domain *d)
+{
+    // The boundary loads enter the matrices only through the convection (and radiation) terms of the transport
+    // elements (computeBCMtrxAt, computeTangentFrom*Load); other loads and Dirichlet conditions change the right
+    // hand side only, and a Dirichlet condition switched on or off renumbers the equations, which builds a new matrix.
+    double dependent = 0.;
+    for ( auto &elem : d->giveElements() ) {
+        auto te = dynamic_cast< TransportElement * >( elem.get() );
+        // an element switched on or off (activityltf) adds or removes its matrices without a renumbering
+        if ( !te || te->getActivityTimeFunctionNumber() != 0 || !te->isTangentIndependentOfState() ) {
+            dependent = 1.;
+            break;
+        }
+    }
+    if ( dependent == 0. ) {
+        for ( auto &gbc : d->giveBcs() ) {
+            if ( dynamic_cast< ActiveBoundaryCondition * >( gbc.get() ) ) {
+                dependent = 1.;
+                break;
+            }
+            auto load = dynamic_cast< BoundaryLoad * >( gbc.get() );
+            if ( !load ) {
+                continue;
+            }
+            if ( load->giveType() == RadiationBC ||
+                 ( load->giveType() == ConvectionBC &&
+                   ( !load->isPropertyConstant('a') || !load->isImposedConstant() ) ) ) {
+                dependent = 1.;
+                break;
+            }
+        }
+    }
+    // the same decision in all partitions, since keeping the matrix skips its (collective) assembly
+    return d->giveEngngModel()->giveParallelContext( d->giveNumber() )->accumulate(dependent) == 0.;
+}
+
 } // end namespace oofem

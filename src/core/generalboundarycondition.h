@@ -147,6 +147,11 @@ public:
      * @return True if imposed for given time, false otherwise.
      */
     virtual bool isImposed(TimeStep *tStep);
+    /**
+     * Whether isImposed gives the same answer at every time: true when no isImposedTimeFunction is given. A class
+     * overriding isImposed with a dependence on time or state overrides this too, to answer false.
+     */
+    virtual bool isImposedConstant() const { return this->isImposedTimeFunction == 0; }
 
     /**
      * Array with default dofs which b.c. acts on (only Dirichlet type b.c.s are afflicted).

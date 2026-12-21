@@ -35,7 +35,8 @@ is formed at that auxiliary time.
 
 :optparam:`keeptangent{}`
     A flag; when present, the tangent is assembled once and reused in every
-    step, which saves time when it does not in fact change.
+    step, which saves time when it does not in fact change.  A matrix that
+    cannot change is kept without it, see :ref:`transportconstantmatrix`.
 
 .. _exportfields:
 
@@ -52,6 +53,34 @@ To make that possible the field must be "exported", which is what the
 the problem registers its primary unknowns.  The identifiers are those of the
 ``FieldType`` enumeration in ``src/core/field.h``.  Subsequent analyses can then
 access the exported fields, if they support the feature.
+
+.. _transportconstantmatrix:
+
+Matrices that cannot change
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The stationary problem, :ref:`TransientTransport` and the nonlinear transient
+problem (:ref:`TransientTransport2`) keep the assembled and factorized matrix
+from step to step, without :param:`keeptangent`, when it cannot change:
+
+* every material has properties independent of the state and of time:
+  ``IsoHeat`` with constant ``k``, ``c`` and ``td`` (not expressions or time
+  functions), ``isolinmoisturemat`` and ``anisomass``; the hydrating and the
+  nonlinear materials do not qualify;
+* every element is a standard transport element (not ``tr1darcy`` or a lattice
+  transport element) without an activity time function (``activityltf``);
+* there is no active boundary condition and no radiation load, and every
+  convection load has a constant transfer coefficient (no ``propertytf`` for
+  ``a`` and no ``propertymultexpr``) and is always imposed (no
+  ``isImposedTimeFunction``, not a load of the additive manufacturing module
+  that switches itself off);
+* in the transient problems, the time increment is the one the matrix was
+  assembled for; a step with another increment assembles it again.
+
+The results are those of a matrix assembled in every step.  The check is done
+when the matrix is created (in the first step and after a renumbering), so a
+script that changes the parameters of a material or a load between steps (for
+instance through the Python interface) gets the matrix of the old parameters.
 
 .. _TransientTransport:
 
@@ -112,7 +141,8 @@ boundary conditions may be imposed and removed during the solution.
 :optparam:`keeptangent{}`
     A flag; when present, the tangent is assembled once and reused in every
     step.  It is assembled again after the equations are numbered anew, when
-    a Dirichlet boundary condition is switched on or off.
+    a Dirichlet boundary condition is switched on or off.  A matrix that
+    cannot change is kept without it, see :ref:`transportconstantmatrix`.
 
 :optparam:`exportfields{ia}`
     See :ref:`exportfields`.
@@ -190,7 +220,8 @@ Transient transport problem — nonlinear case (obsolete)
 
 Implicit integration scheme for transient transport problems, using the same
 generalized midpoint rule as :ref:`TransientTransport`.  See the Material
-Library Manual for the solution algorithm.
+Library Manual for the solution algorithm.  A matrix that cannot change is
+kept from step to step, see :ref:`transportconstantmatrix`.
 
 .. record::
 

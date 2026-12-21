@@ -105,6 +105,14 @@ public:
      */
     virtual double giveThicknessAt(const FloatArray &gcoords) { return 1.0; }
 
+    /**
+     * Whether the conductivity, capacity and internal source matrices of the receiver are the same in every state
+     * and at every time: true when its material says so (TransportMaterial::isTangentIndependentOfState). The
+     * matrices of the boundary loads are checked separately, see transportTangentIsIndependentOfState. Elements
+     * computing these matrices in their own way answer false.
+     */
+    virtual bool isTangentIndependentOfState();
+
     /** Computes the capacity matrix of the receiver */
     virtual void computeCapacityMatrix(FloatMatrix &answer, TimeStep *tStep);
     /** Computes the conductivity matrix of the receiver */
@@ -295,5 +303,17 @@ protected:
      */
     void assembleLocalContribution(FloatArray &answer, FloatArray &src, int ndofs, int rdof);
 };
+
+/**
+ * Whether the matrices that the transport models assemble on domain d (conductivity, capacity, internal source and
+ * convection matrices) are the same in every step with the same time increment, so that a model can keep the
+ * assembled and factorized matrix: every element is a TransportElement without an activity time function answering
+ * isTangentIndependentOfState, no active boundary condition is present, no radiation boundary load, and every
+ * convection load has a constant coefficient (BoundaryLoad::isPropertyConstant) and is always imposed
+ * (GeneralBoundaryCondition::isImposedConstant). Collective in parallel runs: all partitions
+ * get the same answer.
+ */
+bool transportTangentIsIndependentOfState(Domain *d);
+
 } // end namespace oofem
 #endif // transportelement_h

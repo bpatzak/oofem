@@ -69,6 +69,13 @@ protected:
     std::unique_ptr<SparseNonLinearSystemNM> nMethod;
 
     bool keepTangent = false;
+    /**
+     * Whether the conductivity matrix stays the same in every step, so that the assembled (and factorized) matrix is
+     * kept without keeptangent: decided when the matrix is created (see transportTangentIsIndependentOfState).
+     */
+    bool tangentConstant = false;
+    /// Whether the conductivity matrix holds the assembled tangent.
+    bool hasTangent = false;
 
 public:
     StationaryTransportProblem(int i, EngngModel * _master);
@@ -84,6 +91,7 @@ public:
     void restoreContext(DataStream &stream, ContextMode mode) override;
 
     void updateDomainLinks() override;
+    int forceEquationNumbering() override;
 
     TimeStep *giveNextStep() override;
     NumericalMethod *giveNumericalMethod(MetaStep *mStep) override;

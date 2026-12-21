@@ -87,6 +87,8 @@ public:
     HydratingConcreteMat(int n, Domain * d);
 
     bool hasInternalSource() const override { return true; }
+    /// False: the hydration heat and the properties change with the degree of hydration.
+    bool isTangentIndependentOfState() const override { return false; }
     bool hasCastingTimeSupport() const override { return true; }
     void computeInternalSourceVector(FloatArray &val, GaussPoint *gp, TimeStep *tStep, ValueModeType mode) const override;
 

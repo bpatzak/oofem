@@ -85,6 +85,14 @@ protected:
     double initT = 0.;
     double deltaT = 1.;
     bool keepTangent = false, hasTangent = false;
+    /**
+     * Whether the effective matrix stays the same in every step with the same time increment, so that the assembled
+     * (and factorized) matrix is kept without keeptangent: decided when the matrix is created (see
+     * transportTangentIsIndependentOfState).
+     */
+    bool tangentConstant = false;
+    /// Time increment of the assembled effective matrix.
+    double tangentDeltaT = 0.;
     bool lumped = false;
 
     IntArray exportFields;
@@ -121,6 +129,8 @@ public:
 
     bool requiresEquationRenumbering(TimeStep *tStep) override;
     int forceEquationNumbering() override;
+    /// Whether the effective matrix assembled before is the tangent for tStep (keeptangent or a constant matrix).
+    bool isTangentKept(TimeStep *tStep) const;
 
     void printOutputAt(FILE *file, TimeStep *tStep) override;
     
