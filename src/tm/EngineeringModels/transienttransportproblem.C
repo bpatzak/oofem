@@ -399,7 +399,9 @@ TransientTransportProblem :: requiresEquationRenumbering(TimeStep *tStep)
 int
 TransientTransportProblem :: forceEquationNumbering()
 {
+    // The matrix is created anew for the new numbering in solveYourselfAt, so a kept tangent must be assembled again.
     this->effectiveMatrix = nullptr;
+    this->hasTangent = false;
     return EngngModel :: forceEquationNumbering();
 }
 

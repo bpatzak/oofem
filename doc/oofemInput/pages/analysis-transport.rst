@@ -111,7 +111,8 @@ boundary conditions may be imposed and removed during the solution.
 
 :optparam:`keeptangent{}`
     A flag; when present, the tangent is assembled once and reused in every
-    step.
+    step.  It is assembled again after the equations are numbered anew, when
+    a Dirichlet boundary condition is switched on or off.
 
 :optparam:`exportfields{ia}`
     See :ref:`exportfields`.
