@@ -117,6 +117,8 @@ public:
     int giveIPValue(FloatArray &answer, GaussPoint *gp, InternalStateType type, TimeStep *tStep) override;
 
     const char *giveClassName() const override { return "RVEStokesFlow"; }
+    /// False: the update of a status solves the RVE problem and writes its output.
+    bool supportsConcurrentUpdate() const override { return false; }
     const char *giveInputRecordName() const override { return _IFT_RVEStokesFlow_Name; }
 };
 }

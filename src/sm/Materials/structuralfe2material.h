@@ -131,6 +131,8 @@ public:
     void giveInputRecord(DynamicInputRecord &input) override;
     const char *giveInputRecordName() const override { return _IFT_StructuralFE2Material_Name; }
     const char *giveClassName() const override { return "StructuralFE2Material"; }
+    /// False: the update of a status solves the RVE problem and writes its output.
+    bool supportsConcurrentUpdate() const override { return false; }
     bool isCharacteristicMtrxSymmetric(MatResponseMode rMode) const override { return true; }
 
     std::unique_ptr<MaterialStatus> CreateStatus(GaussPoint *gp) const override;

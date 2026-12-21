@@ -150,6 +150,28 @@ the local
 equilibrium and non-temporary ones, corresponding to the global equilibrium). The corresponding services
 for accessing, setting, initializing, and updating these attributes are provided.
 
+Concurrent evaluation and commit
+--------------------------------
+
+With OpenMP, the assembly loops evaluate the elements, and so the materials at
+their integration points, from several threads, and
+``EngngModel::updateYourself`` commits the elements (``Element::updateYourself``,
+which calls ``updateYourself`` of every material status) from several threads.
+A material status must therefore change only its own members in
+``updateYourself``.  Three hooks opt out:
+
+- ``Material::supportsConcurrentEvaluation``: false for the materials
+  implemented in python, whose evaluations hold the interpreter lock.
+- ``Material::supportsConcurrentUpdate`` (by default the answer of
+  ``supportsConcurrentEvaluation``): false for materials whose commit writes data
+  shared by several integration points (``CemhydMat``) or solves a sub-problem
+  with its own output (the FE2 materials).  When a material of the domain
+  answers false, all elements are committed serially.
+- ``Element::supportsConcurrentUpdate``: false for an element whose
+  ``updateYourself`` changes anything besides the element and its integration
+  points (``MacroLSpace``, which advances a micro problem shared by several
+  elements); such elements are committed serially, after the others.
+
 Transport materials with a constant matrix
 ------------------------------------------
 

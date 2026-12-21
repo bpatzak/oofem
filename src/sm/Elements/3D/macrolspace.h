@@ -69,6 +69,8 @@ public:
 
     const char *giveInputRecordName() const override { return _IFT_MacroLSpace_Name; }
     const char *giveClassName() const override { return "MacroLSpace"; }
+    /// False: the update terminates the step of the micro problem, which is shared by the elements of the material.
+    bool supportsConcurrentUpdate() override { return false; }
     /// No material orientation (matcs, refused at the input): the response comes from the micro problem, which has no material orientation.
     bool supportsMaterialOrientation() const override { return false; }
 

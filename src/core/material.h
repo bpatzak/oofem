@@ -259,6 +259,14 @@ public:
      * Integral::assembleGroup_lhs).
      */
     virtual bool supportsConcurrentEvaluation() const { return true; }
+    /**
+     * Whether the statuses of the material can be committed (IntegrationPointStatus::updateYourself, called from
+     * Element::updateYourself) at different integration points from several threads at the same time: each update
+     * changes only its own status. False for the materials whose update solves a sub-problem with output (the FE2
+     * materials) or writes data shared by several points (CemhydMat), and for those not supporting concurrent
+     * evaluation (python). EngngModel::updateYourself commits the elements serially then.
+     */
+    virtual bool supportsConcurrentUpdate() const { return this->supportsConcurrentEvaluation(); }
 
     ///@name Access functions for internal states. Usually overloaded by new material models.
     //@{

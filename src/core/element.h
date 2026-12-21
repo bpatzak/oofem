@@ -922,6 +922,14 @@ public:
     virtual bool isActivated(TimeStep *tStep);
 
     /**
+     * Whether updateYourself of the receiver can run at the same time as that of other elements: it changes only
+     * the receiver and its integration points (their statuses, see also Material::supportsConcurrentUpdate).
+     * Elements whose update touches shared data (e.g. a micro problem shared by several elements) answer false;
+     * EngngModel::updateYourself commits them serially.
+     */
+    virtual bool supportsConcurrentUpdate() { return true; }
+
+    /**
      * @return True, if the current time is higher than the casting time of the material, otherwise false.
      * Used from e.g. vtkxml export module to display only active elements
      * @note: The element can be activated (isActivated method) before its 

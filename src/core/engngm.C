@@ -41,6 +41,7 @@
 #include "engngm.h"
 #include "connectivitytable.h"
 #include "batch/batchmanager.h"
+#include "material.h"
 #include "oofemcfg.h"
 #include "timestep.h"
 #include "metastep.h"
@@ -859,15 +860,35 @@ EngngModel :: updateYourself(TimeStep *tStep)
 #  endif
 
 
-        for ( auto &elem : domain->giveElements() ) {
-            // skip remote elements (these are used as mirrors of remote elements on other domains
-            // when nonlocal constitutive models are used. They introduction is necessary to
-            // allow local averaging on domains without fine grain communication between domains).
-            if ( elem->giveParallelMode() == Element_remote ) {
-                continue;
+        // Remote elements are skipped (these are used as mirrors of remote elements on other domains
+        // when nonlocal constitutive models are used. Their introduction is necessary to
+        // allow local averaging on domains without fine grain communication between domains).
+        // The commit of an element changes only the element and its integration points, so the elements are
+        // committed by several threads, unless a material or an element says otherwise
+        // (Material::supportsConcurrentUpdate, Element::supportsConcurrentUpdate): those are committed serially,
+        // after the others. The result does not depend on the order. The cost per element is about the same
+        // (copies of the status members), hence the static schedule.
+        auto &elements = domain->giveElements();
+        bool concurrent = true;
+        for ( int i = 1; i <= domain->giveNumberOfMaterialModels(); ++i ) {
+            concurrent = concurrent && domain->giveMaterial(i)->supportsConcurrentUpdate();
+        }
+        const int nelem = (int)elements.size();
+        if ( concurrent ) {
+#ifdef _OPENMP
+ #pragma omp parallel for schedule(static)
+#endif
+            for ( int i = 0; i < nelem; ++i ) {
+                Element *elem = elements [ i ].get();
+                if ( elem->giveParallelMode() != Element_remote && elem->supportsConcurrentUpdate() ) {
+                    elem->updateYourself(tStep);
+                }
             }
-
-            elem->updateYourself(tStep);
+        }
+        for ( auto &elem : elements ) {
+            if ( elem->giveParallelMode() != Element_remote && ( !concurrent || !elem->supportsConcurrentUpdate() ) ) {
+                elem->updateYourself(tStep);
+            }
         }
 
 #  ifdef VERBOSE
@@ -1947,7 +1968,7 @@ EngngModel :: assembleExtrapolatedForces(FloatArray &answer, TimeStep *tStep, Ch
             Element *element = domain->giveElement(i);
 
             // Skip remote elements (these are used as mirrors of remote elements on other domains
-            // when nonlocal constitutive models are used. Their introduction is necessary to
+            // when nonlocal constitutive models are used. They introduction is necessary to
             // allow local averaging on domains without fine grain communication between domains).
             if ( element->giveParallelMode() == Element_remote ) {
                 continue;
@@ -2027,7 +2048,7 @@ EngngModel :: assemblePrescribedExtrapolatedForces(FloatArray &answer, TimeStep 
             Element *element = domain->giveElement(i);
 
             // Skip remote elements (these are used as mirrors of remote elements on other domains
-            // when nonlocal constitutive models are used. Their introduction is necessary to
+            // when nonlocal constitutive models are used. They introduction is necessary to
             // allow local averaging on domains without fine grain communication between domains).
             if ( element->giveParallelMode() == Element_remote ) {
                 continue;

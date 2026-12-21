@@ -192,6 +192,8 @@ public:
     void giveInputRecord(DynamicInputRecord &input) override;
     const char *giveInputRecordName() const override { return _IFT_StructuralSlipFE2Material_Name; }
     const char *giveClassName() const override { return "StructuralSlipFE2Material"; }
+    /// False: the update of a status solves the RVE problem and writes its output.
+    bool supportsConcurrentUpdate() const override { return false; }
 
     FloatMatrixF<3,3> givePlaneStressStiffMtrx(MatResponseMode mmode, GaussPoint *gp, TimeStep *tStep) const override;
     FloatArrayF<3> giveRealStressVector_PlaneStress(const FloatArrayF< 3 > &strain, GaussPoint *gp, TimeStep *tStep) const override;
