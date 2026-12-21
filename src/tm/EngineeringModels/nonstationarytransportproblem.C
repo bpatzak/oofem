@@ -48,6 +48,7 @@
 #include "function.h"
 #include "sparsenonlinsystemnm.h"
 #include "unknownnumberingscheme.h"
+#include "threadprivatevector.h"
 
 #ifdef __CEMHYD_MODULE
  #include "tm/Materials/cemhyd/cemhydmat.h"
@@ -532,37 +533,48 @@ void
 NonStationaryTransportProblem :: assembleAlgorithmicPartOfRhs(FloatArray &answer,
                                                               const UnknownNumberingScheme &s, TimeStep *tStep)
 {
-    IntArray loc;
-    FloatMatrix charMtrx, charMtrx2;
-    FloatArray unknownVec, contrib, intSource;
-    Element *element;
-
     Domain *domain = this->giveDomain(1);
     int nelem = domain->giveNumberOfElements();
 
-    for ( int i = 1; i <= nelem; i++ ) {
-        element = domain->giveElement(i);
-        // skip remote elements (these are used as mirrors of remote elements on other domains
-        // when nonlocal constitutive models are used. They introduction is necessary to
-        // allow local averaging on domains without fine grain communication between domains).
-        if ( element->giveParallelMode() == Element_remote ) {
-            continue;
-        }
+    // The elements are evaluated by several threads, as in EngngModel::assembleVectorFromElements (the element
+    // matrices and unknowns are only read); each thread assembles into its own copy of answer.
+    ThreadPrivateVector acc(answer, nullptr);
+#ifdef _OPENMP
+ #pragma omp parallel num_threads(acc.giveNumberOfThreads())
+#endif
+    {
+        IntArray loc;
+        FloatMatrix charMtrx, charMtrx2;
+        FloatArray unknownVec, contrib;
+        FloatArray &localAnswer = acc.local();
+#ifdef _OPENMP
+ #pragma omp for schedule(runtime)
+#endif
+        for ( int i = 1; i <= nelem; i++ ) {
+            Element *element = domain->giveElement(i);
+            // skip remote elements (these are used as mirrors of remote elements on other domains
+            // when nonlocal constitutive models are used. They introduction is necessary to
+            // allow local averaging on domains without fine grain communication between domains).
+            if ( element->giveParallelMode() == Element_remote ) {
+                continue;
+            }
 
-        element->giveLocationArray(loc, s);
-        //(alpha-1)*K+C/dt
-        element->giveCharacteristicMatrix(charMtrx, TangentStiffnessMatrix, tStep);
-        element->giveCharacteristicMatrix(charMtrx2, lumpedCapacityStab ? LumpedMassMatrix : MassMatrix, tStep);
+            element->giveLocationArray(loc, s);
+            //(alpha-1)*K+C/dt
+            element->giveCharacteristicMatrix(charMtrx, TangentStiffnessMatrix, tStep);
+            element->giveCharacteristicMatrix(charMtrx2, lumpedCapacityStab ? LumpedMassMatrix : MassMatrix, tStep);
 
-        charMtrx.times(this->alpha - 1.0);
-        charMtrx.add(1. / tStep->giveTimeIncrement(), charMtrx2);
+            charMtrx.times(this->alpha - 1.0);
+            charMtrx.add(1. / tStep->giveTimeIncrement(), charMtrx2);
 
-        if ( charMtrx.isNotEmpty() ) {
-            element->computeVectorOf(VM_Total, tStep, unknownVec);
-            contrib.beProductOf(charMtrx, unknownVec);
-            answer.assemble(contrib, loc);
+            if ( charMtrx.isNotEmpty() ) {
+                element->computeVectorOf(VM_Total, tStep, unknownVec);
+                contrib.beProductOf(charMtrx, unknownVec);
+                localAnswer.assemble(contrib, loc);
+            }
         }
     }
+    acc.reduce();
 }
 
 

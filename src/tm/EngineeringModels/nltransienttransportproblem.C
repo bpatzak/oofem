@@ -43,6 +43,7 @@
 #include "mathfem.h"
 #include "assemblercallback.h"
 #include "unknownnumberingscheme.h"
+#include "threadprivatevector.h"
 
 namespace oofem {
 REGISTER_EngngModel(NLTransientTransportProblem);
@@ -380,42 +381,47 @@ NLTransientTransportProblem :: assembleAlgorithmicPartOfRhs(FloatArray &answer,
     // Computes right hand side on all nodes
     //
     double t = tStep->giveTargetTime();
-    IntArray loc;
-    FloatMatrix charMtrxCond, charMtrxCap;
-    FloatArray r, drdt, contrib, help;
-    Element *element;
     TimeStep *pStep = this->givePreviousStep(); //r_t
     TimeStep *cStep = this->giveCurrentStep(); //r_{t+\Delta t}. Note that *tStep is a Tau step between r_t and r_{t+\Delta t}
+    if ( !( ( t >= pStep->giveTargetTime() ) && ( t <= cStep->giveTargetTime() ) ) ) {
+        OOFEM_ERROR("unsupported time value");
+    }
 
     Domain *domain = this->giveDomain(1);
     int nelem = domain->giveNumberOfElements();
 
-    for ( int i = 1; i <= nelem; i++ ) {
-        element = domain->giveElement(i);
-        // skip remote elements (these are used as mirrors of remote elements on other domains
-        // when nonlocal constitutive models are used. They introduction is necessary to
-        // allow local averaging on domains without fine grain communication between domains).
-        if ( element->giveParallelMode() == Element_remote ) {
-            continue;
-        }
+    // The elements are evaluated by several threads, as in EngngModel::assembleVectorFromElements (the element
+    // matrices and unknowns are only read); each thread assembles into its own copy of answer.
+    ThreadPrivateVector acc(answer, nullptr);
+#ifdef _OPENMP
+ #pragma omp parallel num_threads(acc.giveNumberOfThreads())
+#endif
+    {
+        IntArray loc;
+        FloatMatrix charMtrxCond, charMtrxCap;
+        FloatArray r, drdt, contrib, help, rp, rc;
+        FloatArray &localAnswer = acc.local();
+#ifdef _OPENMP
+ #pragma omp for schedule(runtime)
+#endif
+        for ( int i = 1; i <= nelem; i++ ) {
+            Element *element = domain->giveElement(i);
+            // skip remote elements (these are used as mirrors of remote elements on other domains
+            // when nonlocal constitutive models are used. They introduction is necessary to
+            // allow local averaging on domains without fine grain communication between domains).
+            if ( element->giveParallelMode() == Element_remote ) {
+                continue;
+            }
 
-        if ( !element->isActivated(tStep) ) {
-            continue;
-        }
+            if ( !element->isActivated(tStep) ) {
+                continue;
+            }
 
-        element->giveLocationArray(loc, ns);
+            element->giveLocationArray(loc, ns);
 
-        element->giveCharacteristicMatrix(charMtrxCond, TangentStiffnessMatrix, tStep);
-        element->giveCharacteristicMatrix(charMtrxCap, CapacityMatrix, tStep);
+            element->giveCharacteristicMatrix(charMtrxCond, TangentStiffnessMatrix, tStep);
+            element->giveCharacteristicMatrix(charMtrxCap, CapacityMatrix, tStep);
 
-
-        /*
-         *  element -> computeVectorOf (VM_Total, tStep, r);
-         *  element -> computeVectorOf (VM_Velocity, tStep, drdt);
-         */
-
-        if ( ( t >= pStep->giveTargetTime() ) && ( t <= cStep->giveTargetTime() ) ) {
-            FloatArray rp, rc;
             element->computeVectorOf(VM_Total, cStep, rc);
             element->computeVectorOf(VM_Total, pStep, rp);
 
@@ -427,32 +433,30 @@ NLTransientTransportProblem :: assembleAlgorithmicPartOfRhs(FloatArray &answer,
             rc.times(alpha);
             r = rc;
             r.add(rp);
-        } else {
-            OOFEM_ERROR("unsupported time value");
-        }
-	// bp: r can be computed simply as element->computeVectorOf(VM_TotalIntrinsic, currentStep, r);
+            // bp: r can be computed simply as element->computeVectorOf(VM_TotalIntrinsic, currentStep, r);
 
-        if ( lumpedCapacityStab ) {
-            int size = charMtrxCap.giveNumberOfRows();
-            double s;
-            for ( int j = 1; j <= size; j++ ) {
-                s = 0.0;
-                for ( int k = 1; k <= size; k++ ) {
-                    s += charMtrxCap.at(j, k);
-                    charMtrxCap.at(j, k) = 0.0;
+            if ( lumpedCapacityStab ) {
+                int size = charMtrxCap.giveNumberOfRows();
+                for ( int j = 1; j <= size; j++ ) {
+                    double s = 0.0;
+                    for ( int k = 1; k <= size; k++ ) {
+                        s += charMtrxCap.at(j, k);
+                        charMtrxCap.at(j, k) = 0.0;
+                    }
+
+                    charMtrxCap.at(j, j) = s;
                 }
-
-                charMtrxCap.at(j, j) = s;
             }
+
+            help.beProductOf(charMtrxCap, drdt);
+
+            contrib.beProductOf(charMtrxCond, r);
+            contrib.add(help);
+            contrib.negated();
+
+            localAnswer.assemble(contrib, loc);
         }
-
-        help.beProductOf(charMtrxCap, drdt);
-
-        contrib.beProductOf(charMtrxCond, r);
-        contrib.add(help);
-        contrib.negated();
-
-        answer.assemble(contrib, loc);
     }
+    acc.reduce();
 }
 } // end namespace oofem
