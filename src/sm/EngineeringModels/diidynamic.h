@@ -76,6 +76,13 @@ class DIIDynamic : public StructuralEngngModel
 protected:
     bool initFlag;
     std :: unique_ptr< SparseMtrx > stiffnessMatrix;
+    /**
+     * Mass matrix and, with stiffness proportional damping (delta), the stiffness matrix, in compressed columns, for
+     * the products of the right-hand side; assembled when the equations are numbered (anew).
+     */
+    std :: unique_ptr< SparseMtrx > massMatrix, dampingStiffnessMatrix;
+    /// Numbering epoch (Dof::giveNumberingEpoch) at which massMatrix and dampingStiffnessMatrix were assembled.
+    long productMatricesEpoch = -1;
     FloatArray loadVector, previousLoadVector, rhs, rhs2;
     FloatArray displacementVector, velocityVector, accelerationVector;
     FloatArray previousDisplacementVector, previousVelocityVector, previousAccelerationVector;
@@ -120,6 +127,8 @@ public:
     { answer = { { 'd', VM_Total }, { 'v', VM_Velocity }, { 'a', VM_Acceleration } }; }
 
     void timesMtrx(FloatArray &answer, FloatArray &vec, CharType type, Domain *domain, TimeStep *tStep);
+    /// Assembles massMatrix (and dampingStiffnessMatrix if delta is nonzero) unless they are current for the numbering.
+    void updateProductMatrices(TimeStep *tStep);
     void assembleLoadVector(FloatArray &_loadVector, Domain *domain, ValueModeType mode, TimeStep *tStep);
 
 

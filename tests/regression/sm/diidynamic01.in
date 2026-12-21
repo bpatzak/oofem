@@ -1,0 +1,41 @@
+diidynamic01.out
+DIIDynamic: plane stress strip, Newmark with mass and stiffness proportional damping, step load at x=4
+DIIDynamic nsteps 4 deltat 0.02 ddtscheme 2 eta 0.5 delta 0.002 nmodules 1
+errorcheck
+domain 2dPlaneStress
+OutputManager tstep_all dofman_all element_all
+ndofman 10 nelem 4 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 1 nset 4
+node 1 coords 3 0. 0. 0.
+node 2 coords 3 0. 1. 0.
+node 3 coords 3 1. 0. 0.
+node 4 coords 3 1. 1. 0.
+node 5 coords 3 2. 0. 0.
+node 6 coords 3 2. 1. 0.
+node 7 coords 3 3. 0. 0.
+node 8 coords 3 3. 1. 0.
+node 9 coords 3 4. 0. 0.
+node 10 coords 3 4. 1. 0.
+planestress2d 1 nodes 4 1 3 4 2
+planestress2d 2 nodes 4 3 5 6 4
+planestress2d 3 nodes 4 5 7 8 6
+planestress2d 4 nodes 4 7 9 10 8
+Set 1 elementranges {(1 4)}
+Set 2 nodes 2 1 2
+Set 3 nodes 1 9
+Set 4 nodes 1 10
+SimpleCS 1 thick 0.1 material 1 set 1
+IsoLE 1 d 1. E 1000. n 0.2 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 2 1 2 values 2 0. 0. set 2
+NodalLoad 2 loadTimeFunction 1 dofs 2 1 2 components 2 1. 0.5 set 3
+ConstantFunction 1 f(t) 1.0
+
+#%BEGIN_CHECK%
+#NODE tStep 2 number 9 dof 1 unknown d value 3.04881254e-02 tolerance 3e-08
+#NODE tStep 4 number 9 dof 1 unknown d value 6.87400890e-02 tolerance 7e-08
+#NODE tStep 4 number 9 dof 1 unknown v value 6.81610924e-01 tolerance 7e-07
+#NODE tStep 4 number 9 dof 1 unknown a value 1.73720553e+01 tolerance 2e-05
+#NODE tStep 4 number 10 dof 2 unknown d value 4.97719557e-02 tolerance 5e-08
+#ELEMENT tStep 4 number 1 gp 1 keyword 1 component 1 value 1.32590077e-01 tolerance 1e-07
+#REACTION tStep 4 number 1 dof 1 value -3.87225973e-02 tolerance 4e-08
+#%END_CHECK%
+

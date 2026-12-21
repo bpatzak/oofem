@@ -310,9 +310,9 @@ void DIIDynamic :: solveYourselfAt(TimeStep *tStep)
                  + a11 * previousIncrementOfDisplacement.at(i) );
     }
 
-    this->timesMtrx(help, rhs, MassMatrix, domain, tStep);
-    //this->assembleVector(help, tStep, MatrixProductAssembler(MassMatrix(), rhs), VM_Total, 
-    //                    EModelDefaultEquationNumbering(), this->giveDomain(1));
+    // The mass (and damping stiffness) matrices are constant: assembled once (per numbering), not per step.
+    this->updateProductMatrices(tStep);
+    massMatrix->times(help, rhs);
 
     help.zero();
 
@@ -323,9 +323,7 @@ void DIIDynamic :: solveYourselfAt(TimeStep *tStep)
                                   + a5 * previousAccelerationVector.at(i)
                                   + a6 * previousIncrementOfDisplacement.at(i) );
         }
-        this->timesMtrx(help, rhs2, TangentStiffnessMatrix, domain, tStep);
-        //this->assembleVector(help, tStep, MatrixProductAssembler(TangentAssembler(), rhs2), VM_Total, 
-        //                    EModelDefaultEquationNumbering(), this->giveDomain(1));
+        dampingStiffnessMatrix->times(help, rhs2);
 
         help.zero();
         for ( int i = 1; i <= neq; i++ ) {
@@ -420,6 +418,31 @@ DIIDynamic :: reportDofOutputAt(OutputWriter &writer, Dof *iDof, TimeStep *tStep
     iDof->reportOutputAt(writer, tStep, "d", VM_Total);
     iDof->reportOutputAt(writer, tStep, "v", VM_Velocity);
     iDof->reportOutputAt(writer, tStep, "a", VM_Acceleration);
+}
+
+
+void
+DIIDynamic :: updateProductMatrices(TimeStep *tStep)
+{
+    long epoch = Dof :: giveNumberingEpoch();
+    if ( massMatrix && productMatricesEpoch == epoch ) {
+        return;
+    }
+    Domain *domain = this->giveDomain(1);
+    EModelDefaultEquationNumbering en;
+    // Compressed columns whatever the matrix of the solver: they are used only in products, and a profile (skyline)
+    // matrix would take much more memory.
+    massMatrix = classFactory.createSparseMtrx(SMT_CompCol);
+    massMatrix->buildInternalStructure(this, 1, en);
+    this->assemble(*massMatrix, tStep, MassMatrixAssembler(), en, domain);
+    if ( delta != 0 ) {
+        dampingStiffnessMatrix = massMatrix->clone();
+        dampingStiffnessMatrix->zero();
+        this->assemble(*dampingStiffnessMatrix, tStep, TangentAssembler(TangentStiffness), en, domain);
+    } else {
+        dampingStiffnessMatrix = nullptr;
+    }
+    productMatricesEpoch = epoch;
 }
 
 
