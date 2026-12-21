@@ -35,6 +35,8 @@
 #ifndef bctracker_h
 #define bctracker_h
 
+#include "oofemenv.h"
+
 #include <list>
 #include <vector>
 #include <atomic>
@@ -52,7 +54,7 @@ class Domain;
  * Note: only element list is managed at present
  **/
 
-class BCTracker {
+class OOFEM_EXPORT BCTracker {
  public:
   /// Helper class storing a sigle record for component (element, node, etc)
   struct Entry {
