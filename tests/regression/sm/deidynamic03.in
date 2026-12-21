@@ -1,0 +1,46 @@
+deidynamic03.out
+DEIDynamic: plane stress strip with an initial velocity and a prescribed displacement ramp at x=0
+DEIDynamic nsteps 8 dumpcoef 0.2 deltat 0.005 nmodules 1
+errorcheck
+domain 2dPlaneStress
+OutputManager tstep_all dofman_all element_all
+ndofman 10 nelem 4 ncrosssect 1 nmat 1 nbc 2 nic 1 nltf 2 nset 3
+node 1 coords 3 0. 0. 0.
+node 2 coords 3 0. 1. 0.
+node 3 coords 3 1. 0. 0.
+node 4 coords 3 1. 1. 0.
+node 5 coords 3 2. 0. 0.
+node 6 coords 3 2. 1. 0.
+node 7 coords 3 3. 0. 0.
+node 8 coords 3 3. 1. 0.
+node 9 coords 3 4. 0. 0.
+node 10 coords 3 4. 1. 0.
+planestress2d 1 nodes 4 1 3 4 2
+planestress2d 2 nodes 4 3 5 6 4
+planestress2d 3 nodes 4 5 7 8 6
+planestress2d 4 nodes 4 7 9 10 8
+Set 1 elementranges {(1 4)}
+Set 2 nodes 2 1 2
+Set 3 nodes 8 3 4 5 6 7 8 9 10
+SimpleCS 1 thick 0.1 material 1 set 1
+IsoLE 1 d 1. E 1000. n 0.2 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 2 values 1 0. set 2
+BoundaryCondition 2 loadTimeFunction 2 dofs 1 1 values 1 -0.01 set 2
+InitialCondition 1 Conditions 1 v 0.5 dofs 1 1 set 3
+ConstantFunction 1 f(t) 1.0
+PiecewiseLinFunction 2 t 2 0. 1. f(t) 2 0. 100.
+
+
+#%BEGIN_CHECK%
+#NODE tStep 1 number 9 dof 1 unknown d value 0.00000000e+00 tolerance 1e-12
+#NODE tStep 1 number 9 dof 1 unknown v value 4.99750125e-01 tolerance 5e-07
+#NODE tStep 4 number 9 dof 1 unknown d value 7.48501748e-03 tolerance 7e-09
+#NODE tStep 4 number 9 dof 1 unknown v value 4.98252700e-01 tolerance 5e-07
+#NODE tStep 8 number 9 dof 1 unknown d value 1.74292058e-02 tolerance 2e-08
+#NODE tStep 8 number 9 dof 1 unknown v value 4.95975405e-01 tolerance 5e-07
+#NODE tStep 8 number 9 dof 1 unknown a value -1.56541345e-01 tolerance 2e-07
+#NODE tStep 8 number 4 dof 2 unknown d value -2.38084076e-03 tolerance 2e-09
+#ELEMENT tStep 8 number 1 gp 1 keyword 1 component 1 value 4.59364758e+01 tolerance 5e-05
+#REACTION tStep 8 number 1 dof 1 value -2.31114232e+00 tolerance 2e-06
+#%END_CHECK%
+

@@ -88,6 +88,9 @@ double DEIDynamic :: giveUnknownComponent(ValueModeType mode, TimeStep *tStep, D
     case VM_Total:
         return displacementVector.at(eq);
 
+    case VM_Incremental:
+        return previousIncrementOfDisplacementVector.at(eq);
+
     case VM_Velocity:
         return velocityVector.at(eq);
 
@@ -123,46 +126,27 @@ TimeStep *DEIDynamic :: giveNextStep()
 
 void DEIDynamic :: solveYourselfAt(TimeStep *tStep)
 {
-    //
-    // creates system of governing eq's and solves them at given time step
-    //
-    // this is an explicit problem: we assemble governing equating at time t
-    // and solution is obtained for time t+dt
-    //
-    // first assemble problem at current time step to obtain results in following
-    // time step.
-    // and then print results for this step also.
-    // for first time step we need special start code
+    // This is an explicit problem: the equations are assembled at the time of the step, and their solution
+    // gives the displacements of the next step. Step 0 only sets up the start.
     Domain *domain = this->giveDomain(1);
-    int nelem = domain->giveNumberOfElements();
-    IntArray loc;
-    Element *element;
-    int neq;
-    int n, init = 0;
-    double coeff, maxDt, maxOmi, maxOm = 0., maxOmEl, c1, c2, c3;
-    FloatMatrix charMtrx, charMtrx2, R;
-    FloatArray previousDisplacementVector;
+    int neq = this->giveNumberOfDomainEquations( 1, EModelDefaultEquationNumbering() );
 
-
-    neq = this->giveNumberOfDomainEquations( 1, EModelDefaultEquationNumbering() );
     if ( tStep->giveNumber() == giveNumberOfFirstStep() ) {
-        init = 1;
 #ifdef VERBOSE
         OOFEM_LOG_INFO("Assembling mass matrix\n");
 #endif
-
-        //
-        // first step  assemble mass Matrix
-        //
+        int nelem = domain->giveNumberOfElements();
+        IntArray loc;
+        FloatMatrix charMtrx, charMtrx2, R;
+        double maxOm = 0.;
 
         massMatrix.resize(neq);
         massMatrix.zero();
         EModelDefaultEquationNumbering dn;
         for ( int i = 1; i <= nelem; i++ ) {
-            element = domain->giveElement(i);
+            Element *element = domain->giveElement(i);
             element->giveLocationArray(loc, dn);
             element->giveCharacteristicMatrix(charMtrx,  LumpedMassMatrix, tStep);
-            // charMtrx.beLumpedOf(fullCharMtrx);
             element->giveCharacteristicMatrix(charMtrx2, TangentStiffnessMatrix, tStep);
             if ( charMtrx2.isNotEmpty() ) {
               ///@todo This rotation matrix is not flexible enough.. it can only work with full size matrices and doesn't allow for flexibility in the matrixassembler.
@@ -172,29 +156,23 @@ void DEIDynamic :: solveYourselfAt(TimeStep *tStep)
               }
             }
 
-            //
-            // assemble it manually
-            //
 #ifdef DEBUG
             if ( loc.giveSize() != charMtrx.giveNumberOfRows() ) {
                 OOFEM_ERROR("dimension mismatch");
             }
-
 #endif
 
-            n = loc.giveSize();
+            int n = loc.giveSize();
 
-            maxOmEl = 0.;
+            // The highest eigenfrequency of the element, estimated from the diagonals, limits the time step.
+            double maxOmEl = 0.;
             for ( int j = 1; j <= n; j++ ) {
                 if ( charMtrx.at(j, j) > ZERO_MASS ) {
-                    maxOmi =  charMtrx2.at(j, j) / charMtrx.at(j, j);
-                    if ( init ) {
-                        maxOmEl = ( maxOmEl > maxOmi ) ? ( maxOmEl ) : ( maxOmi );
-                    }
+                    maxOmEl = max( maxOmEl, charMtrx2.at(j, j) / charMtrx.at(j, j) );
                 }
             }
 
-            maxOm = ( maxOm > maxOmEl ) ? ( maxOm ) : ( maxOmEl );
+            maxOm = max(maxOm, maxOmEl);
 
             if (maxOmEl > ZERO_MASS) {
               // update zero mass diagonal entries ; but skip massless elements
@@ -214,50 +192,48 @@ void DEIDynamic :: solveYourselfAt(TimeStep *tStep)
             }
         }
 
-        // if init - try to determine the best deltaT
-        if ( init ) {
-            maxDt = 2 / sqrt(maxOm);
-            if ( deltaT > maxDt ) {
-                OOFEM_LOG_RELEVANT("DEIDynamic: deltaT reduced to %e\n", maxDt);
-                deltaT = maxDt;
-                tStep->setTimeIncrement(deltaT);
-            }
+        // The central difference method is stable for deltaT <= 2 / omega_max. omega_max is estimated from the
+        // diagonals K_jj / M_jj, which is not an upper bound: a deltaT reduced to this limit is not guaranteed stable.
+        double maxDt = 2 / sqrt(maxOm);
+        if ( deltaT > maxDt ) {
+            OOFEM_LOG_RELEVANT("DEIDynamic: deltaT reduced to %e\n", maxDt);
+            deltaT = maxDt;
+            tStep->setTimeIncrement(deltaT);
         }
 
-
         //
-        // special init step - compute displacements at tstep 0
+        // Start: the initial conditions give the displacements of step 1 and their previous increment.
         //
         displacementVector.resize(neq);
         displacementVector.zero();
-        nextDisplacementVector.resize(neq);
-        nextDisplacementVector.zero();
+        previousIncrementOfDisplacementVector.resize(neq);
+        previousIncrementOfDisplacementVector.zero();
         velocityVector.resize(neq);
         velocityVector.zero();
         accelerationVector.resize(neq);
         accelerationVector.zero();
 
-
         for ( auto &node : domain->giveDofManagers() ) {
             for ( Dof *iDof: *node ) {
                 // ask for initial values obtained from
                 // bc (boundary conditions) and ic (initial conditions)
-                // now we are setting initial cond. for step -1.
                 if ( !iDof->isPrimaryDof() ) {
                     continue;
                 }
 
                 int jj = iDof->__giveEquationNumber();
                 if ( jj ) {
-                    nextDisplacementVector.at(jj) = iDof->giveUnknown(VM_Total, tStep);
-                    // become displacementVector after init
+                    displacementVector.at(jj) = iDof->giveUnknown(VM_Total, tStep);
                     velocityVector.at(jj)     = iDof->giveUnknown(VM_Velocity, tStep);
-                    // accelerationVector = iDof->giveUnknown(AccelerartionVector,tStep) ;
+                    accelerationVector.at(jj) = iDof->giveUnknown(VM_Acceleration, tStep);
                 }
             }
         }
 
-        nextDisplacementVector.add(-deltaT, velocityVector);
+        for ( int j = 1; j <= neq; j++ ) {
+            previousIncrementOfDisplacementVector.at(j) = velocityVector.at(j) * deltaT;
+            displacementVector.at(j) -= previousIncrementOfDisplacementVector.at(j);
+        }
 
         return;
     } // end of init step
@@ -266,96 +242,39 @@ void DEIDynamic :: solveYourselfAt(TimeStep *tStep)
     OOFEM_LOG_INFO("Assembling right hand side\n");
 #endif
 
+    displacementVector.add(previousIncrementOfDisplacementVector);
 
-    c1 = ( 1. / ( deltaT * deltaT ) );
-    c2 = ( 1. / ( 2. * deltaT ) );
-    c3 = ( 2. / ( deltaT * deltaT ) );
-
-    previousDisplacementVector = displacementVector;
-    displacementVector         = nextDisplacementVector;
+    // Internal forces from the element stresses (with the prescribed displacements of the step); this also
+    // increments the solution state counter, as the displacements have changed.
+    this->updateInternalRHS(internalForces, tStep, domain, nullptr);
 
     //
-    // assembling the element part of load vector
+    // External forces.
     //
-    loadVector.resize( this->giveNumberOfDomainEquations( 1, EModelDefaultEquationNumbering() ) );
+    loadVector.resize(neq);
     loadVector.zero();
     this->assembleVector(loadVector, tStep, ExternalForceAssembler(),
                          VM_Total, EModelDefaultEquationNumbering(), domain);
     this->updateSharedDofManagers(loadVector, EModelDefaultEquationNumbering(), LoadExchangeTag);
-
-
-    //
-    // assembling additional parts of right hand side
-    //
-    EModelDefaultEquationNumbering dn;
-    for ( int i = 1; i <= nelem; i++ ) {
-        element = domain->giveElement(i);
-        element->giveLocationArray(loc, dn);
-        element->giveCharacteristicMatrix(charMtrx, TangentStiffnessMatrix, tStep);
-        if ( charMtrx.isNotEmpty() ) {
-          ///@todo This rotation matrix is not flexible enough.. it can only work with full size matrices and doesn't allow for flexibility in the matrixassembler.
-          if ( element->giveRotationMatrix(R) ) {
-            charMtrx.rotatedWith(R);
-          }
-        }
-
-        n = loc.giveSize();
-        for ( int j = 1; j <= n; j++ ) {
-            int jj = loc.at(j);
-            if ( jj ) {
-                for ( int k = 1; k <= n; k++ ) {
-                    int kk = loc.at(k);
-                    if ( kk ) {
-                        loadVector.at(jj) -= charMtrx.at(j, k) * displacementVector.at(kk);
-                    }
-                }
-
-                //
-                // if init step - find minimum period of vibration in order to
-                // determine maximal admissible time step
-                //
-                //maxOmi =  charMtrx.at(j,j)/massMatrix.at(jj) ;
-                //if (init) maxOm = (maxOm > maxOmi) ? (maxOm) : (maxOmi) ;
-            }
-        }
-    }
-
-
-
-    for ( int j = 1; j <= neq; j++ ) {
-        coeff = massMatrix.at(j);
-        loadVector.at(j) += coeff * c3 * displacementVector.at(j) -
-        coeff * ( c1 - dumpingCoef * c2 ) *
-        previousDisplacementVector.at(j);
-    }
+    loadVector.subtract(internalForces);
 
     //
-    // set-up numerical model
-    //
-    /* it is not necessary to call numerical method
-     * approach used here is not good, but effective enough
-     * inverse of diagonal mass matrix is done here
-     */
-    //
-    // call numerical model to solve arose problem - done locally here
+    // Inverse of the diagonal mass matrix: no linear solver is needed.
     //
 #ifdef VERBOSE
     OOFEM_LOG_RELEVANT( "Solving [step number %8d, time %15e]\n", tStep->giveNumber(), tStep->giveTargetTime() );
 #endif
-    double prevD;
-
+    const double c1 = 1. / ( deltaT * deltaT );
+    const double c2 = dumpingCoef / ( 2. * deltaT );
     for ( int i = 1; i <= neq; i++ ) {
-        prevD = previousDisplacementVector.at(i);
-        nextDisplacementVector.at(i) = loadVector.at(i) /
-        ( massMatrix.at(i) * ( c1 + dumpingCoef * c2 ) );
-        velocityVector.at(i) = nextDisplacementVector.at(i) - prevD;
-        accelerationVector.at(i) =
-            nextDisplacementVector.at(i) -
-        2. * displacementVector.at(i) + prevD;
-    }
+        double prevIncr = previousIncrementOfDisplacementVector.at(i);
+        double incr = ( loadVector.at(i) + massMatrix.at(i) * ( c1 - c2 ) * prevIncr ) /
+                      ( massMatrix.at(i) * ( c1 + c2 ) );
 
-    accelerationVector.times(c1);
-    velocityVector.times(c2);
+        accelerationVector.at(i) = ( incr - prevIncr ) / ( deltaT * deltaT );
+        velocityVector.at(i)     = ( incr + prevIncr ) / ( 2. * deltaT );
+        previousIncrementOfDisplacementVector.at(i) = incr;
+    }
 }
 
 

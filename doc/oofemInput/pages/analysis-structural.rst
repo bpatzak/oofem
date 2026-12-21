@@ -259,10 +259,21 @@ proportional to the mass matrix,
 DEIDynamic
 ----------
 
-Direct explicit **linear** integration scheme for dynamic problems.  The central
+Direct explicit integration scheme for dynamic problems.  The central
 difference method with a diagonal mass matrix is used, and the damping matrix is
 assumed proportional to the mass matrix,
 :math:`\boldsymbol{C} = \mathrm{dumpcoef}\cdot\boldsymbol{M}`.
+
+The internal forces are evaluated from the element stresses, as in
+:ref:`NlDEIDynamic`, so prescribed displacements and temperature or
+eigenstrain loads act and nonlinear materials can be used; no stiffness matrix
+is assembled.  Unlike NlDEIDynamic, DEIDynamic has no dynamic relaxation, no
+reduction factor of the time step and no parallel (MPI) runs.  Step 0 shows the
+initial conditions, and step 1 starts again from the initial displacements, so
+the response lags the time functions of the loads and prescribed displacements
+by one time step (as in NlDEIDynamic).  The output of each step gives its
+displacements and the central differences for the velocities and
+accelerations.
 
 .. record::
 

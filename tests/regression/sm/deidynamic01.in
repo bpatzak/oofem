@@ -1,0 +1,45 @@
+deidynamic01.out
+DEIDynamic: plane stress strip clamped at x=0, step load at x=4, damping, zero initial conditions
+DEIDynamic nsteps 8 dumpcoef 0.5 deltat 0.005 nmodules 1
+errorcheck
+domain 2dPlaneStress
+OutputManager tstep_all dofman_all element_all
+ndofman 10 nelem 4 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 1 nset 4
+node 1 coords 3 0. 0. 0.
+node 2 coords 3 0. 1. 0.
+node 3 coords 3 1. 0. 0.
+node 4 coords 3 1. 1. 0.
+node 5 coords 3 2. 0. 0.
+node 6 coords 3 2. 1. 0.
+node 7 coords 3 3. 0. 0.
+node 8 coords 3 3. 1. 0.
+node 9 coords 3 4. 0. 0.
+node 10 coords 3 4. 1. 0.
+planestress2d 1 nodes 4 1 3 4 2
+planestress2d 2 nodes 4 3 5 6 4
+planestress2d 3 nodes 4 5 7 8 6
+planestress2d 4 nodes 4 7 9 10 8
+Set 1 elementranges {(1 4)}
+Set 2 nodes 2 1 2
+Set 3 nodes 1 9
+Set 4 nodes 1 10
+SimpleCS 1 thick 0.1 material 1 set 1
+IsoLE 1 d 1. E 1000. n 0.2 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 2 1 2 values 2 0. 0. set 2
+NodalLoad 2 loadTimeFunction 1 dofs 2 1 2 components 2 1. 0.5 set 3
+ConstantFunction 1 f(t) 1.0
+
+
+#%BEGIN_CHECK%
+#NODE tStep 4 number 9 dof 1 unknown d value 5.79892495e-03 tolerance 6e-09
+#NODE tStep 4 number 9 dof 1 unknown v value 6.46505323e-01 tolerance 6e-07
+#NODE tStep 4 number 9 dof 1 unknown a value 3.12103470e+01 tolerance 3e-05
+#NODE tStep 8 number 9 dof 1 unknown d value 2.36237085e-02 tolerance 2e-08
+#NODE tStep 8 number 9 dof 1 unknown v value 1.04955244e+00 tolerance 1e-06
+#NODE tStep 8 number 9 dof 1 unknown a value 8.39478060e+00 tolerance 8e-06
+#NODE tStep 8 number 10 dof 2 unknown d value 1.97949862e-03 tolerance 2e-09
+#ELEMENT tStep 8 number 4 gp 1 keyword 1 component 1 value 1.40837848e+00 tolerance 1e-06
+#ELEMENT tStep 8 number 1 gp 1 keyword 1 component 1 value 1.24653951e-03 tolerance 1e-09
+#REACTION tStep 8 number 1 dof 1 value -6.01106480e-05 tolerance 6e-11
+#%END_CHECK%
+

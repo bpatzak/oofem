@@ -47,42 +47,42 @@
 namespace oofem {
 class OutputWriter;
 /**
- * This class implements Linear (- may be changed) solution of dynamic
- * problems using Direct Explicit Integration scheme - Central Difference
- * Method. For efficiency reasons it uses diagonal mass matrix
+ * Direct explicit integration of dynamic problems by the central difference method, with a diagonal
+ * (lumped) mass matrix and mass proportional damping C = dumpcoef * M.
  *
- * Description:
- * Solution of this problem is series of loading cases, maintained as sequence of
- * time-steps. For obtaining diagonal mass matrix from possibly non-diagonal one
- * returned from Element::giveMassMatrix() a FloatMatrix::Lumped() is called
- * to obtain diagonal form.
+ * The step is written in displacement increments, as in NlDEIDynamic: with r = f(t_n) - f_int(u_n),
+ * @f[ (u_{n+1} - u_n) M (1/\Delta t^2 + c/(2\Delta t)) = r + (u_n - u_{n-1}) M (1/\Delta t^2 - c/(2\Delta t)). @f]
+ * The internal forces f_int are assembled from the element stresses (StructuralEngngModel::updateInternalRHS),
+ * so no stiffness matrix is assembled, prescribed displacements and temperature or eigenstrain loads act, and
+ * nonlinear materials are integrated as in NlDEIDynamic.
  *
- * We start assemble governing equations at time step 0 ( 0 given by boundary and initial cond.)
- * they result in response at time step 1.
- * for time step 0 we need special start code.
- * so we obtain solution for time step 1 and next.
- * because this method is explicit, when solving equations for step t, we obtain
- * solution in step t+dt. But printing is performed for step t.
- * see diidynamic.h for difference.
- * So, when You specify initial conditions, you specify them in time step 0.
- *
- * Tasks:
- * - Creating Numerical method for solving Ax=b
- * - Interfacing Numerical method to Elements
- * - Managing time steps
+ * Step 0 sets up the start: the mass matrix is assembled (DOFs without mass get the mass that matches the
+ * highest eigenfrequency of their element), deltaT is reduced to the stability limit 2/omega_max estimated
+ * from the diagonals of the element matrices (not guaranteed stable), and the initial conditions u_0, v_0
+ * (of step 0) give the displacements of step 1, u_0, and their previous increment, deltaT v_0. Step 0 shows
+ * the initial conditions and step 1 starts again from u_0, so the response lags the time functions of the
+ * loads and prescribed displacements by one deltaT (as in NlDEIDynamic). Because the method is explicit,
+ * solving step n gives the displacements of step n+1; the output of step n gives its displacements and the
+ * central differences for the velocities and accelerations.
  */
 class DEIDynamic : public StructuralEngngModel
 {
 protected:
+    /// Diagonal of the lumped mass matrix.
     FloatArray massMatrix;
+    /// External forces of the current step.
     FloatArray loadVector;
-    FloatArray nextDisplacementVector;
+    /// Internal forces of the current step.
+    FloatArray internalForces;
+    /// Increment of the displacements in the previous step, u_n - u_{n-1}; after the solution, u_{n+1} - u_n.
+    FloatArray previousIncrementOfDisplacementVector;
+    /// Displacements u_n, velocities and accelerations of the current step.
     FloatArray displacementVector, velocityVector, accelerationVector;
+    /// Damping coefficient c in C = c * M (1/time), and the time step.
     double dumpingCoef, deltaT;
 
 public:
-    DEIDynamic(int i, EngngModel *master = nullptr) : StructuralEngngModel(i, master), massMatrix(), loadVector(),
-        nextDisplacementVector(), displacementVector(), velocityVector(), accelerationVector() {
+    DEIDynamic(int i, EngngModel *master = nullptr) : StructuralEngngModel(i, master) {
         ndomains = 1;
     }
     virtual ~DEIDynamic();
