@@ -208,8 +208,12 @@ private:
      *
      * An array is valid while Dof::giveNumberingEpoch() equals the epoch stored with it. Changes
      * of the receiver's DofManagers reset the epochs (invalidateDofCaches()).
-     * The cache is filled lazily by the thread calling giveLocationArray(); this is safe because
-     * the assembly loops never process one element by two threads at the same time.
+     * The cache is filled lazily by the thread calling giveLocationArray(), so two threads must not
+     * fill it for the same element at the same time. The loops of one assembly do not process an
+     * element twice, but the element and load loops of EngngModel::assembleVectorFromElements run
+     * without barriers between them: when it skips the elements without equations, a loop of its own
+     * fills the caches first (an element with both a vector of its own and loads, assembled without
+     * that skip, can still fill its cache from two threads).
      * Memory cost: two location arrays and one array of DOF ids per element.
      */
     struct LocationArrayCache {

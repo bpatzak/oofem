@@ -48,6 +48,12 @@ class StructuralElement;
 class LastEquilibratedInternalForceAssembler : public InternalForceAssembler
 {
     void vectorFromElement(FloatArray &vec, Element &element, TimeStep *tStep, ValueModeType mode) const override;
+    /**
+     * True: the forces are those of the converged stresses kept in the statuses. Some elements evaluate their material
+     * again instead (the interface elements, gradient damage, mixed pressure and slip elements, XFEM cohesive zones),
+     * which rewrites only the temporary state, at the converged one; it is computed again in the next step.
+     */
+    bool isFreeOfSideEffects() const override { return true; }
 };
 
 /**

@@ -209,7 +209,16 @@ The `assemble` service is used to assemble the characteristic matrix from elemen
 The `MatrixAssembler` class instance is used to parametrize the `aasemble` method and it determines the element contributions. In the simple form, it can request characteristic matrix directly from element, 
 but it can also evaluate the element contribution. 
 The `UnknownNumberingScheme` class instance determines the unknown numbering and thus determines the code numbers of the unknowns. 
-The `SparseMtrx` class instance is used to store the assembled matrix. 
+The `SparseMtrx` class instance is used to store the assembled matrix.
+
+Vectors are assembled by `assembleVector` in the same way, parametrized by a `VectorAssembler`. An element none of whose
+DOFs has an equation in the numbering contributes nothing; it is still evaluated, since the evaluation may change its state
+(`InternalForceAssembler` updates the material statuses), unless the assembler answers
+`VectorAssembler::isFreeOfSideEffects` true (skipping an element changes no state that later computations rely on), no
+norms of the contributions are requested (they are assembled by DOF id, not by equation) and the numbering has location
+arrays cached by the elements (the default free and prescribed numberings). `ExternalForceAssembler` and `LastEquilibratedInternalForceAssembler` (forces of the stresses kept
+in the statuses) do, so the reactions (`StructuralEngngModel::computeReaction`, assembled in the prescribed numbering)
+evaluate only the elements at the supports. An assembler whose contributions change a state must keep the default.
 
 Equation numbering
 ------------------

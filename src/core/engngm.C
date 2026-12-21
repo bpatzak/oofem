@@ -1761,6 +1761,13 @@ void EngngModel :: assembleVectorFromElements(FloatArray &answer, TimeStep *tSte
     BatchManager *bm = domain->giveBatchManager();
     const bool batches = bm && va.giveBatchOperation() == BO_InternalForces && mode == VM_Total &&
                          s.giveLocationCacheSlot() >= 0 && bm->isActive(tStep);
+    // An element without any equation in the numbering contributes nothing to answer, and if evaluating the
+    // contributions changes nothing (VectorAssembler::isFreeOfSideEffects) it is skipped: the reactions (prescribed
+    // equations) need the elements at the supports only. Not with the norms, which are assembled by dof id.
+    // Only with a numbering whose location arrays the elements cache: the test needs them for every element.
+    const bool skipUnnumbered = va.isFreeOfSideEffects() && !eNorms && s.giveLocationCacheSlot() >= 0;
+    // per element: has an equation in the numbering (when skipUnnumbered)
+    std :: vector< char > numberedElement(skipUnnumbered ? nelem : 0);
 #ifdef _OPENMP
  #pragma omp parallel num_threads(acc.giveNumberOfThreads())
 #endif
@@ -1770,6 +1777,29 @@ void EngngModel :: assembleVectorFromElements(FloatArray &answer, TimeStep *tSte
         FloatArray charVec;
         FloatArray &localAnswer = acc.local();
         FloatArray *localNorms = acc.localNorms();
+        if ( skipUnnumbered ) {
+            // A loop of its own, ending with a barrier: the three loops below run without barriers between them
+            // (nowait), so that the same element can be in two of them at once, and the location array cached by
+            // the element (built on its first use after a renumbering) must not be built by two threads.
+#ifdef _OPENMP
+ #pragma omp for schedule(runtime)
+#endif
+            for ( int i = 1; i <= nelem; i++ ) {
+                Element *element = domain->giveElement(i);
+                // the elements the loops below skip anyway (see there)
+                if ( element->giveParallelMode() == Element_remote || !element->isActivated(tStep) ||
+                     !this->isElementActivated(element) ) {
+                    numberedElement [ i - 1 ] = 0;
+                    continue;
+                }
+                const IntArray *l = va.cachedLocationFromElement(*element, s);
+                if ( !l ) {
+                    va.locationFromElement(loc, *element, s);
+                    l = & loc;
+                }
+                numberedElement [ i - 1 ] = std :: any_of(l->begin(), l->end(), [](int eq) { return eq != 0; });
+            }
+        }
 
         if ( batches ) {
             bm->assembleInternalForces(localAnswer, localNorms, tStep, va, s);
@@ -1794,6 +1824,10 @@ void EngngModel :: assembleVectorFromElements(FloatArray &answer, TimeStep *tSte
             }
 
             if ( !element->isActivated(tStep) || !this->isElementActivated(element) ) {
+                continue;
+            }
+
+            if ( skipUnnumbered && !numberedElement [ i - 1 ] ) {
                 continue;
             }
 
@@ -1836,6 +1870,10 @@ void EngngModel :: assembleVectorFromElements(FloatArray &answer, TimeStep *tSte
                 continue;
             }
 
+            if ( skipUnnumbered && !numberedElement [ i - 1 ] ) {
+                continue;
+            }
+
             // obtain form element its body, surface, edge, and point loads
             const IntArray &list = element->giveBodyLoadList();
             for ( int iload = 1; iload <= list.giveSize(); iload++ ) { // loop over body loads
@@ -1874,6 +1912,10 @@ void EngngModel :: assembleVectorFromElements(FloatArray &answer, TimeStep *tSte
             }
 
             if ( !element->isActivated(tStep) || !this->isElementActivated(element) ) {
+                continue;
+            }
+
+            if ( skipUnnumbered && !numberedElement [ i - 1 ] ) {
                 continue;
             }
 

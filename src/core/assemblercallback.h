@@ -85,6 +85,15 @@ public:
     virtual BatchOperation giveBatchOperation() const { return BO_None; }
 
     /**
+     * True if skipping the evaluation of an element whose contributions would not be assembled changes no state that
+     * later computations rely on: no converged state is changed, and temporary values the evaluation may rewrite are
+     * computed again before they are used. EngngModel::assembleVectorFromElements then skips the elements without any
+     * equation in the numbering: e.g. the reactions, to which only the elements at the supports contribute. False by
+     * default (InternalForceAssembler computes the temporary material states of the step).
+     */
+    virtual bool isFreeOfSideEffects() const { return false; }
+
+    /**
      * Default implementation takes all the DOF IDs.
      * A class overriding it has to override cachedLocationFromElement too (to return nullptr).
      */
@@ -155,6 +164,8 @@ public:
     void vectorFromEdgeLoad(FloatArray &vec, Element &element, BoundaryLoad *load, int edge, TimeStep *tStep, ValueModeType mode) const override;
     void vectorFromNodeLoad(FloatArray &vec, DofManager &dman, NodalLoad *load, TimeStep *tStep, ValueModeType mode) const override;
     void assembleFromActiveBC(FloatArray &answer, ActiveBoundaryCondition &bc, TimeStep* tStep, ValueModeType mode, const UnknownNumberingScheme &s, FloatArray *eNorms, void*lock=nullptr) const override;
+    /// True: the element and load vectors are evaluated without changing a state.
+    bool isFreeOfSideEffects() const override { return true; }
 };
 
 /**
