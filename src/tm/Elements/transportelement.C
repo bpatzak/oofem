@@ -340,7 +340,9 @@ TransportElement :: giveApproxOrder(int unknownIndx)
 void
 TransportElement :: computeCapacitySubMatrix(FloatMatrix &answer, MatResponseMode rmode, int iri, TimeStep *tStep)
 {
-    FloatArray n;
+    // scratch kept per thread (no heap allocation per call): safe as long as nothing called here re-enters this
+    // function on the same thread (no transport material evaluates other elements)
+    static thread_local FloatArray n;
     TransportMaterial *mat = static_cast< TransportMaterial * >( this->giveMaterial() );
 
     answer.clear();
@@ -490,6 +492,30 @@ TransportElement :: computeConstitutiveMatrixAt(FloatMatrix &answer,
 void
 TransportElement :: computeInternalForcesVector(FloatArray &answer, TimeStep *tStep)
 {
+    if ( ( emode == HeatTransferEM || emode == Mass1TransferEM ) && this->computeScalarInternalForcesVector(answer, tStep) ) {
+#if defined( DEBUG ) && !defined( __LAPACK_MODULE ) && !defined( _USE_EIGEN )
+        // the same sums in the same order as the general loop (not with the LAPACK or Eigen products, which sum in
+        // another order); an assertion: the error ends the run also inside the threads of the assembly
+        FloatArray general;
+        this->computeGeneralInternalForcesVector(general, tStep);
+        bool same = general.giveSize() == answer.giveSize();
+        for ( int i = 0; same && i < answer.giveSize(); i++ ) {
+            // NaN equals NaN here: a diverging iteration is left to the solver
+            same = general [ i ] == answer [ i ] || ( std :: isnan(general [ i ]) && std :: isnan(answer [ i ]) );
+        }
+        if ( !same ) {
+            OOFEM_ERROR("element %d: internal forces of the scalar loop differ from the general loop", this->giveNumber() );
+        }
+#endif
+        return;
+    }
+    this->computeGeneralInternalForcesVector(answer, tStep);
+}
+
+
+void
+TransportElement :: computeGeneralInternalForcesVector(FloatArray &answer, TimeStep *tStep)
+{
     FloatArray unknowns;
     this->computeVectorOf(VM_TotalIntrinsic, tStep, unknowns);
 
@@ -532,11 +558,95 @@ TransportElement :: computeInternalForcesVector(FloatArray &answer, TimeStep *tS
 }
 
 
+bool
+TransportElement :: computeScalarInternalForcesVector(FloatArray &answer, TimeStep *tStep)
+{
+    // One unknown per node: the field N.u and its gradient dN/dx^T.u are summed directly from the shape functions and
+    // their derivatives, without building the N and B matrices (the same sums in the same order as their products, so
+    // the result is that of the general loop). The scratch arrays are kept per thread (no heap allocation per call):
+    // safe as long as nothing called here re-enters this function on the same thread (no transport material evaluates
+    // other elements).
+    static thread_local FloatArray unknowns, n, val;
+    static thread_local FloatMatrix dNdx;
+
+    FEInterpolation *interp = this->giveInterpolation();
+    if ( !interp ) {
+        return false;
+    }
+    this->computeVectorOf(VM_TotalIntrinsic, tStep, unknowns);
+    const int nn = unknowns.giveSize();
+    TransportMaterial *mat = static_cast< TransportMaterial * >( this->giveMaterial() );
+    const bool hasSource = mat->hasInternalSource();
+
+    answer.resize(nn);
+    answer.zero();
+    for ( auto &gp: *integrationRulesArray [ 0 ] ) {
+        const FloatArray &lcoords = gp->giveNaturalCoordinates();
+        this->computeNAt(n, lcoords);
+        interp->evaldNdx( dNdx, lcoords, FEIElementGeometryWrapper(this) );
+        const int nsd = dNdx.giveNumberOfColumns();
+        if ( n.giveSize() != nn || dNdx.giveNumberOfRows() != nn || nsd < 1 || nsd > 3 ) {
+            return false; // not one unknown per shape function: the general loop
+        }
+
+        double field = 0.;
+        for ( int a = 0; a < nn; a++ ) {
+            field += n [ a ] * unknowns [ a ];
+        }
+        double grad [ 3 ] = { 0., 0., 0. };
+        for ( int i = 0; i < nsd; i++ ) {
+            double sum = 0.;
+            for ( int a = 0; a < nn; a++ ) {
+                sum += dNdx(a, i) * unknowns [ a ];
+            }
+            grad [ i ] = sum;
+        }
+
+        // as TransportMaterial::giveFluxVector for one field
+        double flux [ 3 ] = { 0., 0., 0. };
+        if ( nsd == 3 ) {
+            auto q = mat->computeFlux3D(FloatArrayF< 3 > { grad [ 0 ], grad [ 1 ], grad [ 2 ] }, field, gp, tStep);
+            flux [ 0 ] = q [ 0 ];
+            flux [ 1 ] = q [ 1 ];
+            flux [ 2 ] = q [ 2 ];
+        } else if ( nsd == 2 ) {
+            auto q = mat->computeFlux2D(FloatArrayF< 2 > { grad [ 0 ], grad [ 1 ] }, field, gp, tStep);
+            flux [ 0 ] = q [ 0 ];
+            flux [ 1 ] = q [ 1 ];
+        } else {
+            auto q = mat->computeFlux1D(FloatArrayF< 1 > { grad [ 0 ] }, field, gp, tStep);
+            flux [ 0 ] = q [ 0 ];
+        }
+
+        // B^T flux (-dV), as FloatArray::plusProduct
+        const double dV = this->computeVolumeAround(gp);
+        for ( int a = 0; a < nn; a++ ) {
+            double sum = 0.;
+            for ( int i = 0; i < nsd; i++ ) {
+                sum += dNdx(a, i) * flux [ i ];
+            }
+            answer [ a ] += sum * ( -dV );
+        }
+
+        if ( hasSource ) {
+            // add internal source produced by material (if any): N^T val (-dV)
+            mat->computeInternalSourceVector(val, gp, tStep, VM_TotalIntrinsic);
+            for ( int a = 0; a < nn; a++ ) {
+                answer [ a ] += ( n [ a ] * val [ 0 ] ) * ( -dV );
+            }
+        }
+    }
+    return true;
+}
+
+
 void
 TransportElement :: computeInertiaForcesVector(FloatArray &answer, TimeStep *tStep)
 {
-    FloatMatrix cap;
-    FloatArray vel;
+    // scratch kept per thread (no heap allocation per call): safe as long as nothing called here re-enters this
+    // function on the same thread (no transport material evaluates other elements)
+    static thread_local FloatMatrix cap;
+    static thread_local FloatArray vel;
     this->computeVectorOf(VM_Velocity, tStep, vel);
     this->computeCapacityMatrix(cap, tStep);
     answer.beProductOf(cap, vel);

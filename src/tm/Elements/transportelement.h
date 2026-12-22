@@ -169,6 +169,19 @@ public:
                                              TimeStep *tStep);
 
 protected:
+    /// Internal forces by the general loop (N and B matrices, any element mode).
+    void computeGeneralInternalForcesVector(FloatArray &answer, TimeStep *tStep);
+    /**
+     * Internal forces of an element with one unknown per node (HeatTransferEM, Mass1TransferEM), the same as the
+     * general loop (computeGeneralInternalForcesVector; Debug builds check it) but without the N and B matrices
+     * and heap temporaries.
+     * @param answer Internal forces.
+     * @param tStep Time step.
+     * @return False if the element has no interpolation or not one unknown per shape function (the general loop is
+     * used then).
+     */
+    bool computeScalarInternalForcesVector(FloatArray &answer, TimeStep *tStep);
+
     /**
      * Computes the matrix @f$ P=\int_\Omega N^{\mathrm{T}} N\;\mathrm{d}\Omega @f$.
      * The result should be multiplied by corresponding coefficient and localized.
@@ -244,6 +257,9 @@ protected:
     /**
      * Computes the interpolation matrix corresponding to all unknowns.
      * In the default implementation the same approximation order is assumed, but it can be extended.
+     * The internal forces of an element with an interpolation and one unknown per node are computed without the N and
+     * B matrices (computeScalarInternalForcesVector): an element changing them must override
+     * computeInternalForcesVector too.
      */
     virtual void computeNmatrixAt(FloatMatrix &answer, const FloatArray &lcoords);
     virtual void computeBmatrixAt(FloatMatrix &answer, const FloatArray &lcoords);

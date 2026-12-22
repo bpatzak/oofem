@@ -503,6 +503,22 @@ get the frame and pass it to `giveIPValueInFrame`, so that an element
 implementing the nodal averaging interface takes its integration point values
 in the given frame before it extrapolates them to the nodes.
 
+Transport elements
+------------------
+`TransportElement` (src/tm/Elements/transportelement.h) evaluates the elements of the transport problems from their
+interpolation (`giveInterpolation`) and the volume of their integration points (`computeVolumeAround`). For an element
+with one unknown per node (heat or mass transfer, not the coupled heat and mass transfer) and an interpolation, a
+loop avoids the general matrices and the heap temporaries:
+
+- the internal forces (`computeScalarInternalForcesVector`) sum the field N.u, its gradient and B^T q directly from the
+  shape functions and their derivatives, in the order of the products of the general loop
+  (`computeGeneralInternalForcesVector`, used otherwise), so the result is the same; Debug builds check it in every
+  call.
+
+An element with an interpolation that changes the N or B matrices (`computeNmatrixAt`, `computeBmatrixAt`) must
+therefore override `computeInternalForcesVector` too. The lattice transport elements have no interpolation and use
+their own matrices.
+
 Example: 2D Truss element
 --------------------------
 In this section, we provide a simple, but complete example of a two-dimensional truss element implementation. 
