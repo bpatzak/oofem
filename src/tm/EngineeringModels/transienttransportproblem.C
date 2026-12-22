@@ -69,6 +69,20 @@ class TransportReactionForceAssembler : public InternalForceAssembler
 public:
     bool isFreeOfSideEffects() const override { return true; }
 };
+
+/// Capacity terms C dT/dt for the reactions; the elements change no state.
+class TransportReactionInertiaAssembler : public InertiaForceAssembler
+{
+public:
+    bool isFreeOfSideEffects() const override { return true; }
+};
+
+/// Lumped capacities for the reactions; the elements change no state.
+class TransportReactionLumpedCapacityAssembler : public LumpedMassVectorAssembler
+{
+public:
+    bool isFreeOfSideEffects() const override { return true; }
+};
 }
 
 TransientTransportProblem :: TransientTransportProblem(int i, EngngModel *master) : EngngModel(i, master)
@@ -450,74 +464,55 @@ TransientTransportProblem :: printOutputAt(FILE *file, TimeStep *tStep)
     
     // computes and prints reaction forces in all supported or restrained dofs
     fprintf(file, "\n\n\tR E A C T I O N S  O U T P U T:\n\t_______________________________\n\n\n");
-    
-    IntArray restrDofMans, restrDofs, eqn;
-    int di=1;
-    //from StructuralEngngModel :: buildReactionTable(dofManMap, dofidMap, eqnMap, tStep, 1);
-    // determine number of restrained dofs
+
+    const int di = 1;
     Domain *domain = this->giveDomain(di);
-    int numRestrDofs = this->giveNumberOfDomainEquations( di, EModelDefaultPrescribedEquationNumbering() );
-    int ndofMan = domain->giveNumberOfDofManagers();
-    int rindex, count = 0;
+    IntArray restrDofMans, restrDofs, eqn;
+    this->buildReactionTable(restrDofMans, restrDofs, eqn, tStep, di);
+    FloatArray reactions;
+    this->computeReaction(reactions, tStep, di);
 
-    // initialize corresponding dofManagers and dofs for each restrained dof
-    restrDofMans.resize(numRestrDofs);
-    restrDofs.resize(numRestrDofs);
-    eqn.resize(numRestrDofs);
-
-    for ( int i = 1; i <= ndofMan; i++ ) {
-        DofManager *inode = domain->giveDofManager(i);
-        for ( Dof *jdof: *inode ) {
-            if ( jdof->isPrimaryDof() && ( jdof->hasBc(tStep) ) ) { // skip slave dofs
-                rindex = jdof->__givePrescribedEquationNumber();
-                if ( rindex ) {
-                    count++;
-                    restrDofMans.at(count) = i;
-                    restrDofs.at(count) = jdof->giveDofID();
-                    eqn.at(count) = rindex;
-                } else {
-                    // NullDof has no equation number and no prescribed equation number
-                    //_error("No prescribed equation number assigned to supported DOF");
-                }
-            }
-        }
-    }
-    // Trim to size.
-    restrDofMans.resizeWithValues(count);
-    restrDofs.resizeWithValues(count);
-    eqn.resizeWithValues(count);
-    
-    //restrDofMans.printYourself();
-    //restrDofs.printYourself();
-    //eqn.printYourself();
-    
-    //from StructuralEngngModel :: computeReaction()
-    FloatArray internal, external;
-    internal.resize( this->giveNumberOfDomainEquations( di, EModelDefaultPrescribedEquationNumbering() ) );
-    internal.zero();
-    
-    // Add internal forces; without element norms, only the elements with a prescribed equation are evaluated
-    this->assembleVector( internal, tStep, TransportReactionForceAssembler(), VM_Total,
-                         EModelDefaultPrescribedEquationNumbering(), this->giveDomain(di) );
-    // Subtract external loading
-    external.resize(internal.giveSize());
-    this->assembleVector( external, tStep, ExternalForceAssembler(), VM_Total, EModelDefaultPrescribedEquationNumbering(), this->giveDomain(di) );
-    
-    internal.subtract(external);
-    //internal.printYourself();
-    
-    //
-    // loop over reactions and print them
-    //
     for ( int i = 1; i <= restrDofMans.giveSize(); i++ ) {
         if ( domain->giveOutputManager()->testDofManOutput(restrDofMans.at(i), tStep) ) {
             fprintf(file, "\tNode %8d iDof %2d reaction % .4e    [bc-id: %d]\n",
                     domain->giveDofManager( restrDofMans.at(i) )->giveLabel(),
-                    restrDofs.at(i), internal.at( eqn.at(i) ),
+                    restrDofs.at(i), reactions.at( eqn.at(i) ),
                     domain->giveDofManager( restrDofMans.at(i) )->giveDofWithID( restrDofs.at(i) )->giveBcId() );
         }
     }
-    
+}
+
+
+bool
+TransientTransportProblem :: computeReaction(FloatArray &answer, TimeStep *tStep, int di)
+{
+    // the residual of the solved equations (see updateInternalRHS) in the prescribed numbering; without element
+    // norms, only the elements with a prescribed equation are evaluated
+    Domain *d = this->giveDomain(di);
+    const EModelDefaultPrescribedEquationNumbering s;
+    answer.resize( this->giveNumberOfDomainEquations(di, s) );
+    answer.zero();
+    this->assembleVector(answer, tStep, TransportReactionForceAssembler(), VM_Total, s, d);
+    if ( lumped ) {
+        FloatArray value, oldValue, capacityDiag( answer.giveSize() );
+        // as in updateInternalRHS: the capacities cannot be applied element by element
+        this->field->initialize(VM_Total, tStep, value, s);
+        this->field->initialize(VM_Total, tStep->givePreviousStep(), oldValue, s);
+        this->assembleVector(capacityDiag, tStep, TransportReactionLumpedCapacityAssembler(), VM_Total, s, d);
+        FloatArray vel;
+        vel.beDifferenceOf(value, oldValue);
+        vel.times( 1. / tStep->giveTimeIncrement() );
+        for ( int i = 0; i < answer.giveSize(); ++i ) {
+            answer[i] += capacityDiag[i] * vel[i];
+        }
+    } else {
+        this->assembleVector(answer, tStep, TransportReactionInertiaAssembler(), VM_Total, s, d);
+    }
+    FloatArray external( answer.giveSize() );
+    this->assembleVector(external, tStep, ExternalForceAssembler(), VM_Total, s, d);
+    answer.subtract(external);
+    this->updateSharedDofManagers(answer, s, ReactionExchangeTag);
+    return true;
 }
 
 

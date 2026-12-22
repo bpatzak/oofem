@@ -102,6 +102,14 @@ used for time discretization, with :math:`0\le\alpha\le1`:
 This problem supports sets and changes in the number of equations, so Dirichlet
 boundary conditions may be imposed and removed during the solution.
 
+The output file lists the reactions of the dofs with a Dirichlet boundary
+condition: the residual of the solved equations at these dofs, i.e. the
+conduction and capacity terms (the lumped capacity with :param:`lumped`) minus
+the external fluxes, which is the flux entering the domain there.  Summed over
+all prescribed dofs of a domain without other loads, convection or internal
+sources, it equals the change of the heat content divided by the time
+increment.
+
 .. record::
 
    :descitem:`TransientTransport` :elemparam:`nsteps{in}`

@@ -131,8 +131,8 @@ an analysis stopped on purpose (e.g. by adaptivity).  The records not found in `
     of the step as a column.
 
 ``#REACTION`` is supported by the engineering models that compute reactions
-(``EngngModel::computeReaction``): the structural problems; with another model
-the rule fails with a warning.
+(``EngngModel::computeReaction``): the structural problems and
+``TransientTransport``; with another model the rule fails with a warning.
 
 Running the checks
 ------------------

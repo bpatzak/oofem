@@ -133,6 +133,12 @@ public:
     bool isTangentKept(TimeStep *tStep) const;
 
     void printOutputAt(FILE *file, TimeStep *tStep) override;
+    /**
+     * Reactions: the residual of the solved equations, F(T) + C dT/dt - Q, in the prescribed equations, i.e. the
+     * flux entering the domain at the prescribed dofs (conduction and capacity terms, the lumped capacity with
+     * lumped).
+     */
+    bool computeReaction(FloatArray &answer, TimeStep *tStep, int di) override;
     
     void updateYourself(TimeStep *tStep) override;
     

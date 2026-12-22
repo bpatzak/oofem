@@ -227,7 +227,8 @@ Reactions
 (`EModelDefaultPrescribedEquationNumbering`). `EngngModel::buildReactionTable` maps them to dof managers and DOF ids:
 for each primary DOF with a boundary condition in the step, its dof manager, DOF id and prescribed equation number,
 sorted by dof manager. The default `computeReaction` answers false and computes none; `StructuralEngngModel` (forces of
-the stresses kept in the statuses minus the loads) overrides it. The errorcheck rule `#REACTION` uses the two methods for any engineering model, and
+the stresses kept in the statuses minus the loads) and `TransientTransportProblem` (conduction and capacity terms minus
+the external fluxes) override it. The errorcheck rule `#REACTION` uses the two methods for any engineering model, and
 fails with a warning for a model that computes no reactions.
 
 Equation numbering

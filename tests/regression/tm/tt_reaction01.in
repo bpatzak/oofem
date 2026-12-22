@@ -1,0 +1,40 @@
+tt_reaction01.out
+TransientTransport reactions with the capacity term: consistent capacity, alpha 0.5, the left edge heated by a temperature ramp, the rest insulated; the reactions sum to the change of the heat content, sum_i (C 1)_i (T_i(t_n+1)-T_i(t_n))/dt
+TransientTransport nsteps 4 deltat 0.5 alpha 0.5 rtolf 1e-10 nmodules 1
+errorcheck
+domain HeatTransfer
+OutputManager tstep_all dofman_all element_all
+ndofman 10 nelem 4 ncrosssect 1 nmat 1 nbc 1 nic 1 nltf 2 nset 3
+node 1 coords 3 0.0 0.0 0.0
+node 2 coords 3 1.0 0.0 0.0
+node 3 coords 3 2.0 0.0 0.0
+node 4 coords 3 3.0 0.0 0.0
+node 5 coords 3 4.0 0.0 0.0
+node 6 coords 3 0.0 1.0 0.0
+node 7 coords 3 1.0 1.0 0.0
+node 8 coords 3 2.0 1.0 0.0
+node 9 coords 3 3.0 1.0 0.0
+node 10 coords 3 4.0 1.0 0.0
+quad1ht 1 nodes 4 1 2 7 6
+quad1ht 2 nodes 4 2 3 8 7
+quad1ht 3 nodes 4 3 4 9 8
+quad1ht 4 nodes 4 4 5 10 9
+SimpleTransportCS 1 mat 1 thickness 0.5 set 1
+IsoHeat 1 d 2.0 k 1.5 c 3.0
+BoundaryCondition 1 loadTimeFunction 2 dofs 1 10 values 1 1.0 set 3
+InitialCondition 1 Conditions 1 u 0.0 dofs 1 10 set 2
+ConstantFunction 1 f(t) 1.0
+PiecewiseLinFunction 2 nPoints 2 t 2 0. 10. f(t) 2 0. 100.
+Set 1 elementranges {(1 4)}
+Set 2 nodes 10 1 2 3 4 5 6 7 8 9 10
+Set 3 nodes 2 1 6
+
+
+#%BEGIN_CHECK%
+#NODE tStep 1 number 2 dof 10 unknown d value -6.69701017e-01 tolerance 7e-07
+#REACTION tStep 1 number 1 dof 10 value 5.72821843e+00 tolerance 6e-06
+#REACTION tStep 1 number 6 dof 10 value 5.72821843e+00 tolerance 6e-06
+#NODE tStep 4 number 3 dof 10 unknown d value -2.30892395e-01 tolerance 2e-07
+#REACTION tStep 4 number 1 dof 10 value 1.17404300e+01 tolerance 1e-05
+#%END_CHECK%
+
