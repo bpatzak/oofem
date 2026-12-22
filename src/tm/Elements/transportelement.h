@@ -122,7 +122,11 @@ public:
      */
     virtual bool isTangentIndependentOfState();
 
-    /** Computes the capacity matrix of the receiver */
+    /**
+     * Computes the capacity matrix of the receiver. The capacity terms of an element with an interpolation and one
+     * unknown per node are summed without it (computeScalarInertiaForcesVector): an element with an interpolation that
+     * gives its own capacity matrix must override computeInertiaForcesVector too.
+     */
     virtual void computeCapacityMatrix(FloatMatrix &answer, TimeStep *tStep);
     /** Computes the conductivity matrix of the receiver */
     virtual void computeConductivityMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep);
@@ -178,6 +182,17 @@ public:
                                              TimeStep *tStep);
 
 protected:
+    /**
+     * Capacity terms C v of an element with one unknown per node (HeatTransferEM, Mass1TransferEM), summed over the
+     * integration points as N^T (c N.v) dV without the capacity matrix (equal to the product with the matrix up to
+     * rounding; Debug builds check it).
+     * @param answer Capacity terms.
+     * @param vel Element velocities (time derivatives of the unknowns).
+     * @param tStep Time step.
+     * @return False if the element has no interpolation or not one unknown per shape function (the matrix is used
+     * then).
+     */
+    bool computeScalarInertiaForcesVector(FloatArray &answer, const FloatArray &vel, TimeStep *tStep);
     /// Internal forces by the general loop (N and B matrices, any element mode).
     void computeGeneralInternalForcesVector(FloatArray &answer, TimeStep *tStep);
     /**

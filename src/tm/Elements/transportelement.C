@@ -648,8 +648,58 @@ TransportElement :: computeInertiaForcesVector(FloatArray &answer, TimeStep *tSt
     static thread_local FloatMatrix cap;
     static thread_local FloatArray vel;
     this->computeVectorOf(VM_Velocity, tStep, vel);
+    if ( ( emode == HeatTransferEM || emode == Mass1TransferEM ) && this->computeScalarInertiaForcesVector(answer, vel, tStep) ) {
+#ifdef DEBUG
+        // the same up to rounding: C v summed by integration points instead of by the matrix
+        this->computeCapacityMatrix(cap, tStep);
+        FloatArray general;
+        general.beProductOf(cap, vel);
+        for ( int a = 1; a <= answer.giveSize(); a++ ) {
+            double scale = 0.;
+            for ( int b = 1; b <= vel.giveSize(); b++ ) {
+                scale += fabs( cap.at(a, b) * vel.at(b) );
+            }
+            if ( fabs( answer.at(a) - general.at(a) ) > 1.e-12 * scale ) {
+                OOFEM_ERROR("element %d: capacity terms of the scalar loop differ from C v", this->giveNumber() );
+            }
+        }
+#endif
+        return;
+    }
     this->computeCapacityMatrix(cap, tStep);
     answer.beProductOf(cap, vel);
+}
+
+
+bool
+TransportElement :: computeScalarInertiaForcesVector(FloatArray &answer, const FloatArray &vel, TimeStep *tStep)
+{
+    // C v = sum_gp N^T (c N.v) dV, without the capacity matrix (see computeCapacitySubMatrix); scratch kept per
+    // thread, safe as long as nothing called here re-enters this function on the same thread
+    static thread_local FloatArray n;
+    if ( !this->giveInterpolation() ) {
+        return false; // e.g. the lattice elements, which give their own capacity matrix
+    }
+    TransportMaterial *mat = static_cast< TransportMaterial * >( this->giveMaterial() );
+    const int nn = vel.giveSize();
+    answer.resize(nn);
+    answer.zero();
+    for ( auto &gp: *integrationRulesArray [ 0 ] ) {
+        this->computeNAt( n, gp->giveNaturalCoordinates() );
+        if ( n.giveSize() != nn ) {
+            return false; // not one unknown per shape function: the capacity matrix
+        }
+        double nv = 0.;
+        for ( int b = 0; b < nn; b++ ) {
+            nv += n [ b ] * vel [ b ];
+        }
+        const double c = mat->giveCharacteristicValue(Capacity, gp, tStep);
+        const double s = nv * c * this->computeVolumeAround(gp);
+        for ( int a = 0; a < nn; a++ ) {
+            answer [ a ] += n [ a ] * s;
+        }
+    }
+    return true;
 }
 
 

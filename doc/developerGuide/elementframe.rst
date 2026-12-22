@@ -507,8 +507,8 @@ Transport elements
 ------------------
 `TransportElement` (src/tm/Elements/transportelement.h) evaluates the elements of the transport problems from their
 interpolation (`giveInterpolation`) and the volume of their integration points (`computeVolumeAround`). For an element
-with one unknown per node (heat or mass transfer, not the coupled heat and mass transfer) and an interpolation, a
-loop avoids the general matrices and the heap temporaries:
+with one unknown per node (heat or mass transfer, not the coupled heat and mass transfer) and an interpolation, two
+loops avoid the general matrices and the heap temporaries:
 
 - the internal forces (`computeScalarInternalForcesVector`) sum the field N.u, its gradient and B^T q directly from the
   shape functions and their derivatives, in the order of the products of the general loop
@@ -516,10 +516,13 @@ loop avoids the general matrices and the heap temporaries:
   call. The volume of an integration point is taken from the determinant of the Jacobian that `evaldNdx` returns,
   through `computeVolumeAroundFromJacobian(gp, detJ)`: it must give `computeVolumeAround(gp)`; the default calls it
   (another Jacobian), the elements whose interpolation returns the same determinant in both override it.
+- the capacity terms C v (`computeScalarInertiaForcesVector`) are summed over the integration points as
+  N^T (c N.v) dV, without the capacity matrix; they equal the product with the matrix up to rounding (checked in Debug
+  builds).
 
-An element with an interpolation that changes the N or B matrices (`computeNmatrixAt`, `computeBmatrixAt`) must
-therefore override `computeInternalForcesVector` too. The lattice transport elements have no interpolation and use
-their own matrices.
+An element with an interpolation that changes the N or B matrices (`computeNmatrixAt`, `computeBmatrixAt`) or gives its
+own capacity matrix (`computeCapacityMatrix`) must therefore override `computeInternalForcesVector` or
+`computeInertiaForcesVector` too. The lattice transport elements have no interpolation and use their own matrices.
 
 Example: 2D Truss element
 --------------------------
