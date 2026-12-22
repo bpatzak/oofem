@@ -57,10 +57,10 @@ namespace oofem {
 /**
  * The small strain loops of a 3D solid element over its integration points (internal forces and stiffness, the
  * NLStructuralElement loops with nlGeometry == 0), with fixed size arrays and the geometry G (IsoGeometry3d,
- * Tet4Geometry) and kinematics Solid3d<G::NN> of src/sm/Elements/elementtraits.h, evaluated with double: the same
- * functions as the batched path (Solid3dBatch) evaluates with Lanes, so the results of both are the same. They differ
- * from the generic loops (dense B products) only by rounding; the geometry (dN/dx, dV) is exactly that of the generic
- * loops (checked in Debug builds).
+ * Tet4Geometry, src/core/batch/elementgeometry.h) and kinematics Solid3d<G::NN> of src/sm/Elements/elementtraits.h,
+ * evaluated with double: the same functions as the batched path (Solid3dBatch) evaluates with Lanes, so the results of
+ * both are the same. They differ from the generic loops (dense B products) only by rounding; the geometry (dN/dx, dV)
+ * is exactly that of the generic loops (checked in Debug builds).
  *
  * The material is called through the cross section with fixed size arrays (giveRealStress_3d, giveStiffnessMatrix_3d);
  * with a material orientation (StructuralElement::hasMaterialOrientation) through the element (computeStressVector,

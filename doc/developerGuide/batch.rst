@@ -162,9 +162,10 @@ stress values) and returns the components ``xx``, ``yy``, ``zz``, ``xy``.
 object oriented material kernel (its plane strain path is the 3D one).
 
 The kinematics of an element kernel are not written for the batch: they are
-the point-wise kinematics in ``src/sm/Elements/elementtraits.h``, templates on
-the number type ``R``, split into the *geometry* of the interpolation and the
-*kinematics* of the element family:
+the point-wise formulas, templates on the number type ``R``, split into the
+*geometry* of the interpolation (``src/core/batch/elementgeometry.h``, shared by
+the modules) and the *kinematics* of the element family
+(``src/sm/Elements/elementtraits.h``):
 
 - a geometry (``IsoGeometry3d<NN>`` for isoparametric interpolations,
   ``Tet4Geometry`` for the closed form of ``FEI3dTetLin``) gives the geometry
@@ -289,7 +290,8 @@ oriented and the batched results of an element are the same:
    * - Formulas
      - Point-wise geometry of the interpolation and kinematics of the element
        family, templates on the number type ``R``
-     - ``IsoGeometry3d<NN>``, ``Tet4Geometry``, ``Solid3d<NN>``
+     - ``IsoGeometry3d<NN>``, ``Tet4Geometry``
+       (``src/core/batch/elementgeometry.h``), ``Solid3d<NN>``
        (``src/sm/Elements/elementtraits.h``)
      - ``IsoGeometry2d<NN>``, ``Tri3Geometry``, ``Solid2d<NN, NS>`` (NS = 3
        plane stress, 4 plane strain; the geometry includes the thickness in

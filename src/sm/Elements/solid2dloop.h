@@ -57,8 +57,9 @@ namespace oofem {
 /**
  * The small strain loops of a plane stress (NS = 3), plane strain (NS = 4) or axisymmetric (NS = 6) element over its
  * integration points (internal forces and stiffness, the NLStructuralElement loops with nlGeometry == 0), with fixed
- * size arrays and the geometry G (IsoGeometry2d, Tri3Geometry; AxiGeometry2d for NS = 6) and kinematics
- * Solid2d<G::NN, NS> (Axisym2d<G::NN> for NS = 6) of src/sm/Elements/elementtraits.h,
+ * size arrays and the geometry G (IsoGeometry2d, Tri3Geometry; AxiGeometry2d for NS = 6; in
+ * src/core/batch/elementgeometry.h) and kinematics Solid2d<G::NN, NS> (Axisym2d<G::NN> for NS = 6) of
+ * src/sm/Elements/elementtraits.h,
  * evaluated with double: the 2D counterpart of Solid3dLoop (see there), the same functions as the batched path
  * evaluates with Lanes. They differ from the generic loops (dense B products) only by rounding; the geometry (dN/dx,
  * dV with the thickness) is exactly that of the generic loops (checked in Debug builds).
