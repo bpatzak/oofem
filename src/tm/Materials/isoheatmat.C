@@ -59,7 +59,16 @@ IsotropicHeatTransferMaterial :: initializeFrom(const std::shared_ptr<InputRecor
 double
 IsotropicHeatTransferMaterial :: giveProperty(int aProperty, GaussPoint *gp, TimeStep *tStep) const
 {
-    if ( aProperty == 'k' ) { //thermal conductivity [W/m/K]   
+    // constants without the argument map of eval (evaluated per integration point)
+    if ( aProperty == 'k' && conductivity.isConstant() ) {
+        return conductivity.giveConstantValue();
+    } else if ( aProperty == 'c' && capacity.isConstant() ) {
+        return capacity.giveConstantValue();
+    } else if ( aProperty == 'd' && density.isConstant() ) {
+        return density.giveConstantValue();
+    }
+
+    if ( aProperty == 'k' ) { //thermal conductivity [W/m/K]
         return conductivity.eval( { { "te", giveTemperature(gp) }, { "t", tStep->giveIntrinsicTime() } }, this->giveDomain(), gp, giveTemperature(gp) );
     } else if ( aProperty == 'c' ) { //mass-specific heat capacity [J/kg/K]
         return capacity.eval( { { "te", giveTemperature(gp) }, { "t", tStep->giveIntrinsicTime() } }, this->giveDomain(), gp, giveTemperature(gp) );

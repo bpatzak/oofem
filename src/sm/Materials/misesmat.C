@@ -530,9 +530,11 @@ MisesMatStatus::updateYourself(TimeStep *tStep)
 double
 MisesMat::giveS(GaussPoint *gp, TimeStep *tStep) const
 {
-
-  return sig0.eval({ { "te", giveTemperature(gp, tStep) }, { "t", tStep->giveIntrinsicTime() } }, this->giveDomain(), gp, giveTemperature(gp, tStep) );
-
+    // a constant without the argument map of eval and the temperature lookups (evaluated per integration point)
+    if ( sig0.isConstant() ) {
+        return sig0.giveConstantValue();
+    }
+    return sig0.eval({ { "te", giveTemperature(gp, tStep) }, { "t", tStep->giveIntrinsicTime() } }, this->giveDomain(), gp, giveTemperature(gp, tStep) );
 }
 
 double MisesMat::giveTemperature(GaussPoint *gp, TimeStep *tStep) const

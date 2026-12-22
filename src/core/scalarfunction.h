@@ -116,7 +116,7 @@ public:
      * @param valDict map defining input parameters in the form  (name, value) pairs
      * @param d domain managing external functions
      */
-    double eval(const std :: map< std :: string, FunctionArgument >valDict, Domain *d, GaussPoint *gp=NULL, double param=0.) const;
+    double eval(const std :: map< std :: string, FunctionArgument > &valDict, Domain *d, GaussPoint *gp=NULL, double param=0.) const;
 
     /**
      * Evaluates the receiver (convenience function that directly takes just the time as a parameter).
@@ -140,6 +140,12 @@ public:
     bool isDefined() const;
     /// True if the receiver is a constant value (not an expression or a function reference).
     bool isConstant() const { return this->dvType == DV_ValueType; }
+    /**
+     * The value of a constant receiver, without the arguments eval needs: callers evaluating it often (e.g. per
+     * integration point) can skip building the argument map. Precondition: isConstant() is true (otherwise the
+     * returned value is meaningless).
+     */
+    double giveConstantValue() const { return this->dValue; }
 
     friend std :: ostream &operator << ( std :: ostream & out, const ScalarFunction & s );
     void saveContext(DataStream &stream, ContextMode mode) ;
