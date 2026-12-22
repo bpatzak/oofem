@@ -130,7 +130,9 @@ an analysis stopped on purpose (e.g. by adaptivity).  The records not found in `
     Always passes.  It is useful in extraction mode, where it writes the time
     of the step as a column.
 
-``#REACTION`` is supported for structural problems only.
+``#REACTION`` is supported by the engineering models that compute reactions
+(``EngngModel::computeReaction``): the structural problems; with another model
+the rule fails with a warning.
 
 Running the checks
 ------------------

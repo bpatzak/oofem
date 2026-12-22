@@ -942,6 +942,53 @@ EngngModel :: saveStepContext(TimeStep *tStep, ContextMode mode)
 }
 
 
+bool
+EngngModel :: computeReaction(FloatArray &answer, TimeStep *tStep, int di)
+{
+    answer.clear();
+    return false;
+}
+
+
+void
+EngngModel :: buildReactionTable(IntArray &restrDofMans, IntArray &restrDofs,
+                                 IntArray &eqn, TimeStep *tStep, int di)
+{
+    // determine number of restrained dofs
+    Domain *domain = this->giveDomain(di);
+    int numRestrDofs = this->giveNumberOfDomainEquations( di, EModelDefaultPrescribedEquationNumbering() );
+    int ndofMan = domain->giveNumberOfDofManagers();
+    int rindex, count = 0;
+
+    // initialize corresponding dofManagers and dofs for each restrained dof
+    restrDofMans.resize(numRestrDofs);
+    restrDofs.resize(numRestrDofs);
+    eqn.resize(numRestrDofs);
+
+    for ( int i = 1; i <= ndofMan; i++ ) {
+        DofManager *inode = domain->giveDofManager(i);
+        for ( Dof *jdof: *inode ) {
+            if ( jdof->isPrimaryDof() && ( jdof->hasBc(tStep) ) ) { // skip slave dofs
+                rindex = jdof->__givePrescribedEquationNumber();
+                if ( rindex ) {
+                    count++;
+                    restrDofMans.at(count) = i;
+                    restrDofs.at(count) = jdof->giveDofID();
+                    eqn.at(count) = rindex;
+                } else {
+                    // NullDof has no equation number and no prescribed equation number
+                    //_error("No prescribed equation number assigned to supported DOF");
+                }
+            }
+        }
+    }
+    // Trim to size.
+    restrDofMans.resizeWithValues(count);
+    restrDofs.resizeWithValues(count);
+    eqn.resizeWithValues(count);
+}
+
+
 void
 EngngModel :: printOutputAt(FILE *file, TimeStep *tStep)
 {

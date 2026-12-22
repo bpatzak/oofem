@@ -220,6 +220,16 @@ arrays cached by the elements (the default free and prescribed numberings). `Ext
 in the statuses) do, so the reactions (`StructuralEngngModel::computeReaction`, assembled in the prescribed numbering)
 evaluate only the elements at the supports. An assembler whose contributions change a state must keep the default.
 
+Reactions
+---------
+`EngngModel::computeReaction(answer, tStep, di)` gives the reactions of a converged step (called after
+`updateYourself`): the residual of the solved equations, internal minus external forces, in the prescribed numbering
+(`EModelDefaultPrescribedEquationNumbering`). `EngngModel::buildReactionTable` maps them to dof managers and DOF ids:
+for each primary DOF with a boundary condition in the step, its dof manager, DOF id and prescribed equation number,
+sorted by dof manager. The default `computeReaction` answers false and computes none; `StructuralEngngModel` (forces of
+the stresses kept in the statuses minus the loads) overrides it. The errorcheck rule `#REACTION` uses the two methods for any engineering model, and
+fails with a warning for a model that computes no reactions.
+
 Equation numbering
 ------------------
 The equation numbers of the DOFs are assigned by `EngngModel::forceEquationNumbering`, at the start and whenever the

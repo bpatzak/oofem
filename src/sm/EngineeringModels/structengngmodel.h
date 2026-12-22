@@ -158,31 +158,18 @@ public:
     int checkConsistency() override;
 
     /**
-     * Computes reaction forces. The implementation assumes, that real
-     * stresses corresponding to reached state are already computed (uses giveInternalForcesVector
-     * structural element service with useUpdatedGpRecord = 1 parameter).
-     * To be safe, this method should be called after convergence has been reached, eq.,
-     * after engngModel->updateYourself() has been called.
+     * Computes reaction forces: the internal forces of the stresses kept in the statuses
+     * (LastEquilibratedInternalForceAssembler) minus the loads, in the prescribed equations. To be called after
+     * convergence has been reached and the receiver updated (updateYourself).
      * @param answer Reactions, the ordering of individual values follows numbering of prescribed equations.
      * @param tStep Time step.
      * @param di Domain number.
+     * @return True.
      */
-    void computeReaction(FloatArray &answer, TimeStep *tStep, int di);
+    bool computeReaction(FloatArray &answer, TimeStep *tStep, int di) override;
 
     void terminate(TimeStep *tStep) override;
 
-    /**
-     * Builds the reaction force table. For each prescribed equation number it will find
-     * corresponding node and dof number. The entries in the restrDofMans, restrDofs, and eqn
-     * arrays are sorted with increasing dofman number and with increasing dof number as
-     * a second minor criterion.
-     * @param restrDofMans Contains numbers of restrained Dofmanagers, with size equal to total number of prescribed equations.
-     * @param restrDofs Contains IDs of restrained Dofs, with size equal to total number of prescribed equations.
-     * @param eqn Contains the corresponding restrained equation numbers.
-     * @param tStep Time step.
-     * @param di Domain number.
-     */
-    void buildReactionTable(IntArray &restrDofMans, IntArray &restrDofs, IntArray &eqn, TimeStep *tStep, int di);
     /**
      * Global components of the reaction of a vector DOF group (forces of D_u, D_v, D_w or moments of R_u, R_v,
      * R_w) of a dof manager. The reactions of the restrained DOFs of the group are in the DOF frame, the local

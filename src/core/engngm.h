@@ -1257,6 +1257,26 @@ public:
     virtual void printOutputAt(FILE *file, TimeStep *tStep);
     virtual void printOutputAt(FILE *file, TimeStep *tStep, const IntArray &nodeSets, const IntArray &elementSets);
     /**
+     * Computes the reactions: the internal minus the external forces (the residual of the solved equations) in the
+     * equations of the prescribed dofs (EModelDefaultPrescribedEquationNumbering). To be called after the step has
+     * converged and the receiver has been updated (updateYourself). The default computes none.
+     * @param answer Reactions, ordered by the prescribed equation numbers (see buildReactionTable).
+     * @param tStep Time step.
+     * @param di Domain number.
+     * @return False if the receiver computes no reactions (answer is then empty).
+     */
+    virtual bool computeReaction(FloatArray &answer, TimeStep *tStep, int di);
+    /**
+     * Builds the reaction table: the dof manager, dof id and prescribed equation number of each primary dof with a
+     * boundary condition in the step. The entries are sorted by dof manager number, then in the order of the dofs.
+     * @param restrDofMans Numbers of the restrained dof managers.
+     * @param restrDofs Ids of the restrained dofs.
+     * @param eqn Prescribed equation numbers, indices into the reactions of computeReaction.
+     * @param tStep Time step.
+     * @param di Domain number.
+     */
+    void buildReactionTable(IntArray &restrDofMans, IntArray &restrDofs, IntArray &eqn, TimeStep *tStep, int di);
+    /**
      * Reports the output of the receiver for given time step using given writer
      * (structured output of output and export modules). For each domain selected by the filter,
      * the dof managers and elements (optionally limited to the sets of the filter) are reported

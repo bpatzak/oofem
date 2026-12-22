@@ -649,17 +649,16 @@ ReactionErrorCheckingRule :: check(Domain *domain, TimeStep *tStep)
     }
     evaluated = true;
 
-#ifdef __SM_MODULE
-    //EngngModel *emodel = domain->giveEngngModel();
-    StructuralEngngModel *emodel = static_cast< StructuralEngngModel* >( domain->giveEngngModel() );
+    EngngModel *emodel = domain->giveEngngModel();
     ///@todo These would be easier to use if they just returned some more useable structure. Perhaps embed inside a PrimaryField, or just some std::pair/tuple.
     ///Now we instead have two calls and have to decipher the information from that.
-    //std :: map< int, std :: map< int, double > > reactionForces; // reactionForces[nodeNumber][dofid] like this
-    //emodel->computeReaction(std :: reactionForces, tStep, domain->giveNumber());
     FloatArray reactionForces;
     IntArray restrDofMans, restrDofs, eqn;
+    if ( !emodel->computeReaction(reactionForces, tStep, domain->giveNumber()) ) {
+        OOFEM_WARNING("Reaction forces: %s computes no reactions", emodel->giveClassName());
+        return false;
+    }
     emodel->buildReactionTable(restrDofMans, restrDofs, eqn, tStep, domain->giveNumber());
-    emodel->computeReaction(reactionForces, tStep, domain->giveNumber());
 
     bool found = false;
     int index;
@@ -687,27 +686,22 @@ ReactionErrorCheckingRule :: check(Domain *domain, TimeStep *tStep)
                       reactionForce, value, fabs(reactionForce-value), tolerance );
     }
     return check;
-#else
-    OOFEM_WARNING("Reaction forces only supported for structural problems yet");
-    return false;
-#endif
 }
 
 bool
 ReactionErrorCheckingRule :: getValue(double &answer, Domain *domain, TimeStep *tStep)
 {
 
-#ifdef __SM_MODULE
-    //EngngModel *emodel = domain->giveEngngModel();
-    StructuralEngngModel *emodel = static_cast< StructuralEngngModel* >( domain->giveEngngModel() );
+    EngngModel *emodel = domain->giveEngngModel();
     ///@todo These would be easier to use if they just returned some more useable structure. Perhaps embed inside a PrimaryField, or just some std::pair/tuple.
     ///Now we instead have two calls and have to decipher the information from that.
-    //std :: map< int, std :: map< int, double > > reactionForces; // reactionForces[nodeNumber][dofid] like this
-    //emodel->computeReaction(std :: reactionForces, tStep, domain->giveNumber());
     FloatArray reactionForces;
     IntArray restrDofMans, restrDofs, eqn;
+    if ( !emodel->computeReaction(reactionForces, tStep, domain->giveNumber()) ) {
+        OOFEM_WARNING("Reaction forces: %s computes no reactions", emodel->giveClassName());
+        return false;
+    }
     emodel->buildReactionTable(restrDofMans, restrDofs, eqn, tStep, domain->giveNumber());
-    emodel->computeReaction(reactionForces, tStep, domain->giveNumber());
 
     bool found = false;
     int index;
@@ -728,10 +722,6 @@ ReactionErrorCheckingRule :: getValue(double &answer, Domain *domain, TimeStep *
 
     answer = reactionForces.at(eqn.at(index));
     return true;
-#else
-    OOFEM_WARNING("Reaction forces only supported for structural problems yet");
-    return false;
-#endif
 }
 
 namespace {
