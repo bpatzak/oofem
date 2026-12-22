@@ -57,6 +57,20 @@
 namespace oofem {
 REGISTER_EngngModel(TransientTransportProblem);
 
+namespace {
+/**
+ * Internal forces for the reactions printed after a converged step. The elements evaluate their materials again at the
+ * converged solution, which rewrites only the temporary states, with the values the last iteration of the step gave
+ * them; the next step computes them again before it uses them. The elements without a prescribed equation can thus
+ * be left out (see VectorAssembler::isFreeOfSideEffects).
+ */
+class TransportReactionForceAssembler : public InternalForceAssembler
+{
+public:
+    bool isFreeOfSideEffects() const override { return true; }
+};
+}
+
 TransientTransportProblem :: TransientTransportProblem(int i, EngngModel *master) : EngngModel(i, master)
 {
     ndomains = 1;
@@ -236,7 +250,12 @@ void TransientTransportProblem :: solveYourselfAt(TimeStep *tStep)
     FloatArray incrementOfSolution;
     double loadLevel;
     int currentIterations;
-    this->updateInternalRHS(this->internalForces, tStep, this->giveDomain(1), &this->eNorm); /// @todo Hack to ensure that internal RHS is evaluated before the tangent. This is not ideal, causing this to be evaluated twice for a linearproblem. We have to find a better way to handle this.
+    if ( !this->isTangentKept(tStep) ) {
+        /// @todo Hack to ensure that internal RHS is evaluated before the tangent. This is not ideal, causing this to
+        /// be evaluated twice (the solver evaluates it again in its first iteration). A kept tangent is not assembled
+        /// again, so the order does not matter then.
+        this->updateInternalRHS(this->internalForces, tStep, this->giveDomain(1), &this->eNorm);
+    }
     this->nMethod->solve(*this->effectiveMatrix,
                          externalForces,
                          nullptr, // ignore
@@ -477,12 +496,12 @@ TransientTransportProblem :: printOutputAt(FILE *file, TimeStep *tStep)
     internal.resize( this->giveNumberOfDomainEquations( di, EModelDefaultPrescribedEquationNumbering() ) );
     internal.zero();
     
-    // Add internal forces
-    this->assembleVector( internal, tStep, InternalForceAssembler(), VM_Total,
-                         EModelDefaultPrescribedEquationNumbering(), this->giveDomain(di), &this->eNorm );
+    // Add internal forces; without element norms, only the elements with a prescribed equation are evaluated
+    this->assembleVector( internal, tStep, TransportReactionForceAssembler(), VM_Total,
+                         EModelDefaultPrescribedEquationNumbering(), this->giveDomain(di) );
     // Subtract external loading
     external.resize(internal.giveSize());
-    this->assembleVector( external, tStep, ExternalForceAssembler(), VM_Total,                   EModelDefaultPrescribedEquationNumbering(), this->giveDomain(di), &this->eNorm );
+    this->assembleVector( external, tStep, ExternalForceAssembler(), VM_Total, EModelDefaultPrescribedEquationNumbering(), this->giveDomain(di) );
     
     internal.subtract(external);
     //internal.printYourself();
