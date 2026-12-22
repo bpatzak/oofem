@@ -95,8 +95,15 @@ QBrick1_ht :: initializeFrom(const std::shared_ptr<InputRecord> &ir, int priorit
 double
 QBrick1_ht :: computeVolumeAround(GaussPoint *gp)
 {
-    double determinant = fabs( this->interpolation.giveTransformationJacobian( gp->giveNaturalCoordinates(),
-                                                                       FEIElementGeometryWrapper(this) ) );
+    return this->computeVolumeAroundFromJacobian( gp, this->interpolation.giveTransformationJacobian( gp->giveNaturalCoordinates(),
+                                                                                       FEIElementGeometryWrapper(this) ) );
+}
+
+
+double
+QBrick1_ht :: computeVolumeAroundFromJacobian(GaussPoint *gp, double detJ)
+{
+    double determinant = fabs(detJ);
 
     return determinant * gp->giveWeight();
 }

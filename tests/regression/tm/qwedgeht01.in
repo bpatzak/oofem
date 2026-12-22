@@ -1,0 +1,41 @@
+qwedgeht01.out
+TransientTransport with a quadratic wedge (qwedgeht): the bottom face heated by a temperature ramp, the rest insulated (internal forces of the scalar loop, reactions)
+TransientTransport nsteps 3 deltat 0.5 alpha 0.5 rtolf 1e-10 nmodules 1
+errorcheck
+domain HeatTransfer
+OutputManager tstep_all dofman_all element_all
+ndofman 15 nelem 1 ncrosssect 1 nmat 1 nbc 1 nic 1 nltf 2 nset 3
+node  1 coords 3 0. 0.  0.
+node  2 coords 3 2. -2. 0.
+node  3 coords 3 4. 0.  0.
+node  4 coords 3 0. 0.  6.
+node  5 coords 3 2. -2. 6.
+node  6 coords 3 4.  0. 6.
+node  7 coords 3 1. -1. 0.
+node  8 coords 3 3. -1. 0.
+node  9 coords 3 2.  0.  0.
+node 10 coords 3 1. -1.  6.
+node 11 coords 3 3. -1.  6.
+node 12 coords 3 2. 0.  6.
+node 13 coords 3 0. 0.  3.
+node 14 coords 3 2. -2. 3.
+node 15 coords 3 4. 0. 3.
+qwedgeht 1 nodes 15 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+SimpleTransportCS 1 mat 1 set 1
+IsoHeat 1 d 2.0 k 1.5 c 3.0
+BoundaryCondition 1 loadTimeFunction 2 dofs 1 10 values 1 1.0 set 3
+InitialCondition 1 Conditions 1 u 0.0 dofs 1 10 set 2
+ConstantFunction 1 f(t) 1.0
+PiecewiseLinFunction 2 nPoints 2 t 2 0. 10. f(t) 2 0. 100.
+Set 1 elementranges {(1 1)}
+Set 2 nodes 15 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+Set 3 nodes 6 1 2 3 7 8 9
+
+#%BEGIN_CHECK%
+#NODE tStep 1 number 4 dof 10 unknown d value 4.43418468e+00 tolerance 4e-06
+#NODE tStep 3 number 14 dof 10 unknown d value -5.16088510e+00 tolerance 5e-06
+#REACTION tStep 3 number 7 dof 10 value 4.09348848e+01 tolerance 4e-05
+#REACTION tStep 3 number 8 dof 10 value 4.09348848e+01 tolerance 4e-05
+#%END_CHECK%
+
+

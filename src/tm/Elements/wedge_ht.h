@@ -60,6 +60,8 @@ public:
     Wedge_ht(int, Domain *);
 
     double computeVolumeAround(GaussPoint *gp) override;
+    /// computeVolumeAround with a given det J (a derived class changing the volume must override both).
+    double computeVolumeAroundFromJacobian(GaussPoint *gp, double detJ) override;
     FEInterpolation *giveInterpolation() const override;
 
     // definition & identification

@@ -513,7 +513,9 @@ loop avoids the general matrices and the heap temporaries:
 - the internal forces (`computeScalarInternalForcesVector`) sum the field N.u, its gradient and B^T q directly from the
   shape functions and their derivatives, in the order of the products of the general loop
   (`computeGeneralInternalForcesVector`, used otherwise), so the result is the same; Debug builds check it in every
-  call.
+  call. The volume of an integration point is taken from the determinant of the Jacobian that `evaldNdx` returns,
+  through `computeVolumeAroundFromJacobian(gp, detJ)`: it must give `computeVolumeAround(gp)`; the default calls it
+  (another Jacobian), the elements whose interpolation returns the same determinant in both override it.
 
 An element with an interpolation that changes the N or B matrices (`computeNmatrixAt`, `computeBmatrixAt`) must
 therefore override `computeInternalForcesVector` too. The lattice transport elements have no interpolation and use

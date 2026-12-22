@@ -67,7 +67,15 @@ TrAxisym1_mt :: TrAxisym1_mt(int n, Domain *aDomain) : TrAxisym1_ht(n, aDomain)
 double
 TrAxisym1_ht :: computeVolumeAround(GaussPoint *gp)
 {
-    double determinant = fabs( this->interp.giveTransformationJacobian( gp->giveNaturalCoordinates(), FEIElementGeometryWrapper(this) ) );
+    return this->computeVolumeAroundFromJacobian( gp, this->interp.giveTransformationJacobian( gp->giveNaturalCoordinates(),
+                                                                                       FEIElementGeometryWrapper(this) ) );
+}
+
+
+double
+TrAxisym1_ht :: computeVolumeAroundFromJacobian(GaussPoint *gp, double detJ)
+{
+    double determinant = fabs(detJ);
     double weight = gp->giveWeight();
     return determinant *weight *this->computeRadiusAt(gp); ///@todo What about 2*pi ?
 }

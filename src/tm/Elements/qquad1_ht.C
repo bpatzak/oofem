@@ -92,8 +92,15 @@ QQuad1_ht :: initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority
 double
 QQuad1_ht :: computeVolumeAround(GaussPoint *gp)
 {
-    double determinant = fabs( this->interpolation.giveTransformationJacobian( gp->giveNaturalCoordinates(),
-                                                                       FEIElementGeometryWrapper(this) ) );
+    return this->computeVolumeAroundFromJacobian( gp, this->interpolation.giveTransformationJacobian( gp->giveNaturalCoordinates(),
+                                                                                       FEIElementGeometryWrapper(this) ) );
+}
+
+
+double
+QQuad1_ht :: computeVolumeAroundFromJacobian(GaussPoint *gp, double detJ)
+{
+    double determinant = fabs(detJ);
     double thickness = this->giveCrossSection()->give(CS_Thickness, gp); // 't'
     return determinant * gp->giveWeight() * thickness;
 }

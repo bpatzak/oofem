@@ -91,8 +91,15 @@ Wedge_ht :: computeGaussPoints()
   double
 Wedge_ht :: computeVolumeAround(GaussPoint *gp)
 {
-    double determinant = fabs( this->interpolation.giveTransformationJacobian( gp->giveNaturalCoordinates(),
-                                                                       FEIElementGeometryWrapper(this) ) );
+    return this->computeVolumeAroundFromJacobian( gp, this->interpolation.giveTransformationJacobian( gp->giveNaturalCoordinates(),
+                                                                                       FEIElementGeometryWrapper(this) ) );
+}
+
+
+double
+Wedge_ht :: computeVolumeAroundFromJacobian(GaussPoint *gp, double detJ)
+{
+    double determinant = fabs(detJ);
 
     double weight = gp->giveWeight();
     return determinant * weight;

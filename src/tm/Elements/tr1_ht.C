@@ -93,7 +93,15 @@ Tr1_ht :: initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority)
 double
 Tr1_ht :: computeVolumeAround(GaussPoint *gp)
 {
-    double determinant = fabs( this->interp.giveTransformationJacobian( gp->giveNaturalCoordinates(), FEIElementGeometryWrapper(this) ) );
+    return this->computeVolumeAroundFromJacobian( gp, this->interp.giveTransformationJacobian( gp->giveNaturalCoordinates(),
+                                                                                       FEIElementGeometryWrapper(this) ) );
+}
+
+
+double
+Tr1_ht :: computeVolumeAroundFromJacobian(GaussPoint *gp, double detJ)
+{
+    double determinant = fabs(detJ);
     double weight = gp->giveWeight();
     return determinant * weight * this->giveCrossSection()->give(CS_Thickness, gp);
 }

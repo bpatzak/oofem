@@ -59,6 +59,8 @@ public:
 
     FEInterpolation *giveInterpolation() const override;
     double computeVolumeAround(GaussPoint *gp) override;
+    /// computeVolumeAround with a given det J (a derived class changing the volume must override both).
+    double computeVolumeAroundFromJacobian(GaussPoint *gp, double detJ) override;
 
     const char *giveInputRecordName() const override { return _IFT_Quad1_ht_Name; }
     const char *giveClassName() const override { return "Quad1_ht"; }

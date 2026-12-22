@@ -583,7 +583,7 @@ TransportElement :: computeScalarInternalForcesVector(FloatArray &answer, TimeSt
     for ( auto &gp: *integrationRulesArray [ 0 ] ) {
         const FloatArray &lcoords = gp->giveNaturalCoordinates();
         this->computeNAt(n, lcoords);
-        interp->evaldNdx( dNdx, lcoords, FEIElementGeometryWrapper(this) );
+        const double detJ = interp->evaldNdx( dNdx, lcoords, FEIElementGeometryWrapper(this) );
         const int nsd = dNdx.giveNumberOfColumns();
         if ( n.giveSize() != nn || dNdx.giveNumberOfRows() != nn || nsd < 1 || nsd > 3 ) {
             return false; // not one unknown per shape function: the general loop
@@ -619,7 +619,7 @@ TransportElement :: computeScalarInternalForcesVector(FloatArray &answer, TimeSt
         }
 
         // B^T flux (-dV), as FloatArray::plusProduct
-        const double dV = this->computeVolumeAround(gp);
+        const double dV = this->computeVolumeAroundFromJacobian(gp, detJ);
         for ( int a = 0; a < nn; a++ ) {
             double sum = 0.;
             for ( int i = 0; i < nsd; i++ ) {

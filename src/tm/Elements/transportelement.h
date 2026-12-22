@@ -76,6 +76,15 @@ public:
     virtual void computeInternalForcesVector(FloatArray &answer, TimeStep *tStep);
     virtual void computeExternalForcesVector(FloatArray &answer, TimeStep *tStep, ValueModeType mode);
     virtual void computeInertiaForcesVector(FloatArray &answer, TimeStep *tStep);
+    /**
+     * The volume of an integration point given the determinant of the Jacobian of the interpolation there (as
+     * FEInterpolation::evaldNdx returns it), so that it is not evaluated again: the same value as
+     * computeVolumeAround(gp) (Debug builds check the internal forces computed with it). The default calls
+     * computeVolumeAround.
+     * @param gp Integration point.
+     * @param detJ Determinant of the Jacobian at gp.
+     */
+    virtual double computeVolumeAroundFromJacobian(GaussPoint *gp, double detJ) { return this->computeVolumeAround(gp); }
     virtual void computeLumpedCapacityVector(FloatArray &answer, TimeStep *tStep);
 
     //Compute volumetric load from element

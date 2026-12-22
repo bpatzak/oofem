@@ -1,0 +1,31 @@
+wedgeht01.out
+TransientTransport with a linear wedge (wedgeht): the bottom face heated by a temperature ramp, the rest insulated (internal forces of the scalar loop, reactions)
+TransientTransport nsteps 3 deltat 0.5 alpha 0.5 rtolf 1e-10 nmodules 1
+errorcheck
+domain HeatTransfer
+OutputManager tstep_all dofman_all element_all
+ndofman 6 nelem 1 ncrosssect 1 nmat 1 nbc 1 nic 1 nltf 2 nset 3
+node  1 coords 3 0. 0.  0.
+node  2 coords 3 2. -2. 0.
+node  3 coords 3 4. 0.  0.
+node  4 coords 3 0. 0.  6.
+node  5 coords 3 2. -2. 6.
+node  6 coords 3 4.  0. 6.
+wedgeht 1 nodes 6 1 2 3 4 5 6
+SimpleTransportCS 1 mat 1 set 1
+IsoHeat 1 d 2.0 k 1.5 c 3.0
+BoundaryCondition 1 loadTimeFunction 2 dofs 1 10 values 1 1.0 set 3
+InitialCondition 1 Conditions 1 u 0.0 dofs 1 10 set 2
+ConstantFunction 1 f(t) 1.0
+PiecewiseLinFunction 2 nPoints 2 t 2 0. 10. f(t) 2 0. 100.
+Set 1 elementranges {(1 1)}
+Set 2 nodes 6 1 2 3 4 5 6
+Set 3 nodes 3 1 2 3
+
+#%BEGIN_CHECK%
+#NODE tStep 1 number 4 dof 10 unknown d value -2.46113990e+00 tolerance 2e-06
+#NODE tStep 3 number 5 dof 10 unknown d value -7.15226837e+00 tolerance 7e-06
+#REACTION tStep 3 number 1 dof 10 value 1.29249308e+02 tolerance 1e-04
+#REACTION tStep 3 number 2 dof 10 value 1.29249308e+02 tolerance 1e-04
+#%END_CHECK%
+
