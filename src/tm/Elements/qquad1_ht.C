@@ -33,6 +33,7 @@
  */
 
 #include "tm/Elements/qquad1_ht.h"
+#include "tm/Elements/transportloop.h"
 #include "fei2dquadquad.h"
 #include "crosssection.h"
 #include "gausspoint.h"
@@ -103,6 +104,14 @@ QQuad1_ht :: computeVolumeAroundFromJacobian(GaussPoint *gp, double detJ)
     double determinant = fabs(detJ);
     double thickness = this->giveCrossSection()->give(CS_Thickness, gp); // 't'
     return determinant * gp->giveWeight() * thickness;
+}
+
+
+const TransportScalarLoop *
+QQuad1_ht :: giveScalarLoop() const
+{
+    static const TransportLoopFor< IsoGeometry2d< 8 >, FEI2dQuadQuad, TransportVolume :: Thickness >loop;
+    return & loop;
 }
 
 

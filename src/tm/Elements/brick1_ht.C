@@ -33,6 +33,7 @@
  */
 
 #include "tm/Elements/brick1_ht.h"
+#include "tm/Elements/transportloop.h"
 #include "fei3dhexalin.h"
 #include "node.h"
 #include "gausspoint.h"
@@ -76,6 +77,14 @@ Brick1_mt :: Brick1_mt(int n, Domain *aDomain) : Brick1_ht(n, aDomain)
 
 FEInterpolation *
 Brick1_ht :: giveInterpolation() const { return & interpolation; }
+
+
+const TransportScalarLoop *
+Brick1_ht :: giveScalarLoop() const
+{
+    static const TransportLoopFor< IsoGeometry3d< 8 >, FEI3dHexaLin >loop;
+    return & loop;
+}
 
 void
 Brick1_ht :: computeGaussPoints()

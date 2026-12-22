@@ -34,6 +34,7 @@
 
 
 #include "tm/Elements/wedge_ht.h"
+#include "tm/Elements/transportloop.h"
 #include "fei3dwedgelin.h"
 #include "node.h"
 #include "gausspoint.h"
@@ -117,6 +118,14 @@ Wedge_ht :: computeEdgeVolumeAround(GaussPoint *gp, int iEdge)
   
   
 FEInterpolation * Wedge_ht :: giveInterpolation() const { return & interpolation; }
+
+
+const TransportScalarLoop *
+Wedge_ht :: giveScalarLoop() const
+{
+    static const TransportLoopFor< IsoGeometry3d< 6 >, FEI3dWedgeLin >loop;
+    return & loop;
+}
 
 
 

@@ -33,6 +33,7 @@
  */
 
 #include "tm/Elements/traxisym1_ht.h"
+#include "tm/Elements/transportloop.h"
 #include "fei2dtrlin.h"
 #include "gausspoint.h"
 #include "floatarray.h"
@@ -78,6 +79,14 @@ TrAxisym1_ht :: computeVolumeAroundFromJacobian(GaussPoint *gp, double detJ)
     double determinant = fabs(detJ);
     double weight = gp->giveWeight();
     return determinant *weight *this->computeRadiusAt(gp); ///@todo What about 2*pi ?
+}
+
+
+const TransportScalarLoop *
+TrAxisym1_ht :: giveScalarLoop() const
+{
+    static const TransportLoopFor< Tri3Geometry, FEI2dTrLin, TransportVolume :: Radius >loop;
+    return & loop;
 }
 
 double

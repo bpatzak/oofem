@@ -524,6 +524,20 @@ An element with an interpolation that changes the N or B matrices (`computeNmatr
 own capacity matrix (`computeCapacityMatrix`) must therefore override `computeInternalForcesVector` or
 `computeInertiaForcesVector` too. The lattice transport elements have no interpolation and use their own matrices.
 
+The elements with a fixed size interpolation go one step further: `giveScalarLoop` returns their fixed size loops
+(`TransportScalarLoop`, implemented by `TransportLoopFor<G, Interp, V>` in src/tm/Elements/transportloop.h), which
+`TransportElement` then uses for the internal forces, the capacity terms and the conductivity and capacity matrices.
+They read the node coordinates once per element, take N and dN/dxi from the static `evalN` and `evaldNdxi` of the
+interpolation `Interp`, dN/dx and ``|det J| w`` from the geometry `G` (the same `IsoGeometry3d`, `Tet4Geometry`,
+`IsoGeometry2d` and `Tri3Geometry` as the structural elements, src/core/batch/elementgeometry.h), multiply it by the
+factor `V` (`TransportVolume`: none in 3D, the thickness of plane elements, the radius of axisymmetric ones) and sum the
+terms with `ScalarField<ND, NN>`, in the order of the general loops, so the results are the same; Debug builds compare
+N, dN/dx and the volume at every point, and the element vectors and matrices, with the general ones. The loops of
+`Brick1_ht`, `QBrick1_ht`, `Tetrah1_ht`, `Wedge_ht`, `QWedge_ht`, `Quad1_ht`, `QQuad1_ht`, `Tr1_ht`,
+`QuadAxisym1_ht` and `TrAxisym1_ht` are static objects. A derived element with another volume, other N or B or
+material matrices must override `giveScalarLoop` too (e.g. return nullptr to use the general loops), as the
+axisymmetric elements do, which derive from the plane ones.
+
 Example: 2D Truss element
 --------------------------
 In this section, we provide a simple, but complete example of a two-dimensional truss element implementation. 

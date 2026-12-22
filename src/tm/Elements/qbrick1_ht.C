@@ -33,6 +33,7 @@
  */
 
 #include "tm/Elements/qbrick1_ht.h"
+#include "tm/Elements/transportloop.h"
 #include "fei3dhexaquad.h"
 #include "node.h"
 #include "gausspoint.h"
@@ -72,6 +73,14 @@ QBrick1_mt :: QBrick1_mt(int n, Domain *aDomain) : QBrick1_ht(n, aDomain)
 
 FEInterpolation *
 QBrick1_ht :: giveInterpolation() const { return & interpolation; }
+
+
+const TransportScalarLoop *
+QBrick1_ht :: giveScalarLoop() const
+{
+    static const TransportLoopFor< IsoGeometry3d< 20 >, FEI3dHexaQuad >loop;
+    return & loop;
+}
 
 
 void

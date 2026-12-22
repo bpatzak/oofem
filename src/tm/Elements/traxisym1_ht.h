@@ -53,6 +53,7 @@ public:
     double computeVolumeAround(GaussPoint *gp) override;
     /// computeVolumeAround with a given det J (a derived class changing the volume must override both).
     double computeVolumeAroundFromJacobian(GaussPoint *gp, double detJ) override;
+    const TransportScalarLoop *giveScalarLoop() const override;
     const char *giveInputRecordName() const override { return _IFT_TrAxisym1_ht_Name; }
     const char *giveClassName() const override { return "TrAxisym1_htElement"; }
     Element_Geometry_Type giveGeometryType() const override {return EGT_triangle_1;}

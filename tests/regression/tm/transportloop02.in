@@ -1,0 +1,57 @@
+transportloop02.out
+TransientTransport with plane (quad1ht, qquad1ht, tr1ht, thickness 0.2) and axisymmetric (quadaxisym1ht, traxisym1ht) elements as separate bodies, a conductivity depending on the temperature (matrices assembled in every iteration), an edge of each heated by a temperature ramp: the fixed size loops (TransportLoopFor) with the thickness and the radius in the volume, reactions
+TransientTransport nsteps 3 deltat 0.5 alpha 0.5 rtolf 1e-10 nmodules 1
+errorcheck
+domain HeatTransfer
+OutputManager tstep_all dofman_all element_all
+ndofman 22 nelem 5 ncrosssect 1 nmat 1 nbc 1 nic 1 nltf 2 nset 3
+node  1 coords 3 0.0 0.0 0.0
+node  2 coords 3 1.0 0.0 0.0
+node  3 coords 3 1.1 1.2 0.0
+node  4 coords 3 0.0 1.0 0.0
+node  5 coords 3 2.0 0.0 0.0
+node  6 coords 3 3.0 0.0 0.0
+node  7 coords 3 3.0 1.0 0.0
+node  8 coords 3 2.0 1.0 0.0
+node  9 coords 3 2.5 0.0 0.0
+node 10 coords 3 3.0 0.5 0.0
+node 11 coords 3 2.5 1.05 0.0
+node 12 coords 3 2.0 0.5 0.0
+node 13 coords 3 4.0 0.0 0.0
+node 14 coords 3 5.0 0.0 0.0
+node 15 coords 3 4.3 1.0 0.0
+node 16 coords 3 1.0 3.0 0.0
+node 17 coords 3 2.0 3.0 0.0
+node 18 coords 3 2.0 4.0 0.0
+node 19 coords 3 1.0 4.2 0.0
+node 20 coords 3 3.0 3.0 0.0
+node 21 coords 3 4.0 3.0 0.0
+node 22 coords 3 3.5 4.0 0.0
+quad1ht 1 nodes 4 1 2 3 4
+qquad1ht 2 nodes 8 5 6 7 8 9 10 11 12
+tr1ht 3 nodes 3 13 14 15
+quadaxisym1ht 4 nodes 4 16 17 18 19
+traxisym1ht 5 nodes 3 20 21 22
+SimpleTransportCS 1 mat 1 thickness 0.2 set 1
+IsoHeat 1 d 2.0 k $1.5+0.02*te$ c 3.0
+BoundaryCondition 1 loadTimeFunction 2 dofs 1 10 values 1 1.0 set 3
+InitialCondition 1 Conditions 1 u 0.0 dofs 1 10 set 2
+ConstantFunction 1 f(t) 1.0
+PiecewiseLinFunction 2 nPoints 2 t 2 0. 10. f(t) 2 0. 100.
+Set 1 elementranges {(1 5)}
+Set 2 nodes 22 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22
+Set 3 nodes 11 1 2 5 6 9 13 14 16 17 20 21
+
+#%BEGIN_CHECK%
+#NODE tStep 1 number 3 dof 10 unknown d value -1.82721804e+00 tolerance 2e-06
+#NODE tStep 3 number 3 dof 10 unknown d value -1.02869543e+00 tolerance 1e-06
+#NODE tStep 3 number 11 dof 10 unknown d value 3.11663157e+00 tolerance 3e-06
+#NODE tStep 3 number 15 dof 10 unknown d value 3.05107778e+00 tolerance 3e-06
+#NODE tStep 3 number 19 dof 10 unknown d value -7.27380474e-01 tolerance 7e-07
+#REACTION tStep 3 number 1 dof 10 value 4.49580938e+00 tolerance 4e-06
+#REACTION tStep 3 number 9 dof 10 value 5.25682014e+00 tolerance 5e-06
+#REACTION tStep 3 number 13 dof 10 value 3.38262421e+00 tolerance 3e-06
+#REACTION tStep 3 number 16 dof 10 value 3.00244219e+01 tolerance 3e-05
+#REACTION tStep 3 number 20 dof 10 value 5.22316974e+01 tolerance 5e-05
+#%END_CHECK%
+

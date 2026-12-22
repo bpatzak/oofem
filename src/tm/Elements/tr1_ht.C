@@ -33,6 +33,7 @@
  */
 
 #include "tm/Elements/tr1_ht.h"
+#include "tm/Elements/transportloop.h"
 #include "fei2dtrlin.h"
 #include "crosssection.h"
 #include "gausspoint.h"
@@ -104,6 +105,14 @@ Tr1_ht :: computeVolumeAroundFromJacobian(GaussPoint *gp, double detJ)
     double determinant = fabs(detJ);
     double weight = gp->giveWeight();
     return determinant * weight * this->giveCrossSection()->give(CS_Thickness, gp);
+}
+
+
+const TransportScalarLoop *
+Tr1_ht :: giveScalarLoop() const
+{
+    static const TransportLoopFor< Tri3Geometry, FEI2dTrLin, TransportVolume :: Thickness >loop;
+    return & loop;
 }
 
 

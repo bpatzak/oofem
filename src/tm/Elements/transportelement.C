@@ -33,6 +33,7 @@
  */
 
 #include "tm/Elements/transportelement.h"
+#include "tm/Elements/transportloop.h"
 #include "domain.h"
 #include "tm/Materials/transportmaterial.h"
 #include "load.h"
@@ -70,6 +71,21 @@
 #endif
 
 namespace oofem {
+#ifdef DEBUG
+namespace {
+/// Exact equality of n values (NaN equals NaN: a diverging iteration is left to the solver), for the Debug checks.
+bool sameValues(const double *a, const double *b, int n)
+{
+    for ( int i = 0; i < n; i++ ) {
+        if ( !( a [ i ] == b [ i ] || ( std :: isnan(a [ i ]) && std :: isnan(b [ i ]) ) ) ) {
+            return false;
+        }
+    }
+    return true;
+}
+} // end anonymous namespace
+#endif
+
 
 const double TransportElement :: stefanBoltzmann = 5.67e-8; //W/m2/K4
 ParamKey TransportElement::IPK_TransportElement_vof_function("voffunction");
@@ -197,6 +213,19 @@ TransportElement :: computeCapacityMatrix(FloatMatrix &answer, TimeStep *tStep)
     answer.zero();
 
     if ( emode == HeatTransferEM || emode == Mass1TransferEM ) {
+        const TransportScalarLoop *loop = this->giveScalarLoop();
+        if ( loop && loop->capacityMatrix(* this, answer, tStep) ) {
+#if defined( DEBUG ) && !defined( __LAPACK_MODULE ) && !defined( _USE_EIGEN )
+            // the same sums in the same order (not with the LAPACK or Eigen products)
+            FloatMatrix general;
+            this->computeCapacitySubMatrix(general, Capacity, 0, tStep);
+            if ( general.giveNumberOfRows() != answer.giveNumberOfRows() ||
+                 general.giveNumberOfColumns() != answer.giveNumberOfColumns() || !sameValues(general.givePointer(), answer.givePointer(), answer.giveNumberOfRows() * answer.giveNumberOfColumns()) ) {
+                OOFEM_ERROR("element %d: capacity matrix of the fixed size loop differs from the general loop", this->giveNumber() );
+            }
+#endif
+            return;
+        }
         this->computeCapacitySubMatrix(answer, Capacity, 0, tStep);
     } else if ( emode == HeatMass1TransferEM ) {
         FloatMatrix subAnswer;
@@ -220,6 +249,19 @@ TransportElement :: computeConductivityMatrix(FloatMatrix &answer, MatResponseMo
     answer.resize( this->computeNumberOfDofs(), this->computeNumberOfDofs() );
     answer.zero();
     if ( emode == HeatTransferEM || emode == Mass1TransferEM ) {
+        const TransportScalarLoop *loop = this->giveScalarLoop();
+        if ( loop && loop->conductivityMatrix(* this, answer, tStep) ) {
+#if defined( DEBUG ) && !defined( __LAPACK_MODULE ) && !defined( _USE_EIGEN )
+            // the same sums in the same order (not with the LAPACK or Eigen products)
+            FloatMatrix general;
+            this->computeConductivitySubMatrix(general, 0, Conductivity_hh, tStep);
+            if ( general.giveNumberOfRows() != answer.giveNumberOfRows() ||
+                 general.giveNumberOfColumns() != answer.giveNumberOfColumns() || !sameValues(general.givePointer(), answer.givePointer(), answer.giveNumberOfRows() * answer.giveNumberOfColumns()) ) {
+                OOFEM_ERROR("element %d: conductivity matrix of the fixed size loop differs from the general loop", this->giveNumber() );
+            }
+#endif
+            return;
+        }
         this->computeConductivitySubMatrix(answer, 0, Conductivity_hh, tStep);
     } else if ( emode == HeatMass1TransferEM ) {
         FloatMatrix subAnswer;
@@ -492,18 +534,16 @@ TransportElement :: computeConstitutiveMatrixAt(FloatMatrix &answer,
 void
 TransportElement :: computeInternalForcesVector(FloatArray &answer, TimeStep *tStep)
 {
-    if ( ( emode == HeatTransferEM || emode == Mass1TransferEM ) && this->computeScalarInternalForcesVector(answer, tStep) ) {
+    const bool scalar = emode == HeatTransferEM || emode == Mass1TransferEM;
+    const TransportScalarLoop *loop = scalar ? this->giveScalarLoop() : nullptr;
+    if ( ( loop && loop->internalForces(* this, answer, tStep) ) ||
+         ( scalar && this->computeScalarInternalForcesVector(answer, tStep) ) ) {
 #if defined( DEBUG ) && !defined( __LAPACK_MODULE ) && !defined( _USE_EIGEN )
         // the same sums in the same order as the general loop (not with the LAPACK or Eigen products, which sum in
         // another order); an assertion: the error ends the run also inside the threads of the assembly
         FloatArray general;
         this->computeGeneralInternalForcesVector(general, tStep);
-        bool same = general.giveSize() == answer.giveSize();
-        for ( int i = 0; same && i < answer.giveSize(); i++ ) {
-            // NaN equals NaN here: a diverging iteration is left to the solver
-            same = general [ i ] == answer [ i ] || ( std :: isnan(general [ i ]) && std :: isnan(answer [ i ]) );
-        }
-        if ( !same ) {
+        if ( general.giveSize() != answer.giveSize() || !sameValues(general.givePointer(), answer.givePointer(), answer.giveSize()) ) {
             OOFEM_ERROR("element %d: internal forces of the scalar loop differ from the general loop", this->giveNumber() );
         }
 #endif
@@ -648,7 +688,20 @@ TransportElement :: computeInertiaForcesVector(FloatArray &answer, TimeStep *tSt
     static thread_local FloatMatrix cap;
     static thread_local FloatArray vel;
     this->computeVectorOf(VM_Velocity, tStep, vel);
-    if ( ( emode == HeatTransferEM || emode == Mass1TransferEM ) && this->computeScalarInertiaForcesVector(answer, vel, tStep) ) {
+    const bool scalar = emode == HeatTransferEM || emode == Mass1TransferEM;
+    const TransportScalarLoop *loop = scalar ? this->giveScalarLoop() : nullptr;
+    if ( loop && loop->capacityTerms(* this, answer, vel, tStep) ) {
+#ifdef DEBUG
+        // the same sums in the same order as computeScalarInertiaForcesVector (which Debug builds check against C v)
+        FloatArray general;
+        if ( !this->computeScalarInertiaForcesVector(general, vel, tStep) || general.giveSize() != answer.giveSize() ||
+             !sameValues(general.givePointer(), answer.givePointer(), answer.giveSize()) ) {
+            OOFEM_ERROR("element %d: capacity terms of the fixed size loop differ from the scalar loop", this->giveNumber() );
+        }
+#endif
+        return;
+    }
+    if ( scalar && this->computeScalarInertiaForcesVector(answer, vel, tStep) ) {
 #ifdef DEBUG
         // the same up to rounding: C v summed by integration points instead of by the matrix
         this->computeCapacityMatrix(cap, tStep);

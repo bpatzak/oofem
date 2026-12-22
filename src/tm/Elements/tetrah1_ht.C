@@ -33,6 +33,7 @@
  */
 
 #include "tm/Elements/tetrah1_ht.h"
+#include "tm/Elements/transportloop.h"
 #include "gausspoint.h"
 #include "gaussintegrationrule.h"
 #include "floatmatrix.h"
@@ -70,6 +71,14 @@ FEInterpolation *
 Tetrah1_ht :: giveInterpolation() const
 {
     return & interpolation;
+}
+
+
+const TransportScalarLoop *
+Tetrah1_ht :: giveScalarLoop() const
+{
+    static const TransportLoopFor< Tet4Geometry, FEI3dTetLin >loop;
+    return & loop;
 }
 
 

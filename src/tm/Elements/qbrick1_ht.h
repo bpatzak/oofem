@@ -65,6 +65,7 @@ public:
     /// computeVolumeAround with a given det J (a derived class changing the volume must override both).
     double computeVolumeAroundFromJacobian(GaussPoint *gp, double detJ) override;
     FEInterpolation *giveInterpolation() const override;
+    const TransportScalarLoop *giveScalarLoop() const override;
 
     // definition & identification
     const char *giveInputRecordName() const override { return _IFT_QBrick1_ht_Name; }

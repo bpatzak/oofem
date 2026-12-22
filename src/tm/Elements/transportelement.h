@@ -43,6 +43,7 @@
 #define _IFT_TransportElement_vof_function "voffunction"
 
 namespace oofem {
+class TransportScalarLoop;
 class TransportCrossSection;
 class ParamKey;
 
@@ -72,6 +73,14 @@ public:
     void giveCharacteristicVector(FloatArray &answer, CharType type, ValueModeType mode, TimeStep *tStep) override;
 
     void giveDofManDofIDMask(int inode, IntArray &answer) const override;
+
+    /**
+     * The fixed size loops of the element (see TransportScalarLoop, src/tm/Elements/transportloop.h), used for one
+     * unknown per node (HeatTransferEM, Mass1TransferEM) instead of the general loops for the internal forces, the
+     * capacity terms and the conductivity and capacity matrices; nullptr (the default) if the element has none. A
+     * derived element with another volume or other N, B or material matrices must override it too.
+     */
+    virtual const TransportScalarLoop *giveScalarLoop() const { return nullptr; }
 
     virtual void computeInternalForcesVector(FloatArray &answer, TimeStep *tStep);
     virtual void computeExternalForcesVector(FloatArray &answer, TimeStep *tStep, ValueModeType mode);

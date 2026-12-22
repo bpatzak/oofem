@@ -57,6 +57,7 @@ public:
     Tetrah1_ht(int n, Domain * d);
 
     FEInterpolation *giveInterpolation() const override;
+    const TransportScalarLoop *giveScalarLoop() const override;
 
     double computeVolumeAround(GaussPoint *gp) override;
     /// computeVolumeAround with a given det J (a derived class changing the volume must override both).

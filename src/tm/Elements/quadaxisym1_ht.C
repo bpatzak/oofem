@@ -33,6 +33,7 @@
  */
 
 #include "tm/Elements/quadaxisym1_ht.h"
+#include "tm/Elements/transportloop.h"
 #include "fei2dquadlin.h"
 #include "gausspoint.h"
 #include "mathfem.h"
@@ -76,6 +77,14 @@ QuadAxisym1_ht :: computeVolumeAroundFromJacobian(GaussPoint *gp, double detJ)
 
     double weight = gp->giveWeight();
     return determinant * weight * this->computeRadiusAt(gp);
+}
+
+
+const TransportScalarLoop *
+QuadAxisym1_ht :: giveScalarLoop() const
+{
+    static const TransportLoopFor< IsoGeometry2d< 4 >, FEI2dQuadLin, TransportVolume :: Radius >loop;
+    return & loop;
 }
 
 double
