@@ -49,7 +49,8 @@
 #include "mpmevaluator2.h"
 #include "logger.h"
 #include "feinterpol.h"
-#include "CrossSections/structuralcrosssection.h"
+#include "crosssection.h"
+#include "material.h"
 #include "matresponsemode.h"
 #include "engngm.h"
 
@@ -181,7 +182,7 @@ auto MPMfunctor_MProp = [](const std::vector<const VarSlot*>& args, VarSlot& out
 
         // functor logic
         MPElement* cell = static_cast<MPElement*>(gp->giveElement());
-        StructuralCrossSection* cs = static_cast<StructuralCrossSection*>(cell->giveCrossSection());
+        CrossSection *cs = cell->giveCrossSection();
 
         FloatArray charVec;
 
@@ -217,7 +218,7 @@ auto MPMfunctor_MProp = [](const std::vector<const VarSlot*>& args, VarSlot& out
 
         // functor logic
         MPElement* cell = static_cast<MPElement*>(gp->giveElement());
-        StructuralCrossSection* cs = static_cast<StructuralCrossSection*>(cell->giveCrossSection());
+        CrossSection *cs = cell->giveCrossSection();
 
         FloatArray charVec;
 
@@ -251,7 +252,7 @@ auto MPMfunctor_MProp = [](const std::vector<const VarSlot*>& args, VarSlot& out
 
         // functor logic
         MPElement* cell = static_cast<MPElement*>(gp->giveElement());
-        StructuralCrossSection* cs = static_cast<StructuralCrossSection*>(cell->giveCrossSection());
+        CrossSection *cs = cell->giveCrossSection();
 
         FloatMatrix D;
         if (propertyID == MatResponseMode::DeviatoricStiffness) {
@@ -283,7 +284,7 @@ auto MPMfunctor_MProp = [](const std::vector<const VarSlot*>& args, VarSlot& out
         TimeStep* tstep = static_cast<TimeStep*>(raw_ptr2);
         // functor logic
         MPElement* cell = static_cast<MPElement*>(gp->giveElement());
-        StructuralCrossSection* cs = static_cast<StructuralCrossSection*>(cell->giveCrossSection());
+        CrossSection *cs = cell->giveCrossSection();
 
         // The strain is no longer derived here: it was pushed to the material as part of the
         // generalized state once per iteration, so this is a cache read. The field argument is
@@ -324,7 +325,7 @@ auto MPMfunctor_MProp = [](const std::vector<const VarSlot*>& args, VarSlot& out
         TimeStep* tstep = static_cast<TimeStep*>(raw_ptr2);
         // functor logic
         MPElement* cell = static_cast<MPElement*>(gp->giveElement());
-        StructuralCrossSection* cs = static_cast<StructuralCrossSection*>(cell->giveCrossSection());
+        CrossSection *cs = cell->giveCrossSection();
 
         // The strain is no longer derived here: it was pushed to the material as part of the
         // generalized state once per iteration, so this is a cache read. The field argument is
