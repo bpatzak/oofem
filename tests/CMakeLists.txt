@@ -382,6 +382,55 @@ endif()
 
 if (USE_TM)
     oofem_regression_ctest(tm "tm")
+    # The batched transport decks take their reference values from the object oriented path: as for the sm decks
+    # (oofem_batch_split_ctest), these tests require the printed split between the batches and the object oriented
+    # path and a successful run, so that a deck does not pass with its elements left on that path.
+    if (UNIX)
+        function(oofem_tm_batch_split_ctest case)
+            string(JOIN " " cmd ${oofem_cmd})
+            set(script "out=$(${cmd} -f ${case} 2>&1) || { printf '%s\\n' \"$out\"; exit 1; }")
+            foreach(line ${ARGN})
+                string(APPEND script "; grep -qxF '${line}' <<< \"$out\" || { printf '%s\\n' \"$out\"; echo 'missing line: ${line}'; exit 1; }")
+            endforeach()
+            set(name "tests/regression/tm/${case}:split")
+            add_test(NAME ${name} WORKING_DIRECTORY "${oofem_SOURCE_DIR}/tests/regression/tm" COMMAND bash -c "${script}")
+            set_tests_properties(${name} PROPERTIES LABELS "tm" RESOURCE_LOCK ${case})
+            set_tests_properties("tests/regression/tm/${case}" PROPERTIES RESOURCE_LOCK ${case})
+        endfunction()
+        oofem_tm_batch_split_ctest(transportbatch01.in
+            "Batched elements (domain 1): 6 of 6"
+            "  batch Brick1_ht + IsotropicHeatTransferMaterial: 6 elements, 48 integration points, stored geometry")
+        oofem_tm_batch_split_ctest(transportbatch02.in
+            "Batched elements (domain 1): 6 of 8"
+            "  batch Quad1_ht + IsotropicHeatTransferMaterial (2D): 4 elements, 16 integration points"
+            "  batch TrAxisym1_htElement + IsotropicHeatTransferMaterial (2D): 2 elements, 2 integration points")
+        oofem_tm_batch_split_ctest(transportbatch03.in
+            "Batched elements (domain 1): 6 of 6"
+            "  batch Tr1_htElement + HydratingConcreteMat (object oriented material): 6 elements, 6 integration points")
+        oofem_tm_batch_split_ctest(transportbatch04.in
+            "Batched elements (domain 1): 6 of 6"
+            "  batch Tetrah1_ht + IsotropicHeatTransferMaterial (object oriented material): 6 elements, 6 integration points")
+        oofem_tm_batch_split_ctest(transportbatch05.in
+            "Batched elements (domain 1): 4 of 4"
+            "  batch QBrick1_ht + IsotropicHeatTransferMaterial: 1 elements, 27 integration points"
+            "  batch QWedge_ht + IsotropicHeatTransferMaterial: 1 elements, 6 integration points"
+            "  batch Tetrah1_ht + IsotropicHeatTransferMaterial: 1 elements, 1 integration points"
+            "  batch Wedge_ht + IsotropicHeatTransferMaterial: 1 elements, 6 integration points")
+        oofem_tm_batch_split_ctest(transportbatch06.in
+            "Batched elements (domain 1): 3 of 3"
+            "  batch QQuad1_ht + IsotropicHeatTransferMaterial (2D): 1 elements, 4 integration points"
+            "  batch QuadAxisym1_ht + IsotropicHeatTransferMaterial (2D): 1 elements, 4 integration points"
+            "  batch Tr1_htElement + IsotropicHeatTransferMaterial (2D): 1 elements, 1 integration points")
+        oofem_tm_batch_split_ctest(transportbatch07.in
+            "Batched elements (domain 1): 7 of 7"
+            "  batch Brick1_mt + NlIsoMoistureMaterial (object oriented material): 1 elements, 8 integration points"
+            "  batch QBrick1_mt + NlIsoMoistureMaterial (object oriented material): 1 elements, 27 integration points"
+            "  batch QQuad1_mt + NlIsoMoistureMaterial (object oriented material): 1 elements, 4 integration points"
+            "  batch Quad1_mt + NlIsoMoistureMaterial (object oriented material): 1 elements, 4 integration points"
+            "  batch QuadAxisym1_mt + NlIsoMoistureMaterial (object oriented material): 1 elements, 4 integration points"
+            "  batch Tr1_mt + NlIsoMoistureMaterial (object oriented material): 1 elements, 1 integration points"
+            "  batch TrAxisym1_mt + NlIsoMoistureMaterial (object oriented material): 1 elements, 1 integration points")
+    endif()
 endif()
 
 if (USE_AM)

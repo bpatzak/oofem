@@ -1,0 +1,43 @@
+transportbatch06.out
+TransientTransport with a quadratic quadrilateral and a triangle (thickness 0.2) and an axisymmetric quadrilateral (qquad1ht, tr1ht, quadaxisym1ht; separate bodies) batched (batched 1) with isoheat of constant properties in 2D (its material kernel), the base edge of each heated by a temperature ramp; references from the object oriented path (batched 0)
+TransientTransport nsteps 3 deltat 0.5 alpha 0.5 rtolf 1e-10 batched 1 nmodules 1
+errorcheck
+domain HeatTransfer
+OutputManager tstep_all dofman_all element_all
+ndofman 15 nelem 3 ncrosssect 1 nmat 1 nbc 1 nic 1 nltf 2 nset 3
+node 1 coords 3 0 0 0
+node 2 coords 3 1 0.333333 0
+node 3 coords 3 0.666667 0.666667 0
+node 4 coords 3 0 1.33333 0
+node 5 coords 3 0.5 0.166667 0
+node 6 coords 3 0.833333 0.5 0
+node 7 coords 3 0.333333 1 0
+node 8 coords 3 0 0.666667 0
+node 9 coords 3 2.5 0 0
+node 10 coords 3 3.5 0 0
+node 11 coords 3 2.8 1 0
+node 12 coords 3 6 0 0
+node 13 coords 3 7 0 0
+node 14 coords 3 7 1 0
+node 15 coords 3 6 1.1 0
+qquad1ht 1 nodes 8 1 2 3 4 5 6 7 8
+tr1ht 2 nodes 3 9 10 11
+quadaxisym1ht 3 nodes 4 12 13 14 15
+SimpleTransportCS 1 mat 1 thickness 0.2 set 1
+IsoHeat 1 d 2.0 k 1.5 c 3.0
+BoundaryCondition 1 loadTimeFunction 2 dofs 1 10 values 1 1.0 set 3
+InitialCondition 1 Conditions 1 u 0.0 dofs 1 10 set 2
+ConstantFunction 1 f(t) 1.0
+PiecewiseLinFunction 2 nPoints 2 t 2 0. 10. f(t) 2 0.0 100.0
+Set 1 elementranges {(1 3)}
+Set 2 noderanges {(1 15)}
+Set 3 nodes 5 1 9 10 12 13
+
+#%BEGIN_CHECK%
+#NODE tStep 3 number 4 dof 10 unknown d value 5.22126693e-01 tolerance 5e-07
+#NODE tStep 3 number 11 dof 10 unknown d value 1.95936000e+00 tolerance 2e-06
+#NODE tStep 3 number 15 dof 10 unknown d value 1.25684223e-01 tolerance 1e-07
+#REACTION tStep 3 number 1 dof 10 value 2.29762671e+00 tolerance 2e-06
+#REACTION tStep 3 number 9 dof 10 value 3.22940160e+00 tolerance 3e-06
+#REACTION tStep 3 number 12 dof 10 value 1.35860481e+02 tolerance 1e-04
+#%END_CHECK%

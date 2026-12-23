@@ -5,15 +5,18 @@ The batched element path evaluates groups of identical elements together, from
 flat arrays, instead of element by element through the object oriented
 interfaces (element, cross section, material, status). It is used for the
 quantities that dominate nonlinear analyses: the internal forces, the tangent
-stiffness matrix and the update of the integration point state. Everything
-else (loads, mass matrices, output, context files, error estimators) stays on
-the object oriented path, and elements the batches do not support are
-evaluated as before. The user switches it on with the engineering model
+stiffness matrix and the update of the integration point state, and for the
+transport elements also the capacity terms, the lumped capacity and the
+effective matrix of the transient problems (see `Batch operations`_).
+Everything else (loads, output, context files, error estimators) stays on the
+object oriented path, and elements the batches do not support are evaluated as
+before. The user switches it on with the engineering model
 keywords ``batched``, ``batchsets`` and ``batchgeometry`` (see the input
 manual).
 
-The sources are in ``src/core/batch`` (the framework) and ``src/sm/Batch``
-(the kernels of structural elements and materials).
+The sources are in ``src/core/batch`` (the framework), ``src/sm/Batch`` (the
+kernels of structural elements and materials) and ``src/tm/Batch`` (the
+kernels of transport elements and materials, see `Transport elements`_).
 
 Structure
 ---------
@@ -62,17 +65,21 @@ flat arrays (committed and temp), evaluates the elements in groups of
 
 The element unknowns are read directly from the vector of the free unknowns
 of the engineering model (``EngngModel::giveFreeUnknownVector``, implemented by
-``LinearStatic`` and ``NonLinearStatic``) through a gather map (the index of
-each free DOF of each element, rebuilt when the equation numbering changes);
-prescribed DOFs are asked for their values as ``MasterDof::giveUnknown`` asks
-for them (from the boundary condition with the classic DOF handling, from the
-engineering model with the new one, ``EngngModel::newDofHandling``). The value
-mode is that of the element kernel (``ElementKernel::giveUnknownMode``:
-``VM_Total`` by default), ``VM_Velocity`` for the mass terms. The vector is
-asked for once per evaluation, by one thread. Elements with nodal coordinate
-systems or DOFs other than ``MasterDof``, models without the vector and, with
-the classic DOF handling, the step of the initial conditions use
-``Element::computeVectorOf``; the values are the same (Debug builds check it).
+``LinearStatic`` and ``NonLinearStatic``, and by ``TransientTransport`` for the
+total values, the values at the intermediate time and the velocities, which it
+builds from its field once for every change of the field, in parallel before
+the assembly) through a gather map (the index of each free DOF of each
+element, rebuilt when the equation numbering changes); prescribed DOFs are
+asked for their values as ``MasterDof::giveUnknown`` asks for them (from the
+boundary condition with the classic DOF handling, from the engineering model
+with the new one, ``EngngModel::newDofHandling``). The value mode is that of
+the element kernel (``ElementKernel::giveUnknownMode``: ``VM_Total``, for the
+transport elements ``VM_TotalIntrinsic``), ``VM_Velocity`` for the capacity
+terms. The vector is asked for once per evaluation, by one thread. Elements
+with nodal coordinate systems or DOFs other than ``MasterDof``, models without
+the vector and, with the classic DOF handling, the step of the initial
+conditions use ``Element::computeVectorOf``; the values are the same (Debug
+builds check it).
 The batch scatters the element vectors and matrices with the location arrays the
 elements keep (``Element::giveCachedLocationArray``). For ``CompCol`` and
 ``SymCompCol`` matrices the batch keeps a scatter map (the position of each
@@ -566,10 +573,10 @@ point (with a thickness or a radius for 2D families). Its layers follow the
    assemblers that report a ``BatchOperation`` it supports (see
    `Batch operations`_) and is updated by
    ``StructuralEngngModel::updateInternalState``. A family used by other
-   engineering models (e.g. transport problems, with conductivity and
-   capacity matrices) needs its assemblers to report batch operations and
-   its engineering model to update and push the batches, as the structural
-   ones do.
+   engineering models needs the assemblers of these models to report batch
+   operations and the models to update and push the batches, as the
+   structural ones and ``TransientTransport`` do (see `Transport
+   elements`_).
 
 7. **Test and document** as in case A, plus the unit test of step 3; describe
    the family in this guide.
@@ -804,3 +811,47 @@ operations`_), only for their own classes, not for classes derived from them.
 All other assemblers, and the operations a batch does not support, collect the
 contributions of all elements, batched or not, through the object oriented
 path.
+
+
+Transport elements
+------------------
+
+The transport elements with one unknown per node (``HeatTransferEM``,
+``Mass1TransferEM``) have the three layers too:
+
+- **Formulas**: the geometries of ``src/core/batch/elementgeometry.h`` and the
+  terms of a scalar field, ``ScalarField<ND, NN>``
+  (``src/tm/Elements/transportloop.h``): the field ``N.u``, its gradient, the
+  forces ``B^T q``, the internal source ``N s``, the conductivity
+  ``B^T k B`` and the capacity ``N^T c N`` and ``N (c N.v)``, with the sums of
+  the general ``TransportElement`` loops in their order.
+- **Object oriented loop**: ``TransportLoopFor<G, Interp, V>``, returned by
+  ``TransportElement::giveScalarLoop`` (``Brick1_ht``, ``QBrick1_ht``,
+  ``Tetrah1_ht``, ``Wedge_ht``, ``QWedge_ht``, ``Quad1_ht``, ``QQuad1_ht``,
+  ``Tr1_ht``, ``QuadAxisym1_ht``, ``TrAxisym1_ht`` and their ``_mt``
+  variants); ``V`` (``TransportVolume``) multiplies ``|det J| w`` by the
+  thickness of the plane elements or the radius of the axisymmetric ones.
+- **Batch**: ``TransportBatch<G, NIP, V>`` and the element kernel
+  ``TransportKernel<Elem, Interp, G, NIP, V>`` (``src/tm/Batch``), with the
+  gradient measure ``ScalarField3d`` or ``ScalarField2d``: at an integration
+  point the gradient and the field go to the material, the flux and the
+  internal source come back (the forces are ``-(B^T q + N s) dV``); the
+  conductivity is formed from the gradient block of the material stiffness
+  (the coupling of the flux with the field is not used, as in the object
+  oriented conductivity matrix). It supports all operations above and gathers
+  the unknowns at the intermediate time of the step. The node coordinates and
+  the thicknesses are copied at the initialization, so the evaluation reads
+  flat arrays only.
+
+The material kernels: ``IsotropicHeatTransferKernelFor<M>`` for ``isoheat``
+with constant conductivity, capacity and density (pure arithmetic on flat
+arrays, without calls, as a device kernel needs it; the temp field, gradient
+and flux are written into the statuses before they are committed), and the
+generic ``TransportMaterialKernelFor<M>`` for any other transport material
+(the object oriented material at the integration points, lane by lane: the
+flux, then the internal source, the conductivity and the capacity, as the
+object oriented loop calls them; it keeps no state of its own and runs on the
+host only). The batched and the object oriented evaluation give the same
+element results, bitwise (the assembled ones as described in `Writing a
+kernel`_); ``tests/regression/tm/transportbatch01-07`` compare them for all
+element kernels, each with a test of the printed split (``:split``).

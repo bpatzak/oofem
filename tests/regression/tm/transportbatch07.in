@@ -1,0 +1,90 @@
+transportbatch07.out
+TransientTransport of moisture with the mass transfer elements (brick1mt, qbrick1mt, quad1mt, qquad1mt, tr1mt, quadaxisym1mt, traxisym1mt; separate bodies) batched (batched 1) with nlisomoisturemat (a permeability depending on the humidity, evaluated by the object oriented material at the integration points of the batch), the base of each dried from 80% to 50% RH; references from the object oriented path (batched 0)
+TransientTransport nsteps 3 deltat 1.0 alpha 1.0 rtolf 1e-7 maxiter 100 batched 1 nmodules 1
+errorcheck
+domain mass1transfer
+OutputManager tstep_all dofman_all element_all
+ndofman 50 nelem 7 ncrosssect 1 nmat 1 nbc 1 nic 1 nltf 2 nset 3
+node 1 coords 3 0 0 0
+node 2 coords 3 0 0 0.002
+node 3 coords 3 0.002 0 0.0022
+node 4 coords 3 0.002 0 0
+node 5 coords 3 0.0002 0.002 0
+node 6 coords 3 0 0.0024 0.002
+node 7 coords 3 0.002 0.002 0.002
+node 8 coords 3 0.002 0.0018 0
+node 9 coords 3 0.005 0 0
+node 10 coords 3 0.009 0 0
+node 11 coords 3 0.009 0.004 0
+node 12 coords 3 0.005 0.004 0
+node 13 coords 3 0.005 0 0.0024
+node 14 coords 3 0.009 0 0.0024
+node 15 coords 3 0.0092 0.0041 0.0026
+node 16 coords 3 0.005 0.004 0.0024
+node 17 coords 3 0.007 0 0
+node 18 coords 3 0.009 0.002 0
+node 19 coords 3 0.007 0.004 0
+node 20 coords 3 0.005 0.002 0
+node 21 coords 3 0.007 0 0.0024
+node 22 coords 3 0.009 0.002 0.0024
+node 23 coords 3 0.007 0.004 0.0024
+node 24 coords 3 0.005 0.002 0.0024
+node 25 coords 3 0.005 0 0.0012
+node 26 coords 3 0.009 0 0.0012
+node 27 coords 3 0.009 0.004 0.0012
+node 28 coords 3 0.005 0.004 0.0012
+node 29 coords 3 0.0122 0 0
+node 30 coords 3 0.0142 0 0
+node 31 coords 3 0.0144 0.0024 0
+node 32 coords 3 0.0122 0.002 0
+node 33 coords 3 0.0174 0 0
+node 34 coords 3 0.0194 0.000666667 0
+node 35 coords 3 0.0187333 0.00133333 0
+node 36 coords 3 0.0174 0.00266667 0
+node 37 coords 3 0.0184 0.000333333 0
+node 38 coords 3 0.0190667 0.001 0
+node 39 coords 3 0.0180667 0.002 0
+node 40 coords 3 0.0174 0.00133333 0
+node 41 coords 3 0.0224 0 0
+node 42 coords 3 0.0244 0 0
+node 43 coords 3 0.023 0.002 0
+node 44 coords 3 0.0294 0 0
+node 45 coords 3 0.0314 0 0
+node 46 coords 3 0.0314 0.002 0
+node 47 coords 3 0.0294 0.0022 0
+node 48 coords 3 0.0344 0 0
+node 49 coords 3 0.0364 0 0
+node 50 coords 3 0.0352 0.002 0
+brick1mt 1 nodes 8 1 2 3 4 5 6 7 8
+qbrick1mt 2 nodes 20 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28
+quad1mt 3 nodes 4 29 30 31 32
+qquad1mt 4 nodes 8 33 34 35 36 37 38 39 40
+tr1mt 5 nodes 3 41 42 43
+quadaxisym1mt 6 nodes 4 44 45 46 47
+traxisym1mt 7 nodes 3 48 49 50
+SimpleTransportCS 1 mat 1 thickness 0.2 set 1
+nlisomoisturemat 1 d 2400. isothermtype 0 permeabilitytype 1 capa 100. C1 15.e-4 alpha0 0.1 hC 0.75 n 10.
+BoundaryCondition 1 loadTimeFunction 2 dofs 1 14 values 1 1.0 set 3
+InitialCondition 1 Conditions 1 u 0.8 dofs 1 14 set 2
+ConstantFunction 1 f(t) 1.0
+PiecewiseLinFunction 2 nPoints 2 t 2 0. 10. f(t) 2 0.5 0.5
+Set 1 elementranges {(1 7)}
+Set 2 noderanges {(1 50)}
+Set 3 nodes 21 1 4 5 8 9 10 11 12 17 18 19 20 29 30 33 41 42 44 45 48 49
+
+#%BEGIN_CHECK%
+#NODE tStep 3 number 3 dof 14 unknown d value 5.49644265e-01 tolerance 5e-06
+#NODE tStep 3 number 15 dof 14 unknown d value 5.88348657e-01 tolerance 6e-06
+#NODE tStep 3 number 31 dof 14 unknown d value 5.65154333e-01 tolerance 6e-06
+#NODE tStep 3 number 36 dof 14 unknown d value 6.29565243e-01 tolerance 6e-06
+#NODE tStep 3 number 43 dof 14 unknown d value 5.10282228e-01 tolerance 5e-06
+#NODE tStep 3 number 47 dof 14 unknown d value 5.51572114e-01 tolerance 6e-06
+#NODE tStep 3 number 50 dof 14 unknown d value 5.10282228e-01 tolerance 5e-06
+#REACTION tStep 3 number 1 dof 14 value -5.24008363e-09 tolerance 5e-13
+#REACTION tStep 3 number 9 dof 14 value 1.07637053e-08 tolerance 1e-12
+#REACTION tStep 3 number 29 dof 14 value -1.15805116e-06 tolerance 1e-10
+#REACTION tStep 3 number 33 dof 14 value -2.04651235e-06 tolerance 2e-10
+#REACTION tStep 3 number 41 dof 14 value -2.64663338e-07 tolerance 3e-11
+#REACTION tStep 3 number 44 dof 14 value -1.58891437e-07 tolerance 2e-11
+#REACTION tStep 3 number 48 dof 14 value -4.40067727e-08 tolerance 4e-12
+#%END_CHECK%

@@ -120,10 +120,11 @@ struct ScalarField {
     }
 
     /**
-     * Adds the upper triangle of B^T D B dV to K (NN x NN, row major), D (ND x ND, row major) the conductivity: DB as
-     * FloatMatrix::beProductOf, the sum as FloatMatrix::plusProductSymmUpper.
+     * Adds the upper triangle of B^T D B dV to K (NN x NN, row major), D the conductivity (ND x ND, row major, rows LD
+     * apart: the gradient block of a larger matrix): DB as FloatMatrix::beProductOf, the sum as
+     * FloatMatrix::plusProductSymmUpper.
      */
-    template< class R >
+    template< int LD = ND, class R >
     static OOFEM_FORCE_INLINE void addConductivityUpper(const R d [ ND ] [ NN ], const R *D, const R &dV, R *K)
     {
         R db [ ND ] [ NN ];
@@ -131,7 +132,7 @@ struct ScalarField {
             for ( int b = 0; b < NN; b++ ) {
                 R s = 0.;
                 for ( int k = 0; k < ND; k++ ) {
-                    s += D [ ND * i + k ] * d [ k ] [ b ];
+                    s += D [ LD * i + k ] * d [ k ] [ b ];
                 }
                 db [ i ] [ b ] = s;
             }

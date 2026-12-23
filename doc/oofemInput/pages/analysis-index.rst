@@ -151,7 +151,22 @@ meta-step records in meta-step syntax.
     material model at each integration point of the batched elements
     (printed as ``(object oriented material)``), except nonlocal materials
     and materials implemented in python, whose elements stay on the usual
-    path.  The path is not used in parallel (MPI) runs; if a batch cannot be
+    path.  Transport elements: ``Brick1_ht`` (8), ``QBrick1_ht`` (27),
+    ``Tetrah1_ht`` (1), ``Wedge_ht`` (6), ``QWedge_ht`` (6), ``Quad1_ht``
+    (4), ``QQuad1_ht`` (4), ``Tr1_ht`` (1), ``QuadAxisym1_ht`` (4) and
+    ``TrAxisym1_ht`` (1), and the mass transfer variants (``Brick1_mt``,
+    ``QBrick1_mt``, ``Quad1_mt``, ``QQuad1_mt``, ``Tr1_mt``,
+    ``QuadAxisym1_mt``, ``TrAxisym1_mt``), with these numbers of integration
+    points, without local coordinate systems of the dofs, activity time
+    function, or boundary and body loads given in the element record (loads
+    given by sets are fine): for ``TransientTransport`` the internal forces,
+    the capacity terms, the lumped capacity and the effective matrix, for
+    ``StationaryProblem`` the internal forces and the conductivity matrix
+    (the other transport models assemble through their own loops).
+    ``IsoHeat`` with constant ``k``, ``c`` and ``td`` has its own
+    batched evaluation; any other transport material is evaluated by its usual
+    model at each integration point of the batched elements, except materials
+    not evaluated concurrently.  The path is not used in parallel (MPI) runs; if a batch cannot be
     used in some evaluation (e.g. a temperature field appears), it is
     switched off for the rest of the analysis.  It is defined in the
     analysis record, not in meta-step records.

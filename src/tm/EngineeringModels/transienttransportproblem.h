@@ -97,6 +97,22 @@ protected:
 
     IntArray exportFields;
 
+    /**
+     * Version of the values of the field, incremented whenever they change (fieldChanged): the vectors of the free
+     * unknowns of giveFreeUnknownVector are built again when it differs from theirs.
+     */
+    long fieldVersion = 0;
+    /// The vectors of the free unknowns of giveFreeUnknownVector (VM_Total, VM_TotalIntrinsic, VM_Velocity).
+    struct FreeUnknowns {
+        long version = -1, epoch = -1;
+        int step = -1;
+        FloatArray values;
+    } freeUnknowns [ 3 ];
+    /// Marks the values of the field as changed (see fieldVersion).
+    void fieldChanged() { this->fieldVersion++; }
+    /// Builds the vectors of giveFreeUnknownVector the batched elements read in the residual (if there are batches).
+    void prepareFreeUnknownVectors(TimeStep *tStep, Domain *d);
+
 public:
     TransientTransportProblem(int i, EngngModel *master=nullptr);
 
@@ -107,6 +123,12 @@ public:
     void updateInternalRHS(FloatArray &answer, TimeStep *tStep, Domain *d, FloatArray *eNorm) override;
     void updateMatrix(SparseMtrx &mat, TimeStep *tStep, Domain *d) override;
     double giveUnknownComponent(ValueModeType mode, TimeStep *tStep, Domain *d, Dof *dof) override;
+    /**
+     * The values of giveUnknownComponent for the free dofs of the current step (VM_Total, VM_TotalIntrinsic,
+     * VM_Velocity), built from the field once for every change of its values and kept until the next one, so that the
+     * batched elements read the unknowns directly (ElementBatch).
+     */
+    const FloatArray *giveFreeUnknownVector(ValueModeType mode, TimeStep *tStep, Domain *d) override;
     void saveContext(DataStream &stream, ContextMode mode) override;
     void restoreContext(DataStream &stream, ContextMode mode) override;
 

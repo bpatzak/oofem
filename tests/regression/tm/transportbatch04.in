@@ -1,0 +1,37 @@
+transportbatch04.out
+StationaryProblem with 6 tetrah1ht elements batched (batched 1), isoheat with a conductivity depending on the temperature (evaluated by the object oriented material at the integration points of the batch; conductivity matrix and internal forces of the batch in every iteration), two opposite edges prescribed; references from the object oriented path (batched 0)
+StationaryProblem nsteps 2 rtolf 1e-10 batched 1 nmodules 1
+errorcheck
+domain HeatTransfer
+OutputManager tstep_all dofman_all element_all
+ndofman 8 nelem 6 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 2 nset 3
+node 1 coords 3 0.000 0.000 0.000
+node 2 coords 3 1.000 0.000 0.000
+node 3 coords 3 1.000 1.200 0.000
+node 4 coords 3 0.000 1.200 0.000
+node 5 coords 3 0.050 0.000 0.900
+node 6 coords 3 1.050 0.000 0.900
+node 7 coords 3 1.050 1.200 0.900
+node 8 coords 3 0.050 1.200 0.900
+tetrah1ht 1 nodes 4 1 2 3 7
+tetrah1ht 2 nodes 4 1 3 4 7
+tetrah1ht 3 nodes 4 1 4 8 7
+tetrah1ht 4 nodes 4 1 8 5 7
+tetrah1ht 5 nodes 4 1 5 6 7
+tetrah1ht 6 nodes 4 1 6 2 7
+SimpleTransportCS 1 mat 1 set 1
+IsoHeat 1 d 2.0 k $1.5+0.05*te$ c 3.0
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 10 values 1 0.0 set 2
+BoundaryCondition 2 loadTimeFunction 2 dofs 1 10 values 1 1.0 set 3
+ConstantFunction 1 f(t) 1.0
+PiecewiseLinFunction 2 nPoints 2 t 2 0. 2. f(t) 2 0. 40.
+Set 1 elementranges {(1 6)}
+Set 2 nodes 2 1 2
+Set 3 nodes 2 7 8
+
+#%BEGIN_CHECK%
+#NODE tStep 1 number 3 dof 10 unknown d value 1.45215431e+01 tolerance 1e-05
+#NODE tStep 2 number 4 dof 10 unknown d value 2.15961203e+01 tolerance 2e-05
+#NODE tStep 2 number 5 dof 10 unknown d value 1.12903055e+01 tolerance 1e-05
+#NODE tStep 2 number 6 dof 10 unknown d value 1.87723300e+01 tolerance 2e-05
+#%END_CHECK%

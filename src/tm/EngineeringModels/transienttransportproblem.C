@@ -45,6 +45,8 @@
 #include "unknownnumberingscheme.h"
 #include "function.h"
 #include "dofmanager.h"
+#include "batch/batchmanager.h"
+#include "domain.h"
 #include "assemblercallback.h"
 // Temporary:
 #include "generalboundarycondition.h"
@@ -53,6 +55,10 @@
 #include "outputmanager.h"
 //
 #include "Contact/ContactElements//thermalcontactelement.h"
+
+#ifdef _OPENMP
+ #include <omp.h>
+#endif
 
 namespace oofem {
 REGISTER_EngngModel(TransientTransportProblem);
@@ -170,6 +176,66 @@ double TransientTransportProblem :: giveUnknownComponent(ValueModeType mode, Tim
 }
 
 
+void
+TransientTransportProblem :: prepareFreeUnknownVectors(TimeStep *tStep, Domain *d)
+{
+    // the vectors the batches read (the unknowns at the intermediate time, the velocities of the capacity terms),
+    // built here by all threads instead of by one thread of the assembly
+    BatchManager *bm = d->giveBatchManager();
+    if ( bm && bm->supports(BO_InternalForces) ) {
+        this->giveFreeUnknownVector(VM_TotalIntrinsic, tStep, d);
+    }
+    if ( bm && !this->lumped && bm->supports(BO_InertiaForces) ) {
+        this->giveFreeUnknownVector(VM_Velocity, tStep, d);
+    }
+}
+
+
+const FloatArray *
+TransientTransportProblem :: giveFreeUnknownVector(ValueModeType mode, TimeStep *tStep, Domain *d)
+{
+    const int k = mode == VM_Total ? 0 : mode == VM_TotalIntrinsic ? 1 : mode == VM_Velocity ? 2 : -1;
+    if ( k < 0 || tStep != this->currentStep.get() || d != this->giveDomain(1) ) {
+        return nullptr;
+    }
+    FreeUnknowns &f = this->freeUnknowns [ k ];
+    const long epoch = Dof :: giveNumberingEpoch();
+    if ( f.version != this->fieldVersion || f.epoch != epoch || f.step != tStep->giveNumber() ) {
+        // the values giveUnknownComponent gives, by equation (the primary dofs of the nodes and of the element
+        // internal dof managers, as DofDistributedPrimaryField::initialize)
+        EModelDefaultEquationNumbering s;
+        f.values.resize( this->giveNumberOfDomainEquations(1, s) );
+        f.values.zero();
+        auto put = [ & ] (DofManager &dman) {
+            for ( Dof *dof : dman ) {
+                const int eq = dof->isPrimaryDof() ? dof->giveEquationNumber(s) : 0;
+                if ( eq > 0 ) {
+                    f.values [ eq - 1 ] = this->field->giveUnknownValue(dof, mode, tStep);
+                }
+            }
+        };
+        // every equation is written once: in parallel when called outside a parallel region (see
+        // prepareFreeUnknownVectors)
+        const int ndman = d->giveNumberOfDofManagers();
+#ifdef _OPENMP
+ #pragma omp parallel for schedule(static) if ( !omp_in_parallel() )
+#endif
+        for ( int i = 1; i <= ndman; i++ ) {
+            put(* d->giveDofManager(i) );
+        }
+        for ( auto &elem : d->giveElements() ) {
+            for ( int i = 1; i <= elem->giveNumberOfInternalDofManagers(); i++ ) {
+                put(* elem->giveInternalDofManager(i) );
+            }
+        }
+        f.version = this->fieldVersion;
+        f.epoch = epoch;
+        f.step = tStep->giveNumber();
+    }
+    return & f.values;
+}
+
+
 double
 TransientTransportProblem :: giveDeltaT(int n)
 {
@@ -240,6 +306,7 @@ void TransientTransportProblem :: solveYourselfAt(TimeStep *tStep)
     }
 
     field->advanceSolution(tStep);
+    this->fieldChanged();
     field->initialize(VM_Total, tStep, solution, EModelDefaultEquationNumbering());
 
     if ( !effectiveMatrix ) {
@@ -292,6 +359,7 @@ TransientTransportProblem :: updateSolution(FloatArray &solutionVector, TimeStep
     ///@todo Need to reset the boundary conditions properly since some "update" is doing strange
     /// things such as applying the (wrong) boundary conditions. This call will be removed when that code can be removed.
     this->field->applyBoundaryCondition(tStep);
+    this->fieldChanged();
 }
 
 
@@ -300,6 +368,7 @@ TransientTransportProblem :: updateInternalRHS(FloatArray &answer, TimeStep *tSt
 {
     // F_eff = F(T^(k)) + C * dT/dt^(k)
     answer.zero();
+    this->prepareFreeUnknownVectors(tStep, d);
     this->assembleVector(answer, tStep, InternalForceAssembler(), VM_Total, EModelDefaultEquationNumbering(), d, eNorm);
     this->updateSharedDofManagers(answer, EModelDefaultEquationNumbering(), InternalForcesExchangeTag);
     if ( lumped ) {
@@ -362,10 +431,12 @@ TransientTransportProblem :: updateComponent(TimeStep *tStep, NumericalCmpn cmpn
     ///@todo Need to reset the boundary conditions properly since some "update" is doing strange
     /// things such as applying the (wrong) boundary conditions. This call will be removed when that code can be removed.
     this->field->applyBoundaryCondition(tStep);
+    this->fieldChanged();
 
     if ( cmpn == InternalRhs ) {
         // F_eff = F(T^(k)) + C * dT/dt^(k)
         this->internalForces.zero();
+        this->prepareFreeUnknownVectors(tStep, d);
         this->assembleVector(this->internalForces, tStep, InternalForceAssembler(), VM_Total,
                              EModelDefaultEquationNumbering(), d, & this->eNorm);
         this->updateSharedDofManagers(this->internalForces, EModelDefaultEquationNumbering(), InternalForcesExchangeTag);
@@ -409,6 +480,7 @@ TransientTransportProblem :: applyIC()
     OOFEM_LOG_INFO("Applying initial conditions\n");
 
     this->field->applyDefaultInitialCondition();
+    this->fieldChanged();
 
     // set initial field IP values (needed by some nonlinear materials)
     TimeStep *s = this->giveSolutionStepWhenIcApply();
@@ -535,6 +607,7 @@ TransientTransportProblem :: restoreContext(DataStream &stream, ContextMode mode
 {
     EngngModel :: restoreContext(stream, mode);
     field->restoreContext(stream);
+    this->fieldChanged();
 }
 
 

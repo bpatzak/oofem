@@ -25,6 +25,8 @@ set (tm_element
     Elements/qwedge_ht.C
     Elements/tetrah1_ht.C
     Elements/tr1darcy.C
+    Batch/transportkernels.C
+    Batch/transportmaterialkernels.C
     )
 
 set (tm_boundary
