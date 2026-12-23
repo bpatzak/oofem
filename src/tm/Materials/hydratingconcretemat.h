@@ -190,6 +190,10 @@ public:
     double giveDoHActual() const;
     void updateYourself(TimeStep *tStep) override;
     void printOutputAt(FILE *file, TimeStep *tStep) const override;
+    /// Saves the hydration state (all members below and the maturity), so that a restarted analysis continues it.
+    void saveContext(DataStream &stream, ContextMode mode) override;
+    /// Restores the state saved by saveContext.
+    void restoreContext(DataStream &stream, ContextMode mode) override;
     double power = 0.;
     double lastEvalTime = -1.e20;
     double equivalentTime = 0.;

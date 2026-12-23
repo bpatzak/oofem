@@ -37,6 +37,8 @@
 #include "timestep.h"
 #include "mathfem.h"
 #include "classfactory.h"
+#include "datastream.h"
+#include "contextioerr.h"
 
 namespace oofem {
 REGISTER_Material(HydratingConcreteMat);
@@ -515,5 +517,40 @@ HydratingConcreteMatStatus :: printOutputAt(FILE *file, TimeStep *tStep) const
     fprintf(file, "   status {");
     fprintf( file, "EvaluatingTime %e EquivalentTime %e DoH %f HeatPower %f [W/m3 of concrete] Temperature %f conductivity %f  capacity %f  density %f", tStep->giveIntrinsicTime(), this->lastEquivalentTime, this->giveDoHActual(), this->power, this->giveTempField(), mat->giveIsotropicConductivity(this->gp, tStep), mat->giveConcreteCapacity(this->gp, tStep), mat->giveConcreteDensity(this->gp, tStep) );
     fprintf(file, "}\n");
+}
+
+
+void
+HydratingConcreteMatStatus :: saveContext(DataStream &stream, ContextMode mode)
+{
+    TransportMaterialStatus :: saveContext(stream, mode);
+
+    for ( double v : { power, lastEvalTime, equivalentTime, lastEquivalentTime, degreeOfHydration, lastDegreeOfHydration,
+                       zShell, lastZShell, aCement, lastACement, VCem, lastVCem, VGel, lastVGel, VCH, lastVCH, maturity } ) {
+        if ( !stream.write(v) ) {
+            THROW_CIOERR(CIO_IOERR);
+        }
+    }
+    if ( !stream.write(firstCall) ) {
+        THROW_CIOERR(CIO_IOERR);
+    }
+}
+
+
+void
+HydratingConcreteMatStatus :: restoreContext(DataStream &stream, ContextMode mode)
+{
+    TransportMaterialStatus :: restoreContext(stream, mode);
+
+    // the same order as saveContext
+    for ( double *v : { &power, &lastEvalTime, &equivalentTime, &lastEquivalentTime, &degreeOfHydration, &lastDegreeOfHydration,
+                        &zShell, &lastZShell, &aCement, &lastACement, &VCem, &lastVCem, &VGel, &lastVGel, &VCH, &lastVCH, &maturity } ) {
+        if ( !stream.read(*v) ) {
+            THROW_CIOERR(CIO_IOERR);
+        }
+    }
+    if ( !stream.read(firstCall) ) {
+        THROW_CIOERR(CIO_IOERR);
+    }
 }
 } // end namespace oofem

@@ -484,6 +484,7 @@ if (USE_TM)
         oofem_tm_restart_ctest(nonstat_restart01.in 2)
         oofem_tm_restart_ctest(nltransient_restart01.in 2)
         oofem_tm_restart_ctest(stationary_restart01.in 2)
+        oofem_tm_restart_ctest(hydratingconcretemat_restart01.in 2)
     endif()
 endif()
 
