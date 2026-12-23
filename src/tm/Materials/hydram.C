@@ -542,6 +542,38 @@ HydrationModel :: CreateStatus(GaussPoint *gp) const
     return std::make_unique<HydrationModelStatus>(gp);
 }
 
+// ======= HydrationModelInterface implementation =======
+void
+HydrationModelInterface :: saveContext(DataStream &stream, ContextMode mode, GaussPoint *gp)
+{
+    if ( !hydrationModel ) {
+        return;
+    }
+    auto hmi = static_cast< HydrationModelStatusInterface * >( gp->giveMaterialStatus()->giveInterface(HydrationModelStatusInterfaceType) );
+    HydrationModelStatus *status = hmi ? hmi->giveHydrationModelStatus() : nullptr;
+    if ( !stream.write(status != nullptr) ) {
+        THROW_CIOERR(CIO_IOERR);
+    }
+    if ( status ) {
+        status->saveContext(stream, mode);
+    }
+}
+
+void
+HydrationModelInterface :: restoreContext(DataStream &stream, ContextMode mode, GaussPoint *gp)
+{
+    if ( !hydrationModel ) {
+        return;
+    }
+    bool hasStatus;
+    if ( !stream.read(hasStatus) ) {
+        THROW_CIOERR(CIO_IOERR);
+    }
+    if ( hasStatus ) {
+        hydrationModel->giveStatus(gp)->restoreContext(stream, mode);
+    }
+}
+
 // ======= HydrationModelStatusInterface implementation =======
 void
 HydrationModelStatusInterface :: updateYourself(TimeStep *tStep)

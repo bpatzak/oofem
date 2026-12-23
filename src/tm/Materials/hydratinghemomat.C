@@ -229,7 +229,7 @@ HydratingHeMoMaterial :: saveIPContext(DataStream &stream, ContextMode mode, Gau
     TransportMaterial :: saveIPContext(stream, mode, gp);
 
     // save hydration model data - maybe should check hydration option?
-    HydrationModelInterface :: saveContext(stream, mode);
+    HydrationModelInterface :: saveContext(stream, mode, gp);
 }
 
 void
@@ -238,7 +238,7 @@ HydratingHeMoMaterial :: restoreIPContext(DataStream &stream, ContextMode mode, 
     TransportMaterial :: restoreIPContext(stream, mode, gp);
 
     // read hydration model data - maybe should check hydration option?
-    HydrationModelInterface :: restoreContext(stream, mode);
+    HydrationModelInterface :: restoreContext(stream, mode, gp);
 }
 
 int

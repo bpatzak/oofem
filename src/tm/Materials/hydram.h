@@ -316,18 +316,18 @@ public:
      */
     virtual void initializeFrom(const std::shared_ptr<InputRecord> &ir);
 
-    void saveContext(DataStream &stream, ContextMode mode)
-    {
-        if ( hydrationModel ) {
-            hydrationModel->saveContext(stream, mode);
-        }
-    }
-    void restoreContext(DataStream &stream, ContextMode mode)
-    {
-        if ( hydrationModel ) {
-            hydrationModel->restoreContext(stream, mode);
-        }
-    }
+    /**
+     * Saves the hydration model status of the integration point (the hydration degree), which the owner material
+     * status holds (HydrationModelStatusInterface), so that a restarted analysis continues the hydration.
+     * A flag tells whether the point has such a status (it is created on its first use), so that saving does not
+     * create one.
+     * @param stream Output stream.
+     * @param mode Context mode.
+     * @param gp Integration point, whose material status must exist.
+     */
+    void saveContext(DataStream &stream, ContextMode mode, GaussPoint *gp);
+    /// Restores the hydration model status of the integration point saved by saveContext (creating it if it was saved).
+    void restoreContext(DataStream &stream, ContextMode mode, GaussPoint *gp);
 
     /**
      * Calls hydrationModel->updateInternalState, if the material is already cast.
