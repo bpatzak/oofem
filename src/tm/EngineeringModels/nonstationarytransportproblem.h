@@ -98,8 +98,8 @@ public:
 class MidpointRhsAssembler : public VectorAssembler
 {
 protected:
-    bool lumped;
-    double alpha;
+    bool lumped; ///< Lumped capacity matrix.
+    double alpha; ///< Parameter of the generalized midpoint rule.
 
 public:
     /// @param lumped Lumped capacity matrix. @param alpha Parameter of the generalized midpoint rule.
@@ -107,6 +107,24 @@ public:
     void vectorFromElement(FloatArray &vec, Element &element, TimeStep *tStep, ValueModeType mode) const override;
     BatchOperation giveBatchOperation() const override;
     BatchProductOperation giveBatchProduct(TimeStep *tStep) const override;
+};
+
+
+/**
+ * The part of the right hand side of NonStationaryTransportProblem from the prescribed values: per element with a
+ * nonzero prescribed value -(alpha K + C / dt) r_p, r_p the prescribed values of the element (value mode of the
+ * assembly; zero at its free dofs), K the tangent and C the capacity matrix (lumped or not).
+ */
+class MidpointDirichletRhsAssembler : public VectorAssembler
+{
+protected:
+    bool lumped; ///< Lumped capacity matrix.
+    double alpha; ///< Parameter of the generalized midpoint rule.
+
+public:
+    /// @param lumped Lumped capacity matrix. @param alpha Parameter of the generalized midpoint rule.
+    MidpointDirichletRhsAssembler(bool lumped, double alpha) : lumped(lumped), alpha(alpha) { }
+    void vectorFromElement(FloatArray &vec, Element &element, TimeStep *tStep, ValueModeType mode) const override;
 };
 
 
@@ -164,6 +182,8 @@ public:
     void solveYourselfAt(TimeStep *tStep) override;
     void updateYourself(TimeStep *tStep) override;
     double giveUnknownComponent(ValueModeType, TimeStep *tStep, Domain *d, Dof *dof) override;
+    /// The stored solution vector of tStep for VM_Total and VM_TotalIntrinsic (which giveUnknownComponent maps to it).
+    const FloatArray *giveFreeUnknownVector(ValueModeType mode, TimeStep *tStep, Domain *d) override;
     void saveContext(DataStream &stream, ContextMode mode) override;
     void restoreContext(DataStream &stream, ContextMode mode) override;
 
@@ -251,6 +271,12 @@ protected:
      * @param tStep Solution step.
      */
     void updateElementStates(Domain *d, TimeStep *tStep);
+    /**
+     * The solution vector of tStep kept by UnknownsField (indexed by equation), if it holds the step (the current one
+     * or the one before) and the unknowns are not kept in the dofs (changingproblemsize); nullptr otherwise.
+     * @param tStep Solution step. @param d Domain.
+     */
+    FloatArray *giveStoredSolutionVector(TimeStep *tStep, Domain *d);
 };
 } // end namespace oofem
 #endif // nonstationarytransportproblem_h

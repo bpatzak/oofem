@@ -119,6 +119,29 @@ void MidpointRhsAssembler :: vectorFromElement(FloatArray &vec, Element &element
 }
 
 
+void MidpointDirichletRhsAssembler :: vectorFromElement(FloatArray &vec, Element &element, TimeStep *tStep, ValueModeType mode) const
+{
+    // per thread scratch (the elements are evaluated by several threads)
+    thread_local IntArray dofids;
+    thread_local FloatArray rp;
+    thread_local FloatMatrix s, capacity;
+
+    element.giveElementDofIDMask(dofids);
+    element.computeVectorOfPrescribed(dofids, mode, tStep, rp);
+    if ( rp.containsOnlyZeroes() ) {
+        vec.clear();
+        return;
+    }
+    element.giveCharacteristicMatrix(s, TangentStiffnessMatrix, tStep);
+    element.giveCharacteristicMatrix(capacity, this->lumped ? LumpedMassMatrix : MassMatrix, tStep);
+    s.times(this->alpha);
+    s.add(1. / tStep->giveTimeIncrement(), capacity);
+
+    vec.beProductOf(s, rp);
+    vec.negated();
+}
+
+
 BatchOperation MidpointRhsAssembler :: giveBatchOperation() const
 {
     return typeid( * this ) == typeid( MidpointRhsAssembler ) ? BO_MatrixProduct : BO_None;
@@ -527,6 +550,35 @@ NonStationaryTransportProblem :: updateInternalState(TimeStep *tStep)
 }
 
 
+FloatArray *
+NonStationaryTransportProblem :: giveStoredSolutionVector(TimeStep *tStep, Domain *d)
+{
+    // DofDistributedPrimaryField (changingproblemsize) keeps the unknowns in the dofs
+    if ( this->requiresUnknownsDictionaryUpdate() || d != this->giveDomain(1) || !this->UnknownsField ) {
+        return nullptr;
+    }
+    // the steps UnknownsField keeps (one history vector, see initializeFrom)
+    const int n = this->UnknownsField->giveActualStepNumber(), k = tStep->giveNumber();
+    if ( k != n && k != n - 1 ) {
+        return nullptr;
+    }
+    FloatArray *v = this->UnknownsField->giveSolutionVector(tStep);
+    return v->giveSize() == this->giveNumberOfDomainEquations(1, EModelDefaultEquationNumbering() ) ? v : nullptr;
+}
+
+
+const FloatArray *
+NonStationaryTransportProblem :: giveFreeUnknownVector(ValueModeType mode, TimeStep *tStep, Domain *d)
+{
+    // giveUnknownComponent: UnknownsField->giveUnknownValue(dof, VM_Total, tStep), the solution vector of the step
+    // at the equation of the dof
+    if ( mode != VM_Total && mode != VM_TotalIntrinsic ) {
+        return nullptr;
+    }
+    return this->giveStoredSolutionVector(tStep, d);
+}
+
+
 void
 NonStationaryTransportProblem :: updateElementStates(Domain *d, TimeStep *tStep)
 {
@@ -698,38 +750,9 @@ NonStationaryTransportProblem :: assembleDirichletBcRhsVector(FloatArray &answer
                                                               ValueModeType mode,
                                                               const UnknownNumberingScheme &ns, Domain *d)
 {
-    IntArray loc, dofids;
-    FloatArray rp, charVec;
-    FloatMatrix s;
-    FloatMatrix capacity;
-
-    int nelem = d->giveNumberOfElements();
-
-    for ( int ielem = 1; ielem <= nelem; ielem++ ) {
-        Element *element = d->giveElement(ielem);
-        // the elements of the matrix (EngngModel::assemble)
-        if ( element->giveParallelMode() == Element_remote || !element->isActivated(tStep) ||
-             !this->isElementActivated(element) ) {
-            continue;
-        }
-
-        element->giveElementDofIDMask(dofids);
-        element->computeVectorOfPrescribed(dofids, mode, tStep, rp);
-        if ( rp.containsOnlyZeroes() ) {
-            continue;
-        } else {
-            element->giveCharacteristicMatrix(s, TangentStiffnessMatrix, tStep);
-            element->giveCharacteristicMatrix(capacity, lumpedCapacityStab ? LumpedMassMatrix : MassMatrix, tStep);
-            s.times(this->alpha);
-            s.add(1. / tStep->giveTimeIncrement(), capacity);
-
-            charVec.beProductOf(s, rp);
-            charVec.negated();
-
-            element->giveLocationArray(loc, ns);
-            answer.assemble(charVec, loc);
-        }
-    } // end element loop
+    // the elements in parallel (the elements of the matrix, see EngngModel::assembleVectorFromElements)
+    this->assembleVectorFromElements(answer, tStep, MidpointDirichletRhsAssembler(this->lumpedCapacityStab != 0, this->alpha),
+                                     mode, ns, d);
 }
 
 #ifdef __CEMHYD_MODULE

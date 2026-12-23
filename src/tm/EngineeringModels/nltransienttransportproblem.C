@@ -42,6 +42,8 @@
 #include "classfactory.h"
 #include "mathfem.h"
 #include "assemblercallback.h"
+#include "batch/batchmanager.h"
+#include "domain.h"
 #include "unknownnumberingscheme.h"
 
 #include <typeinfo>
@@ -368,7 +370,10 @@ NLTransientTransportProblem :: updateInternalState(TimeStep *tStep)
             }
         }
 
+        // the values at the intermediate time the batches read (VM_TotalIntrinsic)
+        this->prepareFreeUnknowns(VM_TotalIntrinsic, tStep, BO_FieldState);
         this->updateElementStates(domain.get(), tStep);
+        this->releaseFreeUnknowns();
     }
 }
 
@@ -386,9 +391,91 @@ NLTransientTransportProblem :: assembleAlgorithmicPartOfRhs(FloatArray &answer,
         OOFEM_ERROR("unsupported time value");
     }
 
-    // the elements in parallel, the batched ones through their batches (see NLTransientRhsAssembler)
+    // the elements in parallel, the batched ones through their batches (see NLTransientRhsAssembler), which read
+    // r_c and r_p (prepared when the time of the current step is not exactly reproduced, see giveFreeUnknownVector)
+    this->prepareFreeUnknowns(VM_Total, cStep, BO_MatrixProduct);
+    this->prepareFreeUnknowns(VM_Total, pStep, BO_MatrixProduct);
     this->assembleVectorFromElements(answer, tStep, NLTransientRhsAssembler(this->lumpedCapacityStab != 0, this->alpha, pStep, cStep),
                                      VM_Total, ns, this->giveDomain(1) );
+    this->releaseFreeUnknowns();
+}
+
+
+const FloatArray *
+NLTransientTransportProblem :: giveFreeUnknownVector(ValueModeType mode, TimeStep *tStep, Domain *d)
+{
+    // the cases of giveUnknownComponent without the dictionary of the dofs
+    TimeStep *pStep = this->givePreviousStep(), *cStep = this->giveCurrentStep();
+    if ( !pStep || !cStep ) {
+        return nullptr;
+    }
+    const double t = tStep->giveTargetTime();
+    if ( !( t >= pStep->giveTargetTime() && t <= cStep->giveTargetTime() ) ) {
+        return nullptr;
+    }
+    FloatArray *rc = this->giveStoredSolutionVector(cStep, d), *rp = this->giveStoredSolutionVector(pStep, d);
+    if ( !rc || !rp ) {
+        return nullptr;
+    }
+    for ( int k = 0; k < this->nprepared; k++ ) {
+        const PreparedUnknowns &p = this->prepared [ k ];
+        if ( p.mode == mode && p.step == tStep && p.time == t ) {
+            return & p.values;
+        }
+    }
+    if ( mode == VM_Total ) {
+        // psi rtdt + (1 - psi) rt: exactly rtdt for psi 1 and rt for psi 0 (other times: prepareFreeUnknowns)
+        const double psi = ( t - pStep->giveTargetTime() ) / cStep->giveTimeIncrement();
+        return psi == 1. ? rc : psi == 0. ? rp : nullptr;
+    }
+    return nullptr;
+}
+
+
+void
+NLTransientTransportProblem :: prepareFreeUnknowns(ValueModeType mode, TimeStep *tStep, BatchOperation op)
+{
+    Domain *d = this->giveDomain(1);
+    BatchManager *bm = d->giveBatchManager();
+    if ( !bm || !bm->supports(op) || this->nprepared == 3 ) {
+        return;
+    }
+    TimeStep *pStep = this->givePreviousStep(), *cStep = this->giveCurrentStep();
+    if ( !pStep || !cStep ) {
+        return;
+    }
+    const double t = tStep->giveTargetTime();
+    if ( !( t >= pStep->giveTargetTime() && t <= cStep->giveTargetTime() ) ) {
+        return;
+    }
+    const FloatArray *rc = this->giveStoredSolutionVector(cStep, d), *rp = this->giveStoredSolutionVector(pStep, d);
+    if ( !rc || !rp ) {
+        return;
+    }
+    // the expressions of giveUnknownComponent
+    double a, b;
+    if ( mode == VM_Total ) {
+        const double psi = ( t - pStep->giveTargetTime() ) / cStep->giveTimeIncrement();
+        if ( psi == 1. || psi == 0. ) {
+            return; // the stored vectors (see giveFreeUnknownVector)
+        }
+        a = psi;
+        b = 1. - psi;
+    } else if ( mode == VM_TotalIntrinsic ) {
+        a = this->alpha;
+        b = 1. - this->alpha;
+    } else {
+        return;
+    }
+    PreparedUnknowns &p = this->prepared [ this->nprepared++ ];
+    p.mode = mode;
+    p.step = tStep;
+    p.time = t;
+    const int n = rc->giveSize();
+    p.values.resize(n);
+    for ( int i = 0; i < n; i++ ) {
+        p.values [ i ] = a * ( * rc ) [ i ] + b * ( * rp ) [ i ];
+    }
 }
 
 

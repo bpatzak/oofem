@@ -457,6 +457,10 @@ if (USE_TM)
         oofem_tm_batch_split_ctest(transportbatch13.in
             "Batched elements (domain 1): 8 of 8"
             "  batch Quad1_ht + HydratingIsoHeatMaterial (object oriented material): 8 elements, 32 integration points")
+        oofem_tm_batch_split_ctest(transportbatch14.in
+            "Batched elements (domain 1): 5 of 6"
+            "  batch Brick1_ht + IsotropicHeatTransferMaterial: 5 elements, 40 integration points"
+            "  object oriented path: 1 elements, Brick1_ht: boundary or body loads in the element record")
     endif()
 endif()
 

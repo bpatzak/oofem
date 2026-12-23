@@ -58,9 +58,9 @@ namespace oofem {
 class NLTransientRhsAssembler : public VectorAssembler
 {
 protected:
-    bool lumped;
-    double alpha;
-    TimeStep *previousStep, *currentStep;
+    bool lumped; ///< Lumped capacity matrix.
+    double alpha; ///< Parameter of the generalized midpoint rule.
+    TimeStep *previousStep, *currentStep; ///< Steps of the unknowns r_p and r_c.
 
 public:
     /**
@@ -96,6 +96,19 @@ protected:
     int currentIterations = 0;
     /// Time increment of the assembled matrix (a constant matrix is kept for the same increment, see tangentConstant).
     double tangentDeltaT = 0.;
+    /**
+     * Vectors of giveFreeUnknownVector built before an evaluation by the batches (prepareFreeUnknowns) and kept
+     * unchanged until it ends (releaseFreeUnknowns): the value mode, the step and its target time, and the values of
+     * giveUnknownComponent by equation.
+     */
+    struct PreparedUnknowns {
+        ValueModeType mode = VM_Unknown;
+        TimeStep *step = nullptr;
+        double time = 0.;
+        FloatArray values;
+    } prepared [ 3 ];
+    /// Number of the valid entries of prepared.
+    int nprepared = 0;
 
 public:
     NLTransientTransportProblem(int i, EngngModel * _master);
@@ -104,6 +117,11 @@ public:
     void solveYourselfAt(TimeStep *tStep) override;
     void updateYourself(TimeStep *tStep) override;
     double giveUnknownComponent(ValueModeType mode, TimeStep *tStep, Domain *d, Dof *dof) override;
+    /**
+     * The values of giveUnknownComponent by equation: the vectors built for the evaluation (prepareFreeUnknowns), and
+     * the stored solution vectors for VM_Total at the time of the current or the previous step.
+     */
+    const FloatArray *giveFreeUnknownVector(ValueModeType mode, TimeStep *tStep, Domain *d) override;
 
     void initializeFrom(const std::shared_ptr<InputRecord> &ir) override;
 
@@ -117,6 +135,15 @@ public:
     int giveCurrentNumberOfIterations() override { return currentIterations; }
 
 protected:
+    /**
+     * Builds the vector of giveUnknownComponent(mode, tStep) for the free dofs (VM_Total at a time between the steps,
+     * VM_TotalIntrinsic), if a batch evaluates op, for the evaluation that follows: giveFreeUnknownVector returns it
+     * until releaseFreeUnknowns. Called outside parallel regions, so the vector does not change while the threads of
+     * the evaluation read it.
+     */
+    void prepareFreeUnknowns(ValueModeType mode, TimeStep *tStep, BatchOperation op);
+    /// Ends the validity of the vectors of prepareFreeUnknowns.
+    void releaseFreeUnknowns() { this->nprepared = 0; }
     void updateInternalState(TimeStep *tStep) override;
     void applyIC(TimeStep *tStep) override;
     void createPreviousSolutionInDofUnknownsDictionary(TimeStep *tStep);

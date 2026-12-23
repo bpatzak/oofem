@@ -872,9 +872,19 @@ their element terms as products of element matrices with element vectors
 of ``NLTransientTransportProblem``, ``IntSourceLHSAssembler``, comes from the
 elements) and give the field values to the statuses
 (``NonStationaryTransportProblem::updateElementStates``, ``BO_FieldState``).
-The right hand side part of the prescribed values
-(``assembleDirichletBcRhsVector``) stays on the object oriented path: it needs
-the matrices of the elements with a prescribed value only.
+Their batches read the unknowns from the solution vectors the models keep
+(``giveFreeUnknownVector``): ``NonStationaryTransportProblem`` gives the vector
+of the step; ``NLTransientTransportProblem`` the vector of the current or the
+previous step when the requested time is exactly one of them, and otherwise
+the vector built before the evaluation outside parallel regions
+(``prepareFreeUnknowns``, with the expressions of ``giveUnknownComponent``:
+``psi r_c + (1 - psi) r_p`` at a time between the steps,
+``alpha r_c + (1 - alpha) r_p`` at the intermediate time). With
+``changingproblemsize`` (the unknowns kept in the dofs) they gather element by
+element. The right hand side part of the
+prescribed values (``assembleDirichletBcRhsVector``) stays on the object
+oriented path, evaluated by several threads: it needs the matrices of the
+elements with a prescribed value only.
 
 The material kernels: ``IsotropicHeatTransferKernelFor<M>`` for ``isoheat``
 with constant conductivity, capacity and density (pure arithmetic on flat
@@ -892,6 +902,6 @@ object oriented evaluation give the same element results, bitwise (the
 assembled ones as described in `Writing a kernel`_);
 ``tests/regression/tm/transportbatch01-07`` compare them for all element
 kernels with ``TransientTransport`` and ``StationaryProblem``,
-``transportbatch08-12`` with ``NonStationaryProblem`` and
+``transportbatch08-14`` with ``NonStationaryProblem`` and
 ``NLTransientTransportProblem``, each with a test of the printed split
 (``:split``).
