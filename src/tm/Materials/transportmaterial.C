@@ -187,7 +187,7 @@ HeMoTransportMaterialStatus :: saveContext(DataStream &stream, ContextMode mode)
         THROW_CIOERR(iores);
     }
 
-    if ( stream.read(temperature) ) {
+    if ( !stream.write(temperature) ) {
         THROW_CIOERR(CIO_IOERR);
     }
 
@@ -199,7 +199,7 @@ HeMoTransportMaterialStatus :: saveContext(DataStream &stream, ContextMode mode)
         THROW_CIOERR(iores);
     }
 
-    if ( stream.read(humidity) ) {
+    if ( !stream.write(humidity) ) {
         THROW_CIOERR(CIO_IOERR);
     }
 

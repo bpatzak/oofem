@@ -1,0 +1,42 @@
+hemokunzel_restart01.out
+TransientTransport with hemokunzel (heat and moisture) restarted from a context file (run with -c, then -r 2; the ctest hemokunzel_restart01.in:restart): four tr1hmt elements, the left edge at 298.15 K and 60 % humidity, the right edge at 323.15 K, the body starting at 293.15 K and 90 %. The status saves its temperature and humidity (HeMoTransportMaterialStatus), so the restart reads the context; steps 3 and 4 after the restart equal the uninterrupted run
+transienttransport nsteps 4 deltat 36000. alpha 0.5 lumped forceScale 2 0 0 forceScaleDofs 2 10 14 rtolf 1e-5 lstype 0 smtype 1 nmodules 1
+errorcheck
+domain HeMa1
+OutputManager tstep_all dofman_all element_all
+ndofman 6 nelem 4 ncrosssect 1 nmat 1 nbc 2 nic 2 nltf 1 nset 3
+node 1 coords 3 0.0 0.0 0.0
+node 2 coords 3 0.1 0.0 0.0
+node 3 coords 3 0.2 0.0 0.0
+node 4 coords 3 0.0 0.1 0.0
+node 5 coords 3 0.1 0.1 0.0
+node 6 coords 3 0.2 0.1 0.0
+tr1hmt 1 nodes 3 1 5 4
+tr1hmt 2 nodes 3 1 2 5
+tr1hmt 3 nodes 3 2 6 5
+tr1hmt 4 nodes 3 2 3 6
+SimpleTransportCS 1 thickness 1.0 mat 1 set 1
+hemokunzel 1 d 2000. iso_type 0 iso_a 4.83 iso_n 0.183 iso_wh 109.5 mu 10. permeability_type 2 A 0.001 lambda0 1.3 b 8. cs 880.
+BoundaryCondition 1 loadTimeFunction 1 dofs 2 10 14 values 2 298.15 0.6 set 2
+BoundaryCondition 2 loadTimeFunction 1 dofs 1 10 values 1 323.15 set 3
+InitialCondition 1 Conditions 1 u 293.15 dofs 1 10 set 1
+InitialCondition 2 Conditions 1 u 0.9 dofs 1 14 set 1
+ConstantFunction 1 f(t) 1.
+Set 1 elementranges {(1 4)}
+Set 2 nodes 2 1 4
+Set 3 nodes 2 3 6
+
+#%BEGIN_CHECK%
+#NODE tStep 2 number 2 dof 10 unknown d value 3.13223059e+02 tolerance 3e-04
+#NODE tStep 2 number 2 dof 14 unknown d value 9.01699787e-01 tolerance 9e-07
+#NODE tStep 2 number 5 dof 10 unknown d value 3.13329987e+02 tolerance 3e-04
+#NODE tStep 2 number 5 dof 14 unknown d value 9.01595226e-01 tolerance 9e-07
+#NODE tStep 3 number 2 dof 10 unknown d value 3.09799092e+02 tolerance 3e-04
+#NODE tStep 3 number 2 dof 14 unknown d value 9.01985412e-01 tolerance 9e-07
+#NODE tStep 3 number 5 dof 10 unknown d value 3.09856291e+02 tolerance 3e-04
+#NODE tStep 3 number 5 dof 14 unknown d value 9.02214524e-01 tolerance 9e-07
+#NODE tStep 4 number 2 dof 10 unknown d value 3.11488308e+02 tolerance 3e-04
+#NODE tStep 4 number 2 dof 14 unknown d value 9.02604298e-01 tolerance 9e-07
+#NODE tStep 4 number 5 dof 10 unknown d value 3.11587728e+02 tolerance 3e-04
+#NODE tStep 4 number 5 dof 14 unknown d value 9.03059382e-01 tolerance 9e-07
+#%END_CHECK%
