@@ -24,7 +24,8 @@ A batch combines two independent halves, the *kernels*:
   implements the kinematics of one element type with its integration rule.
   It reports the gradient measure it produces at the integration points
   (``GradientMeasure``: ``SmallStrain3d`` with 6 components, ``PlaneStress``
-  with 3, ``PlaneStrain`` with 4), the
+  with 3, ``PlaneStrain`` with 4; for a scalar field ``ScalarField3d`` with 4,
+  the gradient and the field, and ``ScalarField2d`` with 3), the
   number of integration points, the number of element dofs and the size of
   its geometry data. It computes the geometry data of an element (e.g. the
   inverse Jacobian and ``dV`` at the integration points, from which ``dN/dx``
@@ -63,9 +64,14 @@ The element unknowns are read directly from the vector of the free unknowns
 of the engineering model (``EngngModel::giveFreeUnknownVector``, implemented by
 ``LinearStatic`` and ``NonLinearStatic``) through a gather map (the index of
 each free DOF of each element, rebuilt when the equation numbering changes);
-prescribed DOFs are asked for their values as before. Elements with nodal
-coordinate systems or DOFs other than ``MasterDof``, models without the
-vector and the step of the initial conditions use
+prescribed DOFs are asked for their values as ``MasterDof::giveUnknown`` asks
+for them (from the boundary condition with the classic DOF handling, from the
+engineering model with the new one, ``EngngModel::newDofHandling``). The value
+mode is that of the element kernel (``ElementKernel::giveUnknownMode``:
+``VM_Total`` by default), ``VM_Velocity`` for the mass terms. The vector is
+asked for once per evaluation, by one thread. Elements with nodal coordinate
+systems or DOFs other than ``MasterDof``, models without the vector and, with
+the classic DOF handling, the step of the initial conditions use
 ``Element::computeVectorOf``; the values are the same (Debug builds check it).
 The batch scatters the element vectors and matrices with the location arrays the
 elements keep (``Element::giveCachedLocationArray``). For ``CompCol`` and
@@ -100,6 +106,36 @@ groups the accepted elements by element class,
 material, cross section and number of integration points into batches, and
 prints the split with the reasons of the refusals. It is not used in
 parallel (MPI) analyses.
+
+Batch operations
+----------------
+
+An assembler tells which element contributions the batches can evaluate in its
+place (``VectorAssembler::giveBatchOperation``,
+``MatrixAssembler::giveBatchOperation``, ``src/core/batch/batchoperation.h``),
+for its own class only (``typeid``: a derived assembler may collect other
+contributions):
+
+- ``BO_InternalForces``: ``InternalForceAssembler``;
+- ``BO_Tangent``: ``TangentAssembler``, with its response mode;
+- ``BO_InertiaForces``: ``InertiaForceAssembler``, the mass (capacity) terms
+  ``M v`` from the velocities;
+- ``BO_LumpedMass``: ``LumpedMassVectorAssembler``, the row sums of ``M``;
+- ``BO_EffectiveTangent``: ``EffectiveTangentAssembler``, ``k K + m M``
+  with ``M`` lumped or not, with the steps of the assembler (``K_ij k + m
+  M_ij``; the lumped ``M`` with the row sums, summed from zero, on the
+  diagonal).
+
+A batch evaluates an operation only if both of its kernels support it
+(``ElementKernel::supports``, ``MaterialKernel::supports``; by default the
+internal forces and the stiffness). For the others its elements are evaluated
+by the object oriented path (``BatchManager::isBatched(number, op)``), so a
+structural batch leaves the mass matrices and inertia forces of its elements
+to them. The mass operations take the mass density (capacity) at the
+integration points from the material kernel (``MaterialKernel::computeMass``)
+and the element mass terms and matrix from the element kernel
+(``ElementKernel::computeMassTerms``, ``computeMassMatrix``). Only the
+evaluation of the internal forces updates the temp state of a batch.
 
 Writing a kernel
 ----------------
@@ -223,8 +259,13 @@ instantiate them:
   marked ``OOFEM_BATCH_CLONES``.
 
 So the object oriented and the batched evaluation of an element give the same
-results (bitwise on one thread), and both differ from the generic loops only
-by rounding. The material stiffness is taken as symmetric by both as the
+element vectors and matrices (bitwise), and both differ from the generic loops
+only by rounding. The assembled vectors and matrices are bitwise the same on
+one thread when the batches add the elements in the order of the object
+oriented path (one batch, or the batched elements numbered before the
+others); the batches assemble before the other elements, batch by batch, so
+at a node shared by elements of different batches, or by batched and other
+elements, the sums are otherwise made in another order (rounding). The material stiffness is taken as symmetric by both as the
 material says (``Material::isCharacteristicMtrxSymmetric``; a
 ``SimpleCrossSection`` without its own material number would answer false
 whatever the material). Write new kinematics in the same way: only arithmetic
@@ -522,8 +563,8 @@ point (with a thickness or a radius for 2D families). Its layers follow the
      measure.
 
 6. **Engineering model.** A batch replaces only the contributions of
-   assemblers that report a ``BatchOperation``
-   (``InternalForceAssembler``, ``TangentAssembler``) and is updated by
+   assemblers that report a ``BatchOperation`` it supports (see
+   `Batch operations`_) and is updated by
    ``StructuralEngngModel::updateInternalState``. A family used by other
    engineering models (e.g. transport problems, with conductivity and
    capacity matrices) needs its assemblers to report batch operations and
@@ -640,8 +681,9 @@ the example (``src/sm/Materials/misesmatcore.h``):
   ``double`` lane by lane, not on ``Lanes``.
 
 Both paths call the same compiled functions with the same arguments, so their
-results are bitwise identical (at one thread; with more threads the assembly
-sums in a different order on both paths). The core can also be tested
+element results are bitwise identical (the assembled ones as described in
+`Writing a kernel`_; with more threads the assembly sums in a different order
+on both paths). The core can also be tested
 directly: ``tests/unit/test_misesmatcore.C`` compares the consistent tangents
 with finite differences of the returns and the returns with analytic
 solutions.
@@ -694,8 +736,9 @@ strain (``giveRealStress_PlaneStress``, ``giveStiffnessMatrix_PlaneStress``,
 and the ``_PlaneStrain`` pair, as ``Solid2dLoop``); all are classes derived
 from instances of ``StructuralMaterialKernelFor<M>``. The element side
 (geometry, strains, element forces and stiffness) is that of the element
-kernel, so the results are bitwise identical to the object oriented path at
-one thread. The batch gains the evaluation of the kinematics and the direct
+kernel, so the element results are bitwise identical to the object oriented
+path (the assembled ones on one thread as described in `Writing a
+kernel`_). The batch gains the evaluation of the kinematics and the direct
 gather and scatter; the material costs what it costs on the object oriented
 path.
 
@@ -756,9 +799,8 @@ work unchanged:
   their batches (``ElementBatch::updateInternalState``), e.g. after the
   solution of a ``LinearStatic`` problem.
 
-The assemblers report which contributions a batch may replace
-(``VectorAssembler::giveBatchOperation``,
-``MatrixAssembler::giveBatchOperation``): ``InternalForceAssembler`` and
-``TangentAssembler``, and only these classes, not classes derived from them.
-All other assemblers collect the contributions of all elements, batched or
-not, through the object oriented path.
+The assemblers report which contributions a batch may replace (see `Batch
+operations`_), only for their own classes, not for classes derived from them.
+All other assemblers, and the operations a batch does not support, collect the
+contributions of all elements, batched or not, through the object oriented
+path.

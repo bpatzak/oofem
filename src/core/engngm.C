@@ -1218,18 +1218,18 @@ void EngngModel :: assemble(SparseMtrx &answer, TimeStep *tStep, const MatrixAss
     // batched elements (see BatchManager): their stiffness matrices come from the batches, the element
     // loop below skips them; only for the numberings whose location arrays the elements keep
     BatchManager *bm = domain->giveBatchManager();
-    MatResponseMode batchMode = TangentStiffness;
-    const bool batches = bm && ma.giveBatchOperation(batchMode) == BO_Tangent && s.giveLocationCacheSlot() >= 0 &&
+    const BatchMatrixOperation mop = ma.giveBatchOperation();
+    const bool batches = bm && mop.op != BO_None && s.giveLocationCacheSlot() >= 0 && bm->supports(mop.op) &&
                          bm->isActive(tStep);
     if ( batches ) {
-        bm->assembleTangent(answer, batchMode, tStep, ma, s);
+        bm->assembleTangent(answer, mop, tStep, ma, s);
     }
 
     // computes the contribution mat of an element and returns its location array: the one kept by the
     // element when there is (MatrixAssembler::cachedLocationFromElement), loc otherwise; nullptr if the
     // element has no contribution
     auto elementContribution = [&] (int ielem, IntArray &loc, FloatMatrix &mat, FloatMatrix &R) -> const IntArray * {
-        if ( batches && bm->isBatched(ielem) ) {
+        if ( batches && bm->isBatched(ielem, mop.op) ) {
             return nullptr;
         }
         auto element = domain->giveElement(ielem);
@@ -1806,8 +1806,9 @@ void EngngModel :: assembleVectorFromElements(FloatArray &answer, TimeStep *tSte
     // batched elements (see BatchManager): their contributions come from the batches (evaluated by the
     // threads of the region below, before the element loop), the element loop skips them
     BatchManager *bm = domain->giveBatchManager();
-    const bool batches = bm && va.giveBatchOperation() == BO_InternalForces && mode == VM_Total &&
-                         s.giveLocationCacheSlot() >= 0 && bm->isActive(tStep);
+    const BatchOperation vop = va.giveBatchOperation();
+    const bool batches = bm && vop != BO_None && mode == VM_Total && s.giveLocationCacheSlot() >= 0 &&
+                         bm->supports(vop) && bm->isActive(tStep);
     // An element without any equation in the numbering contributes nothing to answer, and if evaluating the
     // contributions changes nothing (VectorAssembler::isFreeOfSideEffects) it is skipped: the reactions (prescribed
     // equations) need the elements at the supports only. Not with the norms, which are assembled by dof id.
@@ -1849,7 +1850,7 @@ void EngngModel :: assembleVectorFromElements(FloatArray &answer, TimeStep *tSte
         }
 
         if ( batches ) {
-            bm->assembleInternalForces(localAnswer, localNorms, tStep, va, s);
+            bm->assembleVector(vop, localAnswer, localNorms, tStep, va, s);
         }
 
         // The three loops (element contributions, body loads, boundary loads) are kept separate,
@@ -1858,7 +1859,7 @@ void EngngModel :: assembleVectorFromElements(FloatArray &answer, TimeStep *tSte
  #pragma omp for schedule(runtime) nowait
 #endif
         for ( int i = 1; i <= nelem; i++ ) {
-            if ( batches && bm->isBatched(i) ) {
+            if ( batches && bm->isBatched(i, vop) ) {
                 continue;
             }
             Element *element = domain->giveElement(i);

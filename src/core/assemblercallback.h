@@ -39,6 +39,7 @@
 #include "valuemodetype.h" ///@todo We shouldn't have this for assembling vectors or matrices(!) / Mikael
 #include "matresponsemode.h"
 #include "chartype.h"
+#include "batch/batchoperation.h"
 
 namespace oofem {
 class IntArray;
@@ -56,15 +57,6 @@ class UnknownNumberingScheme;
 class SparseMtrx;
 class ActiveBoundaryCondition;
 
-/**
- * Element contributions an assembler collects that the batched element path (see BatchManager) can evaluate instead
- * of the elements; BO_None for everything else, which the elements always evaluate.
- */
-enum BatchOperation {
-    BO_None,
-    BO_InternalForces, ///< Internal forces (InternalForceAssembler)
-    BO_Tangent,        ///< Stiffness matrix (TangentAssembler), of the response mode given with it
-};
 
 /**
  * Callback class for assembling specific types of vectors.
@@ -115,11 +107,8 @@ public:
 class OOFEM_EXPORT MatrixAssembler
 {
 public:
-    /**
-     * Element contributions that batches can evaluate (see BatchOperation), BO_None by default.
-     * @param rmode Response mode of the matrix (for BO_Tangent).
-     */
-    virtual BatchOperation giveBatchOperation(MatResponseMode &rmode) const { return BO_None; }
+    /// Element contributions that batches can evaluate, with their parameters (see BatchOperation), BO_None by default.
+    virtual BatchMatrixOperation giveBatchOperation() const { return BatchMatrixOperation(); }
 
     virtual void matrixFromElement(FloatMatrix &mat, Element &element, TimeStep *tStep) const;
     virtual void matrixFromLoad(FloatMatrix &mat, Element &element, BodyLoad *load, TimeStep *tStep) const;
@@ -188,6 +177,8 @@ public:
 class OOFEM_EXPORT LumpedMassVectorAssembler : public VectorAssembler
 {
 public:
+    /// BO_LumpedMass for this class (not for derived classes, which may collect other contributions).
+    BatchOperation giveBatchOperation() const override;
     void vectorFromElement(FloatArray &vec, Element &element, TimeStep *tStep, ValueModeType mode) const override;
 };
 
@@ -198,6 +189,8 @@ public:
 class OOFEM_EXPORT InertiaForceAssembler : public VectorAssembler
 {
 public:
+    /// BO_InertiaForces for this class (not for derived classes, which may collect other contributions).
+    BatchOperation giveBatchOperation() const override;
     void vectorFromElement(FloatArray &vec, Element &element, TimeStep *tStep, ValueModeType mode) const override;
 };
 
@@ -236,7 +229,7 @@ public:
     TangentAssembler(MatResponseMode m = TangentStiffness): MatrixAssembler(), rmode(m) {}
 
     /// BO_Tangent with the response mode, for this class (not for derived classes, which may collect other contributions).
-    BatchOperation giveBatchOperation(MatResponseMode &m) const override;
+    BatchMatrixOperation giveBatchOperation() const override;
 
     void matrixFromElement(FloatMatrix &mat, Element &element, TimeStep *tStep) const override;
     void matrixFromLoad(FloatMatrix &mat, Element &element, BodyLoad *load, TimeStep *tStep) const override;
@@ -270,6 +263,8 @@ protected:
 
 public:
     EffectiveTangentAssembler(MatResponseMode mode, bool lumped, double k, double m);
+    /// BO_EffectiveTangent with its coefficients, for this class (not for derived classes).
+    BatchMatrixOperation giveBatchOperation() const override;
     void matrixFromElement(FloatMatrix &mat, Element &element, TimeStep *tStep) const override;
     void matrixFromLoad(FloatMatrix &mat, Element &element, BodyLoad *load, TimeStep *tStep) const override;
     void matrixFromSurfaceLoad(FloatMatrix &mat, Element &element, BoundaryLoad *load, int boundary, TimeStep *tStep) const override;

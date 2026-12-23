@@ -68,8 +68,8 @@ protected:
     IntArray sets;
     bool precomputedGeometry;
     std::vector< std::unique_ptr< ElementBatch > >batches;
-    /// Whether an element (by its number - 1) belongs to a batch.
-    std::vector< char >batched;
+    /// The batch of an element (by its number - 1), -1 for none.
+    std::vector< int >batchOf;
     bool disabled = false;
 
 public:
@@ -87,18 +87,28 @@ public:
      * batched path is switched off for good). To be called outside of parallel regions.
      */
     bool isActive(TimeStep *tStep);
-    /// Whether the element with the given number is evaluated by a batch (when isActive).
-    bool isBatched(int elementNumber) const { return !batched.empty() && batched [ elementNumber - 1 ]; }
+    /**
+     * Whether the element with the given number belongs to a batch (when isActive), whose evaluation of the internal
+     * forces also updates its state (see updateInternalState).
+     */
+    bool isBatched(int elementNumber) const { return !batchOf.empty() && batchOf [ elementNumber - 1 ] >= 0; }
+    /// Whether the element with the given number is evaluated by a batch for the operation op (when isActive).
+    bool isBatched(int elementNumber, BatchOperation op) const
+    {
+        return !batchOf.empty() && batchOf [ elementNumber - 1 ] >= 0 && batches [ batchOf [ elementNumber - 1 ] ]->supports(op);
+    }
+    /// Whether some batch evaluates the operation op.
+    bool supports(BatchOperation op) const;
 
-    /// See ElementBatch::assembleInternalForces (called inside a parallel region by all its threads).
-    void assembleInternalForces(FloatArray &answer, FloatArray *eNorms, TimeStep *tStep, const VectorAssembler &va,
-                                const UnknownNumberingScheme &s);
-    /// See ElementBatch::assembleTangent.
-    void assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeStep *tStep, const MatrixAssembler &ma,
+    /// See ElementBatch::assembleVector (called inside a parallel region by all its threads), for the batches supporting op.
+    void assembleVector(BatchOperation op, FloatArray &answer, FloatArray *eNorms, TimeStep *tStep, const VectorAssembler &va,
+                        const UnknownNumberingScheme &s);
+    /// See ElementBatch::assembleTangent, for the batches supporting the operation.
+    void assembleTangent(SparseMtrx &answer, const BatchMatrixOperation &mop, TimeStep *tStep, const MatrixAssembler &ma,
                          const UnknownNumberingScheme &s);
     /// See ElementBatch::updateInternalState.
     void updateInternalState(TimeStep *tStep);
-    /// See ElementBatch::raiseFailures (after the parallel region of assembleInternalForces).
+    /// See ElementBatch::raiseFailures (after the parallel region of assembleVector).
     void raiseFailures();
     /// Writes the temp state of the batches into the statuses, before these are committed (ElementBatch::pushToStatuses).
     void updateYourself(TimeStep *tStep);

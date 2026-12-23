@@ -89,6 +89,8 @@ protected:
     std::vector< double >stateC, stateT;
     /// Whether the temp state was evaluated since the last push to the statuses (set by the threads of a parallel region).
     std::atomic< bool >evaluated { false };
+    /// The operations the batch evaluates (both kernels support them), by BatchOperation.
+    bool operations [ BO_Count ];
 
     /// Colours of the groups for the concurrent matrix assembly (group indices).
     struct Colors {
@@ -135,16 +137,24 @@ protected:
     /// What the gather needs from the engineering model, the same for all elements of one evaluation.
     struct GatherContext {
         EngngModel *em = nullptr;
+        /// The value mode of the unknowns (VM_Total, VM_TotalIntrinsic, VM_Velocity).
+        ValueModeType mode = VM_Total;
+        /// MasterDof::giveUnknown of the classic dof handling (EngngModel::newDofHandling false): prescribed values
+        /// from the boundary conditions.
+        bool classic = true;
         /// The vector of the free unknowns; nullptr: all elements gather by Element::computeVectorOf.
         const FloatArray *u = nullptr;
     };
+    /// The gather context of the current evaluation, set by one thread of a parallel region for all of them.
+    GatherContext sharedGather;
     /// Rebuilds the gather map if the equation numbering changed (not thread safe).
     void updateGatherMap();
-    /// The gather context of an evaluation of the total unknowns at tStep.
-    GatherContext giveGatherContext(TimeStep *tStep) const;
+    /// The gather context of an evaluation of the unknowns of the given value mode at tStep.
+    GatherContext giveGatherContext(TimeStep *tStep, ValueModeType mode) const;
     /**
-     * Unknowns of element e (location array order) into u (value k at u[k * BatchLanes]), with the same values as
-     * Element::computeVectorOf. Failures are recorded (recordFailure), as it runs in parallel regions.
+     * Unknowns of element e (location array order) of the value mode of g into u (value k at u[k * BatchLanes]), with
+     * the same values as Element::computeVectorOf. Failures are recorded (recordFailure), as it runs in parallel
+     * regions.
      */
     void gatherUnknowns(int e, TimeStep *tStep, const GatherContext &g, double *u, Work &w);
 
@@ -196,9 +206,14 @@ protected:
      * temp state); the lanes not active get zero unknowns. Returns the geometry data.
      */
     const double *evaluate(int g, const bool *active, TimeStep *tStep, const GatherContext &gc, Work &w);
-    /// Element stiffness matrices of group g into the work arrays, with the location arrays of its active lanes.
-    void computeGroupTangent(int g, const bool *active, MatResponseMode rmode, TimeStep *tStep, const MatrixAssembler &ma,
-                             const UnknownNumberingScheme &s, Work &w);
+    /// Mass matrices of the elements of group g (lanes interleaved, row major) into w.Me, from the mass at the IPs.
+    void computeGroupMass(int g, const bool *active, const double *geo, TimeStep *tStep, Work &w);
+    /**
+     * Element matrices of group g (stiffness, or the effective tangent k K + m M) into the work arrays, with the
+     * location arrays of its active lanes.
+     */
+    void computeGroupTangent(int g, const bool *active, const BatchMatrixOperation &mop, TimeStep *tStep,
+                             const MatrixAssembler &ma, const UnknownNumberingScheme &s, Work &w);
     const std::vector< IntArray > &giveColors(const MatrixAssembler &ma, const UnknownNumberingScheme &s);
 
 public:
@@ -214,22 +229,28 @@ public:
     const std::vector< Element * > &giveElements() const { return elements; }
     /// Whether the batch can be used in this evaluation (see MaterialKernel::isApplicable).
     bool isApplicable(TimeStep *tStep) const { return mk->isApplicable(tStep); }
+    /// Whether the batch evaluates the operation (both kernels support it).
+    bool supports(BatchOperation op) const { return op > BO_None && op < BO_Count && operations [ op ]; }
 
     /**
-     * Adds the internal forces of the batch elements to answer (and their squared norms by dof id to eNorms). Called
-     * inside a parallel region by all its threads, each with its own answer: the elements are distributed by an
-     * orphaned static loop (without a barrier at its end).
+     * Adds the element vectors of the operation op (BO_InternalForces, BO_InertiaForces, BO_LumpedMass) of the batch
+     * elements to answer (and their squared norms by dof id to eNorms). Called inside a parallel region by all its
+     * threads, each with its own answer: the elements are distributed by an orphaned static loop (without a barrier at
+     * its end).
      */
-    void assembleInternalForces(FloatArray &answer, FloatArray *eNorms, TimeStep *tStep, const VectorAssembler &va,
-                                const UnknownNumberingScheme &s);
-    /// Adds the stiffness matrices of the batch elements to answer (in parallel by element colours if the matrix allows it).
-    void assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeStep *tStep, const MatrixAssembler &ma,
+    void assembleVector(BatchOperation op, FloatArray &answer, FloatArray *eNorms, TimeStep *tStep,
+                        const VectorAssembler &va, const UnknownNumberingScheme &s);
+    /**
+     * Adds the element matrices of the operation (BO_Tangent, BO_EffectiveTangent) of the batch elements to answer
+     * (in parallel by element colours if the matrix allows it).
+     */
+    void assembleTangent(SparseMtrx &answer, const BatchMatrixOperation &mop, TimeStep *tStep, const MatrixAssembler &ma,
                          const UnknownNumberingScheme &s);
     /// Evaluates the temp state of all IPs for the current unknowns (without assembling).
     void updateInternalState(TimeStep *tStep);
     /**
      * Stops with an error if an evaluation in a parallel region failed (see Failure); called after the parallel
-     * region of assembleInternalForces (by EngngModel::assembleVectorFromElements).
+     * region of assembleVector (by EngngModel::assembleVectorFromElements).
      */
     void raiseFailures();
 

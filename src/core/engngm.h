@@ -594,7 +594,8 @@ public:
      * the unknown of a MasterDof with equation number eq > 0 (Dof::__giveEquationNumber) is the value at index eq - 1;
      * nullptr if the receiver keeps the unknowns otherwise (the default) or not for this mode and step. Lets batched
      * code read the unknowns of many elements directly (see ElementBatch); a model must return nullptr whenever
-     * giveUnknownComponent would not return exactly these values.
+     * giveUnknownComponent would not return exactly these values. The vector is read by the threads of the evaluation
+     * after one of them asked for it: it must stay the same until the unknowns change.
      */
     virtual const FloatArray *giveFreeUnknownVector(ValueModeType /*mode*/, TimeStep * /*tStep*/, Domain * /*d*/) { return nullptr; }
 

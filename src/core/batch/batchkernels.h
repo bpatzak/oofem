@@ -39,6 +39,8 @@
 #include "internalstatetype.h"
 #include "materialmode.h"
 #include "matresponsemode.h"
+#include "valuemodetype.h"
+#include "batch/batchoperation.h"
 #include "error.h"
 
 #include <atomic>
@@ -101,6 +103,14 @@ enum class GradientMeasure {
     SmallStrain3d, ///< Small strain in Voigt notation (xx, yy, zz, yz, xz, xy), 6 components; stress of the same layout.
     PlaneStress,   ///< Small strain of plane stress (xx, yy, xy), 3 components (material mode _PlaneStress); stress xx, yy, xy.
     PlaneStrain,   ///< Small strain of plane strain (xx, yy, zz = 0, xy), 4 components (material mode _PlaneStrain); stress xx, yy, zz, xy.
+    /**
+     * A scalar field (temperature, humidity) in 3D: its gradient and its value (gx, gy, gz, u), 4 components (material
+     * mode _3dHeat); "stress": the flux and the internal source (qx, qy, qz, s). The element forces are
+     * -(B^T q + N s) dV; the material stiffness is used in its gradient block only (the conductivity B^T k B).
+     */
+    ScalarField3d,
+    /// A scalar field in 2D (gx, gy, u), 3 components (material mode _2dHeat); "stress" (qx, qy, s), see ScalarField3d.
+    ScalarField2d,
 };
 
 /// Number of components of a gradient measure (and of the corresponding stress).
@@ -110,6 +120,8 @@ constexpr int giveGradientSize(GradientMeasure m)
     case GradientMeasure::SmallStrain3d: return 6;
     case GradientMeasure::PlaneStress: return 3;
     case GradientMeasure::PlaneStrain: return 4;
+    case GradientMeasure::ScalarField3d: return 4;
+    case GradientMeasure::ScalarField2d: return 3;
     }
     return 0;
 }
@@ -117,15 +129,18 @@ constexpr int giveGradientSize(GradientMeasure m)
 /// Material mode of the integration points evaluated with a gradient measure.
 constexpr MaterialMode giveGradientMaterialMode(GradientMeasure m)
 {
-    return m == GradientMeasure::SmallStrain3d ? _3dMat : ( m == GradientMeasure::PlaneStress ? _PlaneStress : _PlaneStrain );
+    return m == GradientMeasure::SmallStrain3d ? _3dMat : m == GradientMeasure::PlaneStress ? _PlaneStress :
+           m == GradientMeasure::PlaneStrain ? _PlaneStrain : m == GradientMeasure::ScalarField3d ? _3dHeat : _2dHeat;
 }
 
 /// Reason given by a material kernel for an integration point in another material mode than that of the measure.
 constexpr const char *giveOtherMaterialModeReason(GradientMeasure m)
 {
     return m == GradientMeasure::SmallStrain3d ? "material mode other than 3D" :
-           ( m == GradientMeasure::PlaneStress ? "material mode other than plane stress" :
-             "material mode other than plane strain" );
+           m == GradientMeasure::PlaneStress ? "material mode other than plane stress" :
+           m == GradientMeasure::PlaneStrain ? "material mode other than plane strain" :
+           m == GradientMeasure::ScalarField3d ? "material mode other than 3D heat (_3dHeat)" :
+           "material mode other than 2D heat (_2dHeat)";
 }
 
 /// Name of a gradient measure (for messages and the registration keys of the material kernels).
@@ -135,6 +150,8 @@ inline const char *giveGradientMeasureName(GradientMeasure m)
     case GradientMeasure::SmallStrain3d: return "SmallStrain3d";
     case GradientMeasure::PlaneStress: return "PlaneStress";
     case GradientMeasure::PlaneStrain: return "PlaneStrain";
+    case GradientMeasure::ScalarField3d: return "ScalarField3d";
+    case GradientMeasure::ScalarField2d: return "ScalarField2d";
     }
     return "";
 }
@@ -241,6 +258,27 @@ public:
      * @param symmetric The material stiffness matrices are symmetric (then the element stiffness is).
      */
     virtual void computeStiffness(const double *geo, const double *D, bool symmetric, double *Ke) const = 0;
+
+    /**
+     * Whether the kernel evaluates the operation op (see BatchOperation); the default: the internal forces and the
+     * stiffness. A kernel supporting BO_InertiaForces, BO_LumpedMass or BO_EffectiveTangent implements
+     * computeMassTerms and computeMassMatrix.
+     */
+    virtual bool supports(BatchOperation op) const { return op == BO_InternalForces || op == BO_Tangent; }
+    /**
+     * Value mode of the element unknowns from which the gradients of the internal forces are computed (the mode the
+     * element asks its dofs for): VM_Total by default; the transport elements take VM_TotalIntrinsic (the field at
+     * the intermediate time of the step).
+     */
+    virtual ValueModeType giveUnknownMode() const { return VM_Total; }
+    /**
+     * Mass (capacity) terms M v of a group from the mass density at the IPs (nip values) and the element velocities v
+     * (number of dofs), into fe (number of dofs).
+     */
+    virtual void computeMassTerms(const double * /*geo*/, const double * /*rho*/, const double * /*v*/,
+                                  double * /*fe*/) const { }
+    /// Mass (capacity) matrix of a group (number of dofs squared, row major) from the mass density at the IPs.
+    virtual void computeMassMatrix(const double * /*geo*/, const double * /*rho*/, double * /*Me*/) const { }
 };
 
 
@@ -348,6 +386,18 @@ public:
      * without committed state).
      */
     virtual void initTempState(const double * /*stateC*/, double * /*stateT*/, int /*stride*/) const { }
+    /**
+     * Whether the kernel evaluates the operation op (see BatchOperation); the default: the internal forces and the
+     * stiffness. A kernel supporting BO_InertiaForces, BO_LumpedMass or BO_EffectiveTangent implements computeMass.
+     */
+    virtual bool supports(BatchOperation op) const { return op == BO_InternalForces || op == BO_Tangent; }
+    /**
+     * Mass density (capacity) at nblocks blocks of BatchLanes integration points (one value per IP and lane), for the
+     * temp state.
+     * @param lanes Elements of the lanes (see integrate).
+     */
+    virtual void computeMass(int /*nblocks*/, const double * /*stateC*/, const double * /*stateT*/, double * /*rho*/,
+                             TimeStep * /*tStep*/, const BatchGroupLanes & /*lanes*/) const { }
     /// Writes the temp state of an IP (value k at stateT[k * stride]) into its status (not called if updatesStatuses).
     virtual void pushToStatus(GaussPoint *gp, const double *stateT, int stride) const = 0;
     /**

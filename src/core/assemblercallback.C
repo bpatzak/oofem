@@ -137,10 +137,36 @@ BatchOperation InternalForceAssembler :: giveBatchOperation() const
 }
 
 
-BatchOperation TangentAssembler :: giveBatchOperation(MatResponseMode &m) const
+BatchMatrixOperation TangentAssembler :: giveBatchOperation() const
 {
-    m = this->rmode;
-    return typeid( * this ) == typeid( TangentAssembler ) ? BO_Tangent : BO_None;
+    BatchMatrixOperation o;
+    o.rmode = this->rmode;
+    o.op = typeid( * this ) == typeid( TangentAssembler ) ? BO_Tangent : BO_None;
+    return o;
+}
+
+
+BatchOperation LumpedMassVectorAssembler :: giveBatchOperation() const
+{
+    return typeid( * this ) == typeid( LumpedMassVectorAssembler ) ? BO_LumpedMass : BO_None;
+}
+
+
+BatchOperation InertiaForceAssembler :: giveBatchOperation() const
+{
+    return typeid( * this ) == typeid( InertiaForceAssembler ) ? BO_InertiaForces : BO_None;
+}
+
+
+BatchMatrixOperation EffectiveTangentAssembler :: giveBatchOperation() const
+{
+    BatchMatrixOperation o;
+    o.rmode = this->rmode;
+    o.k = this->k;
+    o.m = this->m;
+    o.lumped = this->lumped;
+    o.op = typeid( * this ) == typeid( EffectiveTangentAssembler ) ? BO_EffectiveTangent : BO_None;
+    return o;
 }
 
 

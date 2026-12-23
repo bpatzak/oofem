@@ -65,7 +65,7 @@
 namespace oofem {
 struct ElementBatch :: Work {
     /// Arrays of a group (lanes interleaved).
-    std::vector< double >u, geo, grad, stress, D, fe, Ke, savedState;
+    std::vector< double >u, geo, grad, stress, D, fe, Ke, savedState, rho, Me;
     /// Arrays of one element.
     FloatArray uLane;
     FloatMatrix KeLane;
@@ -119,6 +119,10 @@ ElementBatch :: ElementBatch(Domain *d, std::unique_ptr< ElementKernel >ek, std:
     this->ncState = this->mk->giveCommittedStateSize();
     this->ntState = this->mk->giveTempStateSize();
     this->ngroups = ( ( int ) this->elements.size() + W - 1 ) / W;
+    for ( int op = 0; op < BO_Count; op++ ) {
+        this->operations [ op ] = op != BO_None && this->ek->supports(( BatchOperation ) op) &&
+                                  this->mk->supports(( BatchOperation ) op);
+    }
 
     const std::size_t nipTotal = ( std::size_t ) this->ngroups * W * this->nip;
     this->stateC.assign(nipTotal * this->ncState, 0.0);
@@ -242,15 +246,18 @@ ElementBatch :: updateGatherMap()
 
 
 ElementBatch :: GatherContext
-ElementBatch :: giveGatherContext(TimeStep *tStep) const
+ElementBatch :: giveGatherContext(TimeStep *tStep, ValueModeType mode) const
 {
     GatherContext g;
     g.em = this->domain->giveEngngModel();
+    g.mode = mode;
+    g.classic = !g.em->newDofHandling();
     // the conditions under which MasterDof::giveUnknown returns the value giveUnknownComponent looks up for a free
-    // DOF (see Element::computeVectorOf): not at the step of the initial conditions, no unknowns dictionary
-    if ( !g.em->newDofHandling() && !g.em->requiresUnknownsDictionaryUpdate() &&
-         tStep->giveNumber() != g.em->giveNumberOfTimeStepWhenIcApply() ) {
-        g.u = g.em->giveFreeUnknownVector(VM_Total, tStep, this->domain);
+    // DOF (see Element::computeVectorOf): with the new dof handling always; with the classic one not at the step of
+    // the initial conditions and without an unknowns dictionary
+    if ( !g.classic || ( !g.em->requiresUnknownsDictionaryUpdate() &&
+                         tStep->giveNumber() != g.em->giveNumberOfTimeStepWhenIcApply() ) ) {
+        g.u = g.em->giveFreeUnknownVector(mode, tStep, this->domain);
     }
     return g;
 }
@@ -296,7 +303,7 @@ ElementBatch :: gatherUnknowns(int e, TimeStep *tStep, const GatherContext &g, d
     const int nd = this->ndofe;
     const int *m = this->gather.index.data() + ( std::size_t ) e * nd;
     if ( !g.u || m [ 0 ] == -2 ) {
-        el->computeVectorOf(VM_Total, tStep, w.uLane);
+        el->computeVectorOf(g.mode, tStep, w.uLane);
         if ( w.uLane.giveSize() != nd ) {
             this->recordFailure(FK_NumberOfUnknowns, el->giveNumber(), w.uLane.giveSize() );
             return; // u stays zero
@@ -318,13 +325,13 @@ ElementBatch :: gatherUnknowns(int e, TimeStep *tStep, const GatherContext &g, d
                 dofs = & el->giveCachedDofList(transformed);
             }
             Dof *dof = ( * dofs ) [ k ];
-            u [ k * W ] = dof ? static_cast< MasterDof * >( dof )->giveUnknownNoIc(VM_Total, tStep, g.em, true, false) : 0.;
+            u [ k * W ] = dof ? static_cast< MasterDof * >( dof )->giveUnknownNoIc(g.mode, tStep, g.em, g.classic, false) : 0.;
         }
     }
 #ifdef DEBUG
     // the values of the object oriented path, exactly
     FloatArray check;
-    el->computeVectorOf(VM_Total, tStep, check);
+    el->computeVectorOf(g.mode, tStep, check);
     for ( int k = 0; k < nd; k++ ) {
         if ( !( check [ k ] == u [ k * W ] || ( std::isnan(check [ k ]) && std::isnan(u [ k * W ]) ) ) ) {
             this->recordFailure(FK_GatherCheck, el->giveNumber(), k + 1);
@@ -376,17 +383,39 @@ ElementBatch :: evaluate(int g, const bool *active, TimeStep *tStep, const Gathe
 
 
 void
-ElementBatch :: assembleInternalForces(FloatArray &answer, FloatArray *eNorms, TimeStep *tStep, const VectorAssembler &va,
-                                       const UnknownNumberingScheme &s)
+ElementBatch :: computeGroupMass(int g, const bool *active, const double *geo, TimeStep *tStep, Work &w)
 {
     const int W = BatchLanes;
-    // called by all threads of the region: one of them updates the gather map (the barrier at the end of the single
-    // construct makes it visible to the others)
+    const std::size_t b0 = ( std::size_t ) g * this->nip;
+    w.rho.resize( ( std::size_t ) this->nip * W );
+    this->mk->computeMass(this->nip, this->ncState ? this->stateC.data() + b0 * this->ncState * W : nullptr,
+                          this->stateT.data() + b0 * this->ntState * W, w.rho.data(), tStep, this->giveGroupLanes(g, active) );
+    w.Me.resize( ( std::size_t ) this->ndofe * this->ndofe * W );
+    this->ek->computeMassMatrix(geo, w.rho.data(), w.Me.data() );
+}
+
+
+void
+ElementBatch :: assembleVector(BatchOperation op, FloatArray &answer, FloatArray *eNorms, TimeStep *tStep,
+                               const VectorAssembler &va, const UnknownNumberingScheme &s)
+{
+    const int W = BatchLanes;
+    const int nd = this->ndofe;
+    // called by all threads of the region: one of them updates the gather map and asks the engineering model for the
+    // vector of the unknowns (built once, see EngngModel::giveFreeUnknownVector); the barrier at the end of the single
+    // construct makes them visible to the others. The unknowns of the internal forces (in the mode of the element
+    // kernel) or the velocities of the mass terms.
 #ifdef _OPENMP
  #pragma omp single
 #endif
-    this->updateGatherMap();
-    const GatherContext gc = this->giveGatherContext(tStep);
+    {
+        // the lumped mass gathers nothing
+        if ( op != BO_LumpedMass ) {
+            this->updateGatherMap();
+            this->sharedGather = this->giveGatherContext(tStep, op == BO_InertiaForces ? VM_Velocity : this->ek->giveUnknownMode() );
+        }
+    }
+    const GatherContext gc = this->sharedGather;
 #ifdef _OPENMP
  #pragma omp for schedule(static) nowait
 #endif
@@ -397,9 +426,39 @@ ElementBatch :: assembleInternalForces(FloatArray &answer, FloatArray *eNorms, T
         }
         WorkScope ws;
         Work &w = ws.work();
-        const double *geo = this->evaluate(g, active, tStep, gc, w);
-        w.fe.resize( ( std::size_t ) this->ndofe * W );
-        this->ek->computeForces(geo, w.stress.data(), w.fe.data() );
+        w.fe.resize( ( std::size_t ) nd * W );
+        if ( op == BO_InternalForces ) {
+            const double *geo = this->evaluate(g, active, tStep, gc, w);
+            this->ek->computeForces(geo, w.stress.data(), w.fe.data() );
+        } else if ( op == BO_InertiaForces ) {
+            // M v: the velocities of the active lanes (zero in the others), the mass at the IPs
+            w.u.assign( ( std::size_t ) nd * W, 0. );
+            for ( int l = 0; l < W; l++ ) {
+                if ( active [ l ] ) {
+                    this->gatherUnknowns(g * W + l, tStep, gc, w.u.data() + l, w);
+                }
+            }
+            const double *geo = this->giveGeometry(g, w);
+            const std::size_t b0 = ( std::size_t ) g * this->nip;
+            w.rho.resize( ( std::size_t ) this->nip * W );
+            this->mk->computeMass(this->nip, this->ncState ? this->stateC.data() + b0 * this->ncState * W : nullptr,
+                                  this->stateT.data() + b0 * this->ntState * W, w.rho.data(), tStep,
+                                  this->giveGroupLanes(g, active) );
+            this->ek->computeMassTerms(geo, w.rho.data(), w.u.data(), w.fe.data() );
+        } else {
+            // BO_LumpedMass: the row sums of the mass matrix (as TransportElement::computeLumpedCapacityVector)
+            const double *geo = this->giveGeometry(g, w);
+            this->computeGroupMass(g, active, geo, tStep, w);
+            for ( int i = 0; i < nd; i++ ) {
+                for ( int l = 0; l < W; l++ ) {
+                    double sum = 0.;
+                    for ( int j = 0; j < nd; j++ ) {
+                        sum += w.Me [ ( i * nd + j ) * W + l ];
+                    }
+                    w.fe [ i * W + l ] = sum;
+                }
+            }
+        }
 
         // the elements in their order
         for ( int l = 0; l < W; l++ ) {
@@ -416,14 +475,14 @@ ElementBatch :: assembleInternalForces(FloatArray &answer, FloatArray *eNorms, T
             }
             // straight from the interleaved array: the additions of FloatArray::assemble and assembleSquared
             const double *fe = w.fe.data() + l;
-            for ( int k = 0; k < this->ndofe; k++ ) {
+            for ( int k = 0; k < nd; k++ ) {
                 const int eq = ( * loc ) [ k ];
                 if ( eq ) {
                     answer [ eq - 1 ] += fe [ k * W ];
                 }
             }
             if ( eNorms ) {
-                for ( int k = 0; k < this->ndofe; k++ ) {
+                for ( int k = 0; k < nd; k++ ) {
                     const int id = ( * dofIds ) [ k ];
                     if ( id ) {
                         ( * eNorms ) [ id - 1 ] += fe [ k * W ] * fe [ k * W ];
@@ -433,7 +492,9 @@ ElementBatch :: assembleInternalForces(FloatArray &answer, FloatArray *eNorms, T
         }
     }
     // the temp state is written by all threads; the push happens after the parallel region
-    this->evaluated.store(true, std::memory_order_relaxed);
+    if ( op == BO_InternalForces ) {
+        this->evaluated.store(true, std::memory_order_relaxed);
+    }
 }
 
 
@@ -542,18 +603,40 @@ ElementBatch :: giveScatterMap(SparseMtrx &answer, const MatrixAssembler &ma, co
 
 
 void
-ElementBatch :: computeGroupTangent(int g, const bool *active, MatResponseMode rmode, TimeStep *tStep,
+ElementBatch :: computeGroupTangent(int g, const bool *active, const BatchMatrixOperation &mop, TimeStep *tStep,
                                     const MatrixAssembler &ma, const UnknownNumberingScheme &s, Work &w)
 {
     const int W = BatchLanes;
+    const int nd = this->ndofe;
     const double *geo = this->giveGeometry(g, w);
     const std::size_t b0 = ( std::size_t ) g * this->nip;
     w.D.resize( ( std::size_t ) this->nip * this->ngrad * this->ngrad * W );
     bool symmetric = this->mk->computeStiffness(this->nip, this->ncState ? this->stateC.data() + b0 * this->ncState * W : nullptr,
-                                                this->stateT.data() + b0 * this->ntState * W, w.D.data(), rmode, tStep,
+                                                this->stateT.data() + b0 * this->ntState * W, w.D.data(), mop.rmode, tStep,
                                                 this->giveGroupLanes(g, active) );
-    w.Ke.resize( ( std::size_t ) this->ndofe * this->ndofe * W );
+    w.Ke.resize( ( std::size_t ) nd * nd * W );
     this->ek->computeStiffness(geo, w.D.data(), symmetric, w.Ke.data() );
+    if ( mop.op == BO_EffectiveTangent ) {
+        // k K + m M with the steps of EffectiveTangentAssembler (FloatMatrix::times, add): K_ij k + m M_ij; the lumped
+        // M as Element::giveCharacteristicMatrix(LumpedMassMatrix) of the transport elements (the row sums of M,
+        // summed from zero, on the diagonal, zeros elsewhere)
+        this->computeGroupMass(g, active, geo, tStep, w);
+        if ( mop.lumped ) {
+            for ( int i = 0; i < nd; i++ ) {
+                for ( int l = 0; l < W; l++ ) {
+                    double sum = 0.;
+                    for ( int j = 0; j < nd; j++ ) {
+                        sum += w.Me [ ( i * nd + j ) * W + l ];
+                        w.Me [ ( i * nd + j ) * W + l ] = 0.;
+                    }
+                    w.Me [ ( i * nd + i ) * W + l ] = sum;
+                }
+            }
+        }
+        for ( std::size_t k = 0; k < ( std::size_t ) nd * nd * W; k++ ) {
+            w.Ke [ k ] = w.Ke [ k ] * mop.k + mop.m * w.Me [ k ];
+        }
+    }
     for ( int l = 0; l < W; l++ ) {
         w.locs [ l ] = nullptr;
         if ( active [ l ] ) {
@@ -570,8 +653,8 @@ ElementBatch :: computeGroupTangent(int g, const bool *active, MatResponseMode r
 
 
 void
-ElementBatch :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeStep *tStep, const MatrixAssembler &ma,
-                                const UnknownNumberingScheme &s)
+ElementBatch :: assembleTangent(SparseMtrx &answer, const BatchMatrixOperation &mop, TimeStep *tStep,
+                                const MatrixAssembler &ma, const UnknownNumberingScheme &s)
 {
     const int W = BatchLanes;
     const int nd = this->ndofe;
@@ -634,7 +717,7 @@ ElementBatch :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeS
                     for ( int k = 0; k < c.giveSize(); k++ ) {
                         bool active [ BatchLanes ];
                         if ( this->giveActiveLanes(c [ k ], active) ) {
-                            this->computeGroupTangent(c [ k ], active, rmode, tStep, ma, s, w);
+                            this->computeGroupTangent(c [ k ], active, mop, tStep, ma, s, w);
                             if ( !scatterGroup(c [ k ], w) ) {
                                 failed.store(true, std::memory_order_relaxed);
                             }
@@ -652,7 +735,7 @@ ElementBatch :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeS
                 Work &w = ws.work();
                 bool active [ BatchLanes ];
                 if ( this->giveActiveLanes(g, active) ) {
-                    this->computeGroupTangent(g, active, rmode, tStep, ma, s, w);
+                    this->computeGroupTangent(g, active, mop, tStep, ma, s, w);
  #pragma omp critical (elementbatch_assemble)
                     if ( !scatterGroup(g, w) ) {
                         failed.store(true, std::memory_order_relaxed);
@@ -674,7 +757,7 @@ ElementBatch :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeS
     for ( int g = 0; g < this->ngroups; g++ ) {
         bool active [ BatchLanes ];
         if ( this->giveActiveLanes(g, active) ) {
-            this->computeGroupTangent(g, active, rmode, tStep, ma, s, w);
+            this->computeGroupTangent(g, active, mop, tStep, ma, s, w);
             if ( !scatterGroup(g, w) ) {
                 OOFEM_ERROR("sparse matrix assemble error (batch %s)", this->giveDescription().c_str() );
             }
@@ -688,7 +771,7 @@ void
 ElementBatch :: updateInternalState(TimeStep *tStep)
 {
     this->updateGatherMap();
-    const GatherContext gc = this->giveGatherContext(tStep);
+    const GatherContext gc = this->giveGatherContext(tStep, this->ek->giveUnknownMode() );
 #ifdef _OPENMP
  #pragma omp parallel for schedule(static)
 #endif

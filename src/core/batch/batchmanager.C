@@ -60,7 +60,7 @@ void
 BatchManager :: build()
 {
     this->batches.clear();
-    this->batched.clear();
+    this->batchOf.clear();
     this->disabled = false;
     if ( this->mode == 0 ) {
         return;
@@ -186,7 +186,7 @@ BatchManager :: build()
         group.second.push_back(e);
     }
 
-    this->batched.assign(nelem, 0);
+    this->batchOf.assign(nelem, -1);
     for ( auto &g : groups ) {
         Material *mat = g.second.first;
         auto &elems = g.second.second;
@@ -197,15 +197,15 @@ BatchManager :: build()
         mk->initialize(mat);
         ek->initialize(elems);
         for ( Element *e : elems ) {
-            this->batched [ e->giveNumber() - 1 ] = 1;
+            this->batchOf [ e->giveNumber() - 1 ] = ( int ) this->batches.size();
         }
         this->batches.push_back( std::make_unique< ElementBatch >(this->domain, std::move(ek), std::move(mk), elems,
                                                                   this->precomputedGeometry) );
     }
 
     int nbatched = 0;
-    for ( char b : this->batched ) {
-        nbatched += b;
+    for ( int b : this->batchOf ) {
+        nbatched += b >= 0;
     }
     OOFEM_LOG_INFO("Batched elements (domain %d): %d of %d\n", this->domain->giveNumber(), nbatched, nelem);
     for ( auto &b : this->batches ) {
@@ -238,22 +238,38 @@ BatchManager :: isActive(TimeStep *tStep)
 }
 
 
-void
-BatchManager :: assembleInternalForces(FloatArray &answer, FloatArray *eNorms, TimeStep *tStep, const VectorAssembler &va,
-                                       const UnknownNumberingScheme &s)
+bool
+BatchManager :: supports(BatchOperation op) const
 {
     for ( auto &b : this->batches ) {
-        b->assembleInternalForces(answer, eNorms, tStep, va, s);
+        if ( b->supports(op) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+
+void
+BatchManager :: assembleVector(BatchOperation op, FloatArray &answer, FloatArray *eNorms, TimeStep *tStep,
+                               const VectorAssembler &va, const UnknownNumberingScheme &s)
+{
+    for ( auto &b : this->batches ) {
+        if ( b->supports(op) ) {
+            b->assembleVector(op, answer, eNorms, tStep, va, s);
+        }
     }
 }
 
 
 void
-BatchManager :: assembleTangent(SparseMtrx &answer, MatResponseMode rmode, TimeStep *tStep, const MatrixAssembler &ma,
-                                const UnknownNumberingScheme &s)
+BatchManager :: assembleTangent(SparseMtrx &answer, const BatchMatrixOperation &mop, TimeStep *tStep,
+                                const MatrixAssembler &ma, const UnknownNumberingScheme &s)
 {
     for ( auto &b : this->batches ) {
-        b->assembleTangent(answer, rmode, tStep, ma, s);
+        if ( b->supports(mop.op) ) {
+            b->assembleTangent(answer, mop, tStep, ma, s);
+        }
     }
     // failures of the material kernels in the parallel regions of the assembly
     this->raiseFailures();
