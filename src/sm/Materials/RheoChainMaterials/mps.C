@@ -41,6 +41,7 @@
 #include "datastream.h"
 #include "classfactory.h"
 #include "function.h"
+#include <exception>
 
 namespace oofem {
 REGISTER_Material(MPSMaterial);
@@ -748,18 +749,27 @@ MPSMaterial::giveEModulus(GaussPoint *gp, TimeStep *tStep) const
     if ( status->giveStoredEmodulusFlag() ) {
         Emodulus = status->giveStoredEmodulus();
     } else {
+        // an exception must not leave the critical section: rethrown after it
+        std::exception_ptr criticalError;
         #ifdef _OPENMP
             #pragma omp critical (MPS_Emodulus)
         #endif
         { // critical section as EparVal is a class variable; if the receiver is slave model (e.g. ConcreteFCMViscoElastic) 
-          // it can be shared by several master models with different parameters
-            if ( EparVal.giveSize() == 0 ) {
-                this->updateEparModuli(0., gp, tStep); // stiffnesses are time independent (evaluated at time t = 0.)
-            }
+            try {
+              // it can be shared by several master models with different parameters
+                if ( EparVal.giveSize() == 0 ) {
+                    this->updateEparModuli(0., gp, tStep); // stiffnesses are time independent (evaluated at time t = 0.)
+                }
 
-            // contribution of the solidifying Kelving chain
-            sum = KelvinChainSolidMaterial::giveEModulus(gp, tStep);
-        }      
+                // contribution of the solidifying Kelving chain
+                sum = KelvinChainSolidMaterial::giveEModulus(gp, tStep);
+            } catch ( ... ) {
+                criticalError = std::current_exception();
+            }
+        }
+        if ( criticalError ) {
+            std::rethrow_exception(criticalError);
+        }
         v = computeSolidifiedVolume(gp, tStep);
 
         dt = tStep->giveTimeIncrement();

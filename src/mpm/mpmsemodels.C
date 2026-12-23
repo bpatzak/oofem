@@ -57,6 +57,7 @@
 #include "material.h"
 #include "perfscope.h"
 #include "threadprivatevector.h"
+#include "parallelerrorguard.h"
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -313,14 +314,23 @@ mpmUpdateMaterialTempState(EngngModel *problem, TimeStep *tStep)
     ( void ) concurrent;
     MPElement :: beginStatePush();
     ThreadPrivateVector :: setDefaultLoopSchedule();
+    ParallelErrorGuard errors; // errors of the threads, raised after the loop
 #ifdef _OPENMP
  #pragma omp parallel for schedule(runtime) if ( concurrent )
 #endif
     for ( int i = 0; i < nelem; i++ ) {
-        if ( auto *cell = dynamic_cast< MPElement * >( elements [ i ].get() ) ) {
-            cell->updateTempState(tStep);
+        if ( errors.failed() ) {
+            continue;
+        }
+        try {
+            if ( auto *cell = dynamic_cast< MPElement * >( elements [ i ].get() ) ) {
+                cell->updateTempState(tStep);
+            }
+        } catch ( ... ) {
+            errors.capture();
         }
     }
+    errors.rethrow();
 }
 
 

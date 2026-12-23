@@ -37,6 +37,7 @@
 
 #include "batch/batchkernels.h"
 #include "intarray.h"
+#include "parallelerrorguard.h"
 
 #include <atomic>
 #include <memory>
@@ -175,8 +176,8 @@ protected:
     /// Kinds of failures of an evaluation in a parallel region.
     enum FailureKind { FK_None = 0, FK_NumberOfUnknowns, FK_GatherCheck, FK_MatrixCheck };
     /**
-     * The first failure of an evaluation in a parallel region (an error there would terminate the program without a
-     * message): recorded by the threads, reported after the region (raiseFailures).
+     * The first failure of an evaluation in a parallel region (an error cannot be raised there): recorded by the
+     * threads, reported after the region (raiseFailures).
      */
     struct Failure {
         std::atomic< int >element { 0 };
@@ -185,6 +186,9 @@ protected:
     } failure;
     /// Records a failure of element number elNum (the first one is kept; thread safe).
     void recordFailure(FailureKind kind, int elNum, int index);
+    /// The first exception thrown in a parallel region by an evaluation (the elements, the materials), raised after
+    /// the region by raiseFailures or by the method owning the region (see ParallelErrorGuard).
+    ParallelErrorGuard errors;
 
     /**
      * The work arrays of the calling thread at the current nesting depth, held while the object lives. A batch
@@ -276,8 +280,9 @@ public:
      */
     void updateFieldStates(TimeStep *tStep, ValueModeType mode);
     /**
-     * Stops with an error if an evaluation in a parallel region failed (see Failure); called after the parallel
-     * region of assembleVector (by EngngModel::assembleVectorFromElements).
+     * Stops with an error if an evaluation in a parallel region failed (see Failure) or threw (errors, rethrown first);
+     * called after the parallel region of assembleVector (by EngngModel::assembleVectorFromElements). Clears all
+     * recorded failures, also when it raises one.
      */
     void raiseFailures();
 

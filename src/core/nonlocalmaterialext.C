@@ -42,6 +42,7 @@
 #include "crosssection.h"
 #include "spatiallocalizer.h"
 #include "domain.h"
+#include "parallelerrorguard.h"
 #include "nonlocalbarrier.h"
 #include "mathfem.h"
 #include "dynamicinputrecord.h"
@@ -111,13 +112,14 @@ NonlocalMaterialExtensionInterface :: updateDomainBeforeNonlocAverage(TimeStep *
     if ( d->giveNonlocalUpdateStateCounter() == tStep->giveSolutionStateCounter() ) {
         return; // already updated
     }
-    #ifdef _OPENMP
-    omp_set_lock(&NonlocalMaterialExtensionInterface::updateDomainBeforeNonlocAverageLock); // if not initialized yet; one thread can proceed with init; others have to wait until init completed
+#ifdef _OPENMP
+    // if not updated yet, one thread updates and the others wait until it is done; the lock is released also when the
+    // update raises an error (the caller's parallel loop carries it out of the region, see ParallelErrorGuard)
+    OmpLockGuard lock(& NonlocalMaterialExtensionInterface::updateDomainBeforeNonlocAverageLock);
     if ( d->giveNonlocalUpdateStateCounter() == tStep->giveSolutionStateCounter() ) {
-      omp_unset_lock(&NonlocalMaterialExtensionInterface::updateDomainBeforeNonlocAverageLock);
         return; // already updated
     }
-#endif   
+#endif
 
     OOFEM_LOG_DEBUG("Updating Before NonlocAverage\n");
     for ( auto &elem : d->giveElements() ) {
@@ -126,9 +128,6 @@ NonlocalMaterialExtensionInterface :: updateDomainBeforeNonlocAverage(TimeStep *
 
     // mark last update counter to prevent multiple updates
     d->setNonlocalUpdateStateCounter( tStep->giveSolutionStateCounter() );
-#ifdef _OPENMP
-    omp_unset_lock(&NonlocalMaterialExtensionInterface::updateDomainBeforeNonlocAverageLock);
-#endif
 }
 
 void

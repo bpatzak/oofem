@@ -55,6 +55,7 @@
 #include "dynamicinputrecord.h"
 #include "feinterpol.h"
 #include "unknownnumberingscheme.h"
+#include "parallelerrorguard.h"
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -361,16 +362,15 @@ void MixedGradientPressureWeakPeriodic :: assembleVector(FloatArray &answer, Tim
         double rve_size = this->domainSize();
 
         if ( e_loc.at(1) ) {
+            {
 #ifdef _OPENMP
-            if (lock) omp_set_lock(static_cast<omp_lock_t*>(lock));
+                OmpLockGuard lockGuard(static_cast<omp_lock_t*>(lock));
 #endif
-            answer.at( e_loc.at(1) ) -= rve_size * pressure; // Note the negative sign (pressure as opposed to mean stress)
-            if ( eNorms ) {
-                eNorms->at( v_id.at(1) ) += rve_size * pressure * rve_size * pressure;
+                answer.at( e_loc.at(1) ) -= rve_size * pressure; // Note the negative sign (pressure as opposed to mean stress)
+                if ( eNorms ) {
+                    eNorms->at( v_id.at(1) ) += rve_size * pressure * rve_size * pressure;
+                }
             }
-#ifdef _OPENMP
-            if (lock) omp_unset_lock(static_cast<omp_lock_t*>(lock));
-#endif
         }
 
         // The second contribution is on the momentumbalance equation; int t . [[ d_dev . x ]] dA = int t . [[ d_dev . x ]] dA
@@ -381,16 +381,15 @@ void MixedGradientPressureWeakPeriodic :: assembleVector(FloatArray &answer, Tim
 
             this->integrateTractionDev(fe, e, boundary, this->devGradient);
             fe.negated();
+            {
 #ifdef _OPENMP
-            if (lock) omp_set_lock(static_cast<omp_lock_t*>(lock));
+                OmpLockGuard lockGuard(static_cast<omp_lock_t*>(lock));
 #endif
-            answer.assemble(fe, t_loc);
-            if ( eNorms ) {
-                eNorms->assembleSquared(fe, velocityDofIDs);
+                answer.assemble(fe, t_loc);
+                if ( eNorms ) {
+                    eNorms->assembleSquared(fe, velocityDofIDs);
+                }
             }
-#ifdef _OPENMP
-            if (lock) omp_unset_lock(static_cast<omp_lock_t*>(lock));
-#endif
         }
     } else if ( type == InternalForcesVector ) {
         FloatMatrix Ke_v, Ke_e;
@@ -425,20 +424,19 @@ void MixedGradientPressureWeakPeriodic :: assembleVector(FloatArray &answer, Tim
             fe_t2.beProductOf(Ke_e, e);
             fe_t.add(fe_t2);
             fe_e.beTProductOf(Ke_e, t);
+            {
 #ifdef _OPENMP
-            if (lock) omp_set_lock(static_cast<omp_lock_t*>(lock));
+                OmpLockGuard lockGuard(static_cast<omp_lock_t*>(lock));
 #endif
-            answer.assemble(fe_v, v_loc); // Contributions to delta_v equations
-            answer.assemble(fe_t, t_loc); // Contribution to delta_t equations
-            answer.assemble(fe_e, e_loc); // Contribution to delta_e equations
-            if ( eNorms ) {
-                eNorms->assembleSquared(fe_v, velocityDofIDs);
-                eNorms->assembleSquared(fe_t, t_id);
-                eNorms->assembleSquared(fe_e, v_id);
+                answer.assemble(fe_v, v_loc); // Contributions to delta_v equations
+                answer.assemble(fe_t, t_loc); // Contribution to delta_t equations
+                answer.assemble(fe_e, e_loc); // Contribution to delta_e equations
+                if ( eNorms ) {
+                    eNorms->assembleSquared(fe_v, velocityDofIDs);
+                    eNorms->assembleSquared(fe_t, t_id);
+                    eNorms->assembleSquared(fe_e, v_id);
+                }
             }
-#ifdef _OPENMP
-            if (lock) omp_unset_lock(static_cast<omp_lock_t*>(lock));
-#endif
         }
     }
 }
@@ -479,17 +477,16 @@ void MixedGradientPressureWeakPeriodic :: assemble(SparseMtrx &answer, TimeStep 
             Ke_vT.beTranspositionOf(Ke_v);
             Ke_eT.beTranspositionOf(Ke_e);
 
+            {
 #ifdef _OPENMP
-            if (lock) omp_set_lock(static_cast<omp_lock_t*>(lock));
+                OmpLockGuard lockGuard(static_cast<omp_lock_t*>(lock));
 #endif
-            answer.assemble(t_loc_r, v_loc_c, Ke_v);
-            answer.assemble(v_loc_r, t_loc_c, Ke_vT);
+                answer.assemble(t_loc_r, v_loc_c, Ke_v);
+                answer.assemble(v_loc_r, t_loc_c, Ke_vT);
 
-            answer.assemble(t_loc_r, e_loc_c, Ke_e);
-            answer.assemble(e_loc_r, t_loc_c, Ke_eT);
-#ifdef _OPENMP
-            if (lock) omp_unset_lock(static_cast<omp_lock_t*>(lock));
-#endif
+                answer.assemble(t_loc_r, e_loc_c, Ke_e);
+                answer.assemble(e_loc_r, t_loc_c, Ke_eT);
+            }
         }
     }
 }

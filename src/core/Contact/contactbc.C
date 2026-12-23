@@ -48,6 +48,7 @@
 #include "datastream.h"
 #include "contextioerr.h"
 #include "contactpoint.h"
+#include "parallelerrorguard.h"
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -154,13 +155,12 @@ ContactBoundaryCondition :: assemble(SparseMtrx &answer, TimeStep *tStep, CharTy
             }
           }
 	          K.times(scale);
+      {
 #ifdef _OPENMP
-          if (lock) omp_set_lock(static_cast<omp_lock_t *>(lock));
+          OmpLockGuard lockGuard(static_cast<omp_lock_t *>(lock));
 #endif
-	  answer.assemble(rowLoc, colLoc, K);
-#ifdef _OPENMP
-          if (lock) omp_unset_lock(static_cast<omp_lock_t *>(lock));
-#endif
+          answer.assemble(rowLoc, colLoc, K);
+      }
 	}
       }
     }
@@ -185,10 +185,11 @@ ContactBoundaryCondition :: assembleVector(FloatArray &answer, TimeStep *tStep, 
 	this->computeInternalForcesFromContact(fint, cp.get(), tStep);
 	this->giveRowLocationArray(loc, s, cp.get());
 	if(fint.giveSize()) {
+      {
 #ifdef _OPENMP
-          if (lock) omp_set_lock(static_cast<omp_lock_t *>(lock));
+          OmpLockGuard lockGuard(static_cast<omp_lock_t *>(lock));
 #endif
-	  answer.assemble(fint, loc);
+          answer.assemble(fint, loc);
           if (eNorms) {
             dofIds.resize(fint.giveSize());
             for (int i = 1; i <= fint.giveSize(); ++i) {
@@ -196,9 +197,7 @@ ContactBoundaryCondition :: assembleVector(FloatArray &answer, TimeStep *tStep, 
             }
             eNorms->assembleSquared(fint, dofIds);
           }
-#ifdef _OPENMP
-          if (lock) omp_unset_lock(static_cast<omp_lock_t *>(lock));
-#endif
+      }
 	}
       }
     }

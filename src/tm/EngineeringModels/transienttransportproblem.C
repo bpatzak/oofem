@@ -53,6 +53,7 @@
 #include "boundarycondition.h"
 #include "activebc.h"
 #include "outputmanager.h"
+#include "parallelerrorguard.h"
 //
 #include "Contact/ContactElements//thermalcontactelement.h"
 
@@ -217,12 +218,21 @@ TransientTransportProblem :: giveFreeUnknownVector(ValueModeType mode, TimeStep 
         // every equation is written once: in parallel when called outside a parallel region (see
         // prepareFreeUnknownVectors)
         const int ndman = d->giveNumberOfDofManagers();
+        ParallelErrorGuard errors; // errors of the threads, raised after the loop
 #ifdef _OPENMP
  #pragma omp parallel for schedule(static) if ( !omp_in_parallel() )
 #endif
         for ( int i = 1; i <= ndman; i++ ) {
-            put(* d->giveDofManager(i) );
+            if ( errors.failed() ) {
+                continue;
+            }
+            try {
+                put(* d->giveDofManager(i) );
+            } catch ( ... ) {
+                errors.capture();
+            }
         }
+        errors.rethrow();
         for ( auto &elem : d->giveElements() ) {
             for ( int i = 1; i <= elem->giveNumberOfInternalDofManagers(); i++ ) {
                 put(* elem->giveInternalDofManager(i) );

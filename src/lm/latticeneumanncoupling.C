@@ -43,6 +43,7 @@
 #include "unknownnumberingscheme.h"
 #include "classfactory.h"
 #include "dofiditem.h"
+#include "parallelerrorguard.h"
 
 #include <cmath>
 
@@ -122,13 +123,12 @@ LatticeNeumannCoupling :: assembleVector(FloatArray &answer, TimeStep *tStep,
         fext.times(pf * distance);
 
         smNode->giveLocationArray(dofIdArray, loc, s);
+        {
 #ifdef _OPENMP
-        if ( lock ) omp_set_lock(static_cast< omp_lock_t * >(lock));
+            OmpLockGuard lockGuard(static_cast< omp_lock_t * >(lock));
 #endif
-        answer.assemble(fext, loc);
-#ifdef _OPENMP
-        if ( lock ) omp_unset_lock(static_cast< omp_lock_t * >(lock));
-#endif
+            answer.assemble(fext, loc);
+        }
     }
 }
 } // namespace oofem

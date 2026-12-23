@@ -44,6 +44,7 @@
 #include "logger.h"
 #include "error.h"
 
+#include <exception>
 #include <map>
 #include <tuple>
 
@@ -266,21 +267,46 @@ void
 BatchManager :: assembleTangent(SparseMtrx &answer, const BatchMatrixOperation &mop, TimeStep *tStep,
                                 const MatrixAssembler &ma, const UnknownNumberingScheme &s)
 {
-    for ( auto &b : this->batches ) {
-        if ( b->supports(mop.op) ) {
-            b->assembleTangent(answer, mop, tStep, ma, s);
+    std::exception_ptr first;
+    try {
+        for ( auto &b : this->batches ) {
+            if ( b->supports(mop.op) ) {
+                b->assembleTangent(answer, mop, tStep, ma, s);
+            }
+        }
+    } catch ( ... ) {
+        first = std::current_exception();
+    }
+    // failures of the material kernels in the parallel regions of the assembly (also cleared after an error)
+    try {
+        this->raiseFailures();
+    } catch ( ... ) {
+        if ( !first ) {
+            first = std::current_exception();
         }
     }
-    // failures of the material kernels in the parallel regions of the assembly
-    this->raiseFailures();
+    if ( first ) {
+        std::rethrow_exception(first);
+    }
 }
 
 
 void
 BatchManager :: raiseFailures()
 {
+    // every batch clears its failures: the first one is raised
+    std::exception_ptr first;
     for ( auto &b : this->batches ) {
-        b->raiseFailures();
+        try {
+            b->raiseFailures();
+        } catch ( ... ) {
+            if ( !first ) {
+                first = std::current_exception();
+            }
+        }
+    }
+    if ( first ) {
+        std::rethrow_exception(first);
     }
 }
 

@@ -39,6 +39,7 @@
 #include "gausspoint.h"
 #include "timestep.h"
 #include "contextioerr.h"
+#include <exception>
 
 namespace oofem {
 MaxwellChainMaterial :: MaxwellChainMaterial(int n, Domain *d) : RheoChainMaterial(n, d)
@@ -121,24 +122,33 @@ MaxwellChainMaterial :: giveEModulus(GaussPoint *gp, TimeStep *tStep) const
     }
 
     double tPrime = this->relMatAge - this->castingTime + ( tStep->giveTargetTime() - 0.5 * tStep->giveTimeIncrement() ) / timeFactor;
+    // an exception must not leave the critical section: rethrown after it
+    std::exception_ptr criticalError;
     #ifdef _OPENMP
         #pragma omp critical (MaxwellChainMaterial_EModulus)
     #endif
     {
-        this->updateEparModuli(tPrime, gp, tStep);
+        try {
+            this->updateEparModuli(tPrime, gp, tStep);
 
-        for ( int mu = 1; mu <= nUnits; mu++ ) {
-            double deltaYmu = tStep->giveTimeIncrement() / timeFactor / this->giveCharTime(mu);
-            if ( deltaYmu <= 0.0 ) {
-                deltaYmu = 1.e-3;
+            for ( int mu = 1; mu <= nUnits; mu++ ) {
+                double deltaYmu = tStep->giveTimeIncrement() / timeFactor / this->giveCharTime(mu);
+                if ( deltaYmu <= 0.0 ) {
+                    deltaYmu = 1.e-3;
+                }
+
+                deltaYmu = pow( deltaYmu, this->giveCharTimeExponent(mu) );
+
+                double lambdaMu = ( 1.0 - exp(-deltaYmu) ) / deltaYmu;
+                double Emu = this->giveEparModulus(mu); // previously updated by updateEparModuli
+                E += lambdaMu * Emu;
             }
-
-            deltaYmu = pow( deltaYmu, this->giveCharTimeExponent(mu) );
-
-            double lambdaMu = ( 1.0 - exp(-deltaYmu) ) / deltaYmu;
-            double Emu = this->giveEparModulus(mu); // previously updated by updateEparModuli
-            E += lambdaMu * Emu;
+        } catch ( ... ) {
+            criticalError = std::current_exception();
         }
+    }
+    if ( criticalError ) {
+        std::rethrow_exception(criticalError);
     }
     return E;
 }

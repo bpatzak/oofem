@@ -45,6 +45,7 @@
 #include "feinterpol3d.h"
 #include "contextioerr.h"
 #include "dynamicinputrecord.h"
+#include "parallelerrorguard.h"
 #include <list>
 
 namespace oofem {
@@ -171,9 +172,8 @@ const IntArray &Set :: giveNodeList()
     if ( nodalListInitialized) return this->totalNodes;
 
 #ifdef _OPENMP
-    omp_set_lock(&initLock); // if not initialized yet; one thread can proceed with init; others have to wait until init completed
+    OmpLockGuard lockGuard(&initLock); // if not initialized yet; one thread can proceed with init; others have to wait until init completed
     if ( this->nodalListInitialized ) {
-        omp_unset_lock(&initLock); 
         return this->totalNodes;
     }
 #endif  
@@ -220,9 +220,6 @@ const IntArray &Set :: giveNodeList()
     }
     totalNodes.findNonzeros(afflictedNodes);
     nodalListInitialized = true;
-#ifdef _OPENMP
-    omp_unset_lock(&initLock);
-#endif
     return this->totalNodes;
 }
 

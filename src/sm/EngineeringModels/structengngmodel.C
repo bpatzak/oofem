@@ -34,6 +34,7 @@
 
 #include "sm/EngineeringModels/structengngmodel.h"
 #include "batch/batchmanager.h"
+#include "parallelerrorguard.h"
 #include "sm/Elements/structuralelement.h"
 #include "sm/Elements/structuralelementevaluator.h"
 #include "sm/Elements/Interfaces/structuralinterfaceelement.h"
@@ -369,29 +370,47 @@ StructuralEngngModel :: printOutputAt(FILE *file, TimeStep *tStep)
 void
 StructuralEngngModel :: updateInternalState(TimeStep *tStep)
 {
+    // errors of the threads in the loops below, raised after each loop (see ParallelErrorGuard)
+    ParallelErrorGuard errors;
     for ( auto &domain: domainList ) {
         if ( requiresUnknownsDictionaryUpdate() ) {
 #ifdef _OPENMP
 #pragma omp parallel for 
 #endif
             for ( auto &dman : domain->giveDofManagers() ) {
-                this->updateDofUnknownsDictionary(dman.get(), tStep);
+                if ( errors.failed() ) {
+                    continue;
+                }
+                try {
+                    this->updateDofUnknownsDictionary(dman.get(), tStep);
+                } catch ( ... ) {
+                    errors.capture();
+                }
             }
+            errors.rethrow();
         }
         
 #ifdef _OPENMP
 #pragma omp parallel for 
 #endif
         for ( auto &bc : domain->giveBcs() ) {
-            ActiveBoundaryCondition *abc;
+            if ( errors.failed() ) {
+                continue;
+            }
+            try {
+                ActiveBoundaryCondition *abc;
 
-            if ( ( abc = dynamic_cast< ActiveBoundaryCondition * >(bc.get()) ) ) {
-                int ndman = abc->giveNumberOfInternalDofManagers();
-                for ( int j = 1; j <= ndman; j++ ) {
-                    this->updateDofUnknownsDictionary(abc->giveInternalDofManager(j), tStep);
+                if ( ( abc = dynamic_cast< ActiveBoundaryCondition * >(bc.get()) ) ) {
+                    int ndman = abc->giveNumberOfInternalDofManagers();
+                    for ( int j = 1; j <= ndman; j++ ) {
+                        this->updateDofUnknownsDictionary(abc->giveInternalDofManager(j), tStep);
+                    }
                 }
+            } catch ( ... ) {
+                errors.capture();
             }
         }
+        errors.rethrow();
 
         if ( internalVarUpdateStamp != tStep->giveSolutionStateCounter() ) {
             // batched elements (see BatchManager) are evaluated by their batches
@@ -404,11 +423,19 @@ StructuralEngngModel :: updateInternalState(TimeStep *tStep)
 #pragma omp parallel for 
 #endif
             for ( auto &elem : domain->giveElements() ) {
-                if ( batches && bm->isBatched( elem->giveNumber() ) ) {
+                if ( errors.failed() ) {
                     continue;
                 }
-                elem->updateInternalState(tStep);
+                try {
+                    if ( batches && bm->isBatched( elem->giveNumber() ) ) {
+                        continue;
+                    }
+                    elem->updateInternalState(tStep);
+                } catch ( ... ) {
+                    errors.capture();
+                }
             }
+            errors.rethrow();
             internalVarUpdateStamp = tStep->giveSolutionStateCounter();
         }
     }

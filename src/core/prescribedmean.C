@@ -41,6 +41,7 @@
 #include "sparsemtrx.h"
 #include "function.h"
 #include "mathfem.h"
+#include "parallelerrorguard.h"
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -132,14 +133,13 @@ PrescribedMean :: assemble(SparseMtrx &answer, TimeStep *tStep, CharType type,
             // delta p part:
             temp = FloatMatrix::fromArray(N * (scale * detJ * gp->giveWeight() / domainSize));
             tempT.beTranspositionOf(temp);
+            {
 #ifdef _OPENMP
-            if (lock) omp_set_lock(static_cast<omp_lock_t*>(lock));
+                OmpLockGuard lockGuard(static_cast<omp_lock_t*>(lock));
 #endif
-            answer.assemble(r_Sideloc, c_loc, temp);
-            answer.assemble(r_loc, c_Sideloc, tempT);
-#ifdef _OPENMP
-            if (lock) omp_unset_lock(static_cast<omp_lock_t*>(lock));
-#endif
+                answer.assemble(r_Sideloc, c_loc, temp);
+                answer.assemble(r_loc, c_Sideloc, tempT);
+            }
         }
     }
 }
@@ -269,17 +269,16 @@ PrescribedMean :: giveInternalForcesVector(FloatArray &answer, TimeStep *tStep,
             lambdaEqns.times(detJ*gp->giveWeight()*1.0/domainSize);
             lambdaEqns.at(1) = lambdaEqns.at(1);
 
+            {
 #ifdef _OPENMP
-            if (lock) omp_set_lock(static_cast<omp_lock_t*>(lock));
+                OmpLockGuard lockGuard(static_cast<omp_lock_t*>(lock));
 #endif
-            // delta p part
-            answer.assemble(pressureEqns, locationArray);
+                // delta p part
+                answer.assemble(pressureEqns, locationArray);
 
-            // delta lambda part
-            answer.assemble(lambdaEqns, lambdaLoc);
-#ifdef _OPENMP
-            if (lock) omp_unset_lock(static_cast<omp_lock_t*>(lock));
-#endif            
+                // delta lambda part
+                answer.assemble(lambdaEqns, lambdaLoc);
+            }
         }
     }
 
@@ -300,13 +299,12 @@ PrescribedMean :: giveExternalForcesVector(FloatArray &answer, TimeStep *tStep,
 
     IntArray lambdaLoc;
     lambdaDman->giveLocationArray(lambdaIDs, lambdaLoc, s);
+    {
 #ifdef _OPENMP
-    if (lock) omp_set_lock(static_cast<omp_lock_t*>(lock));
+        OmpLockGuard lockGuard(static_cast<omp_lock_t*>(lock));
 #endif
-    answer.assemble(temp, lambdaLoc);
-#ifdef _OPENMP
-    if (lock) omp_unset_lock(static_cast<omp_lock_t*>(lock));
-#endif
+        answer.assemble(temp, lambdaLoc);
+    }
 }
 
 void

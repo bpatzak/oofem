@@ -60,6 +60,7 @@
 #include "timestep.h"
 // #include "sm/Elements/tet21ghostsolid.h"
 #include "sm/Elements/nlstructuralelement.h"
+#include "parallelerrorguard.h"
 
 namespace oofem {
 REGISTER_BoundaryCondition(WeakPeriodicBoundaryCondition);
@@ -585,16 +586,13 @@ void WeakPeriodicBoundaryCondition :: assemble(SparseMtrx &answer, TimeStep *tSt
             B.times(normalSign * scale);
             BT.beTranspositionOf(B);
 
+            {
 #ifdef _OPENMP
-            if (lock)
-                omp_set_lock(static_cast<omp_lock_t*>(lock));
+                OmpLockGuard lockGuard(static_cast<omp_lock_t*>(lock));
 #endif
-            answer.assemble(r_sideLoc, c_loc, B);
-            answer.assemble(r_loc, c_sideLoc, BT);
-#ifdef _OPENMP
-            if (lock)
-                omp_unset_lock(static_cast<omp_lock_t*>(lock));
-#endif
+                answer.assemble(r_sideLoc, c_loc, B);
+                answer.assemble(r_loc, c_sideLoc, BT);
+            }
         }
     }
 
@@ -791,19 +789,18 @@ WeakPeriodicBoundaryCondition :: giveInternalForcesVector(FloatArray &answer, Ti
                 myProdGamma.plusProduct(D, gamma, detJ*gp->giveWeight()*normalSign); */
 
             }
+            {
 #ifdef _OPENMP
-            if (lock) omp_set_lock(static_cast<omp_lock_t*>(lock));
+                OmpLockGuard lockGuard(static_cast<omp_lock_t*>(lock));
 #endif
-            if ( eNorms ) {
-                eNorms->assembleSquared( vProd, gamma_ids );
-                eNorms->assembleSquared( gammaProd, masterDofIDs);
-            }
+                if ( eNorms ) {
+                    eNorms->assembleSquared( vProd, gamma_ids );
+                    eNorms->assembleSquared( gammaProd, masterDofIDs);
+                }
 
-            answer.assemble(gammaProd, gammaLoc);
-            answer.assemble(vProd, sideLocation);
-#ifdef _OPENMP
-            if (lock) omp_unset_lock(static_cast<omp_lock_t*>(lock));
-#endif
+                answer.assemble(gammaProd, gammaLoc);
+                answer.assemble(vProd, sideLocation);
+            }
 //            answer.assemble(myProd, gammaLoc);
 //            answer.assemble(myProdGamma, sideLocation);
         }
@@ -859,13 +856,12 @@ WeakPeriodicBoundaryCondition :: giveExternalForcesVector(FloatArray &answer, Ti
     }
 
 
+    {
 #ifdef _OPENMP
-    if (lock) omp_set_lock(static_cast<omp_lock_t*>(lock));
+        OmpLockGuard lockGuard(static_cast<omp_lock_t*>(lock));
 #endif
-    answer.assemble(temp, gammaLoc);
-#ifdef _OPENMP
-    if (lock) omp_unset_lock(static_cast<omp_lock_t*>(lock));
-#endif
+        answer.assemble(temp, gammaLoc);
+    }
     // bp: can be a bug, answer changed after localization !
     // Finally, compute value of loadtimefunction
     double factor = this->giveTimeFunction()->evaluate(tStep, mode);

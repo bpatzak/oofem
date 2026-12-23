@@ -41,6 +41,7 @@
 #include "dof.h"
 #include "connectivitytable.h"
 #include "threadprivatevector.h"
+#include "parallelerrorguard.h"
 #include "unknownnumberingscheme.h"
 #include "perfscope.h"
 #include "material.h"
@@ -266,6 +267,7 @@ Integral::assembleGroup_lhs (SparseMtrx& dest, const std::vector<GroupMember> &g
 #ifdef _OPENMP
     bool concurrent = layout ? layout->concurrent : concurrentEvaluation(elements);
     ThreadPrivateVector :: setDefaultLoopSchedule();
+    ParallelErrorGuard errors; // errors of the threads, raised after the regions below
     if ( concurrent && layout && EngngModel :: useColoredAssembly(dest) ) {
         if ( !layout->colored ) {
             colorGroupLayout(*layout);
@@ -279,22 +281,30 @@ Integral::assembleGroup_lhs (SparseMtrx& dest, const std::vector<GroupMember> &g
                 int nc = color.giveSize();
  #pragma omp for schedule(runtime)
                 for ( int i = 0; i < nc; i++ ) {
-                    const int k = color [ i ];
-                    const auto &[elem, members] = elements [ k ];
-                    if ( MPElement *e = dynamic_cast< MPElement * >(elem) ) {
-                        MPElement::EvaluationScope evalScope(*e);
-                        for ( std::size_t j = 0; j < members.size(); j++ ) {
-                            const ElementCodes &codes = layout->codes [ k ] [ j ];
-                            const auto &member = group [ members [ j ] ];
-                            if ( member.integral->evaluateElement_lhs(contrib, e, tStep, member.factor2) ) {
-                                dest.assemble(codes.locr, codes.locc, contrib);
+                    if ( errors.failed() ) {
+                        continue;
+                    }
+                    try {
+                        const int k = color [ i ];
+                        const auto &[elem, members] = elements [ k ];
+                        if ( MPElement *e = dynamic_cast< MPElement * >(elem) ) {
+                            MPElement::EvaluationScope evalScope(*e);
+                            for ( std::size_t j = 0; j < members.size(); j++ ) {
+                                const ElementCodes &codes = layout->codes [ k ] [ j ];
+                                const auto &member = group [ members [ j ] ];
+                                if ( member.integral->evaluateElement_lhs(contrib, e, tStep, member.factor2) ) {
+                                    dest.assemble(codes.locr, codes.locc, contrib);
+                                }
                             }
                         }
+                    } catch ( ... ) {
+                        errors.capture();
                     }
                 }
             }
         }
         dest.endConcurrentAssembly();
+        errors.rethrow();
         return;
     }
 
@@ -306,18 +316,33 @@ Integral::assembleGroup_lhs (SparseMtrx& dest, const std::vector<GroupMember> &g
         FloatMatrix contrib;
  #pragma omp for schedule(runtime)
         for ( int k = 0; k < n; k++ ) {
-            const auto &[elem, members] = elements [ k ];
-            if ( MPElement *e = dynamic_cast< MPElement * >(elem) ) {
-                MPElement::EvaluationScope evalScope(*e);
-                for ( std::size_t j = 0; j < members.size(); j++ ) {
-                    if ( elementLhs(contrib, r, c, locr, locc, layout, k, j, group [ members [ j ] ], e, s, tStep) ) {
+            if ( errors.failed() ) {
+                continue;
+            }
+            try {
+                const auto &[elem, members] = elements [ k ];
+                if ( MPElement *e = dynamic_cast< MPElement * >(elem) ) {
+                    MPElement::EvaluationScope evalScope(*e);
+                    for ( std::size_t j = 0; j < members.size(); j++ ) {
+                        if ( elementLhs(contrib, r, c, locr, locc, layout, k, j, group [ members [ j ] ], e, s, tStep) ) {
  #pragma omp critical (Integral_assembleGroup_lhs)
-                        dest.assemble(*r, *c, contrib);
+                            {
+                                // an exception must not leave the critical section
+                                try {
+                                    dest.assemble(*r, *c, contrib);
+                                } catch ( ... ) {
+                                    errors.capture();
+                                }
+                            }
+                        }
                     }
                 }
+            } catch ( ... ) {
+                errors.capture();
             }
         }
     }
+    errors.rethrow();
 #else
     IntArray locr, locc;
     const IntArray *r, *c;
@@ -378,6 +403,7 @@ Integral::assembleGroup_rhs (FloatArray& dest, const std::vector<GroupMember> &g
 
     // every thread assembles into its own copy of dest (and of the norms), summed by reduce()
     ThreadPrivateVector acc(dest, norms);
+    ParallelErrorGuard errors; // errors of the threads, raised after the region
 #ifdef _OPENMP
  #pragma omp parallel num_threads(acc.giveNumberOfThreads())
 #endif
@@ -389,17 +415,25 @@ Integral::assembleGroup_rhs (FloatArray& dest, const std::vector<GroupMember> &g
  #pragma omp for schedule(runtime) nowait
 #endif
         for ( int k = 0; k < n; k++ ) {
-            const auto &[elem, members] = elements [ k ];
-            if ( MPElement *e = dynamic_cast< MPElement * >(elem) ) {
-                MPElement::EvaluationScope evalScope(*e);
-                for ( std::size_t j = 0; j < members.size(); j++ ) {
-                    const auto &member = group [ members [ j ] ];
-                    elementRhs(localDest, member.eNorms ? localNorms : nullptr, contrib, layout, k, j, member, e, s, tstep);
+            if ( errors.failed() ) {
+                continue;
+            }
+            try {
+                const auto &[elem, members] = elements [ k ];
+                if ( MPElement *e = dynamic_cast< MPElement * >(elem) ) {
+                    MPElement::EvaluationScope evalScope(*e);
+                    for ( std::size_t j = 0; j < members.size(); j++ ) {
+                        const auto &member = group [ members [ j ] ];
+                        elementRhs(localDest, member.eNorms ? localNorms : nullptr, contrib, layout, k, j, member, e, s, tstep);
+                    }
                 }
+            } catch ( ... ) {
+                errors.capture();
             }
         }
     }
     acc.reduce();
+    errors.rethrow();
 }
 
 void

@@ -41,6 +41,7 @@
 #include "dof.h"
 #include "logger.h"
 #include "unknownnumberingscheme.h"
+#include "parallelerrorguard.h"
 #include <set>
 #include <algorithm>
 
@@ -77,9 +78,8 @@ ConnectivityTable :: instanciateConnectivityTable()
         return;                     // already initialized
     }
 #ifdef _OPENMP
-    omp_set_lock(&initLock); // if not initialized yet; one thread can proceed with init; others have to wait until init completed
+    OmpLockGuard lockGuard(&initLock); // if not initialized yet; one thread can proceed with init; others have to wait until init completed
     if ( this->nodalConnectivityFlag ) {
-        omp_unset_lock(&initLock); 
         return;
     }
 #endif   
@@ -113,9 +113,6 @@ ConnectivityTable :: instanciateConnectivityTable()
 
     nodalConnectivityFlag = 1;
     
- #ifdef _OPENMP
-    omp_unset_lock(&initLock);
-#endif
  
 }
 
@@ -202,14 +199,11 @@ ConnectivityTable :: giveAssemblyColors(const UnknownNumberingScheme &s)
     AssemblyColoring &c = this->assemblyColoring [ slot ];
     if ( c.epoch != Dof :: giveNumberingEpoch() || c.nelem != domain->giveNumberOfElements() ) {
 #ifdef _OPENMP
-        omp_set_lock(&initLock);
+        OmpLockGuard lockGuard(&initLock);
 #endif
         if ( c.epoch != Dof :: giveNumberingEpoch() || c.nelem != domain->giveNumberOfElements() ) {
             this->buildAssemblyColoring(c, s);
         }
-#ifdef _OPENMP
-        omp_unset_lock(&initLock);
-#endif
     }
     return & c.colors;
 }

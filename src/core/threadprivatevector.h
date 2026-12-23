@@ -65,17 +65,28 @@ namespace oofem {
  * is proportional to it; this is small compared to the evaluation of element contributions, but it
  * makes the class unsuitable for loops which assemble only a few contributions to a large vector.
  *
- * Usage:
+ * Usage (the errors of the elements raised after the region, see ParallelErrorGuard):
  * @code
  * ThreadPrivateVector acc(answer, eNorms);
+ * ParallelErrorGuard errors;
  * #pragma omp parallel num_threads(acc.giveNumberOfThreads())
  * {
  *     FloatArray &a = acc.local();
  *     FloatArray *n = acc.localNorms();
  *     #pragma omp for schedule(runtime) nowait
- *     for ( int i = 1; i <= nelem; i++ ) { ...; a.assemble(fe, loc); }
+ *     for ( int i = 1; i <= nelem; i++ ) {
+ *         if ( errors.failed() ) {
+ *             continue;
+ *         }
+ *         try {
+ *             ...; a.assemble(fe, loc);
+ *         } catch ( ... ) {
+ *             errors.capture();
+ *         }
+ *     }
  * }
  * acc.reduce();
+ * errors.rethrow();
  * @endcode
  */
 class ThreadPrivateVector

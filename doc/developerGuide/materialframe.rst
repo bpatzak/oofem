@@ -172,6 +172,18 @@ A material status must therefore change only its own members in
   points (``MacroLSpace``, which advances a micro problem shared by several
   elements); such elements are committed serially, after the others.
 
+An error raised by an element or a material (``OOFEM_ERROR`` throws a
+``RuntimeException``) in these loops must not leave the parallel region: it
+would end the program through ``std::terminate``, and a caller (e.g. a python
+script) could not catch it.  Every iteration of the loops therefore catches what
+it throws and hands it to a ``ParallelErrorGuard``
+(``src/core/parallelerrorguard.h``); the remaining iterations are skipped, and
+after the region the first captured exception is raised in the calling thread,
+as a serial run raises it.  A new parallel loop over elements, materials or
+loads follows the same pattern (see the class documentation); a lock or a
+critical section inside it must not be left by an exception (``OmpLockGuard``,
+or a ``try`` inside the critical section).
+
 Transport materials with a constant matrix
 ------------------------------------------
 

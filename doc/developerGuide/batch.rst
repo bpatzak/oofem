@@ -735,10 +735,13 @@ To give a material a batch kernel this way:
    ``accepts``/``isApplicable`` refusing everything the core does not see
    (derived classes, other cross sections, material modes, stress independent
    strains, parameters given as functions of time or temperature).
-#. Errors: a kernel cannot stop the program inside the parallel regions. The
-   core returns an error code; the kernel records it
-   (``MaterialKernel::recordFailure``), and the batch raises it after the
-   region (``MaterialKernel::raiseFailures``, message from ``raiseFailure``).
+#. Errors: a kernel does not throw inside the parallel regions (its core runs
+   on flat arrays, as on a device). The core returns an error code; the kernel
+   records it (``MaterialKernel::recordFailure``), and the batch raises it after
+   the region (``MaterialKernel::raiseFailures``, message from ``raiseFailure``).
+   An exception thrown there anyway (e.g. by the object oriented material of the
+   generic kernel) is caught by the loop of the batch and raised after the
+   region too (``ElementBatch::errors``, a ``ParallelErrorGuard``).
 #. Tests: the material decks once more with ``batched 1`` (references of the
    object oriented path), with a partly filled group (``batch09``,
    ``batch10`` in 3D; ``batch17``, ``batch18`` in plane stress), and a deck

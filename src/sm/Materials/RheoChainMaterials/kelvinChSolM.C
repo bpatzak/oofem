@@ -38,6 +38,7 @@
 #include "gausspoint.h"
 #include "timestep.h"
 #include "contextioerr.h"
+#include <exception>
 
 
 namespace oofem {
@@ -61,19 +62,28 @@ KelvinChainSolidMaterial :: giveEModulus(GaussPoint *gp, TimeStep *tStep) const
         OOFEM_ERROR("Attempted to evaluate E modulus at time lower than casting time");
     }
     double sum = 0.0;
+    // an exception must not leave the critical section: rethrown after it
+    std::exception_ptr criticalError;
     #ifdef _OPENMP
         #pragma omp critical (KelvinChainSolidMaterial_EModulus)
     #endif
     {
-        if ( this->EparVal.isEmpty() ) {
-            this->updateEparModuli(0., gp, tStep); // stiffnesses are time independent (evaluated at time t = 0.)
-        }
+        try {
+            if ( this->EparVal.isEmpty() ) {
+                this->updateEparModuli(0., gp, tStep); // stiffnesses are time independent (evaluated at time t = 0.)
+            }
 
-        for ( int mu = 1; mu <= nUnits; mu++ ) {
-            double lambdaMu = this->computeLambdaMu(gp, tStep, mu);
-            double Emu = this->giveEparModulus(mu);
-            sum += ( 1 - lambdaMu ) / Emu;
+            for ( int mu = 1; mu <= nUnits; mu++ ) {
+                double lambdaMu = this->computeLambdaMu(gp, tStep, mu);
+                double Emu = this->giveEparModulus(mu);
+                sum += ( 1 - lambdaMu ) / Emu;
+            }
+        } catch ( ... ) {
+            criticalError = std::current_exception();
         }
+    }
+    if ( criticalError ) {
+        std::rethrow_exception(criticalError);
     }
 
     double v = this->computeSolidifiedVolume(gp, tStep);

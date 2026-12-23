@@ -306,10 +306,21 @@ ElementBatch :: recordFailure(FailureKind kind, int elNum, int index)
 void
 ElementBatch :: raiseFailures()
 {
-    // take and clear the element failure first, so that none stays behind if the material kernel raises
+    // take and clear all failures first, so that none stays behind when one is raised
+    const std::exception_ptr exception = this->errors.take();
     const int elNum = this->failure.element.load();
     const int kind = this->failure.kind.load(), index = this->failure.index.load();
     this->failure.element.store(0);
+    if ( exception ) {
+        // the temp states of a failed evaluation are not pushed to the statuses (a thread that finished its groups
+        // early may have marked the batch evaluated)
+        this->evaluated.store(false, std::memory_order_relaxed);
+        // an exception of an element or a material first; the failures of the material kernel are cleared
+        try {
+            this->mk->raiseFailures();
+        } catch ( ... ) { }
+        std::rethrow_exception(exception);
+    }
     this->mk->raiseFailures();
     if ( !elNum ) {
         return;
@@ -573,98 +584,114 @@ ElementBatch :: assembleVector(BatchOperation op, FloatArray &answer, FloatArray
  #pragma omp single
 #endif
     {
-        if ( op == BO_MatrixProduct ) {
-            this->updateGatherMap();
-            this->sharedProduct = this->giveProductContext(tStep, va);
-        } else if ( op != BO_LumpedMass ) {
-            // the lumped mass gathers nothing
-            this->updateGatherMap();
-            this->sharedGather = this->giveGatherContext(tStep, op == BO_InertiaForces ? VM_Velocity : this->ek->giveUnknownMode() );
+        // an exception must not leave the single construct (raised by raiseFailures after the region)
+        try {
+            if ( op == BO_MatrixProduct ) {
+                this->updateGatherMap();
+                this->sharedProduct = this->giveProductContext(tStep, va);
+            } else if ( op != BO_LumpedMass ) {
+                // the lumped mass gathers nothing
+                this->updateGatherMap();
+                this->sharedGather = this->giveGatherContext(tStep, op == BO_InertiaForces ? VM_Velocity : this->ek->giveUnknownMode() );
+            }
+        } catch ( ... ) {
+            this->errors.capture();
         }
     }
+    // after a failure in the single construct the shared contexts are not valid: every group is skipped (failed() is
+    // visible to all threads after the implicit barrier of single)
     const GatherContext gc = this->sharedGather;
 #ifdef _OPENMP
  #pragma omp for schedule(static) nowait
 #endif
     for ( int g = 0; g < this->ngroups; g++ ) {
-        bool active [ BatchLanes ];
-        if ( !this->giveActiveLanes(g, active) ) {
+        if ( this->errors.failed() ) {
             continue;
         }
-        WorkScope ws;
-        Work &w = ws.work();
-        w.fe.resize( ( std::size_t ) nd * W );
-        if ( op == BO_InternalForces ) {
-            const double *geo = this->evaluate(g, active, tStep, gc, w);
-            this->ek->computeForces(geo, w.stress.data(), w.fe.data() );
-        } else if ( op == BO_MatrixProduct ) {
-            this->computeGroupProduct(g, active, tStep, this->sharedProduct, w);
-        } else if ( op == BO_InertiaForces ) {
-            // M v: the velocities of the active lanes (zero in the others), the mass at the IPs
-            w.u.assign( ( std::size_t ) nd * W, 0. );
-            for ( int l = 0; l < W; l++ ) {
-                if ( active [ l ] ) {
-                    this->gatherUnknowns(g * W + l, tStep, gc, w.u.data() + l, w);
-                }
-            }
-            const double *geo = this->giveGeometry(g, w);
-            const std::size_t b0 = ( std::size_t ) g * this->nip;
-            w.rho.resize( ( std::size_t ) this->nip * W );
-            this->mk->computeMass(this->nip, this->ncState ? this->stateC.data() + b0 * this->ncState * W : nullptr,
-                                  this->stateT.data() + b0 * this->ntState * W, w.rho.data(), tStep,
-                                  this->giveGroupLanes(g, active) );
-            this->ek->computeMassTerms(geo, w.rho.data(), w.u.data(), w.fe.data() );
-        } else if ( op == BO_LumpedMass ) {
-            // the row sums of the mass matrix (as TransportElement::computeLumpedCapacityVector)
-            const double *geo = this->giveGeometry(g, w);
-            this->computeGroupMass(g, active, geo, tStep, w);
-            for ( int i = 0; i < nd; i++ ) {
-                for ( int l = 0; l < W; l++ ) {
-                    double sum = 0.;
-                    for ( int j = 0; j < nd; j++ ) {
-                        sum += w.Me [ ( i * nd + j ) * W + l ];
-                    }
-                    w.fe [ i * W + l ] = sum;
-                }
-            }
-        } else {
-            // not a vector operation (BO_FieldState, the matrix operations): nothing to assemble
-            continue;
-        }
-
-        // the elements in their order
-        for ( int l = 0; l < W; l++ ) {
-            if ( !active [ l ] ) {
+        try {
+            bool active [ BatchLanes ];
+            if ( !this->giveActiveLanes(g, active) ) {
                 continue;
             }
-            Element *el = this->elements [ g * W + l ];
-            const IntArray *dofIds = nullptr;
-            const IntArray *loc = va.cachedLocationFromElement(* el, s, & dofIds);
-            if ( !loc ) {
-                va.locationFromElement(w.loc, * el, s, & w.dofIds);
-                loc = & w.loc;
-                dofIds = & w.dofIds;
-            }
-            // straight from the interleaved array: the additions of FloatArray::assemble and assembleSquared
-            const double *fe = w.fe.data() + l;
-            for ( int k = 0; k < nd; k++ ) {
-                const int eq = ( * loc ) [ k ];
-                if ( eq ) {
-                    answer [ eq - 1 ] += fe [ k * W ];
+            WorkScope ws;
+            Work &w = ws.work();
+            w.fe.resize( ( std::size_t ) nd * W );
+            if ( op == BO_InternalForces ) {
+                const double *geo = this->evaluate(g, active, tStep, gc, w);
+                this->ek->computeForces(geo, w.stress.data(), w.fe.data() );
+            } else if ( op == BO_MatrixProduct ) {
+                this->computeGroupProduct(g, active, tStep, this->sharedProduct, w);
+            } else if ( op == BO_InertiaForces ) {
+                // M v: the velocities of the active lanes (zero in the others), the mass at the IPs
+                w.u.assign( ( std::size_t ) nd * W, 0. );
+                for ( int l = 0; l < W; l++ ) {
+                    if ( active [ l ] ) {
+                        this->gatherUnknowns(g * W + l, tStep, gc, w.u.data() + l, w);
+                    }
                 }
+                const double *geo = this->giveGeometry(g, w);
+                const std::size_t b0 = ( std::size_t ) g * this->nip;
+                w.rho.resize( ( std::size_t ) this->nip * W );
+                this->mk->computeMass(this->nip, this->ncState ? this->stateC.data() + b0 * this->ncState * W : nullptr,
+                                      this->stateT.data() + b0 * this->ntState * W, w.rho.data(), tStep,
+                                      this->giveGroupLanes(g, active) );
+                this->ek->computeMassTerms(geo, w.rho.data(), w.u.data(), w.fe.data() );
+            } else if ( op == BO_LumpedMass ) {
+                // the row sums of the mass matrix (as TransportElement::computeLumpedCapacityVector)
+                const double *geo = this->giveGeometry(g, w);
+                this->computeGroupMass(g, active, geo, tStep, w);
+                for ( int i = 0; i < nd; i++ ) {
+                    for ( int l = 0; l < W; l++ ) {
+                        double sum = 0.;
+                        for ( int j = 0; j < nd; j++ ) {
+                            sum += w.Me [ ( i * nd + j ) * W + l ];
+                        }
+                        w.fe [ i * W + l ] = sum;
+                    }
+                }
+            } else {
+                // not a vector operation (BO_FieldState, the matrix operations): nothing to assemble
+                continue;
             }
-            if ( eNorms ) {
+
+            // the elements in their order
+            for ( int l = 0; l < W; l++ ) {
+                if ( !active [ l ] ) {
+                    continue;
+                }
+                Element *el = this->elements [ g * W + l ];
+                const IntArray *dofIds = nullptr;
+                const IntArray *loc = va.cachedLocationFromElement(* el, s, & dofIds);
+                if ( !loc ) {
+                    va.locationFromElement(w.loc, * el, s, & w.dofIds);
+                    loc = & w.loc;
+                    dofIds = & w.dofIds;
+                }
+                // straight from the interleaved array: the additions of FloatArray::assemble and assembleSquared
+                const double *fe = w.fe.data() + l;
                 for ( int k = 0; k < nd; k++ ) {
-                    const int id = ( * dofIds ) [ k ];
-                    if ( id ) {
-                        ( * eNorms ) [ id - 1 ] += fe [ k * W ] * fe [ k * W ];
+                    const int eq = ( * loc ) [ k ];
+                    if ( eq ) {
+                        answer [ eq - 1 ] += fe [ k * W ];
+                    }
+                }
+                if ( eNorms ) {
+                    for ( int k = 0; k < nd; k++ ) {
+                        const int id = ( * dofIds ) [ k ];
+                        if ( id ) {
+                            ( * eNorms ) [ id - 1 ] += fe [ k * W ] * fe [ k * W ];
+                        }
                     }
                 }
             }
+        } catch ( ... ) {
+            this->errors.capture();
         }
     }
     // the temp state is written by all threads; the push happens after the parallel region
-    if ( op == BO_InternalForces ) {
+    // the temp states of the batch are new (to be pushed to the statuses) unless the evaluation failed (also reset by
+    // raiseFailures: failed() is a hint here, after a nowait loop)
+    if ( op == BO_InternalForces && !this->errors.failed() ) {
         this->evaluated.store(true, std::memory_order_relaxed);
     }
 }
@@ -720,48 +747,56 @@ ElementBatch :: giveScatterMap(SparseMtrx &answer, const MatrixAssembler &ma, co
  #pragma omp parallel for schedule(static)
 #endif
     for ( int e = 0; e < n; e++ ) {
-        Element *el = this->elements [ e ];
-        IntArray locCopy;
-        const IntArray *loc = ma.cachedLocationFromElement(* el, s);
-        if ( !loc ) {
-            ma.locationFromElement(locCopy, * el, s);
-            loc = & locCopy;
-        }
-        int *map = m.index.data() + ( std::size_t ) e * m.stride;
-        // repeated equation numbers: entries summed into one position (left to SparseMtrx::assemble)
-        bool repeated = false;
-        for ( int i = 0; i < nd && !repeated; i++ ) {
-            for ( int j = 0; j < i && !repeated; j++ ) {
-                repeated = ( * loc ) [ i ] > 0 && ( * loc ) [ i ] == ( * loc ) [ j ];
-            }
-        }
-        if ( repeated ) {
-            map [ 0 ] = -2;
+        if ( this->errors.failed() ) {
             continue;
         }
-        // position of row ii in column jj (1-based equations), -1 if the structure has no such entry
-        auto position = [ cc, &missing, el ] (int ii, int jj) {
-            const int end = cc->col_ptr(jj);
-            for ( int t = cc->col_ptr(jj - 1); t < end; t++ ) {
-                if ( cc->row_ind(t) == ii - 1 ) {
-                    return t;
+        try {
+            Element *el = this->elements [ e ];
+            IntArray locCopy;
+            const IntArray *loc = ma.cachedLocationFromElement(* el, s);
+            if ( !loc ) {
+                ma.locationFromElement(locCopy, * el, s);
+                loc = & locCopy;
+            }
+            int *map = m.index.data() + ( std::size_t ) e * m.stride;
+            // repeated equation numbers: entries summed into one position (left to SparseMtrx::assemble)
+            bool repeated = false;
+            for ( int i = 0; i < nd && !repeated; i++ ) {
+                for ( int j = 0; j < i && !repeated; j++ ) {
+                    repeated = ( * loc ) [ i ] > 0 && ( * loc ) [ i ] == ( * loc ) [ j ];
                 }
             }
-            missing.store(el->giveNumber(), std::memory_order_relaxed);
-            return -1;
-        };
-        int k = 0;
-        for ( int j = 0; j < nd; j++ ) {
-            const int jj = ( * loc ) [ j ];
-            for ( int i = 0; i < ( lower ? j + 1 : nd ); i++, k++ ) {
-                const int ii = ( * loc ) [ i ];
-                if ( ii > 0 && jj > 0 ) {
-                    // SymCompCol keeps the lower triangle: entry (max, min)
-                    map [ k ] = lower ? position(std::max(ii, jj), std::min(ii, jj) ) : position(ii, jj);
+            if ( repeated ) {
+                map [ 0 ] = -2;
+                continue;
+            }
+            // position of row ii in column jj (1-based equations), -1 if the structure has no such entry
+            auto position = [ cc, &missing, el ] (int ii, int jj) {
+                const int end = cc->col_ptr(jj);
+                for ( int t = cc->col_ptr(jj - 1); t < end; t++ ) {
+                    if ( cc->row_ind(t) == ii - 1 ) {
+                        return t;
+                    }
+                }
+                missing.store(el->giveNumber(), std::memory_order_relaxed);
+                return -1;
+            };
+            int k = 0;
+            for ( int j = 0; j < nd; j++ ) {
+                const int jj = ( * loc ) [ j ];
+                for ( int i = 0; i < ( lower ? j + 1 : nd ); i++, k++ ) {
+                    const int ii = ( * loc ) [ i ];
+                    if ( ii > 0 && jj > 0 ) {
+                        // SymCompCol keeps the lower triangle: entry (max, min)
+                        map [ k ] = lower ? position(std::max(ii, jj), std::min(ii, jj) ) : position(ii, jj);
+                    }
                 }
             }
+        } catch ( ... ) {
+            this->errors.capture();
         }
     }
+    this->errors.rethrow();
     if ( missing.load() ) {
         OOFEM_ERROR("batch %s: an entry of the matrix of element %d is not in the sparse matrix structure",
                     this->giveDescription().c_str(), missing.load() );
@@ -906,12 +941,19 @@ ElementBatch :: assembleTangent(SparseMtrx &answer, const BatchMatrixOperation &
                 for ( const IntArray &c : cols ) {
  #pragma omp for schedule(static)
                     for ( int k = 0; k < c.giveSize(); k++ ) {
-                        bool active [ BatchLanes ];
-                        if ( this->giveActiveLanes(c [ k ], active) ) {
-                            this->computeGroupTangent(c [ k ], active, mop, tStep, ma, s, w);
-                            if ( !scatterGroup(c [ k ], w) ) {
-                                failed.store(true, std::memory_order_relaxed);
+                        if ( this->errors.failed() ) {
+                            continue;
+                        }
+                        try {
+                            bool active [ BatchLanes ];
+                            if ( this->giveActiveLanes(c [ k ], active) ) {
+                                this->computeGroupTangent(c [ k ], active, mop, tStep, ma, s, w);
+                                if ( !scatterGroup(c [ k ], w) ) {
+                                    failed.store(true, std::memory_order_relaxed);
+                                }
                             }
+                        } catch ( ... ) {
+                            this->errors.capture();
                         }
                     }
                 }
@@ -922,19 +964,36 @@ ElementBatch :: assembleTangent(SparseMtrx &answer, const BatchMatrixOperation &
             answer.beginConcurrentAssembly();
  #pragma omp parallel for schedule(static)
             for ( int g = 0; g < this->ngroups; g++ ) {
-                WorkScope ws;
-                Work &w = ws.work();
-                bool active [ BatchLanes ];
-                if ( this->giveActiveLanes(g, active) ) {
-                    this->computeGroupTangent(g, active, mop, tStep, ma, s, w);
+                if ( this->errors.failed() ) {
+                    continue;
+                }
+                try {
+                    WorkScope ws;
+                    Work &w = ws.work();
+                    bool active [ BatchLanes ];
+                    if ( this->giveActiveLanes(g, active) ) {
+                        this->computeGroupTangent(g, active, mop, tStep, ma, s, w);
  #pragma omp critical (elementbatch_assemble)
-                    if ( !scatterGroup(g, w) ) {
-                        failed.store(true, std::memory_order_relaxed);
+                        {
+                            // an exception must not leave the critical section
+                            try {
+                                if ( !scatterGroup(g, w) ) {
+                                    failed.store(true, std::memory_order_relaxed);
+                                }
+                            } catch ( ... ) {
+                                this->errors.capture();
+                            }
+                        }
                     }
+                } catch ( ... ) {
+                    this->errors.capture();
                 }
             }
             answer.endConcurrentAssembly();
         }
+        // the errors of the threads (the elements, the materials); the failures of the material kernel are raised by
+        // the caller (BatchManager::assembleTangent, raiseFailures)
+        this->errors.rethrow();
         if ( failed.load() ) {
             OOFEM_ERROR("sparse matrix assemble error (batch %s)", this->giveDescription().c_str() );
         }
@@ -967,10 +1026,17 @@ ElementBatch :: updateInternalState(TimeStep *tStep)
  #pragma omp parallel for schedule(static)
 #endif
     for ( int g = 0; g < this->ngroups; g++ ) {
-        bool active [ BatchLanes ];
-        if ( this->giveActiveLanes(g, active) ) {
-            WorkScope ws;
-            this->evaluate(g, active, tStep, gc, ws.work() );
+        if ( this->errors.failed() ) {
+            continue;
+        }
+        try {
+            bool active [ BatchLanes ];
+            if ( this->giveActiveLanes(g, active) ) {
+                WorkScope ws;
+                this->evaluate(g, active, tStep, gc, ws.work() );
+            }
+        } catch ( ... ) {
+            this->errors.capture();
         }
     }
     this->raiseFailures();
@@ -988,24 +1054,31 @@ ElementBatch :: updateFieldStates(TimeStep *tStep, ValueModeType mode)
  #pragma omp parallel for schedule(static)
 #endif
     for ( int g = 0; g < this->ngroups; g++ ) {
-        bool active [ BatchLanes ];
-        if ( !this->giveActiveLanes(g, active) ) {
+        if ( this->errors.failed() ) {
             continue;
         }
-        WorkScope ws;
-        Work &w = ws.work();
-        // the lanes of the elements the engineering model assembles (isElementActivated; the transport models, which
-        // use this, assemble all elements)
-        w.u.assign( ( std::size_t ) this->ndofe * W, 0. );
-        for ( int l = 0; l < W; l++ ) {
-            if ( active [ l ] ) {
-                this->gatherUnknowns(g * W + l, tStep, gc, w.u.data() + l, w);
+        try {
+            bool active [ BatchLanes ];
+            if ( !this->giveActiveLanes(g, active) ) {
+                continue;
             }
+            WorkScope ws;
+            Work &w = ws.work();
+            // the lanes of the elements the engineering model assembles (isElementActivated; the transport models, which
+            // use this, assemble all elements)
+            w.u.assign( ( std::size_t ) this->ndofe * W, 0. );
+            for ( int l = 0; l < W; l++ ) {
+                if ( active [ l ] ) {
+                    this->gatherUnknowns(g * W + l, tStep, gc, w.u.data() + l, w);
+                }
+            }
+            // the field values (one per IP and lane) in the array of the mass densities, not used otherwise here
+            w.rho.resize( ( std::size_t ) this->nip * W );
+            this->ek->computeFieldValues(w.u.data(), w.rho.data() );
+            this->mk->updateFieldStates(this->nip, w.rho.data(), tStep, this->giveGroupLanes(g, active) );
+        } catch ( ... ) {
+            this->errors.capture();
         }
-        // the field values (one per IP and lane) in the array of the mass densities, not used otherwise here
-        w.rho.resize( ( std::size_t ) this->nip * W );
-        this->ek->computeFieldValues(w.u.data(), w.rho.data() );
-        this->mk->updateFieldStates(this->nip, w.rho.data(), tStep, this->giveGroupLanes(g, active) );
     }
     this->raiseFailures();
 }
@@ -1023,16 +1096,24 @@ ElementBatch :: pullFromStatuses()
  #pragma omp parallel for schedule(static)
 #endif
     for ( int e = 0; e < n; e++ ) {
-        IntegrationRule *ir = this->elements [ e ]->giveDefaultIntegrationRulePtr();
-        for ( int i = 0; i < this->nip; i++ ) {
-            // block of IP i of the group of e, lane of e
-            const std::size_t b = ( std::size_t ) ( e / W ) * this->nip + i;
-            double *stC = this->stateC.data() + b * this->ncState * W + e % W;
-            this->mk->pullFromStatus(ir->getIntegrationPoint(i), stC, W);
-            // the temp state of the committed one, as in the statuses (initTempStatus)
-            this->mk->initTempState(stC, this->stateT.data() + b * this->ntState * W + e % W, W);
+        if ( this->errors.failed() ) {
+            continue;
+        }
+        try {
+            IntegrationRule *ir = this->elements [ e ]->giveDefaultIntegrationRulePtr();
+            for ( int i = 0; i < this->nip; i++ ) {
+                // block of IP i of the group of e, lane of e
+                const std::size_t b = ( std::size_t ) ( e / W ) * this->nip + i;
+                double *stC = this->stateC.data() + b * this->ncState * W + e % W;
+                this->mk->pullFromStatus(ir->getIntegrationPoint(i), stC, W);
+                // the temp state of the committed one, as in the statuses (initTempStatus)
+                this->mk->initTempState(stC, this->stateT.data() + b * this->ntState * W + e % W, W);
+            }
+        } catch ( ... ) {
+            this->errors.capture();
         }
     }
+    this->errors.rethrow();
 }
 
 
@@ -1053,20 +1134,28 @@ ElementBatch :: pushToStatuses()
  #pragma omp parallel for schedule(static)
 #endif
     for ( int e = 0; e < n; e++ ) {
-        // an element not assembled (see isElementActive) was not evaluated: its statuses stay as they are
-        if ( !this->isElementActive(this->elements [ e ]) ) {
+        if ( this->errors.failed() ) {
             continue;
         }
-        IntegrationRule *ir = this->elements [ e ]->giveDefaultIntegrationRulePtr();
-        for ( int i = 0; i < this->nip; i++ ) {
-            const std::size_t b = ( std::size_t ) ( e / W ) * this->nip + i;
-            const double *stT = this->stateT.data() + b * this->ntState * W + e % W;
-            this->mk->pushToStatus(ir->getIntegrationPoint(i), stT, W);
-            if ( this->ncState ) {
-                this->mk->commit(stT, this->stateC.data() + b * this->ncState * W + e % W, W);
+        try {
+            // an element not assembled (see isElementActive) was not evaluated: its statuses stay as they are
+            if ( !this->isElementActive(this->elements [ e ]) ) {
+                continue;
             }
+            IntegrationRule *ir = this->elements [ e ]->giveDefaultIntegrationRulePtr();
+            for ( int i = 0; i < this->nip; i++ ) {
+                const std::size_t b = ( std::size_t ) ( e / W ) * this->nip + i;
+                const double *stT = this->stateT.data() + b * this->ntState * W + e % W;
+                this->mk->pushToStatus(ir->getIntegrationPoint(i), stT, W);
+                if ( this->ncState ) {
+                    this->mk->commit(stT, this->stateC.data() + b * this->ncState * W + e % W, W);
+                }
+            }
+        } catch ( ... ) {
+            this->errors.capture();
         }
     }
+    this->errors.rethrow();
     this->evaluated.store(false, std::memory_order_relaxed);
 }
 } // end namespace oofem

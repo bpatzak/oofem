@@ -55,6 +55,7 @@
 #include "dynamicinputrecord.h"
 #include "feinterpol.h"
 #include "unknownnumberingscheme.h"
+#include "parallelerrorguard.h"
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -415,13 +416,12 @@ void MixedGradientPressureNeumann :: assembleVector(FloatArray &answer, TimeStep
         double rve_size = this->domainSize();
         FloatArray devLoad;
         devLoad.beScaled(-rve_size, this->devGradient);
+        {
 #ifdef _OPENMP
-        if (lock) omp_set_lock(static_cast<omp_lock_t*>(lock));
+            OmpLockGuard lockGuard(static_cast<omp_lock_t*>(lock));
 #endif
-        answer.assemble(devLoad, sigma_loc);
-#ifdef _OPENMP
-        if (lock) omp_unset_lock(static_cast<omp_lock_t*>(lock));
-#endif
+            answer.assemble(devLoad, sigma_loc);
+        }
 
         // The second contribution is on the momentumbalance equation; - int delta_v . n dA * p
         FloatArray fe;
@@ -433,16 +433,15 @@ void MixedGradientPressureNeumann :: assembleVector(FloatArray &answer, TimeStep
             e->giveBoundaryLocationArray(loc, bNodes, this->dofs, s, & masterDofIDs);
             this->integrateVolTangent(fe, e, boundary);
             fe.times(-this->pressure);
+            {
 #ifdef _OPENMP
-            if (lock) omp_set_lock(static_cast<omp_lock_t*>(lock));
+                OmpLockGuard lockGuard(static_cast<omp_lock_t*>(lock));
 #endif
-            answer.assemble(fe, loc);
-            if ( eNorms ) {
-                eNorms->assembleSquared(fe, masterDofIDs);
+                answer.assemble(fe, loc);
+                if ( eNorms ) {
+                    eNorms->assembleSquared(fe, masterDofIDs);
+                }
             }
-#ifdef _OPENMP
-            if (lock) omp_unset_lock(static_cast<omp_lock_t*>(lock));
-#endif
         }
     } else if ( type == InternalForcesVector ) {
         FloatMatrix Ke;
@@ -471,18 +470,17 @@ void MixedGradientPressureNeumann :: assembleVector(FloatArray &answer, TimeStep
             fe_v.negated();
             fe_s.negated();
 
+            {
 #ifdef _OPENMP
-            if (lock) omp_set_lock(static_cast<omp_lock_t*>(lock));
+                OmpLockGuard lockGuard(static_cast<omp_lock_t*>(lock));
 #endif
-            answer.assemble(fe_s, loc); // Contributions to delta_v equations
-            answer.assemble(fe_v, sigma_loc); // Contribution to delta_s_i equations
-            if ( eNorms ) {
-                eNorms->assembleSquared(fe_s, masterDofIDs);
-                eNorms->assembleSquared(fe_v, dev_id);
+                answer.assemble(fe_s, loc); // Contributions to delta_v equations
+                answer.assemble(fe_v, sigma_loc); // Contribution to delta_s_i equations
+                if ( eNorms ) {
+                    eNorms->assembleSquared(fe_s, masterDofIDs);
+                    eNorms->assembleSquared(fe_v, dev_id);
+                }
             }
-#ifdef _OPENMP
-            if (lock) omp_unset_lock(static_cast<omp_lock_t*>(lock));
-#endif
         }
     }
 }
@@ -515,14 +513,13 @@ void MixedGradientPressureNeumann :: assemble(SparseMtrx &answer, TimeStep *tSte
             Ke.negated();
             Ke.times(scale);
             KeT.beTranspositionOf(Ke);
+            {
 #ifdef _OPENMP
-            if (lock) omp_set_lock(static_cast<omp_lock_t*>(lock));
+                OmpLockGuard lockGuard(static_cast<omp_lock_t*>(lock));
 #endif
-            answer.assemble(sigma_loc_r, loc_c, Ke); // Contribution to delta_s_i equations
-            answer.assemble(loc_r, sigma_loc_c, KeT); // Contributions to delta_v equations
-#ifdef _OPENMP
-            if (lock) omp_unset_lock(static_cast<omp_lock_t*>(lock));
-#endif
+                answer.assemble(sigma_loc_r, loc_c, Ke); // Contribution to delta_s_i equations
+                answer.assemble(loc_r, sigma_loc_c, KeT); // Contributions to delta_v equations
+            }
         }
     }
 }

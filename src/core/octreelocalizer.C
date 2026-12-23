@@ -44,6 +44,7 @@
 #include "timer.h"
 #include "error.h"
 #include "xfem/xfemelementinterface.h"
+#include "parallelerrorguard.h"
 
 #include <iostream>
 
@@ -247,9 +248,8 @@ OctreeSpatialLocalizer :: buildOctreeDataStructure()
         return true;
     }
 #ifdef _OPENMP
-    omp_set_lock(&buildOctreeDataStructureLock); // if not initialized yet; one thread can proceed with init; others have to wait until init completed
+    OmpLockGuard lockGuard(&buildOctreeDataStructureLock); // if not initialized yet; one thread can proceed with init; others have to wait until init completed
     if ( rootCell ) {
-        omp_unset_lock(&buildOctreeDataStructureLock); 
         return true;
     }
 #endif  
@@ -327,9 +327,6 @@ OctreeSpatialLocalizer :: buildOctreeDataStructure()
     // compute max. tree depth
     int treeDepth = this->giveMaxTreeDepthFrom(*this->rootCell);
     OOFEM_LOG_DEBUG( "Octree init [depth %d in %.2fs]\n", treeDepth, timer.getUtime() );
-#ifdef _OPENMP
-    omp_unset_lock(&buildOctreeDataStructureLock);
-#endif
     return true;
 }
 
@@ -345,9 +342,8 @@ OctreeSpatialLocalizer :: initElementIPDataStructure()
         return;
     }
 #ifdef _OPENMP
-    omp_set_lock(&ElementIPDataStructureLock); // if not initialized yet; one thread can proceed with init; others have to wait until init completed
+    OmpLockGuard lockGuard(&ElementIPDataStructureLock); // if not initialized yet; one thread can proceed with init; others have to wait until init completed
     if ( this->elementIPListsInitialized ) {
-        omp_unset_lock(&ElementIPDataStructureLock); 
         return;
     }
 #endif   
@@ -387,9 +383,6 @@ OctreeSpatialLocalizer :: initElementIPDataStructure()
 
     //this->insertElementsUsingNodalConnectivitiesIntoOctree (this->rootCell);
     this->elementIPListsInitialized = true;
-#ifdef _OPENMP
-    omp_unset_lock(&ElementIPDataStructureLock);
-#endif
 
 }
 
@@ -1543,9 +1536,8 @@ OctreeSpatialLocalizer :: init(bool force)
         int ans;
         initialized = false;
 #ifdef _OPENMP
-        omp_set_lock(&initLock); // if not initialized yet; one thread can proceed with init; others have to wait until init completed
+        OmpLockGuard lockGuard(&initLock); // if not initialized yet; one thread can proceed with init; others have to wait until init completed
         if ( initialized) {
-          omp_unset_lock(&initLock); 
           return 0;
         }
 #endif   
@@ -1555,17 +1547,13 @@ OctreeSpatialLocalizer :: init(bool force)
         ans = this->buildOctreeDataStructure();
         //this->initElementIPDataStructure();
         this->initialized=true;
-#ifdef _OPENMP
-        omp_unset_lock(&initLock);
-#endif
         return ans;
     } else {
       if ( !this->initialized) {
         int ans;
 #ifdef _OPENMP
-        omp_set_lock(&initLock); // if not initialized yet; one thread can proceed with init; others have to wait until init completed
+        OmpLockGuard lockGuard(&initLock); // if not initialized yet; one thread can proceed with init; others have to wait until init completed
         if ( initialized) {
-          omp_unset_lock(&initLock); 
           return 0;
         }
 #endif   
@@ -1573,9 +1561,6 @@ OctreeSpatialLocalizer :: init(bool force)
         ans = this->buildOctreeDataStructure();
         //this->initElementIPDataStructure();
         this->initialized = true;
-#ifdef _OPENMP
-    omp_unset_lock(&initLock);
-#endif
     return ans;
       } else {
         return 0;

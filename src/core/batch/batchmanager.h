@@ -113,7 +113,8 @@ public:
      * BO_FieldState) is false for their elements, which update their statuses themselves).
      */
     void updateFieldStates(TimeStep *tStep, ValueModeType mode);
-    /// See ElementBatch::raiseFailures (after the parallel region of assembleVector).
+    /// See ElementBatch::raiseFailures (after the parallel region of assembleVector). Every batch clears its failures;
+    /// the first one is raised.
     void raiseFailures();
     /// Writes the temp state of the batches into the statuses, before these are committed (ElementBatch::pushToStatuses).
     void updateYourself(TimeStep *tStep);

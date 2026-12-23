@@ -44,6 +44,7 @@
 #include "contextioerr.h"
 #include "node.h"
 #include "domain.h"
+#include "parallelerrorguard.h"
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -129,27 +130,25 @@ void LinearConstraintBC :: assemble(SparseMtrx &answer, TimeStep *tStep,
 
         contrib.times(scale);
         contribt.beTranspositionOf(contrib);
+        {
 #ifdef _OPENMP
-        if (lock) omp_set_lock(static_cast<omp_lock_t*>(lock));
+            OmpLockGuard lockGuard(static_cast<omp_lock_t*>(lock));
 #endif
-        answer.assemble(lambdaeq, locr, contribt);
-        answer.assemble(locr, lambdaeq, contrib);
-#ifdef _OPENMP
-        if (lock) omp_unset_lock(static_cast<omp_lock_t*>(lock));
-#endif
+            answer.assemble(lambdaeq, locr, contribt);
+            answer.assemble(locr, lambdaeq, contrib);
+        }
     } else {
         // the bc is not imposed at specific time step, however in order to make the equation system regular
         // we initialize the allocated equation to the following form 1*labmda = 0, forcing lagrange multiplier
         // of inactive condition to be zero.
         FloatMatrix help(1, 1);
         help.at(1, 1) = 1.0;
+        {
 #ifdef _OPENMP
-        if (lock) omp_set_lock(static_cast<omp_lock_t*>(lock));
+            OmpLockGuard lockGuard(static_cast<omp_lock_t*>(lock));
 #endif
-        answer.assemble(lambdaeq, lambdaeq, help);
-#ifdef _OPENMP
-        if (lock) omp_unset_lock(static_cast<omp_lock_t*>(lock));
-#endif
+            answer.assemble(lambdaeq, lambdaeq, help);
+        }
     }
 }
 
@@ -181,22 +180,20 @@ void LinearConstraintBC :: assembleVector(FloatArray &answer, TimeStep *tStep,
             }
             idof = this->domain->giveDofManager( this->dofmans.at(_i) )->giveDofWithID( this->dofs.at(_i) );
             if ( s.giveDofEquationNumber(idof) ) {
+                {
 #ifdef _OPENMP
-                if (lock) omp_set_lock(static_cast<omp_lock_t*>(lock));
+                    OmpLockGuard lockGuard(static_cast<omp_lock_t*>(lock));
 #endif
-                answer.at( s.giveDofEquationNumber(idof) ) += mdof->giveUnknown(mode, tStep) * this->weights.at(_i) * factor;
-#ifdef _OPENMP
-                if (lock) omp_unset_lock(static_cast<omp_lock_t*>(lock));
-#endif
+                    answer.at( s.giveDofEquationNumber(idof) ) += mdof->giveUnknown(mode, tStep) * this->weights.at(_i) * factor;
+                }
             }
             if ( s.giveDofEquationNumber( mdof ) ) {
+                {
 #ifdef _OPENMP
-                if (lock) omp_set_lock(static_cast<omp_lock_t*>(lock));
+                    OmpLockGuard lockGuard(static_cast<omp_lock_t*>(lock));
 #endif
-                answer.at( s.giveDofEquationNumber( mdof ) ) += idof->giveUnknown(mode, tStep) * this->weights.at(_i) * factor;
-#ifdef _OPENMP
-                if (lock) omp_unset_lock(static_cast<omp_lock_t*>(lock));
-#endif
+                    answer.at( s.giveDofEquationNumber( mdof ) ) += idof->giveUnknown(mode, tStep) * this->weights.at(_i) * factor;
+                }
             }
         }
     } else if ( type == ExternalForcesVector ) {
@@ -207,13 +204,12 @@ void LinearConstraintBC :: assembleVector(FloatArray &answer, TimeStep *tStep,
         }
         this->giveLocArray( s, loc, lambdaeq.at(1) );
         vec.at(1) = rhs * factor;
+        {
 #ifdef _OPENMP
-        if (lock) omp_set_lock(static_cast<omp_lock_t*>(lock));
+            OmpLockGuard lockGuard(static_cast<omp_lock_t*>(lock));
 #endif
-        answer.assemble(vec, lambdaeq);
-#ifdef _OPENMP
-        if (lock) omp_unset_lock(static_cast<omp_lock_t*>(lock));
-#endif
+            answer.assemble(vec, lambdaeq);
+        }
     }
 }
 

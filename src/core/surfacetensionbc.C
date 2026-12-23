@@ -48,6 +48,7 @@
 #include "integrationrule.h"
 #include "gausspoint.h"
 #include "mathfem.h"
+#include "parallelerrorguard.h"
 
 #include <utility>
 #include <list>
@@ -120,13 +121,12 @@ void SurfaceTensionBoundaryCondition :: assemble(SparseMtrx &answer, TimeStep *t
         e->giveBoundaryLocationArray(c_loc, bNodes, this->dofs, c_s);
         this->computeTangentFromElement(Ke, e, boundary, tStep);
         Ke.times(scale);
+        {
 #ifdef _OPENMP
-        if (lock) omp_set_lock(static_cast<omp_lock_t*>(lock));
+            OmpLockGuard lockGuard(static_cast<omp_lock_t*>(lock));
 #endif
-        answer.assemble(r_loc, c_loc, Ke);
-#ifdef _OPENMP
-        if (lock) omp_unset_lock(static_cast<omp_lock_t*>(lock));
-#endif
+            answer.assemble(r_loc, c_loc, Ke);
+        }
     }
 #endif
 }
@@ -155,16 +155,15 @@ void SurfaceTensionBoundaryCondition :: assembleVector(FloatArray &answer, TimeS
 
         e->giveBoundaryLocationArray(loc, bNodes, this->dofs, s, & masterdofids);
         this->computeLoadVectorFromElement(fe, e, boundary, tStep);
+        {
 #ifdef _OPENMP
-        if (lock) omp_set_lock(static_cast<omp_lock_t*>(lock));
+            OmpLockGuard lockGuard(static_cast<omp_lock_t*>(lock));
 #endif
-        answer.assemble(fe, loc);
-        if ( eNorms ) {
-            eNorms->assembleSquared(fe, masterdofids);
+            answer.assemble(fe, loc);
+            if ( eNorms ) {
+                eNorms->assembleSquared(fe, masterdofids);
+            }
         }
-#ifdef _OPENMP
-        if (lock) omp_unset_lock(static_cast<omp_lock_t*>(lock));
-#endif
     }
 }
 

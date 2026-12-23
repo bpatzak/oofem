@@ -33,6 +33,7 @@
  */
 
 #include "tm/BoundaryCondition/transportgradientperiodic.h"
+#include "parallelerrorguard.h"
 #include "dofiditem.h"
 #include "node.h"
 #include "dofmanager.h"
@@ -228,38 +229,52 @@ void TransportGradientPeriodic :: computeTangent(FloatMatrix &k, TimeStep *tStep
     FloatMatrix mat, R;
 
     int nelem = domain->giveNumberOfElements();
+    ParallelErrorGuard errors; // errors of the threads, raised after the loop
 #ifdef _OPENMP
  #pragma omp parallel for shared(Kff, Kfp, Kpp) private(mat, R, floc, ploc)
 #endif
     for ( int ielem = 1; ielem <= nelem; ielem++ ) {
-        Element *element = domain->giveElement(ielem);
-        // skip remote elements (these are used as mirrors of remote elements on other domains
-        // when nonlocal constitutive models are used. They introduction is necessary to
-        // allow local averaging on domains without fine grain communication between domains).
-        if ( element->giveParallelMode() == Element_remote || !element->isActivated(tStep) ) {
+        if ( errors.failed() ) {
             continue;
         }
-
-        ma.matrixFromElement(mat, *element, tStep);
-
-        if ( mat.isNotEmpty() ) {
-            ma.locationFromElement(floc, *element, fnum);
-            ma.locationFromElement(ploc, *element, pnum);
-            ///@todo This rotation matrix is not flexible enough.. it can only work with full size matrices and doesn't allow for flexibility in the matrixassembler.
-            if ( element->giveRotationMatrix(R) ) {
-                mat.rotatedWith(R);
+        try {
+            Element *element = domain->giveElement(ielem);
+            // skip remote elements (these are used as mirrors of remote elements on other domains
+            // when nonlocal constitutive models are used. They introduction is necessary to
+            // allow local averaging on domains without fine grain communication between domains).
+            if ( element->giveParallelMode() == Element_remote || !element->isActivated(tStep) ) {
+                continue;
             }
+
+            ma.matrixFromElement(mat, *element, tStep);
+
+            if ( mat.isNotEmpty() ) {
+                ma.locationFromElement(floc, *element, fnum);
+                ma.locationFromElement(ploc, *element, pnum);
+                ///@todo This rotation matrix is not flexible enough.. it can only work with full size matrices and doesn't allow for flexibility in the matrixassembler.
+                if ( element->giveRotationMatrix(R) ) {
+                    mat.rotatedWith(R);
+                }
 
 #ifdef _OPENMP
  #pragma omp critical
 #endif
-            {
-                Kff->assemble(floc, mat);
-                Kfp->assemble(floc, ploc, mat);
-                Kpp->assemble(ploc, mat);
+                {
+                    // an exception must not leave the critical section
+                    try {
+                        Kff->assemble(floc, mat);
+                        Kfp->assemble(floc, ploc, mat);
+                        Kpp->assemble(ploc, mat);
+                    } catch ( ... ) {
+                        errors.capture();
+                    }
+                }
             }
+        } catch ( ... ) {
+            errors.capture();
         }
     }
+    errors.rethrow();
     Kff->assembleBegin();
     Kfp->assembleBegin();
     Kpp->assembleBegin();
