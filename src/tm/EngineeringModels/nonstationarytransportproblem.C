@@ -163,6 +163,15 @@ BatchProductOperation MidpointRhsAssembler :: giveBatchProduct(TimeStep *tStep) 
 }
 
 
+BatchMatrixOperation IntSourceLHSAssembler :: giveBatchOperation(TimeStep * /*tStep*/) const
+{
+    BatchMatrixOperation o;
+    o.rmode = IntSource;
+    o.op = typeid( * this ) == typeid( IntSourceLHSAssembler ) ? BO_SourceTangent : BO_None;
+    return o;
+}
+
+
 void IntSourceLHSAssembler :: matrixFromElement(FloatMatrix &answer, Element &el, TimeStep *tStep) const
 {
     static_cast< TransportElement * >( &el )->computeIntSourceLHSMatrix(answer, tStep);

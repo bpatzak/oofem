@@ -173,7 +173,7 @@ protected:
     void gatherUnknowns(int e, TimeStep *tStep, const GatherContext &g, double *u, Work &w);
 
     /// Kinds of failures of an evaluation in a parallel region.
-    enum FailureKind { FK_None = 0, FK_NumberOfUnknowns, FK_GatherCheck };
+    enum FailureKind { FK_None = 0, FK_NumberOfUnknowns, FK_GatherCheck, FK_MatrixCheck };
     /**
      * The first failure of an evaluation in a parallel region (an error there would terminate the program without a
      * message): recorded by the threads, reported after the region (raiseFailures).
@@ -230,8 +230,8 @@ protected:
     /// Element vectors of BO_MatrixProduct of group g into w.fe (see BatchProductOperation).
     void computeGroupProduct(int g, const bool *active, TimeStep *tStep, const ProductContext &pc, Work &w);
     /**
-     * Element matrices of group g (stiffness, or the effective tangent k K + m M) into the work arrays, with the
-     * location arrays of its active lanes.
+     * Element matrices of group g (stiffness, the effective tangent k K + m M, or the source tangent N^T (ds/du) N)
+     * into the work arrays, with the location arrays of its active lanes.
      */
     void computeGroupTangent(int g, const bool *active, const BatchMatrixOperation &mop, TimeStep *tStep,
                              const MatrixAssembler &ma, const UnknownNumberingScheme &s, Work &w);
@@ -262,8 +262,9 @@ public:
     void assembleVector(BatchOperation op, FloatArray &answer, FloatArray *eNorms, TimeStep *tStep,
                         const VectorAssembler &va, const UnknownNumberingScheme &s);
     /**
-     * Adds the element matrices of the operation (BO_Tangent, BO_EffectiveTangent) of the batch elements to answer
-     * (in parallel by element colours if the matrix allows it).
+     * Adds the element matrices of the operation (BO_Tangent, BO_EffectiveTangent, BO_SourceTangent) of the batch
+     * elements to answer (in parallel by element colours if the matrix allows it); nothing if the material kernel
+     * answers MaterialKernel::contributes false for it.
      */
     void assembleTangent(SparseMtrx &answer, const BatchMatrixOperation &mop, TimeStep *tStep, const MatrixAssembler &ma,
                          const UnknownNumberingScheme &s);

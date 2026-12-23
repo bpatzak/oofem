@@ -57,13 +57,14 @@ enum BatchOperation {
     BO_EffectiveTangent, ///< Effective tangent k K + m M, M lumped or not (EffectiveTangentAssembler).
     BO_MatrixProduct,   ///< Products of the element matrices with element vectors (VectorAssembler::giveBatchProduct).
     BO_FieldState,      ///< Field values at the integration points to the material statuses (BatchManager::updateFieldStates).
+    BO_SourceTangent,   ///< Matrix N^T (ds/du) N dV of an internal source s(u) (IntSourceLHSAssembler), of the response mode given with it.
     BO_Count            ///< Number of the operations (not an operation).
 };
 
 /// A matrix operation of the batches with its parameters (see MatrixAssembler::giveBatchOperation).
 struct BatchMatrixOperation {
     BatchOperation op = BO_None;
-    /// Response mode of the stiffness matrix K (BO_Tangent, BO_EffectiveTangent).
+    /// Response mode of the stiffness matrix K (BO_Tangent, BO_EffectiveTangent) or of the source derivative (BO_SourceTangent).
     MatResponseMode rmode = TangentStiffness;
     /// Coefficients of BO_EffectiveTangent: k K + m M.
     double k = 1., m = 0.;

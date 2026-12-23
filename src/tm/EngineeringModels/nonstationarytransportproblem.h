@@ -136,6 +136,8 @@ class IntSourceLHSAssembler : public MatrixAssembler
 {
 public:
     void matrixFromElement(FloatMatrix &mat, Element &element, TimeStep *tStep) const override;
+    /// BO_SourceTangent with the response mode IntSource (TransportElement::computeIntSourceLHSMatrix).
+    BatchMatrixOperation giveBatchOperation(TimeStep *tStep) const override;
 };
 
 

@@ -317,8 +317,11 @@ ElementBatch :: raiseFailures()
     if ( kind == FK_NumberOfUnknowns ) {
         OOFEM_ERROR("batch %s: element %d has %d unknowns, the element kernel %d", this->giveDescription().c_str(), elNum,
                     index, this->ndofe);
-    } else {
+    } else if ( kind == FK_GatherCheck ) {
         OOFEM_ERROR("batch %s: the gathered unknown %d of element %d differs from Element::computeVectorOf",
+                    this->giveDescription().c_str(), index, elNum);
+    } else {
+        OOFEM_ERROR("batch %s: entry %d of the matrix of element %d differs from the object oriented one",
                     this->giveDescription().c_str(), index, elNum);
     }
 }
@@ -778,7 +781,38 @@ ElementBatch :: computeGroupTangent(int g, const bool *active, const BatchMatrix
     const int W = BatchLanes;
     const int nd = this->ndofe;
     const double *geo = this->giveGeometry(g, w);
-    this->computeGroupStiffness(g, active, geo, mop.rmode, tStep, w);
+    if ( mop.op == BO_SourceTangent ) {
+        // N^T (ds/du) N dV: the mass matrix of the element kernel with the source derivative at the IPs in place of the
+        // mass density (as TransportElement::computeIntSourceLHSSubMatrix sums it like the capacity matrix)
+        const std::size_t b0 = ( std::size_t ) g * this->nip;
+        w.rho.resize( ( std::size_t ) this->nip * W );
+        this->mk->computeSourceTangent(this->nip, this->ncState ? this->stateC.data() + b0 * this->ncState * W : nullptr,
+                                       this->stateT.data() + b0 * this->ntState * W, w.rho.data(), mop.rmode, tStep,
+                                       this->giveGroupLanes(g, active) );
+        w.Ke.resize( ( std::size_t ) nd * nd * W );
+        this->ek->computeMassMatrix(geo, w.rho.data(), w.Ke.data() );
+#if defined( DEBUG ) && !defined( __LAPACK_MODULE ) && !defined( _USE_EIGEN )
+        // the matrices of the object oriented path, exactly (the same sums without the LAPACK and Eigen products)
+        FloatMatrix check;
+        for ( int l = 0; l < W; l++ ) {
+            if ( !active [ l ] ) {
+                continue;
+            }
+            Element *el = this->elements [ g * W + l ];
+            ma.matrixFromElement(check, * el, tStep);
+            for ( int k = 0; k < nd * nd; k++ ) {
+                const double ref = check.isNotEmpty() ? check(k / nd, k % nd) : 0., val = w.Ke [ k * W + l ];
+                // NaN on both sides counts as the same (a material giving NaN does so on both paths)
+                if ( !( ref == val || ( std::isnan(ref) && std::isnan(val) ) ) ) {
+                    this->recordFailure(FK_MatrixCheck, el->giveNumber(), k + 1);
+                    break;
+                }
+            }
+        }
+#endif
+    } else {
+        this->computeGroupStiffness(g, active, geo, mop.rmode, tStep, w);
+    }
     if ( mop.op == BO_EffectiveTangent ) {
         // k K + m M with the steps of EffectiveTangentAssembler (FloatMatrix::times, add): K_ij k + m M_ij; the lumped
         // M as Element::giveCharacteristicMatrix(LumpedMassMatrix) of the transport elements
@@ -809,6 +843,10 @@ void
 ElementBatch :: assembleTangent(SparseMtrx &answer, const BatchMatrixOperation &mop, TimeStep *tStep,
                                 const MatrixAssembler &ma, const UnknownNumberingScheme &s)
 {
+    // nothing to add (the elements give no matrix on the object oriented path either)
+    if ( !this->mk->contributes(mop.op) ) {
+        return;
+    }
     const int W = BatchLanes;
     const int nd = this->ndofe;
     // adds the element matrices of the active lanes of a group, in the element order: through the scatter map (each

@@ -144,6 +144,9 @@ contributions):
   (``times``, ``add``, ``beProductOf``), so its element vectors are the same
   (bitwise when the compiler does not contract the products and sums into
   fused multiply-adds differently in the two, as for ``BO_EffectiveTangent``).
+- ``BO_SourceTangent``: ``IntSourceLHSAssembler`` of the transport models,
+  the matrix ``N^T (ds/du) N dV`` of an internal source ``s(u)`` (see
+  `Transport elements`_).
 - ``BO_FieldState``: not an assembler operation: the field values at the
   integration points from the element unknowns
   (``ElementKernel::computeFieldValues``) given to the material statuses
@@ -868,9 +871,17 @@ their element terms as products of element matrices with element vectors
 (``MidpointRhsAssembler``: ``((alpha - 1) K + C/dt) u`` of the previous step;
 ``NLTransientRhsAssembler``: ``-(K r + C (r_c - r_p)/dt)``, ``r = alpha r_c +
 (1 - alpha) r_p``; ``BO_MatrixProduct``), assemble ``alpha K + C/dt``
-(``MidpointLhsAssembler``, ``BO_EffectiveTangent``; the internal source term
-of ``NLTransientTransportProblem``, ``IntSourceLHSAssembler``, comes from the
-elements) and give the field values to the statuses
+(``MidpointLhsAssembler``, ``BO_EffectiveTangent``) and the internal source
+term ``N^T (ds/du) N dV`` of ``NLTransientTransportProblem``
+(``IntSourceLHSAssembler``, ``BO_SourceTangent``: the mass matrix of the
+element kernel with the source derivative of the material kernel,
+``MaterialKernel::computeSourceTangent``, in place of the capacity; nothing
+for a material without an internal source, ``MaterialKernel::contributes``;
+Debug builds compare it exactly with the elements, and the unit test
+``tests/unit/test_transportbatch.C`` compares the matrices of a batched and an
+object oriented run in every build type, since the converged results of the
+decks do not depend on it), and give the field values
+to the statuses
 (``NonStationaryTransportProblem::updateElementStates``, ``BO_FieldState``).
 Their batches read the unknowns from the solution vectors the models keep
 (``giveFreeUnknownVector``): ``NonStationaryTransportProblem`` gives the vector
@@ -902,6 +913,6 @@ object oriented evaluation give the same element results, bitwise (the
 assembled ones as described in `Writing a kernel`_);
 ``tests/regression/tm/transportbatch01-07`` compare them for all element
 kernels with ``TransientTransport`` and ``StationaryProblem``,
-``transportbatch08-14`` with ``NonStationaryProblem`` and
+``transportbatch08-15`` with ``NonStationaryProblem`` and
 ``NLTransientTransportProblem``, each with a test of the printed split
 (``:split``).

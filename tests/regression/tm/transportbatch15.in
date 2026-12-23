@@ -1,0 +1,54 @@
+transportbatch15.out
+NLTransientTransportProblem with 6 brick1ht elements batched (batched 1: a group of 4 and a partly filled one) with a hydrating concrete (HydratingConcreteMat, evaluated by the object oriented material at the integration points of the batch): the internal source term of the matrix N^T (ds/du) N (BO_SourceTangent; Debug builds compare it exactly with the elements), the midpoint matrix, the right hand side and the field values from the batch; one face kept at 25 C; references from the object oriented path (batched 0)
+NLTransientTransportProblem nsteps 4 deltat 3600.0 alpha 0.5 rtol 1e-8 nsmax 100 batched 1 nmodules 1
+errorcheck
+domain HeatTransfer
+OutputManager tstep_all dofman_all element_all
+ndofman 24 nelem 6 ncrosssect 1 nmat 1 nbc 1 nic 1 nltf 1 nset 3
+node 1 coords 3 0.0000 0.0000 0.0000
+node 2 coords 3 1.0000 0.0300 0.0000
+node 3 coords 3 2.0000 0.0600 0.0000
+node 4 coords 3 3.0000 0.0900 0.0000
+node 5 coords 3 0.0000 0.8000 0.0000
+node 6 coords 3 1.0000 0.8300 0.0200
+node 7 coords 3 2.0000 0.8600 0.0400
+node 8 coords 3 3.0000 0.8900 0.0600
+node 9 coords 3 0.0000 1.6000 0.0000
+node 10 coords 3 1.0000 1.6300 0.0400
+node 11 coords 3 2.0000 1.6600 0.0800
+node 12 coords 3 3.0000 1.6900 0.1200
+node 13 coords 3 0.0000 0.0000 0.6000
+node 14 coords 3 1.0000 0.0300 0.6000
+node 15 coords 3 2.0000 0.0600 0.6000
+node 16 coords 3 3.0000 0.0900 0.6000
+node 17 coords 3 0.0500 0.8000 0.6000
+node 18 coords 3 1.0500 0.8300 0.6200
+node 19 coords 3 2.0500 0.8600 0.6400
+node 20 coords 3 3.0500 0.8900 0.6600
+node 21 coords 3 0.1000 1.6000 0.6000
+node 22 coords 3 1.1000 1.6300 0.6400
+node 23 coords 3 2.1000 1.6600 0.6800
+node 24 coords 3 3.1000 1.6900 0.7200
+brick1ht 1 nodes 8 1 13 14 2 5 17 18 6
+brick1ht 2 nodes 8 2 14 15 3 6 18 19 7
+brick1ht 3 nodes 8 3 15 16 4 7 19 20 8
+brick1ht 4 nodes 8 5 17 18 6 9 21 22 10
+brick1ht 5 nodes 8 6 18 19 7 10 22 23 11
+brick1ht 6 nodes 8 7 19 20 8 11 23 24 12
+SimpleTransportCS 1 mat 1 set 1
+HydratingConcreteMat 1 d 2458. k 1.7 c 870.0 hydrationmodeltype 1 Qpot 509. masscement 409. referenceTemperature 25. tau 48600. beta 0.9 dohinf 0.85 activationenergy 38300 castingTime 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 10 values 1 25.0 set 3
+InitialCondition 1 Conditions 1 u 25.0 dofs 1 10 set 2
+ConstantFunction 1 f(t) 1.0
+Set 1 elementranges {(1 6)}
+Set 2 noderanges {(1 24)}
+Set 3 nodes 12 1 2 3 4 5 6 7 8 9 10 11 12
+#%BEGIN_CHECK%
+#NODE tStep 2 number 18 dof 10 unknown d value 2.50037135e+01 tolerance 3e-05
+#NODE tStep 4 number 18 dof 10 unknown d value 2.77430690e+01 tolerance 3e-05
+#NODE tStep 4 number 21 dof 10 unknown d value 2.77299980e+01 tolerance 3e-05
+#NODE tStep 4 number 24 dof 10 unknown d value 2.77542257e+01 tolerance 3e-05
+#ELEMENT tStep 4 number 1 gp 1 keyword 39 component 1 value 1.81220138e-02 tolerance 2e-08
+#ELEMENT tStep 4 number 6 gp 1 keyword 39 component 1 value 1.81225707e-02 tolerance 2e-08
+#ELEMENT tStep 4 number 6 gp 1 keyword 37 component 1 value 2.53398619e+01 tolerance 3e-05
+#%END_CHECK%

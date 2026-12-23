@@ -1,5 +1,5 @@
 transportbatch10.out
-NLTransientTransportProblem with 6 tr1ht elements batched (batched 1) with a hydrating concrete (HydratingConcreteMat, evaluated by the object oriented material at the integration points of the batch): the field values given to the statuses (BO_FieldState, they drive the hydration), the midpoint matrix (BO_EffectiveTangent; the internal source term of the matrix from the elements) and the right hand side -(K r + C dr/dt) (BO_MatrixProduct) from the batch; the left edge kept at 25 C; references from the object oriented path (batched 0)
+NLTransientTransportProblem with 6 tr1ht elements batched (batched 1) with a hydrating concrete (HydratingConcreteMat, evaluated by the object oriented material at the integration points of the batch): the field values given to the statuses (BO_FieldState, they drive the hydration), the midpoint matrix (BO_EffectiveTangent), the internal source term of the matrix (BO_SourceTangent; Debug builds compare it exactly with the elements) and the right hand side -(K r + C dr/dt) (BO_MatrixProduct) from the batch; the left edge kept at 25 C; references from the object oriented path (batched 0)
 NLTransientTransportProblem nsteps 4 deltat 3600.0 alpha 0.5 rtol 1e-8 nsmax 100 batched 1 nmodules 1
 errorcheck
 domain HeatTransfer

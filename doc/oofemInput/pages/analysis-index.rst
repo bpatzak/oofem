@@ -164,9 +164,9 @@ meta-step records in meta-step syntax.
     ``StationaryProblem`` the internal forces and the conductivity matrix,
     for ``NonStationaryProblem`` and ``NLTransientTransportProblem`` the
     matrix ``alpha K + C/dt``, the right hand side terms of the solution
-    (products of the conductivity and capacity matrices with the unknowns) and
-    the field values given to the material states (the internal source term
-    of the ``NLTransientTransportProblem`` matrix and the terms of the
+    (products of the conductivity and capacity matrices with the unknowns),
+    the field values given to the material states and the internal source
+    term of the ``NLTransientTransportProblem`` matrix (the terms of the
     prescribed values of ``NonStationaryProblem`` come from the usual path).
     ``IsoHeat`` with constant ``k``, ``c`` and ``td`` has its own
     batched evaluation; any other transport material is evaluated by its usual

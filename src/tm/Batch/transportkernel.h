@@ -62,10 +62,11 @@ namespace oofem {
  * It evaluates what the fixed size loop of the element (TransportLoopFor, TransportElement::giveScalarLoop) evaluates,
  * with the same functions (TransportBatch: G and ScalarField with Lanes), so the results are the same: the internal
  * forces (BO_InternalForces, from the unknowns at the intermediate time, VM_TotalIntrinsic), the conductivity matrix
- * (BO_Tangent, TangentStiffness), the capacity terms (BO_InertiaForces), the lumped capacity (BO_LumpedMass) and the
+ * (BO_Tangent, TangentStiffness), the capacity terms (BO_InertiaForces), the lumped capacity (BO_LumpedMass), the
  * effective tangent (BO_EffectiveTangent), the products of the conductivity and capacity matrices with element vectors
- * (BO_MatrixProduct) and the field values given to the material statuses (BO_FieldState). It accepts the elements that
- * use the fixed size loop, with one integration rule of NIP points, without an activity time function, a local
+ * (BO_MatrixProduct) the field values given to the material statuses (BO_FieldState) and the internal source term of
+ * the matrix N^T (ds/du) N (BO_SourceTangent, by computeMassMatrix with the source derivative). It accepts the elements
+ * that use the fixed size loop, with one integration rule of NIP points, without an activity time function, a local
  * coordinate system of the dofs, or boundary and body loads given in the element record (the element tangent includes
  * them; loads given by sets are assembled apart), and for the linear tetrahedron with a positive volume.
  *

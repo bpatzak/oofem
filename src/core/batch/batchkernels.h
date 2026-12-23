@@ -262,7 +262,8 @@ public:
     /**
      * Whether the kernel evaluates the operation op (see BatchOperation); the default: the internal forces and the
      * stiffness. A kernel supporting BO_InertiaForces, BO_LumpedMass, BO_EffectiveTangent or BO_MatrixProduct
-     * implements computeMassTerms and computeMassMatrix, one supporting BO_FieldState computeFieldValues.
+     * implements computeMassTerms and computeMassMatrix, one supporting BO_FieldState computeFieldValues, one
+     * supporting BO_SourceTangent computeMassMatrix (with the source derivative in place of the mass density).
      */
     virtual bool supports(BatchOperation op) const { return op == BO_InternalForces || op == BO_Tangent; }
     /**
@@ -394,7 +395,8 @@ public:
     /**
      * Whether the kernel evaluates the operation op (see BatchOperation); the default: the internal forces and the
      * stiffness. A kernel supporting BO_InertiaForces, BO_LumpedMass, BO_EffectiveTangent or BO_MatrixProduct
-     * implements computeMass, one supporting BO_FieldState updateFieldStates.
+     * implements computeMass, one supporting BO_FieldState updateFieldStates, one supporting BO_SourceTangent
+     * computeSourceTangent.
      */
     virtual bool supports(BatchOperation op) const { return op == BO_InternalForces || op == BO_Tangent; }
     /**
@@ -413,6 +415,26 @@ public:
     virtual bool updatesStatuses() const { return false; }
     /// The committed state that results from committing the temp state of an IP (the default: nothing to keep).
     virtual void commit(const double * /*stateT*/, double * /*stateC*/, int /*stride*/) const { }
+    /**
+     * Whether the operation op gives a nonzero contribution for the material: a batch skips an operation its material
+     * kernel answers false for, as the elements give nothing on the object oriented path. The default: true, except
+     * BO_SourceTangent (no internal source), which a kernel with a source enables together with computeSourceTangent.
+     */
+    virtual bool contributes(BatchOperation op) const { return op != BO_SourceTangent; }
+    /**
+     * Derivative of the internal source with respect to the field, ds/du (response mode rmode, e.g. IntSource), at
+     * nblocks blocks of BatchLanes integration points (one value per IP and lane), for BO_SourceTangent.
+     * @param lanes Elements of the lanes (see integrate).
+     */
+    virtual void computeSourceTangent(int nblocks, const double * /*stateC*/, const double * /*stateT*/,
+                                      double *values, MatResponseMode /*rmode*/, TimeStep * /*tStep*/,
+                                      const BatchGroupLanes & /*lanes*/) const
+    {
+        // no internal source
+        for ( int k = 0; k < nblocks * BatchLanes; k++ ) {
+            values [ k ] = 0.;
+        }
+    }
     /**
      * Gives the field values at nblocks blocks of BatchLanes integration points (one value per IP and lane, see
      * ElementKernel::computeFieldValues) to the statuses of the active lanes, as the element does on the object

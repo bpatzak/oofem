@@ -64,7 +64,7 @@ class TransportMaterial;
 inline bool isTransportBatchOperation(BatchOperation op)
 {
     return op == BO_InternalForces || op == BO_Tangent || op == BO_InertiaForces || op == BO_LumpedMass ||
-           op == BO_EffectiveTangent || op == BO_MatrixProduct || op == BO_FieldState;
+           op == BO_EffectiveTangent || op == BO_MatrixProduct || op == BO_FieldState || op == BO_SourceTangent;
 }
 
 
@@ -103,6 +103,8 @@ public:
     /// The field values to the statuses by TransportMaterial::updateInternalState (host only).
     void updateFieldStates(int nblocks, const double *values, TimeStep *tStep,
                            const BatchGroupLanes &lanes) const override;
+    /// No internal source: BO_SourceTangent gives nothing.
+    bool contributes(BatchOperation op) const override { return op != BO_SourceTangent; }
     void raiseFailure(int code) const override;
 };
 /// The kernel of isoheat in 3D (GradientMeasure::ScalarField3d).
@@ -116,7 +118,8 @@ class IsotropicHeatTransferKernel2d : public IsotropicHeatTransferKernelFor< Gra
  * the object oriented TransportMaterial at the integration points, lane by lane, as the fixed size loop of the
  * elements calls it (TransportLoopFor): computeFlux3D/2D and the internal source (computeInternalSourceVector,
  * VM_TotalIntrinsic) for the internal forces, giveCharacteristicMatrix(Conductivity_hh) for the conductivity,
- * giveCharacteristicValue(Capacity) for the capacity. The batch evaluates the geometry and the element terms of the
+ * giveCharacteristicValue(Capacity) for the capacity, giveCharacteristicValue(IntSource) for the source derivative
+ * (BO_SourceTangent, only for a material with an internal source). The batch evaluates the geometry and the element terms of the
  * materials without a kernel of their own (e.g. the hydrating materials, nlisomoisturemat, isoheat with a field
  * dependent property); the material keeps its state in the statuses (updatesStatuses). It runs on the host only.
  */
@@ -151,6 +154,11 @@ public:
     /// The field values to the statuses by TransportMaterial::updateInternalState.
     void updateFieldStates(int nblocks, const double *values, TimeStep *tStep,
                            const BatchGroupLanes &lanes) const override;
+    /// BO_SourceTangent only for a material with an internal source (TransportMaterial::hasInternalSource).
+    bool contributes(BatchOperation op) const override;
+    /// ds/du by TransportMaterial::giveCharacteristicValue(rmode) at the points, as TransportElement::computeIntSourceLHSSubMatrix.
+    void computeSourceTangent(int nblocks, const double *stateC, const double *stateT, double *values,
+                              MatResponseMode rmode, TimeStep *tStep, const BatchGroupLanes &lanes) const override;
     void raiseFailure(int code) const override;
 };
 /// The generic transport material kernel in 3D.

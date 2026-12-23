@@ -281,6 +281,36 @@ TransportMaterialKernelFor< M > :: supports(BatchOperation op) const
 
 template< GradientMeasure M >
 bool
+TransportMaterialKernelFor< M > :: contributes(BatchOperation op) const
+{
+    return op != BO_SourceTangent || ( this->mat && this->mat->hasInternalSource() );
+}
+
+
+template< GradientMeasure M >
+void
+TransportMaterialKernelFor< M > :: computeSourceTangent(int nblocks, const double * /*stateC*/, const double * /*stateT*/,
+                                                        double *values, MatResponseMode rmode, TimeStep *tStep,
+                                                        const BatchGroupLanes &lanes) const
+{
+    const int W = BatchLanes;
+    for ( int l = 0; l < W; l++ ) {
+        if ( !lanes.active [ l ] ) {
+            for ( int ip = 0; ip < nblocks; ip++ ) {
+                values [ ip * W + l ] = 0.;
+            }
+            continue;
+        }
+        IntegrationRule *ir = lanes.elements [ l ]->giveDefaultIntegrationRulePtr();
+        for ( int ip = 0; ip < nblocks; ip++ ) {
+            values [ ip * W + l ] = this->mat->giveCharacteristicValue(rmode, ir->getIntegrationPoint(ip), tStep);
+        }
+    }
+}
+
+
+template< GradientMeasure M >
+bool
 TransportMaterialKernelFor< M > :: accepts(Element &e, std::string &reason) const
 {
     if ( !this->mat ) {
