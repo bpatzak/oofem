@@ -150,7 +150,7 @@ HydratingIsoHeatMaterial :: updateInternalState(const FloatArray &vec, GaussPoin
             HydrationModelInterface :: updateInternalState(vec, gp, tStep);
 
             // additional file output !!!
-            if ( gp->giveNumber() == 1 && giveStatus(gp) ) {
+            if ( teplotaOut && gp->giveNumber() == 1 && giveStatus(gp) ) {
                 FILE *vyst = fopen("teplota.out", "a");
                 FloatArray aux;
                 computeInternalSourceVector(aux, gp, tStep, VM_Incremental);

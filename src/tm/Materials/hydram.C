@@ -233,10 +233,9 @@ HydrationModel :: dAdksi(double ksi) const
 }
 
 double
-HydrationModel :: localResidual(double dks) const // G(dksi) 4.12
-// !!! uses auxiliary ksi, dt, T in hydration model instance
+HydrationModel :: localResidual(double dks, const IncrementState &a) const // G(dksi) 4.12
 {
-    return dks - auxdt * affinity(auxksi + dks) * exp(-ear / auxT) * ( 1. + auxh * auxh ) / 2.;
+    return dks - a.dt * affinity(a.ksi + dks) * exp(-ear / a.T) * ( 1. + a.h * a.h ) / 2.;
 }
 
 double
@@ -321,21 +320,17 @@ HydrationModel :: _giveCharacteristicValue(double T, double h, MatResponseMode r
 double
 HydrationModel :: computeHydrationDegreeIncrement(double ksi, double T, double h, double dt)
 // Computes the hydration degree increment according to given hydration degree, temperature and time increment.
-// !!! sets aux values in material
 {
     double result = 0.0;
 
     if ( ksi < 1.0 ) {
-        auxksi = ksi;
-        auxT = T;
-        auxh = h;
-        auxdt = dt;
+        const IncrementState a { ksi, dt, T, h };
         switch ( useFindRoot ) {
-        case frRegula:  result = regulafindroot();
+        case frRegula:  result = regulafindroot(a);
             break;
-        case frBinTree: result = bintreefindroot();
+        case frBinTree: result = bintreefindroot(a);
             break;
-        case frMixed:   result = mixedfindroot();
+        case frMixed:   result = mixedfindroot(a);
             break;
 #ifdef DEBUG
         default: {
@@ -451,14 +446,14 @@ HydrationModel :: updateInternalState(const FloatArray &vec, GaussPoint *gp, Tim
 
 // === Auxiliary functions === (root finding)
 double
-HydrationModel :: regulafindroot() const
+HydrationModel :: regulafindroot(const IncrementState &a) const
 {
     double x0, y0, yl, xl = 0., xr = 1.;
 
     do {
-        yl = localResidual(xl);
-        x0 = yl * ( xl - xr ) / ( localResidual(xr) - yl ) + xl;
-        y0 = localResidual(x0);
+        yl = localResidual(xl, a);
+        x0 = yl * ( xl - xr ) / ( localResidual(xr, a) - yl ) + xl;
+        y0 = localResidual(x0, a);
         if ( y0 < 0 ) {
             xl = x0;
         } else {
@@ -474,13 +469,13 @@ HydrationModel :: regulafindroot() const
 }
 
 double
-HydrationModel :: bintreefindroot() const
+HydrationModel :: bintreefindroot(const IncrementState &a) const
 {
     double xl = 0., xr = 1., x0, y0;
 
     do {
         x0 = ( xl + xr ) / 2;
-        y0 = localResidual(x0);
+        y0 = localResidual(x0, a);
         if ( y0 < 0 ) {
             xl = x0;
         } else {
@@ -498,7 +493,7 @@ HydrationModel :: bintreefindroot() const
 
 
 double
-HydrationModel :: mixedfindroot() const
+HydrationModel :: mixedfindroot(const IncrementState &a) const
 {
     double x0 = 0., y0, xl = 0., xr = 1.;
     bool done = false;
@@ -506,7 +501,7 @@ HydrationModel :: mixedfindroot() const
     do {
         for ( int jcount = 0; ( jcount < BINARY_TREE_STEPS ); jcount++ ) {
             x0 = ( xl + xr ) / 2;
-            y0 = localResidual(x0);
+            y0 = localResidual(x0, a);
             if ( fabs(y0) < ROOT_PRECISION_DKSI ) {
                 done = true;
                 break;
@@ -520,9 +515,9 @@ HydrationModel :: mixedfindroot() const
         }
 
         if ( !done ) {
-            double yl = localResidual(xl);
-            x0 = yl * ( xl - xr ) / ( localResidual(xr) - yl ) + xl;
-            y0 = localResidual(x0);
+            double yl = localResidual(xl, a);
+            x0 = yl * ( xl - xr ) / ( localResidual(xr, a) - yl ) + xl;
+            y0 = localResidual(x0, a);
 
             if ( fabs(y0) < ROOT_PRECISION_DKSI ) {
                 break;

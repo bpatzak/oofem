@@ -173,16 +173,21 @@ protected:
            we = 0.; ///< Total water consumption for hydration [kg/m3].
 
     // === Hydration degree increment evaluation ===
-    // auxiliary values to enable external root finding method without passing them as parameters in each call
-    //!!! possible problem for parallel computation, performance???
-    double auxksi, auxdt, auxT, auxh;
-    double localResidual(double dks) const; // G(dksi) 4.12
+    /**
+     * The state of a hydration degree increment: the hydration degree ksi, the time increment dt [s], the temperature
+     * T [K] and the relative humidity h at the integration point. Passed to the root finding as an argument, so that
+     * the model is evaluated concurrently at several integration points (it was kept in members of the model).
+     */
+    struct IncrementState {
+        double ksi, dt, T, h;
+    };
+    /// Residual G(dksi) of the hydration degree increment, eq. 4.12.
+    double localResidual(double dks, const IncrementState &a) const;
 
-    // Auxiliary functions - root finding
-    ///
-    double regulafindroot() const;
-    double bintreefindroot() const;
-    double mixedfindroot() const;
+    // Auxiliary functions - root finding of localResidual in [0, 1]
+    double regulafindroot(const IncrementState &a) const;
+    double bintreefindroot(const IncrementState &a) const;
+    double mixedfindroot(const IncrementState &a) const;
 
     // === Material functions ===
     /// Returns the normalized chemical affinity A~(ksi) [1/s].

@@ -75,6 +75,9 @@ class HydratingIsoHeatMaterial : public IsotropicHeatTransferMaterial, public Hy
 {
 protected:
     bool hydration = false, hydrationHeat = false, hydrationLHS = false;
+    /// Debug output of the hydration at the first integration point of every element into teplota.out
+    /// (off, no input keyword; as in HydratingHeMoMaterial).
+    bool teplotaOut = false;
 
 public:
     HydratingIsoHeatMaterial(int n, Domain * d) : IsotropicHeatTransferMaterial(n, d), HydrationModelInterface() { }
