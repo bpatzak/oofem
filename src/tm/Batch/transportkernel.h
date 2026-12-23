@@ -38,6 +38,7 @@
 
 #include "batch/batchkernels.h"
 #include "tm/Batch/transportbatch.h"
+#include "tm/Batch/transportmaterialkernels.h"
 #include "tm/Elements/transportelement.h"
 #include "crosssection.h"
 #include "gausspoint.h"
@@ -62,10 +63,11 @@ namespace oofem {
  * with the same functions (TransportBatch: G and ScalarField with Lanes), so the results are the same: the internal
  * forces (BO_InternalForces, from the unknowns at the intermediate time, VM_TotalIntrinsic), the conductivity matrix
  * (BO_Tangent, TangentStiffness), the capacity terms (BO_InertiaForces), the lumped capacity (BO_LumpedMass) and the
- * effective tangent (BO_EffectiveTangent). It accepts the elements that use the fixed size loop, with one integration
- * rule of NIP points, without an activity time function, a local coordinate system of the dofs, or boundary and body
- * loads given in the element record (the element tangent includes them; loads given by sets are assembled apart), and
- * for the linear tetrahedron with a positive volume.
+ * effective tangent (BO_EffectiveTangent), the products of the conductivity and capacity matrices with element vectors
+ * (BO_MatrixProduct) and the field values given to the material statuses (BO_FieldState). It accepts the elements that
+ * use the fixed size loop, with one integration rule of NIP points, without an activity time function, a local
+ * coordinate system of the dofs, or boundary and body loads given in the element record (the element tangent includes
+ * them; loads given by sets are assembled apart), and for the linear tetrahedron with a positive volume.
  *
  * Data of the elements (node coordinates, the thickness at the integration points) are copied at the initialization,
  * so the evaluation reads only flat arrays. The drivers are compiled also for AVX2 (OOFEM_BATCH_CLONES).
@@ -110,6 +112,8 @@ protected:
     OOFEM_BATCH_CLONES static void massTermsDriver(const typename Batch :: Shape &n, const double *geo, const double *rho,
                                                    const double *v, double *fe)
     { Batch :: massTerms(n, geo, rho, v, fe); }
+    OOFEM_BATCH_CLONES static void fieldsDriver(const typename Batch :: Shape &n, const double *ue, double *values)
+    { Batch :: fields(n, ue, values); }
     OOFEM_BATCH_CLONES static void massMatrixDriver(const typename Batch :: Shape &n, const double *geo, const double *rho,
                                                     double *Me)
     { Batch :: massMatrix(n, geo, rho, Me); }
@@ -134,7 +138,7 @@ public:
     int giveNumberOfIPs() const override { return NIP; }
     int giveNumberOfDofs() const override { return NN; }
     int giveGeometrySize() const override { return NIP * GEO_IP; }
-    bool supports(BatchOperation op) const override { return op != BO_None && op != BO_Count; }
+    bool supports(BatchOperation op) const override { return isTransportBatchOperation(op); }
     ValueModeType giveUnknownMode() const override { return VM_TotalIntrinsic; }
 
     bool accepts(Element &e, std :: string &reason) const override
@@ -245,6 +249,9 @@ public:
     { massTermsDriver(this->N, geo, rho, v, fe); }
     void computeMassMatrix(const double *geo, const double *rho, double *Me) const override
     { massMatrixDriver(this->N, geo, rho, Me); }
+    /// N.u at the integration points, as TransportElement::updateInternalState (N of the interpolation, see initialize).
+    void computeFieldValues(const double *ue, double *values) const override
+    { fieldsDriver(this->N, ue, values); }
 };
 } // end namespace oofem
 #endif // transportkernel_h

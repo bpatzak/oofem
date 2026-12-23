@@ -43,7 +43,8 @@
 #include "mathfem.h"
 #include "assemblercallback.h"
 #include "unknownnumberingscheme.h"
-#include "threadprivatevector.h"
+
+#include <typeinfo>
 
 namespace oofem {
 REGISTER_EngngModel(NLTransientTransportProblem);
@@ -367,9 +368,7 @@ NLTransientTransportProblem :: updateInternalState(TimeStep *tStep)
             }
         }
 
-        for ( auto &elem : domain->giveElements() ) {
-            elem->updateInternalState(tStep);
-        }
+        this->updateElementStates(domain.get(), tStep);
     }
 }
 
@@ -387,76 +386,87 @@ NLTransientTransportProblem :: assembleAlgorithmicPartOfRhs(FloatArray &answer,
         OOFEM_ERROR("unsupported time value");
     }
 
-    Domain *domain = this->giveDomain(1);
-    int nelem = domain->giveNumberOfElements();
+    // the elements in parallel, the batched ones through their batches (see NLTransientRhsAssembler)
+    this->assembleVectorFromElements(answer, tStep, NLTransientRhsAssembler(this->lumpedCapacityStab != 0, this->alpha, pStep, cStep),
+                                     VM_Total, ns, this->giveDomain(1) );
+}
 
-    // The elements are evaluated by several threads, as in EngngModel::assembleVectorFromElements (the element
-    // matrices and unknowns are only read); each thread assembles into its own copy of answer.
-    ThreadPrivateVector acc(answer, nullptr);
-#ifdef _OPENMP
- #pragma omp parallel num_threads(acc.giveNumberOfThreads())
-#endif
-    {
-        IntArray loc;
-        FloatMatrix charMtrxCond, charMtrxCap;
-        FloatArray r, drdt, contrib, help, rp, rc;
-        FloatArray &localAnswer = acc.local();
-#ifdef _OPENMP
- #pragma omp for schedule(runtime)
-#endif
-        for ( int i = 1; i <= nelem; i++ ) {
-            Element *element = domain->giveElement(i);
-            // skip remote elements (these are used as mirrors of remote elements on other domains
-            // when nonlocal constitutive models are used. They introduction is necessary to
-            // allow local averaging on domains without fine grain communication between domains).
-            if ( element->giveParallelMode() == Element_remote ) {
-                continue;
+
+void
+NLTransientRhsAssembler :: vectorFromElement(FloatArray &vec, Element &element, TimeStep *tStep, ValueModeType /*mode*/) const
+{
+    // per thread scratch (the elements are evaluated by several threads)
+    thread_local FloatMatrix charMtrxCond, charMtrxCap;
+    thread_local FloatArray r, drdt, help, rp, rc;
+
+    element.giveCharacteristicMatrix(charMtrxCond, TangentStiffnessMatrix, tStep);
+    element.giveCharacteristicMatrix(charMtrxCap, CapacityMatrix, tStep);
+
+    element.computeVectorOf(VM_Total, this->currentStep, rc);
+    element.computeVectorOf(VM_Total, this->previousStep, rp);
+
+    //approximate derivative with a difference
+    drdt.beDifferenceOf(rc, rp);
+    drdt.times( 1. / this->currentStep->giveTimeIncrement() );
+    //approximate current solution from linear interpolation
+    rp.times(1 - alpha);
+    rc.times(alpha);
+    r = rc;
+    r.add(rp);
+    // bp: r can be computed simply as element->computeVectorOf(VM_TotalIntrinsic, currentStep, r);
+
+    if ( this->lumped ) {
+        int size = charMtrxCap.giveNumberOfRows();
+        for ( int j = 1; j <= size; j++ ) {
+            double s = 0.0;
+            for ( int k = 1; k <= size; k++ ) {
+                s += charMtrxCap.at(j, k);
+                charMtrxCap.at(j, k) = 0.0;
             }
 
-            if ( !element->isActivated(tStep) ) {
-                continue;
-            }
-
-            element->giveLocationArray(loc, ns);
-
-            element->giveCharacteristicMatrix(charMtrxCond, TangentStiffnessMatrix, tStep);
-            element->giveCharacteristicMatrix(charMtrxCap, CapacityMatrix, tStep);
-
-            element->computeVectorOf(VM_Total, cStep, rc);
-            element->computeVectorOf(VM_Total, pStep, rp);
-
-            //approximate derivative with a difference
-            drdt.beDifferenceOf(rc, rp);
-            drdt.times( 1. / cStep->giveTimeIncrement() );
-            //approximate current solution from linear interpolation
-            rp.times(1 - alpha);
-            rc.times(alpha);
-            r = rc;
-            r.add(rp);
-            // bp: r can be computed simply as element->computeVectorOf(VM_TotalIntrinsic, currentStep, r);
-
-            if ( lumpedCapacityStab ) {
-                int size = charMtrxCap.giveNumberOfRows();
-                for ( int j = 1; j <= size; j++ ) {
-                    double s = 0.0;
-                    for ( int k = 1; k <= size; k++ ) {
-                        s += charMtrxCap.at(j, k);
-                        charMtrxCap.at(j, k) = 0.0;
-                    }
-
-                    charMtrxCap.at(j, j) = s;
-                }
-            }
-
-            help.beProductOf(charMtrxCap, drdt);
-
-            contrib.beProductOf(charMtrxCond, r);
-            contrib.add(help);
-            contrib.negated();
-
-            localAnswer.assemble(contrib, loc);
+            charMtrxCap.at(j, j) = s;
         }
     }
-    acc.reduce();
+
+    help.beProductOf(charMtrxCap, drdt);
+
+    vec.beProductOf(charMtrxCond, r);
+    vec.add(help);
+    vec.negated();
+}
+
+
+BatchOperation NLTransientRhsAssembler :: giveBatchOperation() const
+{
+    return typeid( * this ) == typeid( NLTransientRhsAssembler ) ? BO_MatrixProduct : BO_None;
+}
+
+
+BatchProductOperation NLTransientRhsAssembler :: giveBatchProduct(TimeStep * /*tStep*/) const
+{
+    // -(K r + C drdt), the vectors formed as in vectorFromElement: r = alpha r_c + (1 - alpha) r_p,
+    // drdt = (r_c - r_p) (1 / dt)
+    BatchProductOperation o;
+    o.nterms = 2;
+    o.rmode = TangentStiffness;
+    o.lumped = this->lumped;
+    o.sign = -1.;
+    BatchProductTerm &tk = o.terms [ 0 ], &tc = o.terms [ 1 ];
+    tk.k = 1.;
+    tk.x.mode1 = VM_Total;
+    tk.x.step1 = this->currentStep;
+    tk.x.a1 = this->alpha;
+    tk.x.mode2 = VM_Total;
+    tk.x.step2 = this->previousStep;
+    tk.x.a2 = 1 - this->alpha;
+    tc.m = 1.;
+    tc.x.mode1 = VM_Total;
+    tc.x.step1 = this->currentStep;
+    tc.x.a1 = 1.;
+    tc.x.mode2 = VM_Total;
+    tc.x.step2 = this->previousStep;
+    tc.x.a2 = -1.;
+    tc.x.b = 1. / this->currentStep->giveTimeIncrement();
+    return o;
 }
 } // end namespace oofem

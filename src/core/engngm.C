@@ -1218,7 +1218,7 @@ void EngngModel :: assemble(SparseMtrx &answer, TimeStep *tStep, const MatrixAss
     // batched elements (see BatchManager): their stiffness matrices come from the batches, the element
     // loop below skips them; only for the numberings whose location arrays the elements keep
     BatchManager *bm = domain->giveBatchManager();
-    const BatchMatrixOperation mop = ma.giveBatchOperation();
+    const BatchMatrixOperation mop = ma.giveBatchOperation(tStep);
     const bool batches = bm && mop.op != BO_None && s.giveLocationCacheSlot() >= 0 && bm->supports(mop.op) &&
                          bm->isActive(tStep);
     if ( batches ) {

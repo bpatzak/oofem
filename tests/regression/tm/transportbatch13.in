@@ -1,0 +1,46 @@
+transportbatch13.out
+NLTransientTransportProblem with 8 quad1ht elements (two groups) batched (batched 1) with hisoheat with hydration (HydratingIsoHeatMaterial, without the hydration heat, evaluated by the object oriented material at the integration points of the batch): the field values given to the statuses (BO_FieldState) advance the hydration model at the integration points of several elements at once (in parallel with the OpenMP build and more threads); the left edge kept at 298 K; references from the object oriented path (batched 0)
+NLTransientTransportProblem nsteps 4 deltat 3600.0 alpha 0.5 rtol 1e-8 nsmax 100 batched 1 nmodules 1
+errorcheck
+domain HeatTransfer
+OutputManager tstep_all dofman_all element_all
+ndofman 15 nelem 8 ncrosssect 1 nmat 1 nbc 1 nic 1 nltf 1 nset 3
+node 1 coords 3 0.000 0.000 0.0
+node 2 coords 3 0.100 0.000 0.0
+node 3 coords 3 0.200 0.000 0.0
+node 4 coords 3 0.300 0.000 0.0
+node 5 coords 3 0.400 0.000 0.0
+node 6 coords 3 0.010 0.100 0.0
+node 7 coords 3 0.110 0.100 0.0
+node 8 coords 3 0.210 0.100 0.0
+node 9 coords 3 0.310 0.100 0.0
+node 10 coords 3 0.410 0.100 0.0
+node 11 coords 3 0.020 0.200 0.0
+node 12 coords 3 0.120 0.200 0.0
+node 13 coords 3 0.220 0.200 0.0
+node 14 coords 3 0.320 0.200 0.0
+node 15 coords 3 0.420 0.200 0.0
+quad1ht 1 nodes 4 1 2 7 6
+quad1ht 2 nodes 4 2 3 8 7
+quad1ht 3 nodes 4 3 4 9 8
+quad1ht 4 nodes 4 4 5 10 9
+quad1ht 5 nodes 4 6 7 12 11
+quad1ht 6 nodes 4 7 8 13 12
+quad1ht 7 nodes 4 8 9 14 13
+quad1ht 8 nodes 4 9 10 15 14
+SimpleTransportCS 1 thickness 0.15 mat 1 set 1
+hisoheat 1 d 2458. k 1.7 c 870.0 hydration 0.05 mix 1 noheat
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 10 values 1 298.0 set 3
+InitialCondition 1 Conditions 1 u 313.0 dofs 1 10 set 2
+ConstantFunction 1 f(t) 1.0
+Set 1 elementranges {(1 8)}
+Set 2 noderanges {(1 15)}
+Set 3 nodes 3 1 6 11
+#%BEGIN_CHECK%
+#NODE tStep 2 number 3 dof 10 unknown d value 3.13131607e+02 tolerance 3e-04
+#NODE tStep 4 number 3 dof 10 unknown d value 3.10412789e+02 tolerance 3e-04
+#NODE tStep 4 number 15 dof 10 unknown d value 3.13075684e+02 tolerance 3e-04
+#ELEMENT tStep 4 number 1 gp 1 keyword 39 component 1 value 1.64650682e-01 tolerance 2e-07
+#ELEMENT tStep 4 number 8 gp 1 keyword 39 component 1 value 2.09375126e-01 tolerance 2e-07
+#ELEMENT tStep 4 number 8 gp 1 keyword 37 component 1 value 3.13009663e+02 tolerance 3e-04
+#%END_CHECK%

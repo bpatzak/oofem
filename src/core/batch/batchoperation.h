@@ -37,8 +37,11 @@
 #define batchoperation_h
 
 #include "matresponsemode.h"
+#include "valuemodetype.h"
 
 namespace oofem {
+class TimeStep;
+
 /**
  * Element contributions an assembler collects that the batched element path (see BatchManager) can evaluate instead
  * of the elements; BO_None for everything else, which the elements always evaluate. A batch evaluates an operation
@@ -52,6 +55,8 @@ enum BatchOperation {
     BO_InertiaForces,   ///< Inertia (capacity) forces M v, v the velocities (InertiaForceAssembler).
     BO_LumpedMass,      ///< Lumped mass (capacity) vector, the row sums of M (LumpedMassVectorAssembler).
     BO_EffectiveTangent, ///< Effective tangent k K + m M, M lumped or not (EffectiveTangentAssembler).
+    BO_MatrixProduct,   ///< Products of the element matrices with element vectors (VectorAssembler::giveBatchProduct).
+    BO_FieldState,      ///< Field values at the integration points to the material statuses (BatchManager::updateFieldStates).
     BO_Count            ///< Number of the operations (not an operation).
 };
 
@@ -64,6 +69,42 @@ struct BatchMatrixOperation {
     double k = 1., m = 0.;
     /// BO_EffectiveTangent with the lumped M (its row sums on the diagonal).
     bool lumped = false;
+};
+
+/**
+ * An element vector of BO_MatrixProduct: x = (a1 x1 + a2 x2) b, x1 the unknowns of the value mode mode1 at step1 (as
+ * Element::computeVectorOf gives them), x2 those of mode2 at step2 (none if step2 is nullptr). Evaluated per entry in
+ * this order, so that the vectors the object oriented path forms with FloatArray operations (e.g. alpha r_c +
+ * (1 - alpha) r_p, (r_c - r_p) / dt as a product with 1 / dt) are the same.
+ */
+struct BatchProductVector {
+    ValueModeType mode1 = VM_Total;
+    TimeStep *step1 = nullptr;
+    double a1 = 1.;
+    ValueModeType mode2 = VM_Total;
+    TimeStep *step2 = nullptr;
+    double a2 = 0.;
+    double b = 1.;
+};
+
+/// A term E x of BO_MatrixProduct: E = k K + m M (k K alone if m is 0, m M alone if k is 0), x a gathered vector.
+struct BatchProductTerm {
+    double k = 0., m = 0.;
+    BatchProductVector x;
+};
+
+/**
+ * The element vectors of BO_MatrixProduct: sign (E_1 x_1 + E_2 x_2), each product summed on its own and the products
+ * then added, as FloatArray::beProductOf and add do. K is the stiffness of the response mode rmode, M the mass
+ * (capacity) matrix, its row sums on the diagonal if lumped (as the lumped matrices of the transport elements).
+ */
+struct BatchProductOperation {
+    /// Number of the terms (1 or 2).
+    int nterms = 0;
+    BatchProductTerm terms [ 2 ];
+    MatResponseMode rmode = TangentStiffness;
+    bool lumped = false;
+    double sign = 1.;
 };
 } // end namespace oofem
 #endif // batchoperation_h

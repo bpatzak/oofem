@@ -66,6 +66,8 @@ namespace oofem {
 struct ElementBatch :: Work {
     /// Arrays of a group (lanes interleaved).
     std::vector< double >u, geo, grad, stress, D, fe, Ke, savedState, rho, Me;
+    /// The gathered vectors and the vector and product of a term of BO_MatrixProduct.
+    std::vector< double >xg [ 4 ], x, y;
     /// Arrays of one element.
     FloatArray uLane;
     FloatMatrix KeLane;
@@ -263,6 +265,33 @@ ElementBatch :: giveGatherContext(TimeStep *tStep, ValueModeType mode) const
 }
 
 
+ElementBatch :: ProductContext
+ElementBatch :: giveProductContext(TimeStep *tStep, const VectorAssembler &va) const
+{
+    ProductContext p;
+    p.op = va.giveBatchProduct(tStep);
+    // the index of the vector of the value mode at the step among the gathers, added if new
+    auto gatherIndex = [ this, &p ] (ValueModeType mode, TimeStep *step) {
+        for ( int k = 0; k < p.ngathers; k++ ) {
+            if ( p.gathers [ k ].mode == mode && p.steps [ k ] == step ) {
+                return k;
+            }
+        }
+        p.gathers [ p.ngathers ] = this->giveGatherContext(step, mode);
+        p.steps [ p.ngathers ] = step;
+        return p.ngathers++;
+    };
+    // at most the two terms of BatchProductOperation (each with at most two vectors: four gathers)
+    p.op.nterms = std::max(0, std::min(p.op.nterms, 2) );
+    for ( int t = 0; t < p.op.nterms; t++ ) {
+        const BatchProductVector &x = p.op.terms [ t ].x;
+        p.index [ t ] [ 0 ] = gatherIndex(x.mode1, x.step1);
+        p.index [ t ] [ 1 ] = x.step2 ? gatherIndex(x.mode2, x.step2) : -1;
+    }
+    return p;
+}
+
+
 void
 ElementBatch :: recordFailure(FailureKind kind, int elNum, int index)
 {
@@ -396,6 +425,138 @@ ElementBatch :: computeGroupMass(int g, const bool *active, const double *geo, T
 
 
 void
+ElementBatch :: lumpGroupMass(Work &w) const
+{
+    // as Element::giveCharacteristicMatrix(LumpedMassMatrix) of the transport elements
+    const int W = BatchLanes;
+    const int nd = this->ndofe;
+    for ( int i = 0; i < nd; i++ ) {
+        for ( int l = 0; l < W; l++ ) {
+            double sum = 0.;
+            for ( int j = 0; j < nd; j++ ) {
+                sum += w.Me [ ( i * nd + j ) * W + l ];
+                w.Me [ ( i * nd + j ) * W + l ] = 0.;
+            }
+            w.Me [ ( i * nd + i ) * W + l ] = sum;
+        }
+    }
+}
+
+
+void
+ElementBatch :: computeGroupStiffness(int g, const bool *active, const double *geo, MatResponseMode rmode,
+                                      TimeStep *tStep, Work &w)
+{
+    const int W = BatchLanes;
+    const int nd = this->ndofe;
+    const std::size_t b0 = ( std::size_t ) g * this->nip;
+    w.D.resize( ( std::size_t ) this->nip * this->ngrad * this->ngrad * W );
+    bool symmetric = this->mk->computeStiffness(this->nip, this->ncState ? this->stateC.data() + b0 * this->ncState * W : nullptr,
+                                                this->stateT.data() + b0 * this->ntState * W, w.D.data(), rmode, tStep,
+                                                this->giveGroupLanes(g, active) );
+    w.Ke.resize( ( std::size_t ) nd * nd * W );
+    this->ek->computeStiffness(geo, w.D.data(), symmetric, w.Ke.data() );
+}
+
+
+void
+ElementBatch :: computeGroupProduct(int g, const bool *active, TimeStep *tStep, const ProductContext &pc, Work &w)
+{
+    const int W = BatchLanes;
+    const int nd = this->ndofe;
+    const std::size_t n = ( std::size_t ) nd * W;
+    const BatchProductOperation &op = pc.op;
+    // the vectors of the active lanes (zero in the others)
+    for ( int k = 0; k < pc.ngathers; k++ ) {
+        w.xg [ k ].assign(n, 0.);
+        for ( int l = 0; l < W; l++ ) {
+            if ( active [ l ] ) {
+                this->gatherUnknowns(g * W + l, pc.steps [ k ], pc.gathers [ k ], w.xg [ k ].data() + l, w);
+            }
+        }
+    }
+    // the matrices the terms use
+    bool needK = false, needM = false;
+    for ( int t = 0; t < op.nterms; t++ ) {
+        needK = needK || op.terms [ t ].k != 0.;
+        needM = needM || op.terms [ t ].m != 0.;
+    }
+    const double *geo = this->giveGeometry(g, w);
+    if ( needK ) {
+        this->computeGroupStiffness(g, active, geo, op.rmode, tStep, w);
+    }
+    if ( needM ) {
+        this->computeGroupMass(g, active, geo, tStep, w);
+        if ( op.lumped ) {
+            this->lumpGroupMass(w);
+        }
+    }
+
+    // zero if the operation has no term
+    w.fe.assign(n, 0.);
+    w.x.resize(n);
+    w.y.resize(n);
+    for ( int t = 0; t < op.nterms; t++ ) {
+        const BatchProductTerm &term = op.terms [ t ];
+        const BatchProductVector &xv = term.x;
+        // x = (a1 x1 + a2 x2) b
+        const double *x1 = w.xg [ pc.index [ t ] [ 0 ] ].data();
+        const double *x2 = pc.index [ t ] [ 1 ] >= 0 ? w.xg [ pc.index [ t ] [ 1 ] ].data() : nullptr;
+        for ( std::size_t k = 0; k < n; k++ ) {
+            double v = x1 [ k ] * xv.a1;
+            if ( x2 ) {
+                v = v + x2 [ k ] * xv.a2;
+            }
+            w.x [ k ] = v * xv.b;
+        }
+        // E x with E = k K + m M (the entries as FloatMatrix::times and add form them), each row of a lane summed from
+        // zero over the columns in their order, as FloatArray::beProductOf (the lanes innermost: the same sums); a term
+        // without a matrix (k and m zero) gives zero
+        const double kk = term.k, mm = term.m;
+        const double *Ke = w.Ke.data(), *Me = w.Me.data(), *x = w.x.data();
+        double *y = t == 0 ? w.fe.data() : w.y.data();
+        for ( int i = 0; i < nd; i++ ) {
+            double sum [ BatchLanes ];
+            for ( int l = 0; l < W; l++ ) {
+                sum [ l ] = 0.;
+            }
+            for ( int j = 0; j < nd; j++ ) {
+                const std::size_t ij = ( std::size_t ) ( i * nd + j ) * W;
+                const double *xj = x + j * W;
+                if ( kk != 0. && mm != 0. ) {
+                    for ( int l = 0; l < W; l++ ) {
+                        sum [ l ] += ( Ke [ ij + l ] * kk + mm * Me [ ij + l ] ) * xj [ l ];
+                    }
+                } else if ( kk != 0. ) {
+                    for ( int l = 0; l < W; l++ ) {
+                        sum [ l ] += ( Ke [ ij + l ] * kk ) * xj [ l ];
+                    }
+                } else if ( mm != 0. ) {
+                    for ( int l = 0; l < W; l++ ) {
+                        sum [ l ] += ( mm * Me [ ij + l ] ) * xj [ l ];
+                    }
+                }
+            }
+            for ( int l = 0; l < W; l++ ) {
+                y [ i * W + l ] = sum [ l ];
+            }
+        }
+        if ( t > 0 ) {
+            // the products added (FloatArray::add)
+            for ( std::size_t k = 0; k < n; k++ ) {
+                w.fe [ k ] = w.fe [ k ] + w.y [ k ];
+            }
+        }
+    }
+    if ( op.sign != 1. ) {
+        for ( std::size_t k = 0; k < n; k++ ) {
+            w.fe [ k ] = w.fe [ k ] * op.sign;
+        }
+    }
+}
+
+
+void
 ElementBatch :: assembleVector(BatchOperation op, FloatArray &answer, FloatArray *eNorms, TimeStep *tStep,
                                const VectorAssembler &va, const UnknownNumberingScheme &s)
 {
@@ -409,8 +570,11 @@ ElementBatch :: assembleVector(BatchOperation op, FloatArray &answer, FloatArray
  #pragma omp single
 #endif
     {
-        // the lumped mass gathers nothing
-        if ( op != BO_LumpedMass ) {
+        if ( op == BO_MatrixProduct ) {
+            this->updateGatherMap();
+            this->sharedProduct = this->giveProductContext(tStep, va);
+        } else if ( op != BO_LumpedMass ) {
+            // the lumped mass gathers nothing
             this->updateGatherMap();
             this->sharedGather = this->giveGatherContext(tStep, op == BO_InertiaForces ? VM_Velocity : this->ek->giveUnknownMode() );
         }
@@ -430,6 +594,8 @@ ElementBatch :: assembleVector(BatchOperation op, FloatArray &answer, FloatArray
         if ( op == BO_InternalForces ) {
             const double *geo = this->evaluate(g, active, tStep, gc, w);
             this->ek->computeForces(geo, w.stress.data(), w.fe.data() );
+        } else if ( op == BO_MatrixProduct ) {
+            this->computeGroupProduct(g, active, tStep, this->sharedProduct, w);
         } else if ( op == BO_InertiaForces ) {
             // M v: the velocities of the active lanes (zero in the others), the mass at the IPs
             w.u.assign( ( std::size_t ) nd * W, 0. );
@@ -445,8 +611,8 @@ ElementBatch :: assembleVector(BatchOperation op, FloatArray &answer, FloatArray
                                   this->stateT.data() + b0 * this->ntState * W, w.rho.data(), tStep,
                                   this->giveGroupLanes(g, active) );
             this->ek->computeMassTerms(geo, w.rho.data(), w.u.data(), w.fe.data() );
-        } else {
-            // BO_LumpedMass: the row sums of the mass matrix (as TransportElement::computeLumpedCapacityVector)
+        } else if ( op == BO_LumpedMass ) {
+            // the row sums of the mass matrix (as TransportElement::computeLumpedCapacityVector)
             const double *geo = this->giveGeometry(g, w);
             this->computeGroupMass(g, active, geo, tStep, w);
             for ( int i = 0; i < nd; i++ ) {
@@ -458,6 +624,9 @@ ElementBatch :: assembleVector(BatchOperation op, FloatArray &answer, FloatArray
                     w.fe [ i * W + l ] = sum;
                 }
             }
+        } else {
+            // not a vector operation (BO_FieldState, the matrix operations): nothing to assemble
+            continue;
         }
 
         // the elements in their order
@@ -609,29 +778,13 @@ ElementBatch :: computeGroupTangent(int g, const bool *active, const BatchMatrix
     const int W = BatchLanes;
     const int nd = this->ndofe;
     const double *geo = this->giveGeometry(g, w);
-    const std::size_t b0 = ( std::size_t ) g * this->nip;
-    w.D.resize( ( std::size_t ) this->nip * this->ngrad * this->ngrad * W );
-    bool symmetric = this->mk->computeStiffness(this->nip, this->ncState ? this->stateC.data() + b0 * this->ncState * W : nullptr,
-                                                this->stateT.data() + b0 * this->ntState * W, w.D.data(), mop.rmode, tStep,
-                                                this->giveGroupLanes(g, active) );
-    w.Ke.resize( ( std::size_t ) nd * nd * W );
-    this->ek->computeStiffness(geo, w.D.data(), symmetric, w.Ke.data() );
+    this->computeGroupStiffness(g, active, geo, mop.rmode, tStep, w);
     if ( mop.op == BO_EffectiveTangent ) {
         // k K + m M with the steps of EffectiveTangentAssembler (FloatMatrix::times, add): K_ij k + m M_ij; the lumped
-        // M as Element::giveCharacteristicMatrix(LumpedMassMatrix) of the transport elements (the row sums of M,
-        // summed from zero, on the diagonal, zeros elsewhere)
+        // M as Element::giveCharacteristicMatrix(LumpedMassMatrix) of the transport elements
         this->computeGroupMass(g, active, geo, tStep, w);
         if ( mop.lumped ) {
-            for ( int i = 0; i < nd; i++ ) {
-                for ( int l = 0; l < W; l++ ) {
-                    double sum = 0.;
-                    for ( int j = 0; j < nd; j++ ) {
-                        sum += w.Me [ ( i * nd + j ) * W + l ];
-                        w.Me [ ( i * nd + j ) * W + l ] = 0.;
-                    }
-                    w.Me [ ( i * nd + i ) * W + l ] = sum;
-                }
-            }
+            this->lumpGroupMass(w);
         }
         for ( std::size_t k = 0; k < ( std::size_t ) nd * nd * W; k++ ) {
             w.Ke [ k ] = w.Ke [ k ] * mop.k + mop.m * w.Me [ k ];
@@ -784,6 +937,39 @@ ElementBatch :: updateInternalState(TimeStep *tStep)
     }
     this->raiseFailures();
     this->evaluated.store(true, std::memory_order_relaxed);
+}
+
+
+void
+ElementBatch :: updateFieldStates(TimeStep *tStep, ValueModeType mode)
+{
+    const int W = BatchLanes;
+    this->updateGatherMap();
+    const GatherContext gc = this->giveGatherContext(tStep, mode);
+#ifdef _OPENMP
+ #pragma omp parallel for schedule(static)
+#endif
+    for ( int g = 0; g < this->ngroups; g++ ) {
+        bool active [ BatchLanes ];
+        if ( !this->giveActiveLanes(g, active) ) {
+            continue;
+        }
+        WorkScope ws;
+        Work &w = ws.work();
+        // the lanes of the elements the engineering model assembles (isElementActivated; the transport models, which
+        // use this, assemble all elements)
+        w.u.assign( ( std::size_t ) this->ndofe * W, 0. );
+        for ( int l = 0; l < W; l++ ) {
+            if ( active [ l ] ) {
+                this->gatherUnknowns(g * W + l, tStep, gc, w.u.data() + l, w);
+            }
+        }
+        // the field values (one per IP and lane) in the array of the mass densities, not used otherwise here
+        w.rho.resize( ( std::size_t ) this->nip * W );
+        this->ek->computeFieldValues(w.u.data(), w.rho.data() );
+        this->mk->updateFieldStates(this->nip, w.rho.data(), tStep, this->giveGroupLanes(g, active) );
+    }
+    this->raiseFailures();
 }
 
 

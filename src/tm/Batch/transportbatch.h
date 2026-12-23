@@ -115,6 +115,16 @@ struct TransportBatch {
         }
     }
 
+    /// Field values N.u at the integration points (NIP per lane) from the element unknowns.
+    static OOFEM_FORCE_INLINE void fields(const Shape &N, const double *ue, double *values)
+    {
+        const R *u = asLanes< BatchLanes >(ue);
+        R *v = asLanes< BatchLanes >(values);
+        for ( int ip = 0; ip < NIP; ip++ ) {
+            v [ ip ] = K :: field(N [ ip ], u);
+        }
+    }
+
     /// Element forces -(B^T q + N s) dV from the fluxes and sources at the integration points (NIP x NG per lane).
     static OOFEM_FORCE_INLINE void forces(const DNdxi &dNdxi, const Shape &N, const double *geo, const double *stress,
                                           double *fe)

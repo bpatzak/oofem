@@ -75,6 +75,12 @@ public:
 
     /// Element contributions that batches can evaluate (see BatchOperation), BO_None by default.
     virtual BatchOperation giveBatchOperation() const { return BO_None; }
+    /**
+     * The element vectors of an assembler with the batch operation BO_MatrixProduct at tStep (the step passed to the
+     * assembly), the same as its vectorFromElement gives for the elements the batches evaluate. An assembler
+     * reporting BO_MatrixProduct overrides it: the default has no term (zero vectors).
+     */
+    virtual BatchProductOperation giveBatchProduct(TimeStep * /*tStep*/) const { return BatchProductOperation(); }
 
     /**
      * True if skipping the evaluation of an element whose contributions would not be assembled changes no state that
@@ -107,8 +113,11 @@ public:
 class OOFEM_EXPORT MatrixAssembler
 {
 public:
-    /// Element contributions that batches can evaluate, with their parameters (see BatchOperation), BO_None by default.
-    virtual BatchMatrixOperation giveBatchOperation() const { return BatchMatrixOperation(); }
+    /**
+     * Element contributions that batches can evaluate at tStep (the step passed to the assembly), with their
+     * parameters (see BatchOperation), BO_None by default.
+     */
+    virtual BatchMatrixOperation giveBatchOperation(TimeStep * /*tStep*/) const { return BatchMatrixOperation(); }
 
     virtual void matrixFromElement(FloatMatrix &mat, Element &element, TimeStep *tStep) const;
     virtual void matrixFromLoad(FloatMatrix &mat, Element &element, BodyLoad *load, TimeStep *tStep) const;
@@ -229,7 +238,7 @@ public:
     TangentAssembler(MatResponseMode m = TangentStiffness): MatrixAssembler(), rmode(m) {}
 
     /// BO_Tangent with the response mode, for this class (not for derived classes, which may collect other contributions).
-    BatchMatrixOperation giveBatchOperation() const override;
+    BatchMatrixOperation giveBatchOperation(TimeStep *tStep) const override;
 
     void matrixFromElement(FloatMatrix &mat, Element &element, TimeStep *tStep) const override;
     void matrixFromLoad(FloatMatrix &mat, Element &element, BodyLoad *load, TimeStep *tStep) const override;
@@ -264,7 +273,7 @@ protected:
 public:
     EffectiveTangentAssembler(MatResponseMode mode, bool lumped, double k, double m);
     /// BO_EffectiveTangent with its coefficients, for this class (not for derived classes).
-    BatchMatrixOperation giveBatchOperation() const override;
+    BatchMatrixOperation giveBatchOperation(TimeStep *tStep) const override;
     void matrixFromElement(FloatMatrix &mat, Element &element, TimeStep *tStep) const override;
     void matrixFromLoad(FloatMatrix &mat, Element &element, BodyLoad *load, TimeStep *tStep) const override;
     void matrixFromSurfaceLoad(FloatMatrix &mat, Element &element, BoundaryLoad *load, int boundary, TimeStep *tStep) const override;

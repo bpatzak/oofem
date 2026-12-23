@@ -108,6 +108,11 @@ public:
                          const UnknownNumberingScheme &s);
     /// See ElementBatch::updateInternalState.
     void updateInternalState(TimeStep *tStep);
+    /**
+     * See ElementBatch::updateFieldStates, for the batches supporting BO_FieldState (the others: isBatched(n,
+     * BO_FieldState) is false for their elements, which update their statuses themselves).
+     */
+    void updateFieldStates(TimeStep *tStep, ValueModeType mode);
     /// See ElementBatch::raiseFailures (after the parallel region of assembleVector).
     void raiseFailures();
     /// Writes the temp state of the batches into the statuses, before these are committed (ElementBatch::pushToStatuses).

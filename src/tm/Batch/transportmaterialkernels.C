@@ -68,6 +68,29 @@ void raiseTransportKernelFailure(const char *name, int code)
     OOFEM_ERROR("material kernel %s: evaluation failed (code %d)", name, code);
 }
 
+/**
+ * The field values at the IPs of the active lanes (one per IP and lane) to the statuses by
+ * TransportMaterial::updateInternalState, with a state vector of one value, as TransportElement::updateInternalState.
+ */
+void updateTransportFieldStates(TransportMaterial *mat, int nblocks, const double *values, TimeStep *tStep,
+                                const BatchGroupLanes &lanes)
+{
+    const int W = BatchLanes;
+    // per thread scratch (called in parallel regions)
+    thread_local FloatArray state(1);
+    for ( int l = 0; l < W; l++ ) {
+        if ( !lanes.active [ l ] ) {
+            continue;
+        }
+        IntegrationRule *ir = lanes.elements [ l ]->giveDefaultIntegrationRulePtr();
+        for ( int ip = 0; ip < nblocks; ip++ ) {
+            state [ 0 ] = values [ ip * W + l ];
+            mat->updateInternalState(state, ir->getIntegrationPoint(ip), tStep);
+        }
+    }
+}
+
+
 /// Whether all integration points of e are in the material mode of the measure M.
 template< GradientMeasure M >
 bool hasMaterialMode(Element &e, std::string &reason)
@@ -206,6 +229,24 @@ IsotropicHeatTransferKernelFor< M > :: pushToStatus(GaussPoint *gp, const double
 
 template< GradientMeasure M >
 void
+IsotropicHeatTransferKernelFor< M > :: updateFieldStates(int nblocks, const double *values, TimeStep *tStep,
+                                                         const BatchGroupLanes &lanes) const
+{
+    updateTransportFieldStates(this->mat, nblocks, values, tStep, lanes);
+}
+
+
+template< GradientMeasure M >
+void
+TransportMaterialKernelFor< M > :: updateFieldStates(int nblocks, const double *values, TimeStep *tStep,
+                                                     const BatchGroupLanes &lanes) const
+{
+    updateTransportFieldStates(this->mat, nblocks, values, tStep, lanes);
+}
+
+
+template< GradientMeasure M >
+void
 IsotropicHeatTransferKernelFor< M > :: raiseFailure(int code) const
 {
     raiseTransportKernelFailure(this->giveName(), code);
@@ -226,6 +267,15 @@ TransportMaterialKernelFor< M > :: initialize(Material *m)
 {
     this->mat = dynamic_cast< TransportMaterial * >( m );
     this->name = std::string( m->giveClassName() ) + " (object oriented material)";
+}
+
+
+template< GradientMeasure M >
+bool
+TransportMaterialKernelFor< M > :: supports(BatchOperation op) const
+{
+    // the field states are given to the statuses of several elements at once
+    return isTransportBatchOperation(op) && ( op != BO_FieldState || ( this->mat && this->mat->supportsConcurrentUpdate() ) );
 }
 
 

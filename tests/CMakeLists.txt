@@ -430,6 +430,33 @@ if (USE_TM)
             "  batch QuadAxisym1_mt + NlIsoMoistureMaterial (object oriented material): 1 elements, 4 integration points"
             "  batch Tr1_mt + NlIsoMoistureMaterial (object oriented material): 1 elements, 1 integration points"
             "  batch TrAxisym1_mt + NlIsoMoistureMaterial (object oriented material): 1 elements, 1 integration points")
+        oofem_tm_batch_split_ctest(transportbatch08.in
+            "Batched elements (domain 1): 5 of 6"
+            "  batch Brick1_ht + IsotropicHeatTransferMaterial: 5 elements, 40 integration points, stored geometry"
+            "  object oriented path: 1 elements, Brick1_ht: boundary or body loads in the element record")
+        oofem_tm_batch_split_ctest(transportbatch09.in
+            "Batched elements (domain 1): 6 of 8"
+            "  batch Quad1_ht + IsotropicHeatTransferMaterial (2D): 4 elements, 16 integration points"
+            "  batch TrAxisym1_htElement + IsotropicHeatTransferMaterial (2D): 2 elements, 2 integration points")
+        oofem_tm_batch_split_ctest(transportbatch10.in
+            "Batched elements (domain 1): 6 of 6"
+            "  batch Tr1_htElement + HydratingConcreteMat (object oriented material): 6 elements, 6 integration points")
+        oofem_tm_batch_split_ctest(transportbatch11.in
+            "Batched elements (domain 1): 5 of 6"
+            "  batch Brick1_ht + IsotropicHeatTransferMaterial: 5 elements, 40 integration points"
+            "  object oriented path: 1 elements, Brick1_ht: boundary or body loads in the element record")
+        oofem_tm_batch_split_ctest(transportbatch12.in
+            "Batched elements (domain 1): 7 of 7"
+            "  batch Brick1_mt + NlIsoMoistureMaterial (object oriented material): 1 elements, 8 integration points"
+            "  batch QBrick1_mt + NlIsoMoistureMaterial (object oriented material): 1 elements, 27 integration points"
+            "  batch QQuad1_mt + NlIsoMoistureMaterial (object oriented material): 1 elements, 4 integration points"
+            "  batch Quad1_mt + NlIsoMoistureMaterial (object oriented material): 1 elements, 4 integration points"
+            "  batch QuadAxisym1_mt + NlIsoMoistureMaterial (object oriented material): 1 elements, 4 integration points"
+            "  batch Tr1_mt + NlIsoMoistureMaterial (object oriented material): 1 elements, 1 integration points"
+            "  batch TrAxisym1_mt + NlIsoMoistureMaterial (object oriented material): 1 elements, 1 integration points")
+        oofem_tm_batch_split_ctest(transportbatch13.in
+            "Batched elements (domain 1): 8 of 8"
+            "  batch Quad1_ht + HydratingIsoHeatMaterial (object oriented material): 8 elements, 32 integration points")
     endif()
 endif()
 

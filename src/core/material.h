@@ -264,7 +264,9 @@ public:
      * Element::updateYourself) at different integration points from several threads at the same time: each update
      * changes only its own status. False for the materials whose update solves a sub-problem with output (the FE2
      * materials) or writes data shared by several points (CemhydMat), and for those not supporting concurrent
-     * evaluation (python). EngngModel::updateYourself commits the elements serially then.
+     * evaluation (python). EngngModel::updateYourself commits the elements serially then. The batched transport
+     * elements also give the field values to the statuses of a transport material (TransportMaterial::
+     * updateInternalState) from several threads only when it answers true.
      */
     virtual bool supportsConcurrentUpdate() const { return this->supportsConcurrentEvaluation(); }
 

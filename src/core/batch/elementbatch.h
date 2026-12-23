@@ -147,6 +147,20 @@ protected:
     };
     /// The gather context of the current evaluation, set by one thread of a parallel region for all of them.
     GatherContext sharedGather;
+    /**
+     * What an evaluation of BO_MatrixProduct needs, set by one thread of a parallel region for all of them: the
+     * operation, the distinct vectors of unknowns its terms use (value mode and step) and, per term, the indices of
+     * its vectors x1 and x2 among them (-1: none).
+     */
+    struct ProductContext {
+        BatchProductOperation op;
+        int ngathers = 0;
+        GatherContext gathers [ 4 ];
+        TimeStep *steps [ 4 ];
+        int index [ 2 ] [ 2 ];
+    } sharedProduct;
+    /// The product context of the operation of va at tStep (not thread safe).
+    ProductContext giveProductContext(TimeStep *tStep, const VectorAssembler &va) const;
     /// Rebuilds the gather map if the equation numbering changed (not thread safe).
     void updateGatherMap();
     /// The gather context of an evaluation of the unknowns of the given value mode at tStep.
@@ -208,6 +222,13 @@ protected:
     const double *evaluate(int g, const bool *active, TimeStep *tStep, const GatherContext &gc, Work &w);
     /// Mass matrices of the elements of group g (lanes interleaved, row major) into w.Me, from the mass at the IPs.
     void computeGroupMass(int g, const bool *active, const double *geo, TimeStep *tStep, Work &w);
+    /// Replaces the mass matrices in w.Me by the lumped ones (the row sums, summed from zero, on the diagonal).
+    void lumpGroupMass(Work &w) const;
+    /// Stiffness matrices of the elements of group g (response mode rmode) into w.Ke.
+    void computeGroupStiffness(int g, const bool *active, const double *geo, MatResponseMode rmode, TimeStep *tStep,
+                               Work &w);
+    /// Element vectors of BO_MatrixProduct of group g into w.fe (see BatchProductOperation).
+    void computeGroupProduct(int g, const bool *active, TimeStep *tStep, const ProductContext &pc, Work &w);
     /**
      * Element matrices of group g (stiffness, or the effective tangent k K + m M) into the work arrays, with the
      * location arrays of its active lanes.
@@ -233,10 +254,10 @@ public:
     bool supports(BatchOperation op) const { return op > BO_None && op < BO_Count && operations [ op ]; }
 
     /**
-     * Adds the element vectors of the operation op (BO_InternalForces, BO_InertiaForces, BO_LumpedMass) of the batch
-     * elements to answer (and their squared norms by dof id to eNorms). Called inside a parallel region by all its
-     * threads, each with its own answer: the elements are distributed by an orphaned static loop (without a barrier at
-     * its end).
+     * Adds the element vectors of the operation op (BO_InternalForces, BO_InertiaForces, BO_LumpedMass,
+     * BO_MatrixProduct as va gives it) of the batch elements to answer (and their squared norms by dof id to eNorms).
+     * Called inside a parallel region by all its threads, each with its own answer: the elements are distributed by an
+     * orphaned static loop (without a barrier at its end).
      */
     void assembleVector(BatchOperation op, FloatArray &answer, FloatArray *eNorms, TimeStep *tStep,
                         const VectorAssembler &va, const UnknownNumberingScheme &s);
@@ -248,6 +269,11 @@ public:
                          const UnknownNumberingScheme &s);
     /// Evaluates the temp state of all IPs for the current unknowns (without assembling).
     void updateInternalState(TimeStep *tStep);
+    /**
+     * Gives the field values at the IPs, from the unknowns of the value mode at tStep, to the material statuses
+     * (BO_FieldState, see MaterialKernel::updateFieldStates).
+     */
+    void updateFieldStates(TimeStep *tStep, ValueModeType mode);
     /**
      * Stops with an error if an evaluation in a parallel region failed (see Failure); called after the parallel
      * region of assembleVector (by EngngModel::assembleVectorFromElements).

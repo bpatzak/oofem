@@ -131,7 +131,25 @@ contributions):
 - ``BO_EffectiveTangent``: ``EffectiveTangentAssembler``, ``k K + m M``
   with ``M`` lumped or not, with the steps of the assembler (``K_ij k + m
   M_ij``; the lumped ``M`` with the row sums, summed from zero, on the
-  diagonal).
+  diagonal); also ``MidpointLhsAssembler`` (``alpha K + C/dt``, see
+  `Transport elements`_). ``MatrixAssembler::giveBatchOperation`` takes the
+  time step of the assembly, from which such coefficients come.
+- ``BO_MatrixProduct``: the products of the element matrices with element
+  vectors that an assembler describes by ``VectorAssembler::giveBatchProduct``
+  (``BatchProductOperation``): ``sign (E_1 x_1 + E_2 x_2)``, each ``E = k K +
+  m M`` (``M`` lumped or not) and each ``x = (a1 x1 + a2 x2) b`` from the
+  unknowns ``x1``, ``x2`` of a value mode at a step. The entries, the vectors
+  and the sums are formed in the order of the ``FloatMatrix`` and
+  ``FloatArray`` operations of the assembler's ``vectorFromElement``
+  (``times``, ``add``, ``beProductOf``), so its element vectors are the same
+  (bitwise when the compiler does not contract the products and sums into
+  fused multiply-adds differently in the two, as for ``BO_EffectiveTangent``).
+- ``BO_FieldState``: not an assembler operation: the field values at the
+  integration points from the element unknowns
+  (``ElementKernel::computeFieldValues``) given to the material statuses
+  (``MaterialKernel::updateFieldStates``), as ``Element::updateInternalState``
+  does; called by the engineering model through
+  ``BatchManager::updateFieldStates``.
 
 A batch evaluates an operation only if both of its kernels support it
 (``ElementKernel::supports``, ``MaterialKernel::supports``; by default the
@@ -843,6 +861,21 @@ The transport elements with one unknown per node (``HeatTransferEM``,
   the thicknesses are copied at the initialization, so the evaluation reads
   flat arrays only.
 
+The engineering models: ``TransientTransport`` uses the internal forces, the
+capacity terms (``BO_InertiaForces``, ``BO_LumpedMass``) and the effective
+tangent. ``NonStationaryProblem`` and ``NLTransientTransportProblem`` form
+their element terms as products of element matrices with element vectors
+(``MidpointRhsAssembler``: ``((alpha - 1) K + C/dt) u`` of the previous step;
+``NLTransientRhsAssembler``: ``-(K r + C (r_c - r_p)/dt)``, ``r = alpha r_c +
+(1 - alpha) r_p``; ``BO_MatrixProduct``), assemble ``alpha K + C/dt``
+(``MidpointLhsAssembler``, ``BO_EffectiveTangent``; the internal source term
+of ``NLTransientTransportProblem``, ``IntSourceLHSAssembler``, comes from the
+elements) and give the field values to the statuses
+(``NonStationaryTransportProblem::updateElementStates``, ``BO_FieldState``).
+The right hand side part of the prescribed values
+(``assembleDirichletBcRhsVector``) stays on the object oriented path: it needs
+the matrices of the elements with a prescribed value only.
+
 The material kernels: ``IsotropicHeatTransferKernelFor<M>`` for ``isoheat``
 with constant conductivity, capacity and density (pure arithmetic on flat
 arrays, without calls, as a device kernel needs it; the temp field, gradient
@@ -851,7 +884,14 @@ generic ``TransportMaterialKernelFor<M>`` for any other transport material
 (the object oriented material at the integration points, lane by lane: the
 flux, then the internal source, the conductivity and the capacity, as the
 object oriented loop calls them; it keeps no state of its own and runs on the
-host only). The batched and the object oriented evaluation give the same
-element results, bitwise (the assembled ones as described in `Writing a
-kernel`_); ``tests/regression/tm/transportbatch01-07`` compare them for all
-element kernels, each with a test of the printed split (``:split``).
+host only). Both give the field values to the statuses through
+``TransportMaterial::updateInternalState`` (host only); the generic kernel
+only for a material whose statuses may be updated concurrently
+(``supportsConcurrentUpdate``; ``CemhydMat`` is not). The batched and the
+object oriented evaluation give the same element results, bitwise (the
+assembled ones as described in `Writing a kernel`_);
+``tests/regression/tm/transportbatch01-07`` compare them for all element
+kernels with ``TransientTransport`` and ``StationaryProblem``,
+``transportbatch08-12`` with ``NonStationaryProblem`` and
+``NLTransientTransportProblem``, each with a test of the printed split
+(``:split``).

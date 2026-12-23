@@ -261,8 +261,8 @@ public:
 
     /**
      * Whether the kernel evaluates the operation op (see BatchOperation); the default: the internal forces and the
-     * stiffness. A kernel supporting BO_InertiaForces, BO_LumpedMass or BO_EffectiveTangent implements
-     * computeMassTerms and computeMassMatrix.
+     * stiffness. A kernel supporting BO_InertiaForces, BO_LumpedMass, BO_EffectiveTangent or BO_MatrixProduct
+     * implements computeMassTerms and computeMassMatrix, one supporting BO_FieldState computeFieldValues.
      */
     virtual bool supports(BatchOperation op) const { return op == BO_InternalForces || op == BO_Tangent; }
     /**
@@ -279,6 +279,11 @@ public:
                                   double * /*fe*/) const { }
     /// Mass (capacity) matrix of a group (number of dofs squared, row major) from the mass density at the IPs.
     virtual void computeMassMatrix(const double * /*geo*/, const double * /*rho*/, double * /*Me*/) const { }
+    /**
+     * Values of the field at the IPs of a group (nip values, e.g. N u of a scalar field) from the element unknowns
+     * ue (number of dofs), as the element computes them for its material statuses (Element::updateInternalState).
+     */
+    virtual void computeFieldValues(const double * /*ue*/, double * /*values*/) const { }
 };
 
 
@@ -388,7 +393,8 @@ public:
     virtual void initTempState(const double * /*stateC*/, double * /*stateT*/, int /*stride*/) const { }
     /**
      * Whether the kernel evaluates the operation op (see BatchOperation); the default: the internal forces and the
-     * stiffness. A kernel supporting BO_InertiaForces, BO_LumpedMass or BO_EffectiveTangent implements computeMass.
+     * stiffness. A kernel supporting BO_InertiaForces, BO_LumpedMass, BO_EffectiveTangent or BO_MatrixProduct
+     * implements computeMass, one supporting BO_FieldState updateFieldStates.
      */
     virtual bool supports(BatchOperation op) const { return op == BO_InternalForces || op == BO_Tangent; }
     /**
@@ -407,6 +413,14 @@ public:
     virtual bool updatesStatuses() const { return false; }
     /// The committed state that results from committing the temp state of an IP (the default: nothing to keep).
     virtual void commit(const double * /*stateT*/, double * /*stateC*/, int /*stride*/) const { }
+    /**
+     * Gives the field values at nblocks blocks of BatchLanes integration points (one value per IP and lane, see
+     * ElementKernel::computeFieldValues) to the statuses of the active lanes, as the element does on the object
+     * oriented path (Element::updateInternalState). Called in parallel regions (different elements).
+     * @param lanes Elements of the lanes (see integrate).
+     */
+    virtual void updateFieldStates(int /*nblocks*/, const double * /*values*/, TimeStep * /*tStep*/,
+                                   const BatchGroupLanes & /*lanes*/) const { }
 };
 } // end namespace oofem
 #endif // batchkernels_h

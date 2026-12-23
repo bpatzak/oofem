@@ -48,7 +48,10 @@
 #include "function.h"
 #include "sparsenonlinsystemnm.h"
 #include "unknownnumberingscheme.h"
-#include "threadprivatevector.h"
+#include "domain.h"
+#include "batch/batchmanager.h"
+
+#include <typeinfo>
 
 #ifdef __CEMHYD_MODULE
  #include "tm/Materials/cemhyd/cemhydmat.h"
@@ -79,6 +82,61 @@ void MidpointLhsAssembler :: matrixFromElement(FloatMatrix &answer, Element &el,
     el.giveCharacteristicMatrix(capacity, this->lumped ? LumpedMassMatrix : MassMatrix, tStep);
     answer.times(this->alpha);
     answer.add(1. / tStep->giveTimeIncrement(), capacity);
+}
+
+
+BatchMatrixOperation MidpointLhsAssembler :: giveBatchOperation(TimeStep *tStep) const
+{
+    // the steps of matrixFromElement: K alpha + (1 / dt) C
+    BatchMatrixOperation o;
+    o.rmode = TangentStiffness;
+    o.k = this->alpha;
+    o.m = 1. / tStep->giveTimeIncrement();
+    o.lumped = this->lumped != 0.;
+    o.op = typeid( * this ) == typeid( MidpointLhsAssembler ) ? BO_EffectiveTangent : BO_None;
+    return o;
+}
+
+
+void MidpointRhsAssembler :: vectorFromElement(FloatArray &vec, Element &element, TimeStep *tStep, ValueModeType /*mode*/) const
+{
+    // per thread scratch (the elements are evaluated by several threads)
+    thread_local FloatMatrix charMtrx, charMtrx2;
+    thread_local FloatArray unknownVec;
+    //(alpha-1)*K+C/dt
+    element.giveCharacteristicMatrix(charMtrx, TangentStiffnessMatrix, tStep);
+    element.giveCharacteristicMatrix(charMtrx2, this->lumped ? LumpedMassMatrix : MassMatrix, tStep);
+
+    charMtrx.times(this->alpha - 1.0);
+    charMtrx.add(1. / tStep->giveTimeIncrement(), charMtrx2);
+
+    if ( charMtrx.isNotEmpty() ) {
+        element.computeVectorOf(VM_Total, tStep, unknownVec);
+        vec.beProductOf(charMtrx, unknownVec);
+    } else {
+        vec.clear();
+    }
+}
+
+
+BatchOperation MidpointRhsAssembler :: giveBatchOperation() const
+{
+    return typeid( * this ) == typeid( MidpointRhsAssembler ) ? BO_MatrixProduct : BO_None;
+}
+
+
+BatchProductOperation MidpointRhsAssembler :: giveBatchProduct(TimeStep *tStep) const
+{
+    // ((alpha - 1) K + (1 / dt) C) u, the matrix formed as in vectorFromElement
+    BatchProductOperation o;
+    o.nterms = 1;
+    o.rmode = TangentStiffness;
+    o.lumped = this->lumped;
+    o.terms [ 0 ].k = this->alpha - 1.0;
+    o.terms [ 0 ].m = 1. / tStep->giveTimeIncrement();
+    o.terms [ 0 ].x.mode1 = VM_Total;
+    o.terms [ 0 ].x.step1 = tStep;
+    return o;
 }
 
 
@@ -462,12 +520,28 @@ NonStationaryTransportProblem :: updateInternalState(TimeStep *tStep)
         }
 
         if ( internalVarUpdateStamp != tStep->giveSolutionStateCounter() ) {
-            for ( auto &elem : domain->giveElements() ) {
-                elem->updateInternalState(tStep);
-            }
-
+            this->updateElementStates(domain.get(), tStep);
             internalVarUpdateStamp = tStep->giveSolutionStateCounter();
         }
+    }
+}
+
+
+void
+NonStationaryTransportProblem :: updateElementStates(Domain *d, TimeStep *tStep)
+{
+    // the mode of the unknowns TransportElement::updateInternalState takes
+    BatchManager *bm = d->giveBatchManager();
+    const bool batches = bm && bm->supports(BO_FieldState) && bm->isActive(tStep);
+    if ( batches ) {
+        bm->updateFieldStates(tStep, tStep->isIcApply() ? VM_Total : VM_TotalIntrinsic);
+    }
+    const int nelem = d->giveNumberOfElements();
+    for ( int i = 1; i <= nelem; i++ ) {
+        if ( batches && bm->isBatched(i, BO_FieldState) ) {
+            continue;
+        }
+        d->giveElement(i)->updateInternalState(tStep);
     }
 }
 
@@ -533,48 +607,9 @@ void
 NonStationaryTransportProblem :: assembleAlgorithmicPartOfRhs(FloatArray &answer,
                                                               const UnknownNumberingScheme &s, TimeStep *tStep)
 {
-    Domain *domain = this->giveDomain(1);
-    int nelem = domain->giveNumberOfElements();
-
-    // The elements are evaluated by several threads, as in EngngModel::assembleVectorFromElements (the element
-    // matrices and unknowns are only read); each thread assembles into its own copy of answer.
-    ThreadPrivateVector acc(answer, nullptr);
-#ifdef _OPENMP
- #pragma omp parallel num_threads(acc.giveNumberOfThreads())
-#endif
-    {
-        IntArray loc;
-        FloatMatrix charMtrx, charMtrx2;
-        FloatArray unknownVec, contrib;
-        FloatArray &localAnswer = acc.local();
-#ifdef _OPENMP
- #pragma omp for schedule(runtime)
-#endif
-        for ( int i = 1; i <= nelem; i++ ) {
-            Element *element = domain->giveElement(i);
-            // skip remote elements (these are used as mirrors of remote elements on other domains
-            // when nonlocal constitutive models are used. They introduction is necessary to
-            // allow local averaging on domains without fine grain communication between domains).
-            if ( element->giveParallelMode() == Element_remote ) {
-                continue;
-            }
-
-            element->giveLocationArray(loc, s);
-            //(alpha-1)*K+C/dt
-            element->giveCharacteristicMatrix(charMtrx, TangentStiffnessMatrix, tStep);
-            element->giveCharacteristicMatrix(charMtrx2, lumpedCapacityStab ? LumpedMassMatrix : MassMatrix, tStep);
-
-            charMtrx.times(this->alpha - 1.0);
-            charMtrx.add(1. / tStep->giveTimeIncrement(), charMtrx2);
-
-            if ( charMtrx.isNotEmpty() ) {
-                element->computeVectorOf(VM_Total, tStep, unknownVec);
-                contrib.beProductOf(charMtrx, unknownVec);
-                localAnswer.assemble(contrib, loc);
-            }
-        }
-    }
-    acc.reduce();
+    // the elements in parallel, the batched ones through their batches (see MidpointRhsAssembler)
+    this->assembleVectorFromElements(answer, tStep, MidpointRhsAssembler(this->lumpedCapacityStab != 0, this->alpha),
+                                     VM_Total, s, this->giveDomain(1) );
 }
 
 
@@ -672,6 +707,11 @@ NonStationaryTransportProblem :: assembleDirichletBcRhsVector(FloatArray &answer
 
     for ( int ielem = 1; ielem <= nelem; ielem++ ) {
         Element *element = d->giveElement(ielem);
+        // the elements of the matrix (EngngModel::assemble)
+        if ( element->giveParallelMode() == Element_remote || !element->isActivated(tStep) ||
+             !this->isElementActivated(element) ) {
+            continue;
+        }
 
         element->giveElementDofIDMask(dofids);
         element->computeVectorOfPrescribed(dofids, mode, tStep, rp);

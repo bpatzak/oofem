@@ -1,0 +1,40 @@
+nonstat_inactive01.out
+NonStationaryProblem with three quad1ht elements in a row; element 2 is never active (activityltf of a zero function), its left edge (nodes 2 and 6) is prescribed by a ramp, nodes 3 and 7 of element 3 start at 2.0, the others at zero. An inactive element contributes neither to the matrix nor to the right hand side (the part of the previous step and the part of the prescribed values), so the bodies of elements 1 and 3 are not coupled; references from the same mesh without element 2
+NonStationaryProblem nsteps 4 deltat 0.5 alpha 0.5 nmodules 1
+errorcheck
+domain HeatTransfer
+OutputManager tstep_all dofman_all element_all
+ndofman 8 nelem 3 ncrosssect 1 nmat 1 nbc 1 nic 2 nltf 3 nset 4
+node 1 coords 3 0.0 0.0 0.0
+node 2 coords 3 1.0 0.0 0.0
+node 3 coords 3 2.0 0.0 0.0
+node 4 coords 3 3.0 0.0 0.0
+node 5 coords 3 0.0 1.0 0.0
+node 6 coords 3 1.0 1.0 0.0
+node 7 coords 3 2.0 1.0 0.0
+node 8 coords 3 3.0 1.0 0.0
+quad1ht 1 nodes 4 1 2 6 5
+quad1ht 2 nodes 4 2 3 7 6 activityltf 3
+quad1ht 3 nodes 4 3 4 8 7
+SimpleTransportCS 1 mat 1 thickness 0.2 set 1
+IsoHeat 1 d 2.0 k 1.5 c 3.0
+BoundaryCondition 1 loadTimeFunction 2 dofs 1 10 values 1 1.0 set 2
+InitialCondition 1 Conditions 1 u 0.0 dofs 1 10 set 4
+InitialCondition 2 Conditions 1 u 2.0 dofs 1 10 set 3
+ConstantFunction 1 f(t) 1.0
+PiecewiseLinFunction 2 nPoints 3 t 3 -1. 0. 10. f(t) 3 0. 0. 100.
+ConstantFunction 3 f(t) 0.0
+Set 1 elementranges {(1 3)}
+Set 2 nodes 2 2 6
+Set 3 nodes 2 3 7
+Set 4 nodes 6 1 2 4 5 6 8
+
+#%BEGIN_CHECK%
+#NODE tStep 2 number 1 dof 10 unknown d value -6.57894737e-01 tolerance 7e-07
+#NODE tStep 2 number 3 dof 10 unknown d value 1.02040816e+00 tolerance 1e-06
+#NODE tStep 2 number 4 dof 10 unknown d value 9.79591837e-01 tolerance 1e-06
+#NODE tStep 4 number 1 dof 10 unknown d value 2.82220440e+00 tolerance 3e-06
+#NODE tStep 4 number 3 dof 10 unknown d value 1.00041649e+00 tolerance 1e-06
+#NODE tStep 4 number 4 dof 10 unknown d value 9.99583507e-01 tolerance 1e-06
+#NODE tStep 4 number 5 dof 10 unknown d value 2.82220440e+00 tolerance 3e-06
+#%END_CHECK%

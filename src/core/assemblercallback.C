@@ -137,7 +137,7 @@ BatchOperation InternalForceAssembler :: giveBatchOperation() const
 }
 
 
-BatchMatrixOperation TangentAssembler :: giveBatchOperation() const
+BatchMatrixOperation TangentAssembler :: giveBatchOperation(TimeStep * /*tStep*/) const
 {
     BatchMatrixOperation o;
     o.rmode = this->rmode;
@@ -158,7 +158,7 @@ BatchOperation InertiaForceAssembler :: giveBatchOperation() const
 }
 
 
-BatchMatrixOperation EffectiveTangentAssembler :: giveBatchOperation() const
+BatchMatrixOperation EffectiveTangentAssembler :: giveBatchOperation(TimeStep * /*tStep*/) const
 {
     BatchMatrixOperation o;
     o.rmode = this->rmode;

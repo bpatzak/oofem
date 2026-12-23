@@ -84,6 +84,29 @@ protected:
 public:
     MidpointLhsAssembler(bool lumped, double alpha);
     void matrixFromElement(FloatMatrix &mat, Element &element, TimeStep *tStep) const override;
+    /// BO_EffectiveTangent alpha K + C / dt (dt the increment of tStep), C lumped or not.
+    BatchMatrixOperation giveBatchOperation(TimeStep *tStep) const override;
+};
+
+
+/**
+ * The part of the right hand side of NonStationaryTransportProblem that depends on the solution of the previous step:
+ * per element ((alpha - 1) K + C / dt) u, K the tangent (conductivity and the boundary terms of the element), C the
+ * capacity matrix (lumped or not), dt the increment of the step and u the unknowns of the element at the step passed
+ * to the assembly (the previous step). Batched elements give the same vectors (BO_MatrixProduct).
+ */
+class MidpointRhsAssembler : public VectorAssembler
+{
+protected:
+    bool lumped;
+    double alpha;
+
+public:
+    /// @param lumped Lumped capacity matrix. @param alpha Parameter of the generalized midpoint rule.
+    MidpointRhsAssembler(bool lumped, double alpha) : lumped(lumped), alpha(alpha) { }
+    void vectorFromElement(FloatArray &vec, Element &element, TimeStep *tStep, ValueModeType mode) const override;
+    BatchOperation giveBatchOperation() const override;
+    BatchProductOperation giveBatchProduct(TimeStep *tStep) const override;
 };
 
 
@@ -221,6 +244,13 @@ protected:
      * @param tStep Solution step.
      */
     virtual void updateInternalState(TimeStep *tStep);
+    /**
+     * Gives the field values at the integration points of the elements of d to their material statuses
+     * (Element::updateInternalState); the batched elements through their batches (BO_FieldState).
+     * @param d Domain.
+     * @param tStep Solution step.
+     */
+    void updateElementStates(Domain *d, TimeStep *tStep);
 };
 } // end namespace oofem
 #endif // nonstationarytransportproblem_h

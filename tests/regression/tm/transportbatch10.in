@@ -1,0 +1,37 @@
+transportbatch10.out
+NLTransientTransportProblem with 6 tr1ht elements batched (batched 1) with a hydrating concrete (HydratingConcreteMat, evaluated by the object oriented material at the integration points of the batch): the field values given to the statuses (BO_FieldState, they drive the hydration), the midpoint matrix (BO_EffectiveTangent; the internal source term of the matrix from the elements) and the right hand side -(K r + C dr/dt) (BO_MatrixProduct) from the batch; the left edge kept at 25 C; references from the object oriented path (batched 0)
+NLTransientTransportProblem nsteps 4 deltat 3600.0 alpha 0.5 rtol 1e-8 nsmax 100 batched 1 nmodules 1
+errorcheck
+domain HeatTransfer
+OutputManager tstep_all dofman_all element_all
+ndofman 8 nelem 6 ncrosssect 1 nmat 1 nbc 1 nic 1 nltf 1 nset 3
+node 1 coords 3 0 0 0.0
+node 2 coords 3 0.1 0 0.0
+node 3 coords 3 0.2 0 0.0
+node 4 coords 3 0.3 0 0.0
+node 5 coords 3 0 0.1 0.0
+node 6 coords 3 0.1 0.11 0.0
+node 7 coords 3 0.2 0.1 0.0
+node 8 coords 3 0.3 0.12 0.0
+tr1ht 1 nodes 3 1 2 6
+tr1ht 2 nodes 3 1 6 5
+tr1ht 3 nodes 3 2 3 7
+tr1ht 4 nodes 3 2 7 6
+tr1ht 5 nodes 3 3 4 8
+tr1ht 6 nodes 3 3 8 7
+SimpleTransportCS 1 thickness 0.15 mat 1 set 1
+HydratingConcreteMat 1 d 2458. k 1.7 c 870.0 hydrationmodeltype 1 Qpot 509. masscement 409. referenceTemperature 25. tau 48600. beta 0.9 dohinf 0.85 activationenergy 38300 castingTime 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 10 values 1 25.0 set 3
+InitialCondition 1 Conditions 1 u 25.0 dofs 1 10 set 2
+ConstantFunction 1 f(t) 1.0
+Set 1 elementranges {(1 6)}
+Set 2 noderanges {(1 8)}
+Set 3 nodes 2 1 5
+#%BEGIN_CHECK%
+#NODE tStep 2 number 3 dof 10 unknown d value 2.50025024e+01 tolerance 3e-05
+#NODE tStep 4 number 3 dof 10 unknown d value 2.68538303e+01 tolerance 3e-05
+#NODE tStep 4 number 8 dof 10 unknown d value 2.68704445e+01 tolerance 3e-05
+#ELEMENT tStep 4 number 1 gp 1 keyword 39 component 1 value 1.86383912e-02 tolerance 2e-08
+#ELEMENT tStep 4 number 6 gp 1 keyword 39 component 1 value 1.91014600e-02 tolerance 2e-08
+#ELEMENT tStep 4 number 6 gp 1 keyword 37 component 1 value 2.61000540e+01 tolerance 3e-05
+#%END_CHECK%

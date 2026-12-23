@@ -295,6 +295,17 @@ BatchManager :: updateInternalState(TimeStep *tStep)
 
 
 void
+BatchManager :: updateFieldStates(TimeStep *tStep, ValueModeType mode)
+{
+    for ( auto &b : this->batches ) {
+        if ( b->supports(BO_FieldState) ) {
+            b->updateFieldStates(tStep, mode);
+        }
+    }
+}
+
+
+void
 BatchManager :: updateYourself(TimeStep * /*tStep*/)
 {
     // switched off: the object oriented path computed the statuses since

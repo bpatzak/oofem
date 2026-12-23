@@ -49,6 +49,34 @@
 
 namespace oofem {
 /**
+ * The part of the right hand side of NLTransientTransportProblem that depends on the solution: per element
+ * -(K r + C (r_c - r_p) / dt), K the tangent (conductivity and the boundary terms of the element) and C the capacity
+ * matrix (lumped or not) at the step passed to the assembly, r_c and r_p the unknowns of the element at the current
+ * and the previous step, r = alpha r_c + (1 - alpha) r_p, dt the increment of the current step. Batched elements give
+ * the same vectors (BO_MatrixProduct).
+ */
+class NLTransientRhsAssembler : public VectorAssembler
+{
+protected:
+    bool lumped;
+    double alpha;
+    TimeStep *previousStep, *currentStep;
+
+public:
+    /**
+     * @param lumped Lumped capacity matrix.
+     * @param alpha Parameter of the generalized midpoint rule.
+     * @param previousStep Step of the unknowns r_p. @param currentStep Step of the unknowns r_c.
+     */
+    NLTransientRhsAssembler(bool lumped, double alpha, TimeStep *previousStep, TimeStep *currentStep) :
+        lumped(lumped), alpha(alpha), previousStep(previousStep), currentStep(currentStep) { }
+    void vectorFromElement(FloatArray &vec, Element &element, TimeStep *tStep, ValueModeType mode) const override;
+    BatchOperation giveBatchOperation() const override;
+    BatchProductOperation giveBatchProduct(TimeStep *tStep) const override;
+};
+
+
+/**
  * This class represents nonlinear transient transport problem. The problem can be growing/decreasing, signalized by flag "changingproblemsize"
  * in the problem description. The solution is stored in UnknownsField, which can obtain/ project solution from/to DOFs (nodes). If the problem
  * keeps the same equation numbers, solution is taken from UnknownsField without any projection, which is more efficient. See the matlibmanual

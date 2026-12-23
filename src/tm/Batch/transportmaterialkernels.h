@@ -57,6 +57,17 @@ class TransportMaterial;
  * State of an IP: the temp field, gradient and flux (written into the status before it is committed); no committed
  * state.
  */
+/**
+ * The operations the transport element and material kernels evaluate (listed, so that an operation added to
+ * BatchOperation is not claimed before it is implemented for them).
+ */
+inline bool isTransportBatchOperation(BatchOperation op)
+{
+    return op == BO_InternalForces || op == BO_Tangent || op == BO_InertiaForces || op == BO_LumpedMass ||
+           op == BO_EffectiveTangent || op == BO_MatrixProduct || op == BO_FieldState;
+}
+
+
 template< GradientMeasure M >
 class IsotropicHeatTransferKernelFor : public MaterialKernel
 {
@@ -79,7 +90,7 @@ public:
     GradientMeasure giveGradientMeasure() const override { return M; }
     int giveTempStateSize() const override { return T_Size; }
     const std::vector< BatchVariable > &giveVariables() const override { return variables; }
-    bool supports(BatchOperation op) const override { return op != BO_None && op != BO_Count; }
+    bool supports(BatchOperation op) const override { return isTransportBatchOperation(op); }
     bool accepts(Element &e, std::string &reason) const override;
     void initialize(Material *m) override;
     void integrate(int nblocks, const double *grad, const double *stateC, double *stateT, double *stress,
@@ -89,6 +100,9 @@ public:
     void computeMass(int nblocks, const double *stateC, const double *stateT, double *rho, TimeStep *tStep,
                      const BatchGroupLanes &lanes) const override;
     void pushToStatus(GaussPoint *gp, const double *stateT, int stride) const override;
+    /// The field values to the statuses by TransportMaterial::updateInternalState (host only).
+    void updateFieldStates(int nblocks, const double *values, TimeStep *tStep,
+                           const BatchGroupLanes &lanes) const override;
     void raiseFailure(int code) const override;
 };
 /// The kernel of isoheat in 3D (GradientMeasure::ScalarField3d).
@@ -122,7 +136,8 @@ public:
     GradientMeasure giveGradientMeasure() const override { return M; }
     int giveTempStateSize() const override { return 0; }
     const std::vector< BatchVariable > &giveVariables() const override { return variables; }
-    bool supports(BatchOperation op) const override { return op != BO_None && op != BO_Count; }
+    /// The transport operations; BO_FieldState only for a material whose statuses may be updated concurrently.
+    bool supports(BatchOperation op) const override;
     bool updatesStatuses() const override { return true; }
     bool accepts(Element &e, std::string &reason) const override;
     void initialize(Material *m) override;
@@ -133,6 +148,9 @@ public:
     void computeMass(int nblocks, const double *stateC, const double *stateT, double *rho, TimeStep *tStep,
                      const BatchGroupLanes &lanes) const override;
     void pushToStatus(GaussPoint * /*gp*/, const double * /*stateT*/, int /*stride*/) const override { }
+    /// The field values to the statuses by TransportMaterial::updateInternalState.
+    void updateFieldStates(int nblocks, const double *values, TimeStep *tStep,
+                           const BatchGroupLanes &lanes) const override;
     void raiseFailure(int code) const override;
 };
 /// The generic transport material kernel in 3D.

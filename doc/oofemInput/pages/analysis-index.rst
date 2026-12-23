@@ -161,12 +161,19 @@ meta-step records in meta-step syntax.
     function, or boundary and body loads given in the element record (loads
     given by sets are fine): for ``TransientTransport`` the internal forces,
     the capacity terms, the lumped capacity and the effective matrix, for
-    ``StationaryProblem`` the internal forces and the conductivity matrix
-    (the other transport models assemble through their own loops).
+    ``StationaryProblem`` the internal forces and the conductivity matrix,
+    for ``NonStationaryProblem`` and ``NLTransientTransportProblem`` the
+    matrix ``alpha K + C/dt``, the right hand side terms of the solution
+    (products of the conductivity and capacity matrices with the unknowns) and
+    the field values given to the material states (the internal source term
+    of the ``NLTransientTransportProblem`` matrix and the terms of the
+    prescribed values of ``NonStationaryProblem`` come from the usual path).
     ``IsoHeat`` with constant ``k``, ``c`` and ``td`` has its own
     batched evaluation; any other transport material is evaluated by its usual
     model at each integration point of the batched elements, except materials
-    not evaluated concurrently.  The path is not used in parallel (MPI) runs; if a batch cannot be
+    not evaluated concurrently (and, for the field values given to the
+    material states, materials whose states are not updated concurrently).
+    The path is not used in parallel (MPI) runs; if a batch cannot be
     used in some evaluation (e.g. a temperature field appears), it is
     switched off for the rest of the analysis.  It is defined in the
     analysis record, not in meta-step records.
