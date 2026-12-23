@@ -464,6 +464,26 @@ if (USE_TM)
         oofem_tm_batch_split_ctest(transportbatch15.in
             "Batched elements (domain 1): 6 of 6"
             "  batch Brick1_ht + HydratingConcreteMat (object oriented material): 6 elements, 48 integration points")
+        # Restart tests: the deck runs with context files (-c), then again from the context file of the given step
+        # (-r); its errorcheck rules check the steps after the restart against the uninterrupted run. The first step
+        # the second run solves (the line "user time consumed by solution step" of EngngModel) must be the one after
+        # the restart step. The context files (<output file>.<step>.0.osf, the output file named on the first line
+        # of the deck) are removed at the end.
+        function(oofem_tm_restart_ctest case step)
+            string(JOIN " " cmd ${oofem_cmd})
+            math(EXPR next "${step} + 1")
+            set(script "outfile=$(head -n1 ${case} | tr -d '\\r'); trap 'rm -f \"$outfile\".*.osf' EXIT")
+            string(APPEND script "; out=$(${cmd} -f ${case} -c 2>&1) || { printf '%s\\n' \"$out\"; exit 1; }")
+            string(APPEND script "; out=$(${cmd} -f ${case} -r ${step} 2>&1) || { printf '%s\\n' \"$out\"; exit 1; }")
+            string(APPEND script "; grep -m1 'consumed by solution step' <<< \"$out\" | grep -q 'solution step ${next}:' || { printf '%s\\n' \"$out\"; echo 'the restarted run does not start with step ${next}'; exit 1; }")
+            set(name "tests/regression/tm/${case}:restart")
+            add_test(NAME ${name} WORKING_DIRECTORY "${oofem_SOURCE_DIR}/tests/regression/tm" COMMAND bash -c "${script}")
+            set_tests_properties(${name} PROPERTIES LABELS "tm" RESOURCE_LOCK ${case})
+            set_tests_properties("tests/regression/tm/${case}" PROPERTIES RESOURCE_LOCK ${case})
+        endfunction()
+        oofem_tm_restart_ctest(nonstat_restart01.in 2)
+        oofem_tm_restart_ctest(nltransient_restart01.in 2)
+        oofem_tm_restart_ctest(stationary_restart01.in 2)
     endif()
 endif()
 

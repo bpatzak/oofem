@@ -1,0 +1,42 @@
+nltransient_restart01.out
+NLTransientTransportProblem restarted from a context file (run with -c, then -r 2; the ctest nltransient_restart01.in:restart): four quad1mt elements in a row batched (batched 1) with nlisomoisturemat (a permeability depending on the humidity, several Newton iterations per step), alpha 0.5, the left edge prescribed by a humidity that falls in time. The restart restores the solution and the prescribed values of the previous step (PrimaryField) and builds the matrix again; steps 3 and 4 after the restart equal the uninterrupted run
+NLTransientTransportProblem nsteps 4 deltat 1.0 alpha 0.5 rtol 1e-8 nsmax 100 batched 1 nmodules 1
+errorcheck
+domain mass1transfer
+OutputManager tstep_all dofman_all element_all
+ndofman 10 nelem 4 ncrosssect 1 nmat 1 nbc 1 nic 1 nltf 2 nset 3
+node 1 coords 3 0.0 0.0 0.0
+node 2 coords 3 0.1 0.0 0.0
+node 3 coords 3 0.2 0.0 0.0
+node 4 coords 3 0.3 0.0 0.0
+node 5 coords 3 0.4 0.0 0.0
+node 6 coords 3 0.0 0.1 0.0
+node 7 coords 3 0.1 0.1 0.0
+node 8 coords 3 0.2 0.1 0.0
+node 9 coords 3 0.3 0.1 0.0
+node 10 coords 3 0.4 0.1 0.0
+quad1mt 1 nodes 4 1 2 7 6
+quad1mt 2 nodes 4 2 3 8 7
+quad1mt 3 nodes 4 3 4 9 8
+quad1mt 4 nodes 4 4 5 10 9
+SimpleTransportCS 1 mat 1 thickness 0.1 set 1
+nlisomoisturemat 1 d 2400. isothermtype 0 permeabilitytype 1 capa 100. C1 15.e-4 alpha0 0.1 hC 0.75 n 10.
+BoundaryCondition 1 loadTimeFunction 2 dofs 1 14 values 1 1.0 set 2
+InitialCondition 1 Conditions 1 u 0.8 dofs 1 14 set 3
+ConstantFunction 1 f(t) 1.0
+PiecewiseLinFunction 2 nPoints 3 t 3 -1. 0. 10. f(t) 3 0.8 0.8 0.3
+Set 1 elementranges {(1 4)}
+Set 2 nodes 2 1 6
+Set 3 noderanges {(1 10)}
+
+#%BEGIN_CHECK%
+#NODE tStep 2 number 3 dof 14 unknown d value 7.98221101e-01 tolerance 8e-07
+#NODE tStep 2 number 5 dof 14 unknown d value 7.99749424e-01 tolerance 8e-07
+#NODE tStep 2 number 10 dof 14 unknown d value 7.99749424e-01 tolerance 8e-07
+#NODE tStep 3 number 3 dof 14 unknown d value 7.94707259e-01 tolerance 8e-07
+#NODE tStep 3 number 5 dof 14 unknown d value 7.99261506e-01 tolerance 8e-07
+#NODE tStep 3 number 10 dof 14 unknown d value 7.99261506e-01 tolerance 8e-07
+#NODE tStep 4 number 3 dof 14 unknown d value 7.91278054e-01 tolerance 8e-07
+#NODE tStep 4 number 5 dof 14 unknown d value 7.98799290e-01 tolerance 8e-07
+#NODE tStep 4 number 10 dof 14 unknown d value 7.98799290e-01 tolerance 8e-07
+#%END_CHECK%

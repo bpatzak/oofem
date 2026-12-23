@@ -555,7 +555,7 @@ PrimaryField :: restoreContext(DataStream &stream)
     }
 
     for ( auto &vec : prescribedVectors ) {
-        if ( ( iores = vec.storeYourself(stream) ) != CIO_OK ) {
+        if ( ( iores = vec.restoreYourself(stream) ) != CIO_OK ) {
             THROW_CIOERR(iores);
         }
     }

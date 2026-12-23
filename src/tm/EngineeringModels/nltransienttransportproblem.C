@@ -101,7 +101,8 @@ void NLTransientTransportProblem :: solveYourselfAt(TimeStep *tStep)
     OOFEM_LOG_RELEVANT( "Solving [step number %8d, time %15e]\n", tStep->giveNumber(), tStep->giveTargetTime() );
 #endif
     //Delete lhs matrix and create a new one. This is necessary due to growing/decreasing number of equations.
-    if ( tStep->isTheFirstStep() || this->changingProblemSize ) {
+    //Also in the first step after a restart from a context file.
+    if ( tStep->isTheFirstStep() || this->changingProblemSize || !conductivityMatrix ) {
 
         conductivityMatrix = classFactory.createSparseMtrx(sparseMtrxType);
         if ( !conductivityMatrix ) {

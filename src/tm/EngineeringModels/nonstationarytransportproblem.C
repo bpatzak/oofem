@@ -413,8 +413,10 @@ void NonStationaryTransportProblem :: solveYourselfAt(TimeStep *tStep)
                                             VM_Total, EModelDefaultEquationNumbering(), this->giveDomain(1) );
     }
 
-    //Create a new lhs matrix if necessary
-    if ( tStep->isTheFirstStep() || this->changingProblemSize ) {
+    //Create a new lhs matrix if necessary (also in the first step after a restart from a context file; the matrix is
+    //then assembled with the restored material statuses, which for materials whose properties depend on the state
+    //differ from the initial ones used by an uninterrupted run)
+    if ( tStep->isTheFirstStep() || this->changingProblemSize || !conductivityMatrix ) {
 
         conductivityMatrix = classFactory.createSparseMtrx(sparseMtrxType);
         if ( !conductivityMatrix ) {
@@ -610,16 +612,27 @@ NonStationaryTransportProblem :: updateElementStates(Domain *d, TimeStep *tStep)
 void
 NonStationaryTransportProblem :: saveContext(DataStream &stream, ContextMode mode)
 {
+    contextIOResultType iores;
+
     EngngModel :: saveContext(stream, mode);
     UnknownsField->saveContext(stream);
+    // The boundary condition part of the right hand side of this step enters the next step with the weight 1 - alpha
+    if ( ( iores = bcRhs.storeYourself(stream) ) != CIO_OK ) {
+        THROW_CIOERR(iores);
+    }
 }
 
 
 void
 NonStationaryTransportProblem :: restoreContext(DataStream &stream, ContextMode mode)
 {
+    contextIOResultType iores;
+
     EngngModel :: restoreContext(stream, mode);
     UnknownsField->restoreContext(stream);
+    if ( ( iores = bcRhs.restoreYourself(stream) ) != CIO_OK ) {
+        THROW_CIOERR(iores);
+    }
 }
 
 

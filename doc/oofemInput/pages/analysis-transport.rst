@@ -37,6 +37,9 @@ is formed at that auxiliary time.
     A flag; when present, the tangent is assembled once and reused in every
     step, which saves time when it does not in fact change.  A matrix that
     cannot change is kept without it, see :ref:`transportconstantmatrix`.
+    A run restarted from a context file (``-r``) assembles the kept tangent
+    again in its first step, so its iterations may differ from those of the
+    uninterrupted run.
 
 .. _exportfields:
 

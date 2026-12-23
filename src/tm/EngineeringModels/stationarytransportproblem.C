@@ -168,7 +168,10 @@ void StationaryTransportProblem :: solveYourselfAt(TimeStep *tStep)
         FloatArray *solutionVector = UnknownsField->giveSolutionVector(tStep);
         solutionVector->resize(neq);
         solutionVector->zero();
+    }
 
+    // The matrix is created in the first step, and in the first step after a restart from a context file
+    if ( tStep->giveNumber() == 1 || !conductivityMatrix ) {
         conductivityMatrix = classFactory.createSparseMtrx(sparseMtrxType);
         if ( !conductivityMatrix ) {
             OOFEM_ERROR("sparse matrix creation failed");
