@@ -184,10 +184,17 @@ protected:
     /// Residual G(dksi) of the hydration degree increment, eq. 4.12.
     double localResidual(double dks, const IncrementState &a) const;
 
-    // Auxiliary functions - root finding of localResidual in [0, 1]
+    /**
+     * Root finding of localResidual in [0, 1] (regula falsi, bisection, and two bisection steps alternating with one
+     * of regula falsi). The callers ensure G(0) <= 0 < G(1). The iteration stops at |G| <= ROOT_PRECISION_DKSI, or
+     * when the bracket (or the regula falsi step) gets narrower than 1e-15; a residual that is not finite or no
+     * convergence in 1000 iterations raises an error.
+     */
+    ///@{
     double regulafindroot(const IncrementState &a) const;
     double bintreefindroot(const IncrementState &a) const;
     double mixedfindroot(const IncrementState &a) const;
+    ///@}
 
     // === Material functions ===
     /// Returns the normalized chemical affinity A~(ksi) [1/s].

@@ -1,0 +1,43 @@
+hisoheat_longstep01.out
+NLTransientTransportProblem with hisoheat with hydration and time steps longer than the hydration (the hydration model completes it within the first step): the root G(dksi) = 0 of the hydration degree increment lies beyond the bracket [0, 1] (G(1) < 0), where the root finding of HydrationModel iterated forever; the increment is limited to 1 - ksi, so the hydration degree is 1 from tStep 2 (t = 3.6e7 s; tStep 1 is at t = 0). Four quad1ht elements in a row, the left edge kept at 298 K, the rest cooling from 313 K
+NLTransientTransportProblem nsteps 3 deltat 3.6e7 alpha 1.0 rtol 1e-8 nsmax 100 nmodules 1
+errorcheck
+domain HeatTransfer
+OutputManager tstep_all dofman_all element_all
+ndofman 10 nelem 4 ncrosssect 1 nmat 1 nbc 1 nic 1 nltf 1 nset 3
+node 1 coords 3 0.0 0.0 0.0
+node 2 coords 3 0.1 0.0 0.0
+node 3 coords 3 0.2 0.0 0.0
+node 4 coords 3 0.3 0.0 0.0
+node 5 coords 3 0.4 0.0 0.0
+node 6 coords 3 0.0 0.1 0.0
+node 7 coords 3 0.1 0.1 0.0
+node 8 coords 3 0.2 0.1 0.0
+node 9 coords 3 0.3 0.1 0.0
+node 10 coords 3 0.4 0.1 0.0
+quad1ht 1 nodes 4 1 2 7 6
+quad1ht 2 nodes 4 2 3 8 7
+quad1ht 3 nodes 4 3 4 9 8
+quad1ht 4 nodes 4 4 5 10 9
+SimpleTransportCS 1 thickness 0.15 mat 1 set 1
+hisoheat 1 d 2458. k 1.7 c 870.0 hydration 0.05 mix 1 noheat
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 10 values 1 298.0 set 3
+InitialCondition 1 Conditions 1 u 313.0 dofs 1 10 set 2
+ConstantFunction 1 f(t) 1.0
+Set 1 elementranges {(1 4)}
+Set 2 noderanges {(1 10)}
+Set 3 nodes 2 1 6
+
+
+#%BEGIN_CHECK%
+#NODE tStep 1 number 3 dof 10 unknown d value 2.98031379e+02 tolerance 1e-05
+#NODE tStep 1 number 5 dof 10 unknown d value 2.98041834e+02 tolerance 1e-05
+#NODE tStep 2 number 3 dof 10 unknown d value 2.98000068e+02 tolerance 1e-05
+#NODE tStep 2 number 5 dof 10 unknown d value 2.98000096e+02 tolerance 1e-05
+#ELEMENT tStep 1 number 1 gp 1 keyword 39 component 1 value 0.05 tolerance 1e-10
+#ELEMENT tStep 1 number 4 gp 1 keyword 39 component 1 value 0.05 tolerance 1e-10
+#ELEMENT tStep 2 number 1 gp 1 keyword 39 component 1 value 1.0 tolerance 1e-10
+#ELEMENT tStep 2 number 4 gp 1 keyword 39 component 1 value 1.0 tolerance 1e-10
+#ELEMENT tStep 3 number 1 gp 1 keyword 39 component 1 value 1.0 tolerance 1e-10
+#ELEMENT tStep 3 number 4 gp 1 keyword 39 component 1 value 1.0 tolerance 1e-10
+#%END_CHECK%

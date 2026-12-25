@@ -31,6 +31,7 @@
 #include "mathfem.h"
 #include "contextioerr.h"
 
+#include <cmath>
 #include <cstdio>
 
 namespace oofem {
@@ -323,20 +324,39 @@ HydrationModel :: computeHydrationDegreeIncrement(double ksi, double T, double h
 {
     double result = 0.0;
 
+    if ( !std::isfinite(ksi) || !std::isfinite(T) || T <= 0. || !std::isfinite(h) || !std::isfinite(dt) ) {
+        // the root finding would never converge (the residual is NaN), or exp(-ear/T) with T <= 0 [K] would complete
+        // the hydration at once (G(1) <= 0)
+        OOFEM_ERROR("hydration degree %g, temperature %g [K], humidity %g or time increment %g is not finite or the "
+                    "temperature is not positive", ksi, T, h, dt);
+    }
+
     if ( ksi < 1.0 ) {
         const IncrementState a { ksi, dt, T, h };
-        switch ( useFindRoot ) {
-        case frRegula:  result = regulafindroot(a);
-            break;
-        case frBinTree: result = bintreefindroot(a);
-            break;
-        case frMixed:   result = mixedfindroot(a);
-            break;
-#ifdef DEBUG
-        default: {
-            OOFEM_ERROR("unknown FindRootMethod %d", useFindRoot);
+        // the root is searched in [0, 1]: G(0) = -dt A exp(-ear/T) (1+h^2)/2 <= 0; G increases on [0, 1] for the
+        // mixtures of the model (the affinity at ksi + 1 is far below that at ksi), so G(1) <= 0 means that the
+        // hydration completes within the step: no root in [0, 1], the increment is limited to 1 - ksi below
+        const double g1 = localResidual(1., a);
+        if ( !std::isfinite(g1) ) {
+            OOFEM_ERROR("residual of the hydration degree increment 1 is %g (hydration degree %g, temperature %g [K], "
+                        "time increment %g)", g1, ksi, T, dt);
         }
+        if ( g1 <= 0. ) {
+            result = 1.0;
+        } else {
+            switch ( useFindRoot ) {
+            case frRegula:  result = regulafindroot(a);
+                break;
+            case frBinTree: result = bintreefindroot(a);
+                break;
+            case frMixed:   result = mixedfindroot(a);
+                break;
+#ifdef DEBUG
+            default: {
+                OOFEM_ERROR("unknown FindRootMethod %d", useFindRoot);
+            }
 #endif
+            }
         }
 
         if ( ksi + result > 1.0 ) {
@@ -445,27 +465,52 @@ HydrationModel :: updateInternalState(const FloatArray &vec, GaussPoint *gp, Tim
 
 
 // === Auxiliary functions === (root finding)
+namespace {
+/// Width of the bracket (and step) of the increment at which the root finding stops: the root is then known to the
+/// resolution that matters in [0, 1], also where |G| cannot get below ROOT_PRECISION_DKSI in floating point (steep G).
+constexpr double rootWidthDksi = 1e-15;
+/// Largest number of iterations of the root finding (the bisection reaches rootWidthDksi in 50).
+constexpr int maxRootIterations = 1000;
+
+/// Raises an error for a residual that is not finite (the iteration would not end).
+void checkResidual(double y, double x, const char *method)
+{
+    if ( !std::isfinite(y) ) {
+        OOFEM_ERROR("%s: residual of the hydration degree increment %g is %g", method, x, y);
+    }
+}
+} // end anonymous namespace
+
 double
 HydrationModel :: regulafindroot(const IncrementState &a) const
 {
-    double x0, y0, yl, xl = 0., xr = 1.;
+    double x0 = 0., y0, xl = 0., xr = 1.;
+    double yl = localResidual(xl, a), yr = localResidual(xr, a);
 
-    do {
-        yl = localResidual(xl, a);
-        x0 = yl * ( xl - xr ) / ( localResidual(xr, a) - yl ) + xl;
+    for ( int i = 0; i < maxRootIterations; i++ ) {
+        const double xPrevious = x0;
+        x0 = yl * ( xl - xr ) / ( yr - yl ) + xl;
         y0 = localResidual(x0, a);
+        checkResidual(y0, x0, "regulafindroot");
         if ( y0 < 0 ) {
             xl = x0;
+            yl = y0;
         } else {
             xr = x0;
+            yr = y0;
         }
 
 #ifdef VERBOSEFINDROOT
         OOFEM_LOG_INFO("regulafindroot: x=%.15f, chyba %.15f \n", x0, y0);
 #endif
-    } while ( fabs(y0) > ROOT_PRECISION_DKSI );
+        // stop also on a vanishing step: plain regula falsi keeps one end of the bracket fixed, so the bracket need
+        // not shrink
+        if ( fabs(y0) <= ROOT_PRECISION_DKSI || xr - xl <= rootWidthDksi || ( i && fabs(x0 - xPrevious) <= rootWidthDksi ) ) {
+            return x0;
+        }
+    }
 
-    return x0;
+    OOFEM_ERROR("regulafindroot: no convergence of the hydration degree increment in %d iterations", maxRootIterations);
 }
 
 double
@@ -473,9 +518,10 @@ HydrationModel :: bintreefindroot(const IncrementState &a) const
 {
     double xl = 0., xr = 1., x0, y0;
 
-    do {
+    for ( int i = 0; i < maxRootIterations; i++ ) {
         x0 = ( xl + xr ) / 2;
         y0 = localResidual(x0, a);
+        checkResidual(y0, x0, "bintreefindroot");
         if ( y0 < 0 ) {
             xl = x0;
         } else {
@@ -485,9 +531,12 @@ HydrationModel :: bintreefindroot(const IncrementState &a) const
 #ifdef VERBOSEFINDROOT
         OOFEM_LOG_INFO("bintreefindroot: x=%.15f, chyba %.15f \n", x0, y0);
 #endif
-    } while ( fabs(y0) > ROOT_PRECISION_DKSI );
+        if ( fabs(y0) <= ROOT_PRECISION_DKSI || xr - xl <= rootWidthDksi ) {
+            return x0;
+        }
+    }
 
-    return x0;
+    OOFEM_ERROR("bintreefindroot: no convergence of the hydration degree increment in %d iterations", maxRootIterations);
 }
 
 
@@ -496,15 +545,14 @@ double
 HydrationModel :: mixedfindroot(const IncrementState &a) const
 {
     double x0 = 0., y0, xl = 0., xr = 1.;
-    bool done = false;
 
-    do {
+    for ( int i = 0; i < maxRootIterations; i++ ) {
         for ( int jcount = 0; ( jcount < BINARY_TREE_STEPS ); jcount++ ) {
             x0 = ( xl + xr ) / 2;
             y0 = localResidual(x0, a);
+            checkResidual(y0, x0, "mixedfindroot");
             if ( fabs(y0) < ROOT_PRECISION_DKSI ) {
-                done = true;
-                break;
+                return x0;
             }
 
             if ( y0 < 0 ) {
@@ -514,26 +562,28 @@ HydrationModel :: mixedfindroot(const IncrementState &a) const
             }
         }
 
-        if ( !done ) {
-            double yl = localResidual(xl, a);
-            x0 = yl * ( xl - xr ) / ( localResidual(xr, a) - yl ) + xl;
-            y0 = localResidual(x0, a);
+        double yl = localResidual(xl, a);
+        x0 = yl * ( xl - xr ) / ( localResidual(xr, a) - yl ) + xl;
+        y0 = localResidual(x0, a);
+        checkResidual(y0, x0, "mixedfindroot");
 
-            if ( fabs(y0) < ROOT_PRECISION_DKSI ) {
-                break;
-            } else if ( y0 < 0 ) {
-                xl = x0;
-            } else {
-                xr = x0;
-            }
+        if ( fabs(y0) < ROOT_PRECISION_DKSI ) {
+            return x0;
+        } else if ( y0 < 0 ) {
+            xl = x0;
+        } else {
+            xr = x0;
+        }
 
 #ifdef VERBOSEFINDROOT
-            OOFEM_LOG_INFO("mixedfindroot: x=%.15f, chyba %.15f \n", x0, y0);
+        OOFEM_LOG_INFO("mixedfindroot: x=%.15f, chyba %.15f \n", x0, y0);
 #endif
+        if ( xr - xl <= rootWidthDksi ) {
+            return x0;
         }
-    } while ( !done );
+    }
 
-    return x0;
+    OOFEM_ERROR("mixedfindroot: no convergence of the hydration degree increment in %d iterations", maxRootIterations);
 }
 
 std::unique_ptr<MaterialStatus> 
