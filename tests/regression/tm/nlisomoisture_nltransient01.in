@@ -1,0 +1,40 @@
+nlisomoisture_nltransient01.out
+NLTransientTransportProblem with nlisomoisturemat with the water bound by the hydration (wn, alpha(t)): the matrix asks the material for the derivative of its internal source (IntSource), which NlIsoMoistureMaterial did not give ("unknown mode (IntSource)": the run stopped in the first step); the source depends on the time only, the derivative is 0. Four quad1mt elements in a row, the left edge kept at 80 % humidity, the rest starting at 95 % and drying, also by the hydration (without wn the humidity stays near 0.94)
+NLTransientTransportProblem nsteps 4 deltat 0.5 alpha 0.5 rtol 1e-10 nsmax 50 nmodules 1
+errorcheck
+domain mass1transfer
+OutputManager tstep_all dofman_all element_all
+ndofman 10 nelem 4 ncrosssect 1 nmat 1 nbc 1 nic 1 nltf 1 nset 3
+node 1 coords 3 0.0 0.0 0.0
+node 2 coords 3 0.1 0.0 0.0
+node 3 coords 3 0.2 0.0 0.0
+node 4 coords 3 0.3 0.0 0.0
+node 5 coords 3 0.4 0.0 0.0
+node 6 coords 3 0.0 0.1 0.0
+node 7 coords 3 0.1 0.1 0.0
+node 8 coords 3 0.2 0.1 0.0
+node 9 coords 3 0.3 0.1 0.0
+node 10 coords 3 0.4 0.1 0.0
+quad1mt 1 nodes 4 1 2 7 6
+quad1mt 2 nodes 4 2 3 8 7
+quad1mt 3 nodes 4 3 4 9 8
+quad1mt 4 nodes 4 4 5 10 9
+SimpleTransportCS 1 mat 1 thickness 0.1 set 1
+nlisomoisturemat 1 d 2400. isothermtype 0 permeabilitytype 1 capa 100. C1 15.e-4 alpha0 0.1 hC 0.75 n 10. wn 10. alpha $1-exp(-t/1.2)$
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 14 values 1 0.8 set 2
+InitialCondition 1 Conditions 1 u 0.95 dofs 1 14 set 3
+ConstantFunction 1 f(t) 1.0
+Set 1 elementranges {(1 4)}
+Set 2 nodes 2 1 6
+Set 3 noderanges {(1 10)}
+
+#%BEGIN_CHECK%
+#NODE tStep 1 number 3 dof 14 unknown d value 8.91271197e-01 tolerance 1e-07
+#NODE tStep 1 number 5 dof 14 unknown d value 8.97312459e-01 tolerance 1e-07
+#NODE tStep 2 number 3 dof 14 unknown d value 8.59745367e-01 tolerance 1e-07
+#NODE tStep 2 number 5 dof 14 unknown d value 8.63613415e-01 tolerance 1e-07
+#NODE tStep 3 number 3 dof 14 unknown d value 8.38960414e-01 tolerance 1e-07
+#NODE tStep 3 number 5 dof 14 unknown d value 8.41396896e-01 tolerance 1e-07
+#NODE tStep 4 number 3 dof 14 unknown d value 8.25256254e-01 tolerance 1e-07
+#NODE tStep 4 number 5 dof 14 unknown d value 8.26750112e-01 tolerance 1e-07
+#%END_CHECK%

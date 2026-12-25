@@ -458,6 +458,15 @@ NlIsoMoistureMaterial::hasInternalSource() const
     return this->wn != 0.;
 }
 
+double
+NlIsoMoistureMaterial::giveCharacteristicValue(MatResponseMode mode, GaussPoint *gp, TimeStep *tStep) const
+{
+    if ( mode == IntSource ) {
+        return 0.;
+    }
+    return IsotropicMoistureTransferMaterial::giveCharacteristicValue(mode, gp, tStep);
+}
+
 void
 NlIsoMoistureMaterial::computeInternalSourceVector(FloatArray &val, GaussPoint *gp, TimeStep *tStep, ValueModeType mode) const
 {

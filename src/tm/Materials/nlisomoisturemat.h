@@ -203,6 +203,12 @@ public:
 
     bool hasInternalSource() const override;
     void computeInternalSourceVector(FloatArray &val, GaussPoint *gp, TimeStep *tStep, ValueModeType mode) const override;
+    /**
+     * Capacity: the moisture capacity (as IsotropicMoistureTransferMaterial). IntSource: the derivative of the internal
+     * source with respect to the humidity, asked for the matrix of NLTransientTransportProblem when wn != 0; it is 0,
+     * because the source -wn (alpha(t) - alpha(t - dt)) / dt depends on the time only.
+     */
+    double giveCharacteristicValue(MatResponseMode mode, GaussPoint *gp, TimeStep *tStep) const override;
 
     void saveContext(DataStream &stream, ContextMode mode) override;
     void restoreContext(DataStream &stream, ContextMode mode) override;
