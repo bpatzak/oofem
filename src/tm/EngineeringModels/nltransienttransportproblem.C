@@ -182,13 +182,10 @@ void NLTransientTransportProblem :: solveYourselfAt(TimeStep *tStep)
 
         rhs.resize(neq);
         rhs.zero();
-        //edge or surface load on element
-        //add internal source vector on elements
-        this->assembleVectorFromElements( rhs, tStep, TransportExternalForceAssembler(), VM_Total,
-                                         EModelDefaultEquationNumbering(), this->giveDomain(1) );
-        //add nodal load
-        this->assembleVectorFromDofManagers( rhs, tStep, ExternalForceAssembler(), VM_Total,
-                                            EModelDefaultEquationNumbering(), this->giveDomain(1) );
+        //edge or surface loads of the element records, internal source vector on elements, nodal loads (in the node
+        //records and given by sets)
+        this->assembleVector( rhs, tStep, TransportExternalForceAssembler(), VM_Total,
+                              EModelDefaultEquationNumbering(), this->giveDomain(1) );
 
         // subtract the rhs part depending on previous solution
         assembleAlgorithmicPartOfRhs(rhs, EModelDefaultEquationNumbering(), tStep);

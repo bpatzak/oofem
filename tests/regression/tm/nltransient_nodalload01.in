@@ -1,0 +1,30 @@
+nltransient_nodalload01.out
+NLTransientTransportProblem with nodal loads on a floating body (no prescribed temperature): one quad1ht (1 x 1, thickness 1, d c = 6), nodal loads 0.6 on all four nodes, on nodes 1 and 2 in the node records, on nodes 3 and 4 by a set. The nodal loads given by a set never acted (TransportExternalForceAssembler had no nodal loads, EngngModel::assembleVectorFromBC was not called); the temperature now rises uniformly by 0.6 * 4 * dt / 6 = 0.2 per step (exact for any alpha: K 1 = 0)
+NLTransientTransportProblem nsteps 3 deltat 0.5 alpha 0.5 rtol 1e-10 nsmax 20 nmodules 1
+errorcheck
+domain HeatTransfer
+OutputManager tstep_all dofman_all
+ndofman 4 nelem 1 ncrosssect 1 nmat 1 nbc 2 nic 1 nltf 1 nset 3
+node 1 coords 3 0.0 0.0 0.0 load 1 1
+node 2 coords 3 1.0 0.0 0.0 load 1 1
+node 3 coords 3 1.0 1.0 0.0
+node 4 coords 3 0.0 1.0 0.0
+quad1ht 1 nodes 4 1 2 3 4
+SimpleTransportCS 1 thickness 1.0 mat 1 set 1
+IsoHeat 1 d 2.0 k 1.5 c 3.0
+NodalLoad 1 loadTimeFunction 1 dofs 1 10 components 1 0.6
+NodalLoad 2 loadTimeFunction 1 dofs 1 10 components 1 0.6 set 3
+InitialCondition 1 Conditions 1 u 0.0 dofs 1 10 set 2
+ConstantFunction 1 f(t) 1.0
+Set 1 elementranges {(1 1)}
+Set 2 noderanges {(1 4)}
+Set 3 nodes 2 3 4
+
+#%BEGIN_CHECK%
+#NODE tStep 1 number 1 dof 10 unknown d value 2.00000000e-01 tolerance 1e-10
+#NODE tStep 1 number 4 dof 10 unknown d value 2.00000000e-01 tolerance 1e-10
+#NODE tStep 2 number 1 dof 10 unknown d value 4.00000000e-01 tolerance 1e-10
+#NODE tStep 2 number 4 dof 10 unknown d value 4.00000000e-01 tolerance 1e-10
+#NODE tStep 3 number 1 dof 10 unknown d value 6.00000000e-01 tolerance 1e-10
+#NODE tStep 3 number 4 dof 10 unknown d value 6.00000000e-01 tolerance 1e-10
+#%END_CHECK%

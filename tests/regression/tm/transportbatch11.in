@@ -49,10 +49,10 @@ Set 3 nodes 12 1 2 3 4 5 6 7 8 9 10 11 12
 Set 4 elementboundaries 12 1 4 2 4 3 4 4 4 5 4 6 4
 Set 5 nodes 2 24 21
 #%BEGIN_CHECK%
-#NODE tStep 1 number 18 dof 10 unknown d value 3.82768731e-01 tolerance 4e-07
-#NODE tStep 3 number 18 dof 10 unknown d value 3.30175843e+00 tolerance 3e-06
-#NODE tStep 3 number 21 dof 10 unknown d value 3.15360769e+00 tolerance 3e-06
-#NODE tStep 3 number 24 dof 10 unknown d value 2.65026163e+00 tolerance 3e-06
-#ELEMENT tStep 3 number 2 gp 1 keyword 37 component 1 value 6.36678156e+00 tolerance 6e-06
-#ELEMENT tStep 3 number 5 gp 1 keyword 37 component 1 value 6.30694487e+00 tolerance 6e-06
+#NODE tStep 1 number 18 dof 10 unknown d value 3.88625489e-01 tolerance 4e-07
+#NODE tStep 3 number 18 dof 10 unknown d value 3.33076147e+00 tolerance 3e-06
+#NODE tStep 3 number 21 dof 10 unknown d value 4.44728035e+00 tolerance 3e-06
+#NODE tStep 3 number 24 dof 10 unknown d value 4.16490098e+00 tolerance 3e-06
+#ELEMENT tStep 3 number 2 gp 1 keyword 37 component 1 value 6.37033221e+00 tolerance 6e-06
+#ELEMENT tStep 3 number 5 gp 1 keyword 37 component 1 value 6.29627765e+00 tolerance 6e-06
 #%END_CHECK%

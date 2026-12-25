@@ -38,6 +38,7 @@
 #include "timestep.h"
 #include "element.h"
 #include "dofmanager.h"
+#include "nodalload.h"
 #include "dof.h"
 #include "maskedprimaryfield.h"
 #include "verbose.h"
@@ -67,6 +68,15 @@ void TransportExternalForceAssembler :: vectorFromElement(FloatArray &vec, Eleme
     FloatArray tmp;
     telem->computeInternalSourceRhsVectorAt(tmp, tStep, mode);
     vec.add(tmp);
+}
+
+void TransportExternalForceAssembler :: vectorFromNodeLoad(FloatArray &vec, DofManager &dman, NodalLoad *load, TimeStep *tStep, ValueModeType mode) const
+{
+    // as ExternalForceAssembler
+    vec.clear();
+    if ( !load->reference ) {
+        dman.computeLoadVector(vec, load, ExternalForcesVector, tStep, mode);
+    }
 }
 
 
@@ -401,16 +411,13 @@ void NonStationaryTransportProblem :: solveYourselfAt(TimeStep *tStep)
 
         //project initial conditions to have temporary temperature in integration points
 
-        //edge or surface loads on elements
-        //add internal source vector on elements
-        this->assembleVectorFromElements( bcRhs, icStep, TransportExternalForceAssembler(),
-                                         VM_Total, EModelDefaultEquationNumbering(), this->giveDomain(1) );
+        //edge or surface loads of the element records, internal source vector on elements, nodal loads (in the node
+        //records and given by sets)
+        this->assembleVector( bcRhs, icStep, TransportExternalForceAssembler(),
+                              VM_Total, EModelDefaultEquationNumbering(), this->giveDomain(1) );
         //add prescribed value, such as temperature, on nodes
         this->assembleDirichletBcRhsVector( bcRhs, icStep, VM_Total,
                                            EModelDefaultEquationNumbering(), this->giveDomain(1) );
-        //add nodal load
-        this->assembleVectorFromDofManagers( bcRhs, icStep, ExternalForceAssembler(),
-                                            VM_Total, EModelDefaultEquationNumbering(), this->giveDomain(1) );
     }
 
     //Create a new lhs matrix if necessary (also in the first step after a restart from a context file; the matrix is
@@ -468,15 +475,12 @@ void NonStationaryTransportProblem :: solveYourselfAt(TimeStep *tStep)
     rhs = bcRhs;
     rhs.times(1. - alpha);
     bcRhs.zero();
-    //boundary conditions evaluated at targetTime
-    this->assembleVectorFromElements( bcRhs, tStep, TransportExternalForceAssembler(),
-                                     VM_Total, EModelDefaultEquationNumbering(), this->giveDomain(1) );
+    //boundary conditions evaluated at targetTime: the loads of the element records, the nodal loads (in the node
+    //records and given by sets) and the prescribed values
+    this->assembleVector( bcRhs, tStep, TransportExternalForceAssembler(),
+                          VM_Total, EModelDefaultEquationNumbering(), this->giveDomain(1) );
     this->assembleDirichletBcRhsVector( bcRhs, tStep, VM_Total,
                                        EModelDefaultEquationNumbering(), this->giveDomain(1) );
-
-    // assembling load from nodes
-    this->assembleVectorFromDofManagers( bcRhs, tStep, InternalForceAssembler(), VM_Total,
-                                        EModelDefaultEquationNumbering(), this->giveDomain(1) );
     for ( int i = 1; i <= neq; i++ ) {
         rhs.at(i) += bcRhs.at(i) * alpha;
     }

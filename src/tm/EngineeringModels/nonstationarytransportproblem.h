@@ -60,14 +60,18 @@ namespace oofem {
 
 /**
  * Callback class for assembling element external forces:
- * - edge or surface load on elements
+ * - edge or surface load on elements (in the element records)
  * - add internal source vector on elements
+ * - nodal loads (in the node records and given by sets)
  * @author Mikael Öhman
  */
 class TransportExternalForceAssembler : public VectorAssembler
 {
 public:
     void vectorFromElement(FloatArray &vec, Element &element, TimeStep *tStep, ValueModeType mode) const override;
+    /// The nodal loads, in the node records (EngngModel::assembleVectorFromDofManagers) and given by sets
+    /// (EngngModel::assembleVectorFromBC), as ExternalForceAssembler.
+    void vectorFromNodeLoad(FloatArray &vec, DofManager &dman, NodalLoad *load, TimeStep *tStep, ValueModeType mode) const override;
 };
 
 
