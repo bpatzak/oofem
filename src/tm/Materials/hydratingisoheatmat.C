@@ -112,17 +112,13 @@ HydratingIsoHeatMaterial :: computeInternalSourceVector(FloatArray &val, GaussPo
 // rate of internal source must be returned, it is multiplied by time increment in element integration.
 {
     if ( hydrationHeat ) {
-        if ( hydrationModel ) { ///@todo better via HydrationModelInterface
-            hydrationModel->computeInternalSourceVector(val, gp, tStep, VM_Incremental); ///@todo mode is VM_Total for nltransientstatic
-            val.times( 1. / tStep->giveTimeIncrement() ); // /give('d');
-        } else {
-            val.zero();
-        }
-
-        /*
-         * printf("HIsoHeatMat: Ksi %.4f, dksi %.4f, heat %g\n",
-         * giveHydrationDegree(gp, tStep, VM_Total), giveHydrationDegree(gp, tStep, VM_Incremental), (val.giveSize())?val.at(1):0);
-         */
+        // hydrationHeat is set only with the hydration model (initializeFrom: the same keyword creates both)
+        ///@todo better via HydrationModelInterface
+        hydrationModel->computeInternalSourceVector(val, gp, tStep, VM_Incremental); ///@todo mode is VM_Total for nltransientstatic
+        // the model also returns the water consumption (second component); a heat transfer material has one unknown,
+        // and the elements expect one source component (the heat)
+        val.resizeWithValues(1);
+        val.times( 1. / tStep->giveTimeIncrement() ); // /give('d');
     } else {
         val.clear();
     }
