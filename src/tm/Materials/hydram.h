@@ -345,6 +345,13 @@ public:
      */
     virtual void updateInternalState(const FloatArray &vec, GaussPoint *gp, TimeStep *tStep);
     /**
+     * Gives the time over which the hydration advances in the step [s of the step time]: the time increment of the
+     * step, or the time from the cast (castAt) to the end of the step when the step starts before the cast; 0 before
+     * the cast. The hydration degree increment and its derivatives are evaluated over this time.
+     * @param tStep Solution step.
+     */
+    double giveHydrationTimeIncrement(TimeStep *tStep) const;
+    /**
      * Returns the hydration degree at end of TimeStep tStep in given integration point.
      * The value is obtained from gp hydration status via the hydration model or the constantHydrationDegree value is returned.
      * @param gp Integration point.

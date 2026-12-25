@@ -177,11 +177,23 @@ HydratingIsoHeatMaterial :: giveCharacteristicValue(MatResponseMode rmode, Gauss
     } else if ( !hydrationLHS ) {
         return 0;
     } else if ( hydrationModel ) { //!!! better via HydrationModelInterface
-        auto status = static_cast< HeMoTransportMaterialStatus * >( giveStatus(gp) );
-        double t = status->giveTempTemperature();
-        double h = status->giveTempHumidity(); // TODO CHECK
+        // the status holds one field, the temperature (HydratingTransportMaterialStatus); the humidity is taken as
+        // saturated, as HydrationModel::updateInternalState does for a state of one component
+        auto status = static_cast< TransportMaterialStatus * >( giveStatus(gp) );
+        double t = status->giveTempField();
+        // the derivative of the hydration degree increment over the time the hydration advances in the given step
+        // (as in updateInternalState); the source is its heat per the time increment of the step
+        // (computeInternalSourceVector).
+        // NLTransientTransportProblem assembles the matrix at its intermediate time but updates the state at the end
+        // of the step: in the step of the cast the two times differ, and the derivative is then only approximate
+        const double dt = this->giveHydrationTimeIncrement(tStep);
+        if ( dt <= 0. ) {
+            return 0.;   // the hydration does not advance in the step (before the cast)
+        }
+        TimeStep hydraTime( ( const TimeStep ) *tStep );
+        hydraTime.setTimeIncrement(dt);
 
-        return hydrationModel->_giveCharacteristicValue(t, h, rmode, gp, tStep) / tStep->giveTimeIncrement();
+        return hydrationModel->_giveCharacteristicValue(t, 1., rmode, gp, &hydraTime) / tStep->giveTimeIncrement();
     } else {
         OOFEM_ERROR("unknown MatResponseMode (%s)", __MatResponseModeToString(rmode) );
     }

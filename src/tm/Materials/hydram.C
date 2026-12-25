@@ -682,20 +682,24 @@ HydrationModelInterface :: initializeFrom(const std::shared_ptr<InputRecord> &ir
 void
 HydrationModelInterface :: updateInternalState(const FloatArray &vec, GaussPoint *gp, TimeStep *tStep)
 {
-    if ( hydrationModel ) {
+    // before the cast, the hydration model is not updated
+    if ( hydrationModel && tStep->giveTargetTime() >= castAt ) {
         TimeStep hydraTime( ( const TimeStep ) *tStep );
-        int notime = 0;
-        if ( tStep->giveTargetTime() - tStep->giveTimeIncrement() < castAt ) {
-            if ( tStep->giveTargetTime() >= castAt ) {
-                hydraTime.setTimeIncrement(tStep->giveTargetTime() - castAt);
-            } else {
-                notime = 1;
-            }
-        }
+        hydraTime.setTimeIncrement( this->giveHydrationTimeIncrement(tStep) );
+        hydrationModel->updateInternalState(vec, gp, &hydraTime);
+    }
+}
 
-        if ( !notime ) {
-            hydrationModel->updateInternalState(vec, gp, &hydraTime);
-        }
+double
+HydrationModelInterface :: giveHydrationTimeIncrement(TimeStep *tStep) const
+{
+    if ( tStep->giveTargetTime() - tStep->giveTimeIncrement() >= castAt ) {
+        return tStep->giveTimeIncrement();
+    } else if ( tStep->giveTargetTime() >= castAt ) {
+        // the step starts before the cast
+        return tStep->giveTargetTime() - castAt;
+    } else {
+        return 0.;
     }
 }
 

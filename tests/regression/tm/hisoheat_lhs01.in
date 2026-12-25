@@ -1,0 +1,45 @@
+hisoheat_lhs01.out
+NLTransientTransportProblem with hisoheat with the hydration heat and its derivative in the matrix (without nolhs): the derivative of the hydration heat with respect to the temperature (HydratingIsoHeatMaterial::giveCharacteristicValue, IntSource) read the temperature and the humidity from a status of another class (NaN: the run stopped). Four quad1ht elements in a row, the left edge kept at 298 K, the rest starting at 313 K and heated by the hydration; the references are the results of the same deck with nolhs (the matrix without the derivative), with the same converged solution
+NLTransientTransportProblem nsteps 4 deltat 3600.0 alpha 0.5 rtol 1e-10 nsmax 100 nmodules 1
+errorcheck
+domain HeatTransfer
+OutputManager tstep_all dofman_all element_all
+ndofman 10 nelem 4 ncrosssect 1 nmat 1 nbc 1 nic 1 nltf 1 nset 3
+node 1 coords 3 0.0 0.0 0.0
+node 2 coords 3 0.1 0.0 0.0
+node 3 coords 3 0.2 0.0 0.0
+node 4 coords 3 0.3 0.0 0.0
+node 5 coords 3 0.4 0.0 0.0
+node 6 coords 3 0.0 0.1 0.0
+node 7 coords 3 0.1 0.1 0.0
+node 8 coords 3 0.2 0.1 0.0
+node 9 coords 3 0.3 0.1 0.0
+node 10 coords 3 0.4 0.1 0.0
+quad1ht 1 nodes 4 1 2 7 6
+quad1ht 2 nodes 4 2 3 8 7
+quad1ht 3 nodes 4 3 4 9 8
+quad1ht 4 nodes 4 4 5 10 9
+SimpleTransportCS 1 thickness 0.15 mat 1 set 1
+hisoheat 1 d 2458. k 1.7 c 870.0 hydration 0.05 mix 1 hheat 1.5e8 cv 350
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 10 values 1 298.0 set 3
+InitialCondition 1 Conditions 1 u 313.0 dofs 1 10 set 2
+ConstantFunction 1 f(t) 1.0
+Set 1 elementranges {(1 4)}
+Set 2 noderanges {(1 10)}
+Set 3 nodes 2 1 6
+
+
+#%BEGIN_CHECK%
+#NODE tStep 2 number 3 dof 10 unknown d value 3.16819806e+02 tolerance 1e-05
+#NODE tStep 2 number 5 dof 10 unknown d value 3.16646567e+02 tolerance 1e-05
+#NODE tStep 3 number 3 dof 10 unknown d value 3.20125867e+02 tolerance 1e-05
+#NODE tStep 3 number 5 dof 10 unknown d value 3.21818760e+02 tolerance 1e-05
+#NODE tStep 4 number 3 dof 10 unknown d value 3.23440152e+02 tolerance 1e-05
+#NODE tStep 4 number 5 dof 10 unknown d value 3.27266614e+02 tolerance 1e-05
+#ELEMENT tStep 2 number 1 gp 1 keyword 39 component 1 value 0.08848 tolerance 1e-05
+#ELEMENT tStep 2 number 4 gp 1 keyword 39 component 1 value 0.10198 tolerance 1e-05
+#ELEMENT tStep 3 number 1 gp 1 keyword 39 component 1 value 0.13521 tolerance 1e-05
+#ELEMENT tStep 3 number 4 gp 1 keyword 39 component 1 value 0.17580 tolerance 1e-05
+#ELEMENT tStep 4 number 1 gp 1 keyword 39 component 1 value 0.18660 tolerance 1e-05
+#ELEMENT tStep 4 number 4 gp 1 keyword 39 component 1 value 0.25245 tolerance 1e-05
+#%END_CHECK%
