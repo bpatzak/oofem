@@ -1,0 +1,53 @@
+qplanestress2dedgeload01.out
+Patch test of QPlaneStress2d under uniform edge traction (Gauss rule order on a quadratic edge)
+# A 2 x 1 element, thickness 0.5, is pulled by px = 10 (force per unit length) on its right edge.
+# The exact solution is uniform: sxx = px/t = 20, exx = 0.02, eyy = -0.005, so ux = 0.04 at x = 2
+# on all three right-edge nodes and uy = -0.005*y. The consistent loads on the quadratic edge
+# are px*h*(1/6, 4/6, 1/6); the left-edge reactions equal them with the opposite sign.
+# A one-point edge rule (approximation order 2 integrated with 1 point) puts the whole load
+# on the mid-side node and fails this test.
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 2dPlaneStress
+OutputManager tstep_all dofman_all element_all
+ndofman 8 nelem 1 ncrosssect 1 nmat 1 nbc 3 nic 0 nltf 1 nset 4
+Node 1 coords 3 0.0 0.0 0.0
+Node 2 coords 3 2.0 0.0 0.0
+Node 3 coords 3 2.0 1.0 0.0
+Node 4 coords 3 0.0 1.0 0.0
+Node 5 coords 3 1.0 0.0 0.0
+Node 6 coords 3 2.0 0.5 0.0
+Node 7 coords 3 1.0 1.0 0.0
+Node 8 coords 3 0.0 0.5 0.0
+QPlaneStress2d 1 nodes 8 1 2 3 4 5 6 7 8 nip 4
+SimpleCS 1 thick 0.5 material 1 set 1
+IsoLE 1 d 0.0 E 1000.0 n 0.25 tAlpha 0.0
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 1 values 1 0.0 set 2
+BoundaryCondition 2 loadTimeFunction 1 dofs 1 2 values 1 0.0 set 3
+ConstantEdgeLoad 3 loadTimeFunction 1 dofs 2 1 2 Components 2 10.0 0.0 loadType 3 set 4
+ConstantFunction 1 f(t) 1.0
+Set 1 elements 1 1
+Set 2 nodes 3 1 8 4
+Set 3 nodes 1 1
+Set 4 elementedges 2 1 2
+#%BEGIN_CHECK% tolerance 1.e-8
+## uniform displacement of the loaded edge
+#NODE tStep 1 number 2 dof 1 unknown d value 4.0e-02
+#NODE tStep 1 number 6 dof 1 unknown d value 4.0e-02
+#NODE tStep 1 number 3 dof 1 unknown d value 4.0e-02
+#NODE tStep 1 number 5 dof 1 unknown d value 2.0e-02
+#NODE tStep 1 number 7 dof 1 unknown d value 2.0e-02
+#NODE tStep 1 number 3 dof 2 unknown d value -5.0e-03
+#NODE tStep 1 number 6 dof 2 unknown d value -2.5e-03
+#NODE tStep 1 number 4 dof 2 unknown d value -5.0e-03
+## consistent nodal forces of the edge load, px*h*(1/6, 4/6, 1/6)
+#REACTION tStep 1 number 1 dof 1 value -1.66666667
+#REACTION tStep 1 number 8 dof 1 value -6.66666667
+#REACTION tStep 1 number 4 dof 1 value -1.66666667
+#REACTION tStep 1 number 1 dof 2 value 0.0
+## uniform stress
+#ELEMENT tStep 1 number 1 gp 1 keyword 1 component 1 value 2.0e+01
+#ELEMENT tStep 1 number 1 gp 4 keyword 1 component 1 value 2.0e+01
+#ELEMENT tStep 1 number 1 gp 1 keyword 1 component 2 value 0.0
+#ELEMENT tStep 1 number 1 gp 1 keyword 1 component 6 value 0.0
+#%END_CHECK%
