@@ -108,6 +108,9 @@ public:
      * 2 - Second Piola-Kirchhoff - Green-Lagrange strain mode with deformation gradient as input (deprecated and not supported)
      */
     int giveGeometryMode() { return nlGeometry; }
+    /// Whether the engineering model uses the updated Lagrangian formulation (AL: Cauchy stress, dC/de and the initial
+    /// stress matrix at large deformations) instead of the total Lagrangian one (first Piola-Kirchhoff stress, dP/dF).
+    bool isUpdatedLagrangian() const;
 
     /**
      * Computes the first Piola-Kirchhoff stress tensor on Voigt format. This method will

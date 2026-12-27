@@ -149,6 +149,13 @@ NLStructuralElement::computeCauchyStressVector(FloatArray &answer, GaussPoint *g
 }
 
 
+bool
+NLStructuralElement::isUpdatedLagrangian() const
+{
+    return this->domain->giveEngngModel()->giveFormulation() == AL;
+}
+
+
 void
 NLStructuralElement::updateInternalState(TimeStep *tStep)
 {
@@ -158,7 +165,7 @@ NLStructuralElement::updateInternalState(TimeStep *tStep)
     }
     // the stress of the deformation gradient, as giveInternalForcesVector (StructuralElement::updateInternalState
     // would give the statuses the stress of the small strains)
-    const bool updatedLagrangian = this->domain->giveEngngModel()->giveFormulation() == AL;
+    const bool updatedLagrangian = this->isUpdatedLagrangian();
     FloatArray stress;
     for ( auto &iRule : integrationRulesArray ) {
         for ( GaussPoint *gp : * iRule ) {

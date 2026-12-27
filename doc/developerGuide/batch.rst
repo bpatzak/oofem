@@ -236,7 +236,12 @@ the modules) and the *kinematics* of the element family
   data at an integration point, ``dN/dx`` and ``dV``, with exactly the
   arithmetic of the fixed size interpolation kernel;
 - a family (``Solid3d<NN>``) gives the strains, the forces and the stiffness
-  (by node blocks, using the structure of ``B``) from ``dN/dx``.
+  (by node blocks, using the structure of ``B``) from ``dN/dx``; at large
+  deformations (total Lagrangian) the deformation gradient ``F = I + BH u``,
+  the forces ``BH^T P dV`` and the stiffness ``BH^T (dP/dF) BH dV``
+  (``defGrad``, ``addForcesF``, ``stiffnessF``, by node blocks using the
+  structure of ``BH``: the dof ``i`` of a node enters the row of
+  ``du_i/dx_j`` for each derivative ``j``; ``tests/unit/test_solid3dfinite.C``).
 
 ``R = double`` evaluates one element, ``R = Lanes<W>`` the elements of a group
 with the same operations in each lane, so both give the same results
@@ -245,8 +250,8 @@ with the same operations in each lane, so both give the same results
 instantiate them:
 
 - the object oriented loop ``Solid3dLoop<G>``
-  (``src/sm/Elements/solid3dloop.h``) with ``double``: the small strain
-  internal forces, stiffness and internal state update (with material
+  (``src/sm/Elements/solid3dloop.h``) with ``double``: the internal forces,
+  stiffness and internal state update, at small strains (with material
   orientation, any number of integration points up to 64, any material
   through the cross section). ``Structural3DElement`` uses it for an element
   that returns its loop from ``giveSmallStrainLoop`` (a static
@@ -254,7 +259,16 @@ instantiate them:
   ``QTRSpace``, ``LWedge``, ``QWedge``), at small strains with one integration
   rule (the stiffness not in the AL formulation, whose generic loop adds the
   initial stress matrix; an inactive element gives zero internal forces, as in
-  the generic loop), and the generic ``NLStructuralElement`` loops otherwise;
+  the generic loop), and the generic ``NLStructuralElement`` loops otherwise.
+  At large deformations (``nlgeo 1``) not in the AL formulation the same
+  element uses the ``*F`` functions of the loop: the first Piola-Kirchhoff
+  stress and ``dP/dF`` through the cross section (``giveFirstPKStress_3d``,
+  ``giveStiffnessMatrix_dPdF_3d``), the first Piola-Kirchhoff stresses of the
+  statuses for the updated record, no initial stress matrix, the symmetry of
+  the stiffness from ``isCharacteristicMtrxSymmetric`` of the cross section
+  (all as the generic loop); the updated Lagrangian formulation (Cauchy stress, ``dC/de``, the
+  initial stress matrix) stays on the generic loops, and the batched path is
+  small strain only;
 - its 2D counterpart ``Solid2dLoop<G, NS>`` (``src/sm/Elements/solid2dloop.h``),
   used by ``Structural2DElement`` in the same way for the plane stress
   elements (``Solid2dLoopFor<G, 3, Interp>``: ``PlaneStress2d``,

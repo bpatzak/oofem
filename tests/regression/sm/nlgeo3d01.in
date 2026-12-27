@@ -1,0 +1,83 @@
+nlgeo3d01.out
+Fixed size loop of LSpace and LTRSpace at large deformations (Solid3dLoop, nlgeo 1, total Lagrangian: F = I + BH u, the first Piola-Kirchhoff stress and dP/dF through the cross section): the mesh of solid3dloop01 (one LSpace with 27 integration points) without material orientation, isole (Saint Venant-Kirchhoff by the default first Piola-Kirchhoff stress of StructuralMaterial), the nodal loads of solid3dloop01, scaled up (displacements up to 3.3 on elements of size 1); references from the generic loop (NLStructuralElement); first Piola-Kirchhoff stress (92) and deformation gradient (91) of the integration points, reactions
+NonLinearStatic nsteps 4 controlmode 1 stiffmode 0 rtolv 1e-10 maxiter 50 manrmsteps 1 lstype 0 smtype 0 nmodules 1
+errorcheck
+domain 3d
+OutputManager tstep_all dofman_all element_all
+ndofman 17 nelem 4 ncrosssect 1 nmat 1 nbc 7 nic 0 nltf 1 nset 7
+node 1 coords 3 0 0 0
+node 2 coords 3 1 0 0
+node 3 coords 3 2.1 0 0
+node 4 coords 3 0 1 0
+node 5 coords 3 1 1 0.07
+node 6 coords 3 2.1 1 0.14
+node 7 coords 3 0 0 1.2
+node 8 coords 3 1 0.1 1.2
+node 9 coords 3 2.1 0.2 1.2
+node 10 coords 3 0.05 1 1.2
+node 11 coords 3 1.05 1.1 1.27
+node 12 coords 3 2.15 1.2 1.34
+node 13 coords 3 4 0 0
+node 14 coords 3 5 0 0
+node 15 coords 3 4 1 0
+node 16 coords 3 4 0 1
+node 17 coords 3 5.2 1.1 1
+LSpace 1 nodes 8 7 10 11 8 1 4 5 2 mat 1 crossSect 1 nlgeo 1
+LSpace 2 nodes 8 8 11 12 9 2 5 6 3 mat 1 crossSect 1 nip 27 nlgeo 1
+LTRSpace 3 nodes 4 13 14 15 16 mat 1 crossSect 1 nlgeo 1
+LTRSpace 4 nodes 4 14 15 16 17 mat 1 crossSect 1 nlgeo 1
+SimpleCS 1
+isole 1 d 0. E 1. n 0.3 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 3 1 2 3 values 3 0. 0. 0. set 2
+BoundaryCondition 2 loadTimeFunction 1 dofs 3 1 2 3 values 3 0. 0. 0. set 3
+BoundaryCondition 3 loadTimeFunction 1 dofs 2 2 3 values 2 0. 0. set 4
+BoundaryCondition 4 loadTimeFunction 1 dofs 1 3 values 1 0. set 5
+NodalLoad 5 loadTimeFunction 1 dofs 3 1 2 3 components 3 0.01 0.02 -0.03 set 6
+NodalLoad 6 loadTimeFunction 1 dofs 3 1 2 3 components 3 -0.02 0.01 0.04 set 7
+NodalLoad 7 loadTimeFunction 1 dofs 3 1 2 3 components 3 0.03 -0.01 0.02 set 1
+PiecewiseLinFunction 1 nPoints 2 t 2 0. 4. f(t) 2 0. 10
+Set 1 nodes 1 17
+Set 2 nodes 4 1 4 7 10
+Set 3 nodes 1 13
+Set 4 nodes 1 14
+Set 5 nodes 1 15
+Set 6 nodes 4 3 6 9 12
+Set 7 nodes 1 16
+
+#%BEGIN_CHECK%
+#NODE tStep 4 number 3 dof 1 unknown d value -1.05334162e+00 tolerance 1e-07
+#NODE tStep 4 number 3 dof 2 unknown d value 1.99795700e+00 tolerance 2e-07
+#NODE tStep 4 number 3 dof 3 unknown d value -2.46186919e+00 tolerance 2e-07
+#NODE tStep 4 number 12 dof 1 unknown d value -9.14460674e-01 tolerance 9e-08
+#NODE tStep 4 number 12 dof 2 unknown d value 1.75381653e+00 tolerance 2e-07
+#NODE tStep 4 number 12 dof 3 unknown d value -3.33127734e+00 tolerance 3e-07
+#NODE tStep 4 number 17 dof 1 unknown d value 1.23005067e+00 tolerance 1e-07
+#NODE tStep 4 number 17 dof 2 unknown d value -1.71308140e+00 tolerance 2e-07
+#NODE tStep 4 number 17 dof 3 unknown d value 4.85595701e-01 tolerance 5e-08
+#REACTION tStep 4 number 1 dof 1 value -9.44416898e-02 tolerance 9e-09
+#REACTION tStep 4 number 1 dof 2 value -2.59659902e-01 tolerance 3e-08
+#REACTION tStep 4 number 1 dof 3 value 2.14575735e-01 tolerance 2e-08
+#REACTION tStep 4 number 13 dof 1 value -1.50000000e-01 tolerance 1e-08
+#REACTION tStep 4 number 13 dof 2 value -1.84685331e-02 tolerance 2e-09
+#REACTION tStep 4 number 13 dof 3 value -2.47951931e-01 tolerance 2e-08
+#ELEMENT tStep 4 number 1 gp 1 keyword 92 component 1 value 3.69478473e-01 tolerance 4e-08
+#ELEMENT tStep 4 number 1 gp 1 keyword 92 component 5 value -1.81798445e-01 tolerance 2e-08
+#ELEMENT tStep 4 number 1 gp 1 keyword 92 component 9 value 9.22399726e-01 tolerance 9e-08
+#ELEMENT tStep 4 number 1 gp 1 keyword 92 component 4 value -2.81976319e-01 tolerance 3e-08
+#ELEMENT tStep 4 number 1 gp 1 keyword 91 component 1 value 5.40019898e-01 tolerance 5e-08
+#ELEMENT tStep 4 number 2 gp 1 keyword 92 component 1 value 4.11331706e-01 tolerance 4e-08
+#ELEMENT tStep 4 number 2 gp 1 keyword 92 component 5 value -6.51444543e-02 tolerance 7e-09
+#ELEMENT tStep 4 number 2 gp 1 keyword 92 component 9 value 1.00884893e+00 tolerance 1e-07
+#ELEMENT tStep 4 number 2 gp 1 keyword 92 component 4 value -6.02368939e-02 tolerance 6e-09
+#ELEMENT tStep 4 number 2 gp 1 keyword 91 component 1 value 4.45573612e-01 tolerance 4e-08
+#ELEMENT tStep 4 number 3 gp 1 keyword 92 component 1 value 4.63519945e-01 tolerance 5e-08
+#ELEMENT tStep 4 number 3 gp 1 keyword 92 component 5 value 3.46687457e-02 tolerance 3e-09
+#ELEMENT tStep 4 number 3 gp 1 keyword 92 component 9 value -5.64008952e-02 tolerance 6e-09
+#ELEMENT tStep 4 number 3 gp 1 keyword 92 component 4 value 2.08201986e-01 tolerance 2e-08
+#ELEMENT tStep 4 number 3 gp 1 keyword 91 component 1 value 9.28434355e-01 tolerance 9e-08
+#ELEMENT tStep 4 number 4 gp 1 keyword 92 component 1 value 1.20716524e+00 tolerance 1e-07
+#ELEMENT tStep 4 number 4 gp 1 keyword 92 component 5 value 3.76230980e-01 tolerance 4e-08
+#ELEMENT tStep 4 number 4 gp 1 keyword 92 component 9 value -3.96864307e-01 tolerance 4e-08
+#ELEMENT tStep 4 number 4 gp 1 keyword 92 component 4 value -9.05226028e-02 tolerance 9e-09
+#ELEMENT tStep 4 number 4 gp 1 keyword 91 component 1 value 1.11381555e+00 tolerance 1e-07
+#%END_CHECK%

@@ -55,19 +55,22 @@
 
 namespace oofem {
 /**
- * The small strain loops of a 3D solid element over its integration points (internal forces and stiffness, the
- * NLStructuralElement loops with nlGeometry == 0), with fixed size arrays and the geometry G (IsoGeometry3d,
+ * The loops of a 3D solid element over its integration points (internal forces and stiffness, the
+ * NLStructuralElement loops with nlGeometry == 0, and with nlGeometry == 1 in the total Lagrangian formulation: the *F
+ * functions, F = I + BH u, the first Piola-Kirchhoff stress and dP/dF), with fixed size arrays and the geometry G (IsoGeometry3d,
  * Tet4Geometry, src/core/batch/elementgeometry.h) and kinematics Solid3d<G::NN> of src/sm/Elements/elementtraits.h,
  * evaluated with double: the same functions as the batched path (Solid3dBatch) evaluates with Lanes, so the results of
  * both are the same. They differ from the generic loops (dense B products) only by rounding; the geometry (dN/dx, dV)
  * is exactly that of the generic loops (checked in Debug builds).
  *
- * The material is called through the cross section with fixed size arrays (giveRealStress_3d, giveStiffnessMatrix_3d);
+ * The material is called through the cross section with fixed size arrays (giveRealStress_3d, giveStiffnessMatrix_3d;
+ * at large deformations giveFirstPKStress_3d, giveStiffnessMatrix_dPdF_3d);
  * with a material orientation (StructuralElement::hasMaterialOrientation) through the element (computeStressVector,
  * computeConstitutiveMatrixAt), which rotates the strains, stresses and stiffness.
  *
- * An element uses them for the cases they cover (small strains, one integration rule for the stiffness, the B matrix of
- * Structural3DElement) and keeps the generic loops for the others.
+ * An element uses them for the cases they cover (small strains or large deformations without the updated Lagrangian
+ * formulation, one integration rule for the stiffness, the B and BH matrices of Structural3DElement) and keeps the
+ * generic loops for the others.
  */
 template< class G >
 struct Solid3dLoop {
@@ -306,10 +309,157 @@ struct Solid3dLoop {
         }
         return true;
     }
+
+    // --- large deformations (nlGeometry 1, total Lagrangian; a material orientation is refused at input) ---
+
+    /// First Piola-Kirchhoff stress P at gp of the deformation gradient F (9 values each) through the cross section.
+    static void firstPKStress(StructuralCrossSection *cs, const double *F, GaussPoint *gp, TimeStep *tStep, double *P)
+    {
+        FloatArrayF< 9 >vF;
+        for ( int k = 0; k < 9; k++ ) {
+            vF [ k ] = F [ k ];
+        }
+        auto vP = cs->giveFirstPKStress_3d(vF, gp, tStep);
+        for ( int k = 0; k < 9; k++ ) {
+            P [ k ] = vP [ k ];
+        }
+    }
+
+    /**
+     * Internal forces f = sum BH^T P dV at large deformations (the second branch of
+     * NLStructuralElement::giveInternalForcesVector).
+     * @see internalForces for the parameters; with useUpdatedGpRecord 1 the first Piola-Kirchhoff stresses of the
+     * material statuses are used.
+     */
+    template< class DNdxiAt, class CheckAt >
+    static void internalForcesF(Structural3DElement &e, FloatArray &answer, const double *u, const double *x,
+                                TimeStep *tStep, int useUpdatedGpRecord, DNdxiAt dNdxiAt, CheckAt checkAt)
+    {
+        StructuralCrossSection *cs = e.giveStructuralCrossSection();
+        double f [ NDOF ];
+        for ( int k = 0; k < NDOF; k++ ) {
+            f [ k ] = 0.;
+        }
+        for ( auto &gp : * e.giveDefaultIntegrationRulePtr() ) {
+            DNdxi n;
+            dNdxiAt(gp, n);
+            double g [ NGEO ], d [ 3 ] [ NN ];
+            G :: geometry(n, gp->giveWeight(), x, g);
+            G :: dNdx(n, g, d);
+#ifdef DEBUG
+            FloatMatrix Bg;
+            double dVg;
+            checkAt(gp, Bg, dVg);
+            check(e, Bg, dVg, d, G :: dV(g) );
+#else
+            ( void ) checkAt;
+#endif
+            double P [ 9 ];
+            if ( useUpdatedGpRecord == 1 ) {
+                auto status = static_cast< StructuralMaterialStatus * >( cs->giveMaterial(gp)->giveStatus(gp) );
+                const FloatArray &s = status->givePVector();
+                if ( s.giveSize() == 0 ) {
+                    break; // as the generic loop (no stress yet)
+                }
+                for ( int k = 0; k < 9; k++ ) {
+                    P [ k ] = s [ k ];
+                }
+            } else {
+                double F [ 9 ];
+                K :: defGrad(d, u, F);
+                firstPKStress(cs, F, gp, tStep, P);
+            }
+            K :: addForcesF(d, P, G :: dV(g), f);
+        }
+        answer.resize(NDOF);
+        for ( int k = 0; k < NDOF; k++ ) {
+            answer [ k ] = f [ k ];
+        }
+    }
+
+    /**
+     * The first Piola-Kirchhoff stresses of the deformation gradients at the integration points for the unknowns u,
+     * which the material statuses keep (NLStructuralElement::updateInternalState at large deformations).
+     * @see internalForces for the parameters.
+     */
+    template< class DNdxiAt >
+    static void updateInternalStateF(Structural3DElement &e, const double *u, const double *x, TimeStep *tStep,
+                                     DNdxiAt dNdxiAt)
+    {
+        StructuralCrossSection *cs = e.giveStructuralCrossSection();
+        for ( auto &gp : * e.giveDefaultIntegrationRulePtr() ) {
+            DNdxi n;
+            dNdxiAt(gp, n);
+            double g [ NGEO ], d [ 3 ] [ NN ], F [ 9 ], P [ 9 ];
+            G :: geometry(n, gp->giveWeight(), x, g);
+            G :: dNdx(n, g, d);
+            K :: defGrad(d, u, F);
+            firstPKStress(cs, F, gp, tStep, P);
+        }
+    }
+
+    /**
+     * Stiffness K = sum BH^T (dP/dF) BH dV at large deformations (blocks summed over the integration points, see
+     * Solid3d::stiffnessF; upper blocks mirrored if the cross section answers isCharacteristicMtrxSymmetric).
+     * @return False if the default integration rule has more than NIPMAX points (then the caller uses the generic
+     * loop).
+     * @see internalForces for the parameters.
+     */
+    template< class DNdxiAt, class CheckAt >
+    static bool stiffnessF(Structural3DElement &e, FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep,
+                           const double *x, DNdxiAt dNdxiAt, CheckAt checkAt)
+    {
+        IntegrationRule *ir = e.giveDefaultIntegrationRulePtr();
+        const int nip = ir->giveNumberOfIntegrationPoints();
+        if ( nip > NIPMAX ) {
+            return false;
+        }
+        StructuralCrossSection *cs = e.giveStructuralCrossSection();
+        // the symmetry decided as by the generic loop (cs->isCharacteristicMtrxSymmetric: a SimpleCrossSection
+        // without its own material number answers false, the full matrix), not as the small strain loop, which
+        // follows the batched path (isSymmetric): materials keeping the default symmetric flag may give a
+        // nonsymmetric dP/dF (user materials)
+        const bool symmetric = cs->isCharacteristicMtrxSymmetric(rMode);
+        double dN [ NIPMAX ] [ 3 ] [ NN ], dV [ NIPMAX ], A [ NIPMAX * 81 ];
+        for ( int ip = 0; ip < nip; ip++ ) {
+            GaussPoint *gp = ir->getIntegrationPoint(ip);
+            DNdxi n;
+            dNdxiAt(gp, n);
+            double g [ NGEO ];
+            G :: geometry(n, gp->giveWeight(), x, g);
+            G :: dNdx(n, g, dN [ ip ]);
+            dV [ ip ] = G :: dV(g);
+#ifdef DEBUG
+            FloatMatrix Bg;
+            double dVg;
+            checkAt(gp, Bg, dVg);
+            check(e, Bg, dVg, dN [ ip ], dV [ ip ]);
+#else
+            ( void ) checkAt;
+#endif
+            auto Am = cs->giveStiffnessMatrix_dPdF_3d(rMode, gp, tStep);
+            double *Ap = A + 81 * ip;
+            for ( int i = 0; i < 9; i++ ) {
+                for ( int j = 0; j < 9; j++ ) {
+                    Ap [ 9 * i + j ] = Am(i, j);
+                }
+            }
+        }
+        double Kb [ NDOF * NDOF ];
+        K :: template stiffnessF< NIPMAX >(nip, dN, dV, A, symmetric, Kb);
+        answer.resize(NDOF, NDOF);
+        for ( int i = 0; i < NDOF; i++ ) {
+            for ( int j = 0; j < NDOF; j++ ) {
+                answer(i, j) = Kb [ i * NDOF + j ];
+            }
+        }
+        return true;
+    }
 };
 /**
- * The fixed size small strain loops of an element (see Structural3DElement::giveSmallStrainLoop), called by
- * Structural3DElement for small strains and one integration rule.
+ * The fixed size loops of an element (see Structural3DElement::giveSmallStrainLoop), called by Structural3DElement
+ * for one integration rule: small strains, and large deformations in the total Lagrangian formulation (the *F
+ * methods).
  */
 class Solid3dSmallStrainLoop
 {
@@ -323,11 +473,20 @@ public:
                            TimeStep *tStep) const = 0;
     /// Strains and stresses of the integration points (see Solid3dLoop::updateInternalState).
     virtual void updateInternalState(Structural3DElement &e, TimeStep *tStep) const = 0;
+    /// Internal forces at large deformations (see Solid3dLoop::internalForcesF).
+    virtual void internalForcesF(Structural3DElement &e, FloatArray &answer, TimeStep *tStep,
+                                 int useUpdatedGpRecord) const = 0;
+    /// Stiffness at large deformations (see Solid3dLoop::stiffnessF); false if not evaluated (then the generic loop
+    /// is used).
+    virtual bool stiffnessF(Structural3DElement &e, FloatMatrix &answer, MatResponseMode rMode,
+                            TimeStep *tStep) const = 0;
+    /// First Piola-Kirchhoff stresses of the integration points (see Solid3dLoop::updateInternalStateF).
+    virtual void updateInternalStateF(Structural3DElement &e, TimeStep *tStep) const = 0;
 };
 
 
 /**
- * The fixed size small strain loops (Solid3dLoop) of an element with the geometry G and the interpolation Interp,
+ * The fixed size loops (Solid3dLoop) of an element with the geometry G and the interpolation Interp,
  * which gives dN/dxi at the integration points (its static evaldNdxi). An element returns one (a static object) from
  * Structural3DElement::giveSmallStrainLoop.
  */
@@ -416,6 +575,35 @@ public:
         double x [ 3 * L :: NN ];
         coordinates(e, x);
         L :: updateInternalState(e, u, x, tStep, active, e.hasMaterialOrientation(), dNdxiAt);
+    }
+
+    void internalForcesF(Structural3DElement &e, FloatArray &answer, TimeStep *tStep,
+                         int useUpdatedGpRecord) const override
+    {
+        double u [ L :: NDOF ] = { };
+        if ( useUpdatedGpRecord != 1 ) {
+            unknowns(e, tStep, u); // not needed with the stresses of the statuses
+        }
+        double x [ 3 * L :: NN ];
+        coordinates(e, x);
+        L :: internalForcesF(e, answer, u, x, tStep, useUpdatedGpRecord, dNdxiAt, checkAt(e) );
+    }
+
+    bool stiffnessF(Structural3DElement &e, FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep) const override
+    {
+        double x [ 3 * L :: NN ];
+        coordinates(e, x);
+        return L :: stiffnessF(e, answer, rMode, tStep, x, dNdxiAt, checkAt(e) );
+    }
+
+    void updateInternalStateF(Structural3DElement &e, TimeStep *tStep) const override
+    {
+        // the deformation gradient also of an inactive element (as NLStructuralElement::updateInternalState)
+        double u [ L :: NDOF ];
+        unknowns(e, tStep, u);
+        double x [ 3 * L :: NN ];
+        coordinates(e, x);
+        L :: updateInternalStateF(e, u, x, tStep, dNdxiAt);
     }
 };
 } // end namespace oofem

@@ -49,10 +49,11 @@
 
 namespace oofem {
 /**
- * Small strain kinematics of a 3D solid element with NN nodes (3 displacement dofs per node, u v w of node 1, node 2,
- * ...), given dN/dx at an integration point (from a geometry, IsoGeometry3d or Tet4Geometry). Strains in Voigt order
- * xx, yy, zz, yz, xz, xy with engineering shear strains (the B matrix of Structural3DElement::computeBmatrixAt), used
- * through its structure: three nonzeros per column.
+ * Kinematics of a 3D solid element with NN nodes (3 displacement dofs per node, u v w of node 1, node 2, ...), given
+ * dN/dx at an integration point (from a geometry, IsoGeometry3d or Tet4Geometry). Small strains: strains in Voigt
+ * order xx, yy, zz, yz, xz, xy with engineering shear strains (the B matrix of Structural3DElement::computeBmatrixAt),
+ * used through its structure: three nonzeros per column. Large deformations (total Lagrangian): the deformation
+ * gradient F = I + BH u, the forces BH^T P dV and the stiffness BH^T (dP/dF) BH dV (defGrad, addForcesF, stiffnessF).
  */
 template< int NN >
 struct Solid3d {
@@ -139,6 +140,114 @@ struct Solid3d {
                         k [ 0 ] [ c ] += xa * g [ 0 ] [ c ] + za * g [ 4 ] [ c ] + ya * g [ 5 ] [ c ];
                         k [ 1 ] [ c ] += ya * g [ 1 ] [ c ] + za * g [ 3 ] [ c ] + xa * g [ 5 ] [ c ];
                         k [ 2 ] [ c ] += za * g [ 2 ] [ c ] + ya * g [ 3 ] [ c ] + xa * g [ 4 ] [ c ];
+                    }
+                }
+                for ( int r = 0; r < 3; r++ ) {
+                    for ( int c = 0; c < 3; c++ ) {
+                        K [ ( 3 * a + r ) * NDOF + 3 * b + c ] = k [ r ] [ c ];
+                        if ( symmetric && a != b ) {
+                            K [ ( 3 * b + c ) * NDOF + 3 * a + r ] = k [ r ] [ c ];
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // --- large deformations (nlgeo 1, total Lagrangian: the first Piola-Kirchhoff stress P and dP/dF) ---
+
+    /**
+     * The row of the displacement gradient H (Voigt order 11, 22, 33, 23, 13, 12, 32, 31, 21; the BH matrix of
+     * Structural3DElement::computeBHmatrixAt) of H(i, j) = du_i/dx_j: the dof i (u, v, w) of a node enters through its
+     * derivative j (x, y, z) the rows hrow[i][j] (three nonzeros per column of BH).
+     */
+    static constexpr int hrow [ 3 ] [ 3 ] = { { 0, 5, 4 }, { 8, 1, 3 }, { 7, 6, 2 } };
+
+    /// Deformation gradient F = I + BH u (9 values, the Voigt order of hrow) from dN/dx (with respect to the reference
+    /// configuration) and the element unknowns u (NDOF values).
+    template< class R >
+    static OOFEM_FORCE_INLINE void defGrad(const R d [ 3 ] [ NN ], const R *u, R *F)
+    {
+        R H [ 9 ];
+        for ( int k = 0; k < 9; k++ ) {
+            H [ k ] = 0.;
+        }
+        for ( int a = 0; a < NN; a++ ) {
+            for ( int i = 0; i < 3; i++ ) {
+                const R &ui = u [ 3 * a + i ];
+                for ( int j = 0; j < 3; j++ ) {
+                    H [ hrow [ i ] [ j ] ] += d [ j ] [ a ] * ui;
+                }
+            }
+        }
+        for ( int k = 0; k < 9; k++ ) {
+            F [ k ] = H [ k ];
+        }
+        for ( int k = 0; k < 3; k++ ) {
+            F [ k ] = H [ k ] + R(1.);
+        }
+    }
+
+    /// Adds BH^T P dV to the element forces f (NDOF values), P the first Piola-Kirchhoff stress (9 values, the Voigt
+    /// order of hrow).
+    template< class R >
+    static OOFEM_FORCE_INLINE void addForcesF(const R d [ 3 ] [ NN ], const R *P, const R &dV, R *f)
+    {
+        R p [ 9 ];
+        for ( int k = 0; k < 9; k++ ) {
+            p [ k ] = P [ k ] * dV;
+        }
+        for ( int a = 0; a < NN; a++ ) {
+            const R &dx = d [ 0 ] [ a ], &dy = d [ 1 ] [ a ], &dz = d [ 2 ] [ a ];
+            for ( int i = 0; i < 3; i++ ) {
+                f [ 3 * a + i ] += dx * p [ hrow [ i ] [ 0 ] ] + dy * p [ hrow [ i ] [ 1 ] ] + dz * p [ hrow [ i ] [ 2 ] ];
+            }
+        }
+    }
+
+    /**
+     * Element stiffness K = sum_ip BH^T A BH dV (NDOF x NDOF, row major), A = dP/dF, by 3 x 3 node blocks summed over
+     * the integration points from zero, ip by ip (as stiffness).
+     * @param nip Number of integration points (at most NIPMAX).
+     * @param dN dN/dx at the integration points.
+     * @param dV Volumes of the integration points.
+     * @param A dP/dF at the integration points (9 x 9 each, row major, the Voigt order of hrow).
+     * @param symmetric The matrices A are symmetric: the blocks a <= b are computed and mirrored.
+     */
+    template< int NIPMAX, class R >
+    static OOFEM_FORCE_INLINE void stiffnessF(int nip, const R ( *dN ) [ 3 ] [ NN ], const R *dV, const R *A,
+                                              bool symmetric, R *K)
+    {
+        for ( int b = 0; b < NN; b++ ) {
+            // A BH_b dV at all integration points
+            R AB [ NIPMAX ] [ 9 ] [ 3 ];
+            for ( int ip = 0; ip < nip; ip++ ) {
+                const R x = dN [ ip ] [ 0 ] [ b ] * dV [ ip ], y = dN [ ip ] [ 1 ] [ b ] * dV [ ip ],
+                        z = dN [ ip ] [ 2 ] [ b ] * dV [ ip ];
+                for ( int r = 0; r < 9; r++ ) {
+                    const R *Ar = A + 81 * ip + 9 * r;
+                    for ( int c = 0; c < 3; c++ ) {
+                        AB [ ip ] [ r ] [ c ] = Ar [ hrow [ c ] [ 0 ] ] * x + Ar [ hrow [ c ] [ 1 ] ] * y +
+                                                Ar [ hrow [ c ] [ 2 ] ] * z;
+                    }
+                }
+            }
+            const int aEnd = symmetric ? b + 1 : NN;
+            for ( int a = 0; a < aEnd; a++ ) {
+                R k [ 3 ] [ 3 ];
+                for ( int r = 0; r < 3; r++ ) {
+                    for ( int c = 0; c < 3; c++ ) {
+                        k [ r ] [ c ] = 0.;
+                    }
+                }
+                for ( int ip = 0; ip < nip; ip++ ) {
+                    const R &xa = dN [ ip ] [ 0 ] [ a ], &ya = dN [ ip ] [ 1 ] [ a ], &za = dN [ ip ] [ 2 ] [ a ];
+                    const R ( *g ) [ 3 ] = AB [ ip ];
+                    for ( int r = 0; r < 3; r++ ) {
+                        for ( int c = 0; c < 3; c++ ) {
+                            k [ r ] [ c ] += xa * g [ hrow [ r ] [ 0 ] ] [ c ] + ya * g [ hrow [ r ] [ 1 ] ] [ c ] +
+                                             za * g [ hrow [ r ] [ 2 ] ] [ c ];
+                        }
                     }
                 }
                 for ( int r = 0; r < 3; r++ ) {
