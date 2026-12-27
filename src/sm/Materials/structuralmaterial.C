@@ -515,9 +515,49 @@ StructuralMaterial::giveFirstPKStressVector_PlaneStress(const FloatArrayF< 4 > &
 FloatArrayF< 1 >
 StructuralMaterial::giveFirstPKStressVector_1d(const FloatArrayF< 1 > &reducedvF, GaussPoint *gp, TimeStep *tStep) const
 {
-    IntArray FControl;
-    StructuralMaterial::giveVoigtVectorMask(FControl, _PlaneStress);
-    return this->giveRealStressVector_StressControl(reducedvF, FControl, gp, tStep);
+    // The axial stretch F11 with the shear components of F zero; the lateral stretches F22, F33 from the uniaxial
+    // stress condition P22 = P33 = 0 by Newton's method with the 2 x 2 block of dP/dF (at the state of the last
+    // evaluation), from the converged stretches of the status. Each stretch changes at most by a factor 5 per step, so
+    // that it stays positive; if the block has no positive diagonal and determinant (a far global iterate), each
+    // stretch takes the step of its diagonal entry, or is halved (P > 0) or doubled (P <= 0) where that entry is not
+    // positive. Converged when P22, P33 are small against P11 or the Newton step is at the rounding level of the
+    // stretches (small strains). Where no root with F22, F33 > 0 exists (Saint Venant-Kirchhoff beyond lambda =
+    // sqrt(1 + 1/nu)), the iteration ends near F22 = F33 = 0, unchecked, as in plane stress (far global iterates). As
+    // in plane stress, the shear stresses are not driven to zero (exact without a coupling of the axial stretch with
+    // shear).
+    auto status = static_cast< StructuralMaterialStatus * >( this->giveStatus(gp) );
+    const FloatArray &Fc = status->giveFVector();
+    double F22 = Fc.giveSize() == 9 && Fc [ 1 ] > 0. ? Fc [ 1 ] : 1.;
+    double F33 = Fc.giveSize() == 9 && Fc [ 2 ] > 0. ? Fc [ 2 ] : 1.;
+    FloatArrayF< 9 >vF;
+    vF [ 0 ] = reducedvF [ 0 ];
+    for ( int k = 0; k < 200; k++ ) {
+        vF [ 1 ] = F22;
+        vF [ 2 ] = F33;
+        auto vP = this->giveFirstPKStressVector_3d(vF, gp, tStep);
+        const double r2 = vP [ 1 ], r3 = vP [ 2 ];
+        const double tol = 1e-12 * std::fabs(vP [ 0 ]);
+        if ( std::fabs(r2) <= tol && std::fabs(r3) <= tol ) {
+            return { vP [ 0 ] };
+        }
+        auto A = this->give3dMaterialStiffnessMatrix_dPdF(TangentStiffness, gp, tStep);
+        const double a22 = A(1, 1), a23 = A(1, 2), a32 = A(2, 1), a33 = A(2, 2);
+        const double det = a22 * a33 - a23 * a32;
+        double d2, d3;
+        if ( a22 > 0. && a33 > 0. && det > 0. ) {
+            d2 = ( a33 * r2 - a23 * r3 ) / det;
+            d3 = ( a22 * r3 - a32 * r2 ) / det;
+            if ( std::fabs(d2) <= 1e-13 * F22 && std::fabs(d3) <= 1e-13 * F33 ) {
+                return { vP [ 0 ] };
+            }
+        } else {
+            d2 = a22 > 0. ? r2 / a22 : ( r2 > 0. ? 0.5 * F22 : -F22 );
+            d3 = a33 > 0. ? r3 / a33 : ( r3 > 0. ? 0.5 * F33 : -F33 );
+        }
+        F22 = std::min(std::max(F22 - d2, 0.2 * F22), 5. * F22);
+        F33 = std::min(std::max(F33 - d3, 0.2 * F33), 5. * F33);
+    }
+    OOFEM_ERROR("uniaxial stress: the iteration of the lateral stretches did not converge (F22 = %g, F33 = %g)", F22, F33);
 }
 
 
@@ -842,9 +882,18 @@ FloatMatrixF< 1, 1 >
 StructuralMaterial::give1dStressStiffnessMatrix_dPdF(MatResponseMode mode,
                                                      GaussPoint *gp, TimeStep *tStep) const
 {
-    auto m3d = this->give3dMaterialStiffnessMatrix(mode, gp, tStep);
-    auto c3d = inv(m3d);
-    return { 1. / c3d.at(1, 1) };
+    // The static condensation of the free lateral stretches F22, F33 (the uniaxial stress condition P22 = P33 = 0,
+    // see giveFirstPKStressVector_1d): A11 - A1q Aqq^-1 Aq1 with q = 22, 33, at the state of the last stress
+    // evaluation.
+    auto A = this->give3dMaterialStiffnessMatrix_dPdF(mode, gp, tStep);
+    const double a22 = A(1, 1), a23 = A(1, 2), a32 = A(2, 1), a33 = A(2, 2);
+    const double det = a22 * a33 - a23 * a32;
+    if ( det == 0. ) {
+        OOFEM_ERROR("uniaxial stress: the lateral block of dP/dF is singular, F22, F33 cannot be condensed");
+    }
+    // A1q Aqq^-1 Aq1 with Aqq^-1 = [ a33 -a23; -a32 a22 ] / det
+    const double b2 = A(0, 1), b3 = A(0, 2), c2 = A(1, 0), c3 = A(2, 0);
+    return { A(0, 0) - ( b2 * ( a33 * c2 - a23 * c3 ) + b3 * ( a22 * c3 - a32 * c2 ) ) / det };
 }
 
 

@@ -263,7 +263,12 @@ public:
      * givePlaneStressStiffnessMatrix_dPdF.
      */
     virtual FloatArrayF< 4 >giveFirstPKStressVector_PlaneStress(const FloatArrayF< 4 > &vF, GaussPoint *gp, TimeStep *tStep) const;
-    /// Default implementation relies on giveFirstPKStressVector_StressControl
+    /**
+     * First Piola-Kirchhoff stress P11 of uniaxial stress for the axial stretch vF (F11). Default:
+     * giveFirstPKStressVector_3d with the shear components of F zero and the lateral stretches F22, F33 from
+     * P22 = P33 = 0 (Newton's method); exact for materials that do not couple the axial stretch with shear, others
+     * must override this method and give1dStressStiffnessMatrix_dPdF.
+     */
     virtual FloatArrayF< 1 >giveFirstPKStressVector_1d(const FloatArrayF< 1 > &vF, GaussPoint *gp, TimeStep *tStep) const;
     //@}
 
@@ -591,6 +596,7 @@ public:
      */
     //@{
     virtual FloatMatrixF< 1, 1 >give1dStressStiffMtrx(MatResponseMode mmode, GaussPoint *gp, TimeStep *tStep) const;
+    /// dP11/dF11 of uniaxial stress; default: the 3D dP/dF condensed over the lateral stretches F22, F33 (P22 = P33 = 0).
     virtual FloatMatrixF< 1, 1 >give1dStressStiffnessMatrix_dPdF(MatResponseMode mmode, GaussPoint *gp, TimeStep *tStep) const;
 
     virtual void give1dStressStiffMtrx_dCde(FloatMatrix &answer,
