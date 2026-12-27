@@ -49,6 +49,9 @@
 #include "fieldmanager.h"
 #include "dynamicinputrecord.h"
 
+#include <algorithm>
+#include <cmath>
+
 namespace oofem {
 std::array< std::array< int, 3 >, 3 >StructuralMaterial::vIindex = {{
   {1, 6, 5},
@@ -456,9 +459,56 @@ StructuralMaterial::giveFirstPKStressVector_StressControl(const FloatArray &redu
 FloatArrayF< 4 >
 StructuralMaterial::giveFirstPKStressVector_PlaneStress(const FloatArrayF< 4 > &reducedvF, GaussPoint *gp, TimeStep *tStep) const
 {
-    IntArray FControl;
-    StructuralMaterial::giveVoigtVectorMask(FControl, _PlaneStress);
-    return this->giveRealStressVector_StressControl(reducedvF, FControl, gp, tStep);
+    // The deformation in the plane (F 11, 22, 12, 21) with F13 = F23 = F31 = F32 = 0; the thickness stretch F33 from
+    // the plane stress condition P33 = 0, from the converged F33 of the status. (Only F33 is free: freeing the
+    // out-of-plane shear components too would bring in the rotations about the in-plane axes, to which dP/dF is
+    // singular at zero stress.) Newton's method with dP33/dF33 of the 3D tangent (at the state of the last evaluation),
+    // safeguarded by a bracket lo < F33 < hi with P33(lo) < 0 < P33(hi) (lo starts at 0, where P33 is negative or, for
+    // Saint Venant-Kirchhoff, zero): a step leaving the bracket, or a nonpositive dP33/dF33 (a far global iterate), is
+    // replaced by bisection, or by doubling F33 while no upper bound is known. Converged when P33 is small against the
+    // stress in the plane, or when the Newton step is at the rounding level of F33 (small strains, rigid rotations:
+    // P33 is then rounding noise of the stiffness, which the first test cannot see below). Where no root with F33 > 0
+    // exists (Saint Venant-Kirchhoff under a large stretch in the plane, P33 -> 0 at F33 -> 0), the iteration ends
+    // near F33 = 0; this happens at far iterates of the global iteration, which then moves on (an error would stop
+    // analyses that converge: sm/nlgeo2d03), so the stretch is not checked here.
+    auto status = static_cast< StructuralMaterialStatus * >( this->giveStatus(gp) );
+    const FloatArray &Fc = status->giveFVector();
+    double F33 = Fc.giveSize() == 9 && Fc [ 2 ] > 0. ? Fc [ 2 ] : 1.;
+    double lo = 0., hi = -1.; // hi < 0: no upper bound yet
+    FloatArrayF< 9 >vF;
+    vF [ 0 ] = reducedvF [ 0 ];
+    vF [ 1 ] = reducedvF [ 1 ];
+    vF [ 5 ] = reducedvF [ 2 ];
+    vF [ 8 ] = reducedvF [ 3 ];
+    for ( int k = 0; k < 200; k++ ) {
+        vF [ 2 ] = F33;
+        auto vP = this->giveFirstPKStressVector_3d(vF, gp, tStep);
+        const double r = vP [ 2 ];
+        const double scale = std::max(std::max(std::fabs(vP [ 0 ]), std::fabs(vP [ 1 ]) ),
+                                      std::max(std::fabs(vP [ 5 ]), std::fabs(vP [ 8 ]) ) );
+        if ( std::fabs(r) <= 1e-12 * scale ) {
+            return { vP [ 0 ], vP [ 1 ], vP [ 5 ], vP [ 8 ] };
+        }
+        auto A = this->give3dMaterialStiffnessMatrix_dPdF(TangentStiffness, gp, tStep);
+        if ( A(2, 2) > 0. && std::fabs(r) <= 1e-13 * A(2, 2) * F33 ) {
+            return { vP [ 0 ], vP [ 1 ], vP [ 5 ], vP [ 8 ] };
+        }
+        if ( r > 0. ) {
+            hi = F33;
+        } else {
+            lo = F33;
+        }
+        const double next = F33 - r / A(2, 2);
+        const bool inside = A(2, 2) > 0. && next > lo && ( hi < 0. ? next <= 5. * F33 : next < hi );
+        if ( inside ) {
+            F33 = next;
+        } else if ( hi < 0. ) {
+            F33 = 2. * F33;
+        } else {
+            F33 = 0.5 * ( lo + hi );
+        }
+    }
+    OOFEM_ERROR("plane stress: the iteration of the thickness stretch did not converge (F33 = %g)", F33);
 }
 
 
@@ -769,9 +819,22 @@ FloatMatrixF< 4, 4 >
 StructuralMaterial::givePlaneStressStiffnessMatrix_dPdF(MatResponseMode mode,
                                                         GaussPoint *gp, TimeStep *tStep) const
 {
-    auto m3d = this->give3dMaterialStiffnessMatrix_dPdF(mode, gp, tStep);
-    auto c3d = inv(m3d);
-    return inv( FloatMatrixF<4,4>(c3d({ 0, 1, 5, 8 }, { 0, 1, 5, 8 })));
+    // The static condensation of the free thickness stretch F33 (the plane stress condition P33 = 0, see
+    // giveFirstPKStressVector_PlaneStress): A_pp - A_p3 A_3p / A_33 for p = 11, 22, 12, 21, at the state of the last
+    // stress evaluation. The out-of-plane shear components are zero in the plane and not condensed (the inverse of the
+    // full 9 x 9 dP/dF, used before, does not exist at zero stress: rotations give no stress).
+    auto A = this->give3dMaterialStiffnessMatrix_dPdF(mode, gp, tStep);
+    if ( A(2, 2) == 0. ) {
+        OOFEM_ERROR("plane stress: dP33/dF33 is zero, F33 cannot be condensed");
+    }
+    const int p [ 4 ] = { 0, 1, 5, 8 };
+    FloatMatrixF< 4, 4 >answer;
+    for ( int i = 0; i < 4; i++ ) {
+        for ( int j = 0; j < 4; j++ ) {
+            answer(i, j) = A(p [ i ], p [ j ]) - A(p [ i ], 2) * A(2, p [ j ]) / A(2, 2);
+        }
+    }
+    return answer;
 }
 
 

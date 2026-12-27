@@ -254,7 +254,14 @@ public:
     virtual FloatArrayF< 5 >giveFirstPKStressVector_PlaneStrain(const FloatArrayF< 5 > &vF, GaussPoint *gp, TimeStep *tStep) const;
     /// Iteratively calls giveRealStressVector_3d to find the stress controlled equal to zero·
     virtual FloatArray giveFirstPKStressVector_StressControl(const FloatArray &reducedvF, const IntArray &FControl, GaussPoint *gp, TimeStep *tStep) const;
-    /// Default implementation relies on giveFirstPKStressVector_StressControl
+    /**
+     * First Piola-Kirchhoff stress in plane stress (11, 22, 12, 21) of the deformation in the plane vF (the same
+     * components). Default: giveFirstPKStressVector_3d with F13 = F23 = F31 = F32 = 0 and the thickness stretch F33
+     * from P33 = 0 (Newton's method with dP33/dF33). The out-of-plane shear stresses are not driven to zero, which is
+     * exact for materials that do not couple the deformation in the plane with the out-of-plane shear (isotropic,
+     * orthotropic with axes in the plane); a material with such a coupling must override this method and
+     * givePlaneStressStiffnessMatrix_dPdF.
+     */
     virtual FloatArrayF< 4 >giveFirstPKStressVector_PlaneStress(const FloatArrayF< 4 > &vF, GaussPoint *gp, TimeStep *tStep) const;
     /// Default implementation relies on giveFirstPKStressVector_StressControl
     virtual FloatArrayF< 1 >giveFirstPKStressVector_1d(const FloatArrayF< 1 > &vF, GaussPoint *gp, TimeStep *tStep) const;
@@ -535,6 +542,8 @@ public:
      */
     //@{
     virtual FloatMatrixF< 3, 3 >givePlaneStressStiffMtrx(MatResponseMode mmode, GaussPoint *gp, TimeStep *tStep) const;
+    /// dP/dF in plane stress (4 x 4); default: the 3D dP/dF condensed over the thickness stretch F33 (P33 = 0), for
+    /// materials without a coupling of the plane with the out-of-plane shear (see giveFirstPKStressVector_PlaneStress).
     virtual FloatMatrixF< 4, 4 >givePlaneStressStiffnessMatrix_dPdF(MatResponseMode mmode, GaussPoint *gp, TimeStep *tStep) const;
 
     virtual void givePlaneStressStiffMtrx_dCde(FloatMatrix &answer,

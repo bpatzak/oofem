@@ -1,0 +1,39 @@
+nlgeo2d05.out
+Plane stress at large deformations with small strains and a rigid rotation: square A (PlaneStress2d, nlgeo 1, isole E 1 nu 0.3) stretched uniaxially by lambda = 1 + 1e-6 with the top edge free, square B (PlaneStress2d) rotated rigidly by 30 degrees about its corner (all nodes prescribed). The thickness stretch of the default plane stress first Piola-Kirchhoff stress of StructuralMaterial converges when P33 is small against the stress in the plane or the Newton step is at the rounding level of F33: with strains below 1e-5, or no strain, P33 is rounding noise of the stiffness. Exact for A: E11 = (lambda^2 - 1) / 2, P11 = lambda E11, F22 = F33 = sqrt(1 - 2 nu E11), the top displacement v = F22 - 1; for B: P = 0, F33 = 1
+NonLinearStatic nsteps 1 controlmode 1 stiffmode 0 rtolv 1e-10 maxiter 50 manrmsteps 1 lstype 0 smtype 0 nmodules 1
+errorcheck
+domain 2dPlaneStress
+OutputManager tstep_all dofman_all element_all
+ndofman 8 nelem 2 ncrosssect 1 nmat 1 nbc 9 nic 0 nltf 1 nset 0
+node 1 coords 3 0. 0. 0. bc 2 1 2
+node 2 coords 3 1. 0. 0. bc 2 3 2
+node 3 coords 3 1. 1. 0. bc 2 3 0
+node 4 coords 3 0. 1. 0. bc 2 1 0
+node 5 coords 3 2. 0. 0. bc 2 1 2
+node 6 coords 3 3. 0. 0. bc 2 4 5
+node 7 coords 3 3. 1. 0. bc 2 6 7
+node 8 coords 3 2. 1. 0. bc 2 8 9
+PlaneStress2d 1 nodes 4 1 2 3 4 mat 1 crossSect 1 nlgeo 1
+PlaneStress2d 2 nodes 4 5 6 7 8 mat 1 crossSect 1 nlgeo 1
+SimpleCS 1 thick 0.3
+isole 1 d 0. E 1. n 0.3 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 1 values 1 0.
+BoundaryCondition 2 loadTimeFunction 1 dofs 1 2 values 1 0.
+BoundaryCondition 3 loadTimeFunction 1 dofs 1 1 values 1 1e-6
+BoundaryCondition 4 loadTimeFunction 1 dofs 1 1 values 1 -0.13397459621556129
+BoundaryCondition 5 loadTimeFunction 1 dofs 1 2 values 1 0.49999999999999994
+BoundaryCondition 6 loadTimeFunction 1 dofs 1 1 values 1 -0.63397459621556118
+BoundaryCondition 7 loadTimeFunction 1 dofs 1 2 values 1 0.3660254037844386
+BoundaryCondition 8 loadTimeFunction 1 dofs 1 1 values 1 -0.49999999999999994
+BoundaryCondition 9 loadTimeFunction 1 dofs 1 2 values 1 -0.13397459621556129
+ConstantFunction 1 f(t) 1.
+
+#%BEGIN_CHECK%
+#NODE tStep 1 number 3 dof 2 unknown d value -3.00000195e-07 tolerance 1e-14
+#NODE tStep 1 number 4 dof 2 unknown d value -3.00000195e-07 tolerance 1e-14
+#ELEMENT tStep 1 number 1 gp 1 keyword 92 component 1 value 1.0000015e-06 tolerance 1e-13
+#ELEMENT tStep 1 number 1 gp 1 keyword 91 component 3 value 9.999997000e-01 tolerance 1e-12
+#ELEMENT tStep 1 number 2 gp 1 keyword 92 component 1 value 0. tolerance 1e-12
+#ELEMENT tStep 1 number 2 gp 1 keyword 92 component 2 value 0. tolerance 1e-12
+#ELEMENT tStep 1 number 2 gp 1 keyword 91 component 3 value 1. tolerance 1e-12
+#%END_CHECK%
