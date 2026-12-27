@@ -300,6 +300,30 @@ if (USE_TM)
     )
 endif()
 
+# Update of the material statuses of NLStructuralElement at large deformations (sm module)
+if (USE_SM)
+    add_executable(test_nlstructuralelement test_nlstructuralelement.C)
+    target_link_libraries(test_nlstructuralelement PRIVATE Catch2::Catch2WithMain liboofem)
+    if (WIN32 AND USE_SHARED_LIB)
+        # catch_discover_tests runs the executable at build time (POST_BUILD), when oofem.dll is not on PATH;
+        # copy it next to the test to avoid exit code 0xc0000135 (DLL not found)
+        add_custom_command(
+            TARGET test_nlstructuralelement
+            POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:liboofem>
+                $<TARGET_FILE_DIR:test_nlstructuralelement>
+            COMMENT "Copying oofem.dll to test directory"
+        )
+    endif()
+    catch_discover_tests(test_nlstructuralelement
+        TEST_LIST nlstructuralelement_tests
+        PROPERTIES
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
+            LABELS "unit"
+    )
+endif()
+
 # Node blocks of the block diagonal preconditioner of the IML solver
 if (USE_IML)
     add_executable(test_blockdiagpre test_blockdiagpre.C)

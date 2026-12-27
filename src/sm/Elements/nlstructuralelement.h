@@ -184,6 +184,14 @@ public:
      */
 
     void giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord = 0) override;
+    /**
+     * Updates the material statuses of the integration points to the current unknowns, with the stress measure of
+     * giveInternalForcesVector: the engineering stress of the small strains (nlGeometry 0, StructuralElement), the
+     * first Piola-Kirchhoff stress of the deformation gradient (nlGeometry 1), or the Cauchy stress in the updated
+     * Lagrangian formulation (AL).
+     * @param tStep Time step.
+     */
+    void updateInternalState(TimeStep *tStep) override;
 
     /**
      * Computes large strain constitutive matrix of receiver. Default implementation uses element cross section
