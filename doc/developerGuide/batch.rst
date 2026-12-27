@@ -294,7 +294,16 @@ instantiate them:
   with another value at the integration points): the loop takes these rows
   at the element center (``ReducedShear``); a loop reports its variant
   (``Solid2dSmallStrainLoop::hasReducedShear``), and an element kernel
-  refuses an element whose loop is the other variant;
+  refuses an element whose loop is the other variant. At large deformations
+  (``nlgeo 1``, not AL) the 2D elements use the ``*F`` functions as in 3D with
+  the kinematics ``Solid2dFinite<NN, NS>`` (``F`` with 4 components in plane
+  stress, 5 in plane strain with ``F33 = 1``, 9 in axisymmetry with the hoop
+  stretch ``1 + u / r``; the first Piola-Kirchhoff stress and ``dP/dF`` of the
+  material mode through the cross section;
+  ``tests/unit/test_solid2dfinite.C``). The rows of ``BH`` follow the element's
+  ``computeBHmatrixAt``: ``PlaneStress2d`` takes ``du/dy`` and ``dv/dx`` at the
+  center like its ``B``, the reduced integration of the plane strain and
+  axisymmetric elements is in ``B`` only (``Solid2dLoop::ReducedBH``);
 - the batches ``Solid3dBatch<G, NIP>`` (``src/sm/Batch/solid3dbatch.h``) and
   ``Solid2dBatch<G, NS, NIP, ReducedShear>`` (``src/sm/Batch/solid2dbatch.h``)
   with ``Lanes<BatchLanes>``, called by the element kernels from drivers

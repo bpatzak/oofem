@@ -130,9 +130,15 @@ void
 Structural2DElement::giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord)
 {
     const Solid2dSmallStrainLoop *loop = this->giveSmallStrainLoop();
-    // one integration rule, as computeStiffnessMatrix and updateInternalState (the loop evaluates the default one)
-    if ( loop && nlGeometry == 0 && integrationRulesArray.size() == 1 ) {
-        loop->internalForces(* this, answer, tStep, useUpdatedGpRecord);
+    // one integration rule, as computeStiffnessMatrix and updateInternalState (the loop evaluates the default one);
+    // at large deformations not in the updated Lagrangian formulation (Cauchy stress, generic loop)
+    if ( loop && integrationRulesArray.size() == 1 &&
+         ( nlGeometry == 0 || !this->isUpdatedLagrangian() ) ) {
+        if ( nlGeometry == 0 ) {
+            loop->internalForces(* this, answer, tStep, useUpdatedGpRecord);
+        } else {
+            loop->internalForcesF(* this, answer, tStep, useUpdatedGpRecord);
+        }
         if ( !this->isActivated(tStep) ) {
             // as the generic loop: the stresses are updated, but an inactive element gives no forces
             answer.zero();
@@ -166,6 +172,15 @@ Structural2DElement::computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode
         if ( loop->stiffness(* this, answer, rMode, tStep) ) {
             return;
         }
+    } else if ( loop && nlGeometry == 1 && integrationRulesArray.size() == 1 && !this->isUpdatedLagrangian() ) {
+        // large deformations, total Lagrangian: BH^T (dP/dF) BH, without an initial stress matrix (as the generic loop)
+        if ( !this->isActivated(tStep) ) {
+            answer.clear();
+            return;
+        }
+        if ( loop->stiffnessF(* this, answer, rMode, tStep) ) {
+            return;
+        }
     }
     NLStructuralElement::computeStiffnessMatrix(answer, rMode, tStep);
 }
@@ -175,9 +190,14 @@ void
 Structural2DElement::updateInternalState(TimeStep *tStep)
 {
     const Solid2dSmallStrainLoop *loop = this->giveSmallStrainLoop();
-    if ( loop && nlGeometry == 0 && integrationRulesArray.size() == 1 ) {
-        loop->updateInternalState(* this, tStep);
-        return;
+    if ( loop && integrationRulesArray.size() == 1 ) {
+        if ( nlGeometry == 0 ) {
+            loop->updateInternalState(* this, tStep);
+            return;
+        } else if ( !this->isUpdatedLagrangian() ) {
+            loop->updateInternalStateF(* this, tStep);
+            return;
+        }
     }
     NLStructuralElement::updateInternalState(tStep);
 }

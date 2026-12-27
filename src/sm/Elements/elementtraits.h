@@ -522,5 +522,164 @@ struct Axisym2d {
         stiffness< NIPMAX, false, R >(nip, dN, nullptr, dV, D, symmetric, K);
     }
 };
+
+
+/**
+ * Large deformation kinematics (total Lagrangian) of a 2D solid element with NN nodes (2 displacement dofs per node),
+ * as the BH matrices of the 2D element families: plane stress NS = 3 (F with 4 components 11, 22, 12, 21;
+ * PlaneStressElement::computeBHmatrixAt), plane strain NS = 4 (5 components 11, 22, 33, 12, 21, the row 33 zero, so
+ * F33 = 1; PlaneStrainElement::computeBHmatrixAt), axisymmetric NS = 6 (9 components in the 3D order 11, 22, 33, 23,
+ * 13, 12, 32, 31, 21 with x = r, y = z: the hoop row 33 = u / r, the rows 23, 13, 32, 31 zero;
+ * AxisymElement::computeBHmatrixAt). dN/dx d has the rows d/dx, d/dy (and N / r in axisymmetry), as for the small
+ * strains (Solid2d, Axisym2d); the rows du/dy, dv/dx (and the hoop row) take s, which is d at the integration point or
+ * the values at the element center of a reduced integration (PlaneStress2d builds its BH so, like its B).
+ */
+template< int NN, int NS >
+struct Solid2dFinite {
+    static_assert(NS == 3 || NS == 4 || NS == 6, "plane stress (3), plane strain (4) or axisymmetric (6)");
+    static constexpr int NDOF = 2 * NN, ND = NS == 6 ? 3 : 2;
+    /// Number of components of F (and of the first Piola-Kirchhoff stress P).
+    static constexpr int NF = NS == 3 ? 4 : ( NS == 4 ? 5 : 9 );
+    /// Rows of F of du/dx, dv/dy, du/dy, dv/dx, and the hoop row u / r (-1: none).
+    static constexpr int UX = 0, VY = 1, UY = NS == 3 ? 2 : ( NS == 4 ? 3 : 5 ), VX = NS == 3 ? 3 : ( NS == 4 ? 4 : 8 );
+    static constexpr int HOOP = NS == 6 ? 2 : -1;
+    /// Number of diagonal components of F (rows 0 .. NDIAG-1, to which the identity is added).
+    static constexpr int NDIAG = NS == 3 ? 2 : 3;
+
+    /// Deformation gradient F = I + BH u (NF values) from d, s (see the class) and the element unknowns u.
+    template< class R >
+    static OOFEM_FORCE_INLINE void defGrad(const R d [ ND ] [ NN ], const R s [ ND ] [ NN ], const R *u, R *F)
+    {
+        R ux = 0., vy = 0., uy = 0., vx = 0., hoop = 0.;
+        for ( int a = 0; a < NN; a++ ) {
+            const R &ua = u [ 2 * a ], &va = u [ 2 * a + 1 ];
+            ux += d [ 0 ] [ a ] * ua;
+            vy += d [ 1 ] [ a ] * va;
+            uy += s [ 1 ] [ a ] * ua;
+            vx += s [ 0 ] [ a ] * va;
+            if constexpr ( HOOP >= 0 ) {
+                hoop += s [ ND - 1 ] [ a ] * ua;
+            }
+        }
+        for ( int k = 0; k < NF; k++ ) {
+            F [ k ] = 0.;
+        }
+        F [ UX ] = ux;
+        F [ VY ] = vy;
+        F [ UY ] = uy;
+        F [ VX ] = vx;
+        if constexpr ( HOOP >= 0 ) {
+            F [ HOOP ] = hoop;
+        }
+        for ( int k = 0; k < NDIAG; k++ ) {
+            F [ k ] = F [ k ] + R(1.);
+        }
+    }
+
+    /// Adds BH^T P dV to the element forces f (NDOF values), P the first Piola-Kirchhoff stress (NF values).
+    template< class R >
+    static OOFEM_FORCE_INLINE void addForcesF(const R d [ ND ] [ NN ], const R s [ ND ] [ NN ], const R *P, const R &dV,
+                                              R *f)
+    {
+        const R pux = P [ UX ] * dV, pvy = P [ VY ] * dV, puy = P [ UY ] * dV, pvx = P [ VX ] * dV;
+        R phoop = 0.;
+        if constexpr ( HOOP >= 0 ) {
+            phoop = P [ HOOP ] * dV;
+        }
+        for ( int a = 0; a < NN; a++ ) {
+            R fu = d [ 0 ] [ a ] * pux + s [ 1 ] [ a ] * puy;
+            if constexpr ( HOOP >= 0 ) {
+                fu = fu + s [ ND - 1 ] [ a ] * phoop;
+            }
+            f [ 2 * a ] += fu;
+            f [ 2 * a + 1 ] += d [ 1 ] [ a ] * pvy + s [ 0 ] [ a ] * pvx;
+        }
+    }
+
+    /// The values s at the integration point ip: dS[0] with OneSet, else dN[ip] (dS not used).
+    template< bool OneSet, class R >
+    static OOFEM_FORCE_INLINE const R ( *valuesAt(const R ( *dN ) [ ND ] [ NN ], const R ( *dS ) [ ND ] [ NN ], int ip) ) [ NN ]
+    {
+        if constexpr ( OneSet ) {
+            ( void ) dN;
+            ( void ) ip;
+            return dS [ 0 ];
+        } else {
+            ( void ) dS;
+            return dN [ ip ];
+        }
+    }
+
+    /**
+     * Element stiffness K = sum_ip BH^T A BH dV (NDOF x NDOF, row major), A = dP/dF, by 2 x 2 node blocks as
+     * Solid2d::stiffness. BH_a has the nonzeros u: rows UX (dN/dx), UY (dN/dy of s), HOOP (N / r of s); v: rows VY
+     * (dN/dy), VX (dN/dx of s).
+     * @param dN dN/dx (and N / r) at the integration points.
+     * @param dS The values s with OneSet: dS[0] at all points (the reduced integration); without it s = dN[ip] and dS
+     * is not used.
+     * @param A dP/dF at the integration points (NF x NF each, row major).
+     * @see Solid3d::stiffnessF for the other parameters.
+     */
+    template< int NIPMAX, bool OneSet, class R >
+    static OOFEM_FORCE_INLINE void stiffnessF(int nip, const R ( *dN ) [ ND ] [ NN ], const R ( *dS ) [ ND ] [ NN ],
+                                              const R *dV, const R *A, bool symmetric, R *K)
+    {
+        for ( int b = 0; b < NN; b++ ) {
+            // A BH_b dV at all integration points
+            R AB [ NIPMAX ] [ NF ] [ 2 ];
+            for ( int ip = 0; ip < nip; ip++ ) {
+                const R ( *sv ) [ NN ] = valuesAt< OneSet >(dN, dS, ip);
+                const R ( *dp ) [ NN ] = dN [ ip ];
+                const R x = dp [ 0 ] [ b ] * dV [ ip ], y = dp [ 1 ] [ b ] * dV [ ip ];
+                const R xs = sv [ 0 ] [ b ] * dV [ ip ], ys = sv [ 1 ] [ b ] * dV [ ip ];
+                R hs = 0.;
+                if constexpr ( HOOP >= 0 ) {
+                    hs = sv [ ND - 1 ] [ b ] * dV [ ip ];
+                }
+                for ( int r = 0; r < NF; r++ ) {
+                    const R *Ar = A + NF * NF * ip + NF * r;
+                    R u = Ar [ UX ] * x + Ar [ UY ] * ys;
+                    if constexpr ( HOOP >= 0 ) {
+                        u = u + Ar [ HOOP ] * hs;
+                    }
+                    AB [ ip ] [ r ] [ 0 ] = u;
+                    AB [ ip ] [ r ] [ 1 ] = Ar [ VY ] * y + Ar [ VX ] * xs;
+                }
+            }
+            const int aEnd = symmetric ? b + 1 : NN;
+            for ( int a = 0; a < aEnd; a++ ) {
+                R k [ 2 ] [ 2 ];
+                for ( int r = 0; r < 2; r++ ) {
+                    for ( int c = 0; c < 2; c++ ) {
+                        k [ r ] [ c ] = 0.;
+                    }
+                }
+                for ( int ip = 0; ip < nip; ip++ ) {
+                    const R ( *sv ) [ NN ] = valuesAt< OneSet >(dN, dS, ip);
+                    const R ( *dp ) [ NN ] = dN [ ip ];
+                    const R &xa = dp [ 0 ] [ a ], &ya = dp [ 1 ] [ a ];
+                    const R &xsa = sv [ 0 ] [ a ], &ysa = sv [ 1 ] [ a ];
+                    const R ( *g ) [ 2 ] = AB [ ip ];
+                    for ( int c = 0; c < 2; c++ ) {
+                        R ku = xa * g [ UX ] [ c ] + ysa * g [ UY ] [ c ];
+                        if constexpr ( HOOP >= 0 ) {
+                            ku = ku + sv [ ND - 1 ] [ a ] * g [ HOOP ] [ c ];
+                        }
+                        k [ 0 ] [ c ] += ku;
+                        k [ 1 ] [ c ] += ya * g [ VY ] [ c ] + xsa * g [ VX ] [ c ];
+                    }
+                }
+                for ( int r = 0; r < 2; r++ ) {
+                    for ( int c = 0; c < 2; c++ ) {
+                        K [ ( 2 * a + r ) * NDOF + 2 * b + c ] = k [ r ] [ c ];
+                        if ( symmetric && a != b ) {
+                            K [ ( 2 * b + c ) * NDOF + 2 * a + r ] = k [ r ] [ c ];
+                        }
+                    }
+                }
+            }
+        }
+    }
+};
 } // end namespace oofem
 #endif // elementtraits_h

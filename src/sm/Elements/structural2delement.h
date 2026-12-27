@@ -105,18 +105,19 @@ public:
      */
     FloatMatrixF< 3, 3 >giveMaterialAxesAt(GaussPoint *gp) override;
     /**
-     * The fixed size small strain loops of the element (Solid2dLoopFor: the geometry of its interpolation and the
-     * kinematics Solid2d, shared with the batched path), nullptr if it has none (the default) or computes B otherwise
-     * (implementations check the exact type, so that derived elements with their own B use the generic loops).
-     * Used by giveInternalForcesVector, computeStiffnessMatrix and updateInternalState at small strains with one
-     * integration rule (as Structural3DElement::giveSmallStrainLoop).
+     * The fixed size loops of the element (Solid2dLoopFor: the geometry of its interpolation and the kinematics
+     * Solid2d, Axisym2d and Solid2dFinite, shared with the batched path), nullptr if it has none (the default) or
+     * computes B otherwise (implementations check the exact type, so that derived elements with their own B use the
+     * generic loops). Used by giveInternalForcesVector, computeStiffnessMatrix and updateInternalState with one
+     * integration rule at small strains and at large deformations in the total Lagrangian formulation (nlgeo 1, not
+     * AL), as Structural3DElement::giveSmallStrainLoop.
      */
     virtual const Solid2dSmallStrainLoop *giveSmallStrainLoop() const { return nullptr; }
-    /// Internal forces by the fixed size loop of the element at small strains (see giveSmallStrainLoop), else generic.
+    /// Internal forces by the fixed size loop of the element (see giveSmallStrainLoop), else generic.
     void giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord = 0) override;
     /**
-     * Stiffness by the fixed size loop of the element at small strains with one integration rule, not in the AL
-     * formulation (see giveSmallStrainLoop), else generic.
+     * Stiffness by the fixed size loop of the element with one integration rule, not in the AL formulation (see
+     * giveSmallStrainLoop), else generic.
      */
     void computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep) override;
     /**
@@ -125,7 +126,8 @@ public:
      * the initial stress matrix, is not used.
      */
     bool isTangentIndependentOfDisplacements() const override;
-    /// Strains and stresses by the fixed size loop under the conditions of computeStiffnessMatrix, else generic.
+    /// Strains and stresses (first Piola-Kirchhoff stresses at large deformations) by the fixed size loop under the
+    /// conditions of giveInternalForcesVector, else generic.
     void updateInternalState(TimeStep *tStep) override;
 
 protected:

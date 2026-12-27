@@ -414,6 +414,38 @@ if (USE_SM)
     endforeach ()
 endif ()
 
+# Large deformation kinematics of the 2D families (Solid2dFinite) against the dense BH matrices, and Lanes<4> against double (as test_lanes)
+if (USE_SM)
+    foreach (variant IN ITEMS vector array)
+        add_executable(test_solid2dfinite_${variant} test_solid2dfinite.C)
+        target_link_libraries(test_solid2dfinite_${variant} PRIVATE Catch2::Catch2WithMain liboofem)
+        if (variant STREQUAL "array")
+            target_compile_definitions(test_solid2dfinite_${variant} PRIVATE OOFEM_LANES_NO_VECTOR_EXT)
+        endif ()
+        # exact comparisons of double and Lanes: no FMA contraction (see test_lanes)
+        target_compile_options(test_solid2dfinite_${variant} PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-ffp-contract=off>)
+        if (WIN32 AND USE_SHARED_LIB)
+            # catch_discover_tests runs the executable at build time (POST_BUILD), when oofem.dll is not on PATH;
+            # copy it next to the test to avoid exit code 0xc0000135 (DLL not found)
+            add_custom_command(
+                TARGET test_solid2dfinite_${variant}
+                POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    $<TARGET_FILE:liboofem>
+                    $<TARGET_FILE_DIR:test_solid2dfinite_${variant}>
+                COMMENT "Copying oofem.dll to test directory"
+            )
+        endif ()
+        catch_discover_tests(test_solid2dfinite_${variant}
+            TEST_PREFIX "${variant}: "
+            TEST_LIST solid2dfinite_${variant}_tests
+            PROPERTIES
+                ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
+                LABELS "unit"
+        )
+    endforeach ()
+endif ()
+
 # The 2D element families (plane stress, plane strain): the same checks as test_lanes, built the same way
 if (USE_SM)
     foreach (variant IN ITEMS vector array)

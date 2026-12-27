@@ -55,8 +55,9 @@
 
 namespace oofem {
 /**
- * The small strain loops of a plane stress (NS = 3), plane strain (NS = 4) or axisymmetric (NS = 6) element over its
- * integration points (internal forces and stiffness, the NLStructuralElement loops with nlGeometry == 0), with fixed
+ * The loops of a plane stress (NS = 3), plane strain (NS = 4) or axisymmetric (NS = 6) element over its integration
+ * points (internal forces and stiffness, the NLStructuralElement loops with nlGeometry == 0, and with nlGeometry == 1 in
+ * the total Lagrangian formulation: the *F functions with the kinematics Solid2dFinite), with fixed
  * size arrays and the geometry G (IsoGeometry2d, Tri3Geometry; AxiGeometry2d for NS = 6; in
  * src/core/batch/elementgeometry.h) and kinematics Solid2d<G::NN, NS> (Axisym2d<G::NN> for NS = 6) of
  * src/sm/Elements/elementtraits.h,
@@ -69,7 +70,9 @@ namespace oofem {
  * (sc, its center) instead of the integration point, as the element's computeBmatrixAt.
  *
  * The material is called through the cross section with fixed size arrays (giveRealStress_PlaneStress or
- * giveRealStress_PlaneStrain, giveRealStress_3d in axisymmetry, and the stiffness); with a material orientation (StructuralElement::hasMaterialOrientation)
+ * giveRealStress_PlaneStrain, giveRealStress_3d in axisymmetry, and the stiffness; at large deformations
+ * giveFirstPKStress_* and giveStiffnessMatrix_dPdF_* of the same modes, and the Debug builds check the rows of BH
+ * against the element's computeBHmatrixAt); with a material orientation (StructuralElement::hasMaterialOrientation)
  * through the element (computeStressVector, computeConstitutiveMatrixAt), which rotates them.
  */
 template< class G, int NS, bool ReducedShear = false >
@@ -384,12 +387,257 @@ struct Solid2dLoop {
         }
         return true;
     }
+
+    // --- large deformations (nlGeometry 1, total Lagrangian; a material orientation is refused at input) ---
+
+    typedef Solid2dFinite< NN, NS >KF;
+    static constexpr int NF = KF :: NF;
+    /**
+     * Whether the rows du/dy, dv/dx of BH take the values at the element center (sc): only in plane stress
+     * (PlaneStress2d builds its BH with the reduced shear like its B); the reduced integration of plane strain
+     * (Quad1PlaneStrain_reducedShearIntegration) and axisymmetric elements (L4Axisymm, Q4Axisymm) is in B only, their
+     * BH takes all rows at the integration point (PlaneStrainElement, AxisymElement::computeBHmatrixAt).
+     */
+    static constexpr bool ReducedBH = ReducedShear && NS == 3;
+
+    /// The values s of the rows du/dy, dv/dx (and the hoop row) of BH: sc with ReducedBH, else d.
+    static const double ( *rowsBH(const double ( *sc ) [ ND ] [ NN ], const double d [ ND ] [ NN ]) ) [ NN ]
+    {
+        if constexpr ( ReducedBH ) {
+            return * sc;
+        } else {
+            ( void ) sc;
+            return d;
+        }
+    }
+
+    /**
+     * Debug check of the rows of BH used by the *F functions (d, and s = rowsBH) against the element's
+     * computeBHmatrixAt (exact equality: the same steps are evaluated; all other entries zero). Stops with an error if
+     * they differ (an element whose BH is built otherwise than ReducedBH assumes).
+     */
+    static void checkBH(const Element &e, const FloatMatrix &BH, const double d [ ND ] [ NN ], const double s [ ND ] [ NN ])
+    {
+        bool same = BH.giveNumberOfRows() == NF && BH.giveNumberOfColumns() == NDOF;
+        for ( int a = 0; same && a < NN; a++ ) {
+            for ( int r = 0; same && r < NF; r++ ) {
+                double eu = 0., ev = 0.;
+                if ( r == KF :: UX ) {
+                    eu = d [ 0 ] [ a ];
+                } else if ( r == KF :: UY ) {
+                    eu = s [ 1 ] [ a ];
+                } else if ( r == KF :: HOOP ) {
+                    eu = s [ ND - 1 ] [ a ];
+                }
+                if ( r == KF :: VY ) {
+                    ev = d [ 1 ] [ a ];
+                } else if ( r == KF :: VX ) {
+                    ev = s [ 0 ] [ a ];
+                }
+                same = BH(r, 2 * a) == eu && BH(r, 2 * a + 1) == ev;
+            }
+        }
+        if ( !same ) {
+            OOFEM_ERROR("fixed size BH differs from the generic BH matrix (element %d)", e.giveNumber() );
+        }
+    }
+
+    /// First Piola-Kirchhoff stress P at gp of the deformation gradient F (NF values each) through the cross section
+    /// (plane stress, plane strain, or the 3D mode in axisymmetry).
+    static void firstPKStress(StructuralCrossSection *cs, const double *F, GaussPoint *gp, TimeStep *tStep, double *P)
+    {
+        FloatArrayF< NF >vF;
+        for ( int k = 0; k < NF; k++ ) {
+            vF [ k ] = F [ k ];
+        }
+        FloatArrayF< NF >vP;
+        if constexpr ( NS == 3 ) {
+            vP = cs->giveFirstPKStress_PlaneStress(vF, gp, tStep);
+        } else if constexpr ( NS == 4 ) {
+            vP = cs->giveFirstPKStress_PlaneStrain(vF, gp, tStep);
+        } else {
+            vP = cs->giveFirstPKStress_3d(vF, gp, tStep);
+        }
+        for ( int k = 0; k < NF; k++ ) {
+            P [ k ] = vP [ k ];
+        }
+    }
+
+    /// dP/dF at gp (NF x NF, row major into Ap) through the cross section.
+    static void firstPKStiffness(StructuralCrossSection *cs, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep,
+                                 double *Ap)
+    {
+        FloatMatrixF< NF, NF >Am;
+        if constexpr ( NS == 3 ) {
+            Am = cs->giveStiffnessMatrix_dPdF_PlaneStress(rMode, gp, tStep);
+        } else if constexpr ( NS == 4 ) {
+            Am = cs->giveStiffnessMatrix_dPdF_PlaneStrain(rMode, gp, tStep);
+        } else {
+            Am = cs->giveStiffnessMatrix_dPdF_3d(rMode, gp, tStep);
+        }
+        for ( int i = 0; i < NF; i++ ) {
+            for ( int j = 0; j < NF; j++ ) {
+                Ap [ NF * i + j ] = Am(i, j);
+            }
+        }
+    }
+
+    /**
+     * Internal forces f = sum BH^T P dV at large deformations (the second branch of
+     * NLStructuralElement::giveInternalForcesVector).
+     * @see internalForces for the parameters; with useUpdatedGpRecord 1 the first Piola-Kirchhoff stresses of the
+     * material statuses are used.
+     */
+    template< class DNdxiAt, class CheckAt, class CheckBHAt >
+    static void internalForcesF(Structural2DElement &e, FloatArray &answer, const double *u, const double *x,
+                                TimeStep *tStep, int useUpdatedGpRecord, const double ( *sc ) [ ND ] [ NN ],
+                                DNdxiAt dNdxiAt, CheckAt checkAt, CheckBHAt checkBHAt)
+    {
+        StructuralCrossSection *cs = e.giveStructuralCrossSection();
+        double f [ NDOF ];
+        for ( int k = 0; k < NDOF; k++ ) {
+            f [ k ] = 0.;
+        }
+        for ( auto &gp : * e.giveDefaultIntegrationRulePtr() ) {
+            DNdxi n;
+            dNdxiAt(gp, n);
+            double g [ NGEO ], d [ ND ] [ NN ];
+            G :: geometry(n, gp->giveWeight(), thickness(e, gp), x, g);
+            G :: dNdx(n, g, d);
+            const double ( *s ) [ NN ] = rowsBH(sc, d);
+#ifdef DEBUG
+            FloatMatrix Bg;
+            double dVg;
+            checkAt(gp, Bg, dVg);
+            check(e, Bg, dVg, d, shearRow(sc, d), G :: dV(g) );
+            FloatMatrix BHg;
+            checkBHAt(gp, BHg);
+            checkBH(e, BHg, d, s);
+#else
+            ( void ) checkAt;
+            ( void ) checkBHAt;
+#endif
+            double P [ NF ];
+            if ( useUpdatedGpRecord == 1 ) {
+                auto status = static_cast< StructuralMaterialStatus * >( cs->giveMaterial(gp)->giveStatus(gp) );
+                const FloatArray &st = status->givePVector();
+                if ( st.giveSize() == 0 ) {
+                    break; // as the generic loop (no stress yet)
+                }
+                // a material evaluated by its 3D implementation keeps the full P: reduced to the components of the
+                // material mode as in the generic loop
+                static thread_local FloatArray reduced; // only until the copy (no material call in between)
+                const FloatArray *ps = & st;
+                if ( NF != 9 && st.giveSize() == 9 ) {
+                    StructuralMaterial :: giveReducedVectorForm(reduced, st, gp->giveMaterialMode() );
+                    ps = & reduced;
+                }
+                if ( ps->giveSize() != NF ) {
+                    OOFEM_ERROR("first Piola-Kirchhoff stress of the material status has %d components, %d expected (element %d)",
+                                ps->giveSize(), NF, e.giveNumber() );
+                }
+                for ( int k = 0; k < NF; k++ ) {
+                    P [ k ] = ( * ps ) [ k ];
+                }
+            } else {
+                double F [ NF ];
+                KF :: defGrad(d, s, u, F);
+                firstPKStress(cs, F, gp, tStep, P);
+            }
+            KF :: addForcesF(d, s, P, G :: dV(g), f);
+        }
+        answer.resize(NDOF);
+        for ( int k = 0; k < NDOF; k++ ) {
+            answer [ k ] = f [ k ];
+        }
+    }
+
+    /**
+     * The first Piola-Kirchhoff stresses of the deformation gradients at the integration points for the unknowns u,
+     * which the material statuses keep (NLStructuralElement::updateInternalState at large deformations).
+     * @see internalForces for the parameters.
+     */
+    template< class DNdxiAt >
+    static void updateInternalStateF(Structural2DElement &e, const double *u, const double *x, TimeStep *tStep,
+                                     const double ( *sc ) [ ND ] [ NN ], DNdxiAt dNdxiAt)
+    {
+        StructuralCrossSection *cs = e.giveStructuralCrossSection();
+        for ( auto &gp : * e.giveDefaultIntegrationRulePtr() ) {
+            DNdxi n;
+            dNdxiAt(gp, n);
+            double g [ NGEO ], d [ ND ] [ NN ], F [ NF ], P [ NF ];
+            G :: geometry(n, gp->giveWeight(), thickness(e, gp), x, g);
+            G :: dNdx(n, g, d);
+            KF :: defGrad(d, rowsBH(sc, d), u, F);
+            firstPKStress(cs, F, gp, tStep, P);
+        }
+    }
+
+    /**
+     * Stiffness K = sum BH^T (dP/dF) BH dV at large deformations (blocks summed over the integration points, see
+     * Solid2dFinite::stiffnessF; upper blocks mirrored if the cross section answers isCharacteristicMtrxSymmetric, as
+     * the generic loop decides it).
+     * @return False if the default integration rule has more than NIPMAX points (then the caller uses the generic
+     * loop).
+     * @see internalForces for the parameters.
+     */
+    template< class DNdxiAt, class CheckAt, class CheckBHAt >
+    static bool stiffnessF(Structural2DElement &e, FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep,
+                           const double *x, const double ( *sc ) [ ND ] [ NN ], DNdxiAt dNdxiAt, CheckAt checkAt,
+                           CheckBHAt checkBHAt)
+    {
+        IntegrationRule *ir = e.giveDefaultIntegrationRulePtr();
+        const int nip = ir->giveNumberOfIntegrationPoints();
+        if ( nip > NIPMAX ) {
+            return false;
+        }
+        StructuralCrossSection *cs = e.giveStructuralCrossSection();
+        // as the generic loop, not isSymmetric (see Solid3dLoop::stiffnessF)
+        const bool symmetric = cs->isCharacteristicMtrxSymmetric(rMode);
+        double dN [ NIPMAX ] [ ND ] [ NN ], dV [ NIPMAX ], A [ NIPMAX * NF * NF ];
+        for ( int ip = 0; ip < nip; ip++ ) {
+            GaussPoint *gp = ir->getIntegrationPoint(ip);
+            DNdxi n;
+            dNdxiAt(gp, n);
+            double g [ NGEO ];
+            G :: geometry(n, gp->giveWeight(), thickness(e, gp), x, g);
+            G :: dNdx(n, g, dN [ ip ]);
+            dV [ ip ] = G :: dV(g);
+#ifdef DEBUG
+            FloatMatrix Bg;
+            double dVg;
+            checkAt(gp, Bg, dVg);
+            check(e, Bg, dVg, dN [ ip ], shearRow(sc, dN [ ip ]), dV [ ip ]);
+            FloatMatrix BHg;
+            checkBHAt(gp, BHg);
+            checkBH(e, BHg, dN [ ip ], rowsBH(sc, dN [ ip ]) );
+#else
+            ( void ) checkAt;
+            ( void ) checkBHAt;
+#endif
+            firstPKStiffness(cs, rMode, gp, tStep, A + NF * NF * ip);
+        }
+        double Kb [ NDOF * NDOF ];
+        if constexpr ( ReducedBH ) {
+            KF :: template stiffnessF< NIPMAX, true >(nip, dN, sc, dV, A, symmetric, Kb);
+        } else {
+            KF :: template stiffnessF< NIPMAX, false, double >(nip, dN, nullptr, dV, A, symmetric, Kb);
+        }
+        answer.resize(NDOF, NDOF);
+        for ( int i = 0; i < NDOF; i++ ) {
+            for ( int j = 0; j < NDOF; j++ ) {
+                answer(i, j) = Kb [ i * NDOF + j ];
+            }
+        }
+        return true;
+    }
 };
 
 
 /**
- * The fixed size small strain loops of a 2D element (see Structural2DElement::giveSmallStrainLoop), called by
- * Structural2DElement for small strains and one integration rule.
+ * The fixed size loops of a 2D element (see Structural2DElement::giveSmallStrainLoop), called by Structural2DElement
+ * for one integration rule: small strains, and large deformations in the total Lagrangian formulation (the *F
+ * methods; the rows of BH as the element's computeBHmatrixAt, see Solid2dLoop::ReducedBH).
  */
 class Solid2dSmallStrainLoop
 {
@@ -405,11 +653,20 @@ public:
     virtual void updateInternalState(Structural2DElement &e, TimeStep *tStep) const = 0;
     /// Whether the shear (and hoop) rows of B are taken at the element center (the ReducedShear variant).
     virtual bool hasReducedShear() const = 0;
+    /// Internal forces at large deformations (see Solid2dLoop::internalForcesF).
+    virtual void internalForcesF(Structural2DElement &e, FloatArray &answer, TimeStep *tStep,
+                                 int useUpdatedGpRecord) const = 0;
+    /// Stiffness at large deformations (see Solid2dLoop::stiffnessF); false if not evaluated (then the generic loop
+    /// is used).
+    virtual bool stiffnessF(Structural2DElement &e, FloatMatrix &answer, MatResponseMode rMode,
+                            TimeStep *tStep) const = 0;
+    /// First Piola-Kirchhoff stresses of the integration points (see Solid2dLoop::updateInternalStateF).
+    virtual void updateInternalStateF(Structural2DElement &e, TimeStep *tStep) const = 0;
 };
 
 
 /**
- * The fixed size small strain loops (Solid2dLoop) of an element with the geometry G, NS strain components and the
+ * The fixed size loops (Solid2dLoop) of an element with the geometry G, NS strain components and the
  * interpolation Interp, which gives dN/dxi at the integration points (its static evaldNdxi). An element returns one
  * (a static object) from Structural2DElement::giveSmallStrainLoop.
  *
@@ -500,6 +757,14 @@ class Solid2dLoopFor : public Solid2dSmallStrainLoop
                };
     }
 
+    /// The generic BH matrix at gp (for the Debug check of the large deformation functions of Solid2dLoop).
+    static auto checkBHAt(Structural2DElement &e)
+    {
+        return [ &e ] (GaussPoint *gp, FloatMatrix &BH) {
+                   e.computeBHmatrixAt(gp, BH);
+               };
+    }
+
 public:
     bool hasReducedShear() const override { return ReducedShear; }
 
@@ -534,6 +799,39 @@ public:
         L :: nodeCoordinates(e, x);
         ShearDerivatives sc;
         L :: updateInternalState(e, u, x, tStep, active, e.hasMaterialOrientation(), shearDerivatives(x, sc), dNdxiAt);
+    }
+
+    void internalForcesF(Structural2DElement &e, FloatArray &answer, TimeStep *tStep,
+                         int useUpdatedGpRecord) const override
+    {
+        double u [ L :: NDOF ] = { };
+        if ( useUpdatedGpRecord != 1 ) {
+            unknowns(e, tStep, u); // not needed with the stresses of the statuses
+        }
+        double x [ 2 * L :: NN ];
+        L :: nodeCoordinates(e, x);
+        ShearDerivatives sc;
+        L :: internalForcesF(e, answer, u, x, tStep, useUpdatedGpRecord, shearDerivatives(x, sc), dNdxiAt, checkAt(e),
+                             checkBHAt(e) );
+    }
+
+    bool stiffnessF(Structural2DElement &e, FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep) const override
+    {
+        double x [ 2 * L :: NN ];
+        L :: nodeCoordinates(e, x);
+        ShearDerivatives sc;
+        return L :: stiffnessF(e, answer, rMode, tStep, x, shearDerivatives(x, sc), dNdxiAt, checkAt(e), checkBHAt(e) );
+    }
+
+    void updateInternalStateF(Structural2DElement &e, TimeStep *tStep) const override
+    {
+        // the deformation gradient also of an inactive element (as NLStructuralElement::updateInternalState)
+        double u [ L :: NDOF ];
+        unknowns(e, tStep, u);
+        double x [ 2 * L :: NN ];
+        L :: nodeCoordinates(e, x);
+        ShearDerivatives sc;
+        L :: updateInternalStateF(e, u, x, tStep, shearDerivatives(x, sc), dNdxiAt);
     }
 };
 } // end namespace oofem
