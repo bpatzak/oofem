@@ -49,8 +49,8 @@
 #include <tuple>
 
 namespace oofem {
-BatchManager :: BatchManager(Domain *d, int mode, const IntArray &sets, bool precomputedGeometry) :
-    domain(d), mode(mode), sets(sets), precomputedGeometry(precomputedGeometry)
+BatchManager :: BatchManager(Domain *d, int mode, const IntArray &sets, bool precomputedGeometry, bool requested) :
+    domain(d), mode(mode), sets(sets), precomputedGeometry(precomputedGeometry), requested(requested)
 { }
 
 
@@ -232,8 +232,14 @@ BatchManager :: isActive(TimeStep *tStep)
     }
     for ( auto &b : this->batches ) {
         if ( !b->isApplicable(tStep) ) {
-            OOFEM_WARNING("batched elements switched off for the rest of the analysis: batch %s cannot be used",
-                          b->giveDescription().c_str() );
+            // a warning only if the user asked for the batched path; on by default it is an implementation detail
+            if ( this->requested ) {
+                OOFEM_WARNING("batched elements switched off for the rest of the analysis: batch %s cannot be used",
+                              b->giveDescription().c_str() );
+            } else {
+                OOFEM_LOG_INFO("Batched elements switched off for the rest of the analysis: batch %s cannot be used\n",
+                               b->giveDescription().c_str() );
+            }
             this->disabled = true;
             return false;
         }

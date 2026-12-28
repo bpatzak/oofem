@@ -122,12 +122,21 @@ meta-step records in meta-step syntax.
     Batched element path: groups of identical elements (the same element type,
     material, cross section and integration) are evaluated together from flat
     arrays instead of element by element, for the internal forces, the
-    stiffness matrix and the update of the integration point state.  ``0``
-    (the default) turns it off, ``1`` uses it for all elements it supports,
-    ``2`` only for the elements of :param:`batchsets`.  Elements, materials
+    stiffness matrix and the update of the integration point state.  ``1``
+    (the default) uses it for all elements it supports, ``0`` turns it off
+    (all elements on the usual path), ``2`` uses it only for the elements of
+    :param:`batchsets`.  Elements, materials
     or features it does not support stay on the usual path, so the results
     are those of the usual path up to rounding.  The split (batched elements
     by group, the others by reason) is printed at the start of the analysis.
+    The batches keep the integration point state of their elements in flat
+    arrays besides the material statuses (12 numbers per integration point
+    with ``IsoLE``, about 40 with ``MisesMat`` in 3D, none with the usual
+    material model), which costs memory.  If a batched material cannot be
+    used in some step (e.g. when a temperature field appears in a staggered
+    analysis), the batched path is switched off for the rest of the analysis
+    and all elements continue on the usual path (a line in the log, a warning
+    if :param:`batched` is given in the input).
     Supported so far: the 3D solid elements ``LSpace`` (8 integration
     points, without reduced shear integration), ``LTRSpace`` (1), ``QSpace``
     (27), ``QTRSpace`` (4), ``LWedge`` (6) and ``QWedge`` (9), the plane

@@ -158,8 +158,8 @@ def generate2d(args):
         opts += ' profileopt 1'
     if args.lsopts:
         opts += ' ' + args.lsopts
-    if args.batched:
-        opts += ' batched %d' % args.batched
+    # always written: the engineering models use the batched path by default (batched 1)
+    opts += ' batched %d' % args.batched
     nmodules = 0 if args.no_json else 1
     nr = ' manrmsteps 1' if args.regime == 'fullnr' else ''
     w('NonLinearStatic nsteps %d controlmode 1 stiffmode 0 rtolv %g maxiter %d%s%s nmodules %d'
@@ -250,8 +250,8 @@ def generate(args):
         opts += ' profileopt 1'
     if args.lsopts:
         opts += ' ' + args.lsopts
-    if args.batched:
-        opts += ' batched %d' % args.batched
+    # always written: the engineering models use the batched path by default (batched 1)
+    opts += ' batched %d' % args.batched
     nmodules = 0 if args.no_json else 1
     nr = ' manrmsteps 1' if args.regime == 'fullnr' else ''
     if model == 'nonlinearstatic':
@@ -387,7 +387,8 @@ def main(argv=None):
     p.add_argument('--mat', choices=['idm1', 'isole'], default='idm1',
                    help='material of the structural problems: isotropic damage (default) or linear elastic')
     p.add_argument('--batched', type=int, default=0,
-                   help='batched element path of the engineering model (keyword batched), 0 = off (default)')
+                   help='batched element path of the engineering model (keyword batched, always written), 0 = off (default here; '
+                        'the engineering models default to 1)')
     p.add_argument('--lsopts', default='', metavar='KEYWORDS',
                    help="extra keywords of the linear solver on the problem record, e.g. 'lsiter 50 lsprecond 1'")
     p.add_argument('--shuffle', type=int, default=None, metavar='SEED',

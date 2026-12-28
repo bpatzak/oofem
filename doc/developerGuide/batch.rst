@@ -10,9 +10,9 @@ transport elements also the capacity terms, the lumped capacity and the
 effective matrix of the transient problems (see `Batch operations`_).
 Everything else (loads, output, context files, error estimators) stays on the
 object oriented path, and elements the batches do not support are evaluated as
-before. The user switches it on with the engineering model
-keywords ``batched``, ``batchsets`` and ``batchgeometry`` (see the input
-manual).
+before. It is on by default for the elements it supports; the engineering
+model keywords ``batched`` (``batched 0`` turns it off), ``batchsets`` and
+``batchgeometry`` control it (see the input manual).
 
 The sources are in ``src/core/batch`` (the framework), ``src/sm/Batch`` (the
 kernels of structural elements and materials) and ``src/tm/Batch`` (the
@@ -337,7 +337,10 @@ The rules a kernel has to follow:
 - Conditions that can change during the analysis are checked in
   ``MaterialKernel::isApplicable``, which is called before each assembly. If
   it returns false, the batched path is switched off for the rest of the
-  analysis and all elements are evaluated by the object oriented path.
+  analysis and all elements are evaluated by the object oriented path. The
+  switch-off is a warning if the input gives ``batched``, and an information
+  line in the log if the path is on by default (``BatchManager`` argument
+  ``requested``).
 - The integration points are numbered as in the element's default
   integration rule; the integration point coordinates and weights are taken
   from it.
@@ -489,11 +492,12 @@ same way with its own names.
 
 4. **Test.**
 
-   - A regression deck with the element, the object oriented loop against
+   - A regression deck with the element and ``batched 0`` (the batched path
+     is the default), the object oriented loop against
      the generic loop: take the reference values from a build without the
      change (all features of the loop: an orthotropic material with and
      without ``matcs``, reactions, which use ``useUpdatedGpRecord``); see
-     ``tests/regression/sm/solid3dloop02.in``.
+     ``tests/regression/sm/solid3dloop02_oo.in``.
    - A deck with ``batched 1`` and ``IsoLE``, with the reference values of
      ``batched 0``, and two or more elements of the type, so that a group is
      partly filled; see ``tests/regression/sm/batch06.in``. The scatter into

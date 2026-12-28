@@ -58,7 +58,8 @@ class Domain;
  *
  * Modes: 0 off, 1 all elements, 2 only elements of the given sets. The split is printed after the batches are built.
  * If a batch cannot be used in some evaluation (see ElementBatch::isApplicable), the batched path is switched off for
- * the rest of the analysis, so that the object oriented path computes all elements consistently.
+ * the rest of the analysis, so that the object oriented path computes all elements consistently (a warning if the
+ * batched path was requested in the input, an information line if it was on by default).
  */
 class OOFEM_EXPORT BatchManager
 {
@@ -72,10 +73,19 @@ protected:
     std::vector< int >batchOf;
     /// The position of an element in its batch (by its number - 1), -1 for none.
     std::vector< int >positionOf;
+    /// The batched path was requested in the input (not on by default): a switch-off is reported as a warning.
+    bool requested;
     bool disabled = false;
 
 public:
-    BatchManager(Domain *d, int mode, const IntArray &sets, bool precomputedGeometry);
+    /**
+     * @param d Domain of the batches.
+     * @param mode 0 off, 1 all elements, 2 elements of sets.
+     * @param sets Sets of the batched elements (mode 2).
+     * @param precomputedGeometry Store the geometry data of the batches (true) or compute it in each evaluation.
+     * @param requested The mode was given in the input (true) or is the default (false).
+     */
+    BatchManager(Domain *d, int mode, const IntArray &sets, bool precomputedGeometry, bool requested = true);
     ~BatchManager();
     // not copyable (owns its batches; an exported class with implicit copy members does not compile with MSVC)
     BatchManager(const BatchManager &) = delete;

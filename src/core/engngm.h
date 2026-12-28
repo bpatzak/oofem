@@ -98,7 +98,7 @@
 
 #define _IFT_EngngModel_suppressOutput "suppress_output" // Suppress writing to .out file
 
-#define _IFT_EngngModel_batched "batched" ///< Batched element path: 0 off, 1 all elements, 2 elements of batchsets
+#define _IFT_EngngModel_batched "batched" ///< Batched element path: 0 off, 1 all elements it supports (the default), 2 elements of batchsets
 #define _IFT_EngngModel_batchSets "batchsets" ///< Sets of the elements of the batched path (batched 2)
 #define _IFT_EngngModel_batchGeometry "batchgeometry" ///< Geometry data of the batches: 0 computed in each evaluation, 1 stored
 
@@ -245,8 +245,10 @@ protected:
     int profileOpt;
     /// Strategy of the equation numbering (the order of the dof managers); null: the default after profileOpt.
     std :: shared_ptr< EquationNumberingStrategy >equationNumbering;
-    /// Batched element path (see BatchManager): 0 off, 1 all elements, 2 elements of batchSets.
-    int batchedMode = 0;
+    /// Batched element path (see BatchManager): 0 off, 1 all elements it supports (the default), 2 elements of batchSets.
+    int batchedMode = 1;
+    /// The batched keyword was given in the input (a switch-off of the batched path is then reported as a warning).
+    bool batchedRequested = false;
     /// Sets of the elements of the batched path (batchedMode 2).
     IntArray batchSets;
     /// Geometry data of the batches stored (1) or computed in each evaluation (0).

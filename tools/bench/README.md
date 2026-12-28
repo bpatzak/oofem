@@ -35,7 +35,8 @@ Other options:
 - `--profileopt` renumbers equations with Sloan's algorithm.
 - `--mat {idm1,isole}` selects the material of lspace, ltrspace and the 2D squares: isotropic damage
   (default) or linear elastic.
-- `--batched N` sets the engineering model keyword `batched` (batched element path, 0 = off).
+- `--batched N` sets the engineering model keyword `batched` (batched element path, 0 = off, 1 = the default of
+  OOFEM, 0 the default of the script); it is always written, so `--batched 0` gives the object oriented path.
 - `--lsopts 'KEYWORDS'` adds keywords of the linear solver to the problem record, e.g.
   `--lsopts 'lsiter 50 lsprecond 1'` with `--solver iml`. They are stored in the records (`lsopts`).
 

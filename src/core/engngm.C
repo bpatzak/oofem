@@ -397,7 +397,10 @@ EngngModel :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
     profileOpt = -1;
     IR_GIVE_OPTIONAL_FIELD(ir, profileOpt, _IFT_EngngModel_profileOpt);
 
-    batchedMode = 0;
+    // the batched path by default for the elements it supports (the others stay on their usual path); batched 0
+    // turns it off
+    batchedMode = 1;
+    batchedRequested = ir->hasField(_IFT_EngngModel_batched);
     IR_GIVE_OPTIONAL_FIELD(ir, batchedMode, _IFT_EngngModel_batched);
     batchSets.clear();
     IR_GIVE_OPTIONAL_FIELD(ir, batchSets, _IFT_EngngModel_batchSets);
@@ -2740,7 +2743,8 @@ EngngModel :: postInitialize()
     // batched element path: built once the elements are initialized (integration rules, sets)
     for ( auto &domain: domainList ) {
         if ( batchedMode ) {
-            auto bm = std::make_unique< BatchManager >(domain.get(), batchedMode, batchSets, batchGeometry != 0);
+            auto bm = std::make_unique< BatchManager >(domain.get(), batchedMode, batchSets, batchGeometry != 0,
+                                                       batchedRequested);
             bm->build();
             domain->setBatchManager(std::move(bm) );
         } else {
