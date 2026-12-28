@@ -40,6 +40,7 @@
 #include "sm/Batch/solid2dbatch.h"
 #include "sm/Elements/structural2delement.h"
 #include "sm/Elements/solid2dloop.h"
+#include "sm/CrossSections/simplecrosssection.h"
 #include "domain.h"
 #include "engngm.h"
 #include "crosssection.h"
@@ -165,6 +166,18 @@ public:
             // e.g. Q4Axisymm with NIPfish other than 1: the kernel evaluates the other variant of B
             reason = "other integration of the shear terms";
             return false;
+        }
+        // a material: the batch asks the cross section for it (BatchManager::build); elements of a model without one
+        // (the interpolation elements of the quasicontinuum method) stay on their usual path
+        if ( !el.giveCrossSectionNumber() ) {
+            reason = "no cross section";
+            return false;
+        }
+        if ( auto scs = dynamic_cast< SimpleCrossSection * >( el.giveCrossSection() ) ) {
+            if ( !scs->giveMaterialNumber() && !el.giveMaterialNumber() ) {
+                reason = "no material";
+                return false;
+            }
         }
         if ( el.hasMaterialOrientation() ) {
             reason = "material orientation";

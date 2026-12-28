@@ -39,6 +39,7 @@
 #include "batch/batchkernels.h"
 #include "sm/Batch/solid3dbatch.h"
 #include "sm/Elements/structural3delement.h"
+#include "sm/CrossSections/simplecrosssection.h"
 #include "domain.h"
 #include "engngm.h"
 #include "gausspoint.h"
@@ -126,6 +127,18 @@ public:
         if ( !el.giveSmallStrainLoop() ) {
             reason = "element variant without the fixed size loop (e.g. reduced shear integration)";
             return false;
+        }
+        // a material: the batch asks the cross section for it (BatchManager::build); elements of a model without one
+        // (the interpolation elements of the quasicontinuum method) stay on their usual path
+        if ( !el.giveCrossSectionNumber() ) {
+            reason = "no cross section";
+            return false;
+        }
+        if ( auto scs = dynamic_cast< SimpleCrossSection * >( el.giveCrossSection() ) ) {
+            if ( !scs->giveMaterialNumber() && !el.giveMaterialNumber() ) {
+                reason = "no material";
+                return false;
+            }
         }
         if ( el.hasMaterialOrientation() ) {
             reason = "material orientation";

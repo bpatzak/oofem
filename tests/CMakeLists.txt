@@ -189,6 +189,10 @@ if (USE_SM)
             "  object oriented path: 1 elements, Axisymm3d: material orientation"
             "  object oriented path: 1 elements, L4Axisymm: material orientation"
             "  object oriented path: 2 elements, Q4axisymm: other integration of the shear terms")
+        # elements without a material (the quasicontinuum interpolation elements) stay on the object oriented path
+        oofem_batch_split_ctest(quasicontinuum3d_batch01.in
+            "Batched elements (domain 1): 0 of 804"
+            "  object oriented path: 24 elements, LTRSpace: no material")
     endif()
     if (USE_PETSC)
         # PETSc-only inputs live below the general SM directory so builds
