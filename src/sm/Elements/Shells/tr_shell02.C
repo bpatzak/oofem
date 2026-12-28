@@ -59,6 +59,11 @@ TR_SHELL02 :: TR_SHELL02(int n, Domain *aDomain) : StructuralElement(n, aDomain)
     membrane(std::make_unique<TrPlanestressRotAllman3d>(n, aDomain))
 {
     numberOfDofMans = 3;
+    // The plate and membrane parts are evaluated at the same integration points, so they need
+    // the same rule; their own defaults differ. Default to 4 points; nip overrides it for both.
+    numberOfGaussPoints = 4;
+    plate->setNumberOfGaussPoints(4);
+    membrane->setNumberOfGaussPoints(4);
 }
 
 

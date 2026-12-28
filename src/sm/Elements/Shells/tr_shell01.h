@@ -51,6 +51,8 @@ namespace oofem {
  * This class implements an triangular three-node shell finite element, composed of
  * cct3d and trplanrot3d elements.
  * Each node has 6 degrees of freedom.
+ * Both parts are evaluated at the same integration points: 4 by default, `nip` sets the
+ * number for both.
  *
  * @author Ladislav Svoboda
  */
@@ -107,7 +109,7 @@ public:
     void drawDeformedGeometry(oofegGraphicContext &gc, TimeStep *tStep, UnknownType type) override;
     void drawScalar(oofegGraphicContext &gc, TimeStep *tStep) override;
 #endif
-    // the membrane and plate irules are same (chacked in initializeFrom)
+    // the membrane and plate irules are same (checked in postInitialize)
     int giveDefaultIntegrationRule() const override { return plate->giveDefaultIntegrationRule(); }
     IntegrationRule *giveDefaultIntegrationRulePtr() override { return plate->giveDefaultIntegrationRulePtr(); }
   IntegrationRule *giveIntegrationRule(int i) override { return plate->giveIntegrationRule(i); }

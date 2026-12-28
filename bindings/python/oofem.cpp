@@ -1370,6 +1370,7 @@ PYBIND11_MODULE(oofempy, m) {
         .def("postInitialize", &oofem::Element::postInitialize)
         .def("setDofManagers", &oofem::Element::setDofManagers)
         .def("setNumberOfDofManagers", &oofem::Element::setNumberOfDofManagers)
+        .def("setNumberOfGaussPoints", &oofem::Element::setNumberOfGaussPoints)
         .def("giveDofManDofIDMask", &oofem::Element::giveDofManDofIDMask)
         .def("getActivityTimeFunctionNumber", &oofem::Element::getActivityTimeFunctionNumber)
         .def("setActivityTimeFunctionNumber", &oofem::Element::setActivityTimeFunctionNumber)
