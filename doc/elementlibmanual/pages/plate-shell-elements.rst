@@ -473,6 +473,55 @@ the lumped mass matrix. The element features are summarized in Table
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/patch_quad1mindlin.in>`_      |
    +--------------------------+----------------------------------------------------------------------------------------------+
 
+.. _quad1mindlinshell3d:
+
+Quad1MindlinShell3D Element
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+This class implements a flat, bilinear, four-node shell element made of a Mindlin plate and a
+membrane in the plane of the element. With full integration the transverse shear locks, so thin
+shells come out far too stiff; the flag :param:`reducedintegration` removes the locking. The
+element features are summarized in :numref:`quad1mindlinshell3dsummary`.
+
+.. table:: quad1mindlinshell3d element summary
+   :name: quad1mindlinshell3dsummary
+   :widths: 26 94
+
+   +--------------------------+------------------------------------------------------------------------------------------------+
+   | Keyword                  | quad1mindlinshell3d                                                                            |
+   +--------------------------+------------------------------------------------------------------------------------------------+
+   | Description              | Quadrilateral, bilinear, four-node flat Mindlin shell                                          |
+   +--------------------------+------------------------------------------------------------------------------------------------+
+   | Specific parameters      | :optelemparam:`reducedintegration`                                                             |
+   +--------------------------+------------------------------------------------------------------------------------------------+
+   | Parameters               | :param:`reducedintegration`: evaluates the transverse shear strains at the element centre      |
+   |                          | (selective reduced integration). Removes shear locking, but admits hourglass modes in coarse   |
+   |                          | meshes with few constraints.                                                                   |
+   +--------------------------+------------------------------------------------------------------------------------------------+
+   | Unknowns                 | Six dofs (u, v, w-displacements and u, v, w-rotations) are required in each node. The          |
+   |                          | drilling rotation only gets the artificial stiffness given by the cross section                |
+   |                          | (:param:`drillstiffness`).                                                                     |
+   +--------------------------+------------------------------------------------------------------------------------------------+
+   | Approximation            | Linear for all unknowns.                                                                       |
+   +--------------------------+------------------------------------------------------------------------------------------------+
+   | Integration              | 4 integration points in the element plane.                                                     |
+   +--------------------------+------------------------------------------------------------------------------------------------+
+   | CS properties            | Cross section thickness is required.                                                           |
+   +--------------------------+------------------------------------------------------------------------------------------------+
+   | Mass matrix              | Lumped, :math:`\rho t A/4` on the translations of each node.                                   |
+   +--------------------------+------------------------------------------------------------------------------------------------+
+   | Loads                    | Dead weight and edge loads are supported.                                                      |
+   +--------------------------+------------------------------------------------------------------------------------------------+
+   | Nlgeo                    | 0.                                                                                             |
+   +--------------------------+------------------------------------------------------------------------------------------------+
+   | Reference                | [RobertCook1989]_                                                                              |
+   +--------------------------+------------------------------------------------------------------------------------------------+
+   | Status                   | Experimental                                                                                   |
+   +--------------------------+------------------------------------------------------------------------------------------------+
+   | Tests/Examples           | ``tests/regression/sm/quad1mindlinshell3d_ri01.in``,                                           |
+   |                          | ``tests/regression/sm/quad1mindlinshell3d_lumpedmass01.in``                                    |
+   +--------------------------+------------------------------------------------------------------------------------------------+
+
 .. _tr2shell7:
 
 Tr2Shell7 Element
