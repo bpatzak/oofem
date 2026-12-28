@@ -1087,6 +1087,9 @@ ElementBatch :: updateFieldStates(TimeStep *tStep, ValueModeType mode)
 void
 ElementBatch :: pullFromStatuses()
 {
+    // the temp state of the batch is that of the statuses again (also when a step is restarted after a failed
+    // attempt): nothing for pushTempState to write before the next batched evaluation
+    this->evaluated.store(false, std::memory_order_relaxed);
     if ( this->ncState == 0 ) {
         return;
     }
@@ -1114,6 +1117,22 @@ ElementBatch :: pullFromStatuses()
         }
     }
     this->errors.rethrow();
+}
+
+
+void
+ElementBatch :: pushTempState(int e) const
+{
+    if ( !this->evaluated.load(std::memory_order_relaxed) || this->mk->updatesStatuses() ||
+         !this->isElementActive(this->elements [ e ]) ) {
+        return;
+    }
+    const int W = BatchLanes;
+    IntegrationRule *ir = this->elements [ e ]->giveDefaultIntegrationRulePtr();
+    for ( int i = 0; i < this->nip; i++ ) {
+        const std::size_t b = ( std::size_t ) ( e / W ) * this->nip + i;
+        this->mk->pushToStatus(ir->getIntegrationPoint(i), this->stateT.data() + b * this->ntState * W + e % W, W);
+    }
 }
 
 

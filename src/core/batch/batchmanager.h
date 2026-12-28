@@ -70,6 +70,8 @@ protected:
     std::vector< std::unique_ptr< ElementBatch > >batches;
     /// The batch of an element (by its number - 1), -1 for none.
     std::vector< int >batchOf;
+    /// The position of an element in its batch (by its number - 1), -1 for none.
+    std::vector< int >positionOf;
     bool disabled = false;
 
 public:
@@ -118,6 +120,12 @@ public:
     void raiseFailures();
     /// Writes the temp state of the batches into the statuses, before these are committed (ElementBatch::pushToStatuses).
     void updateYourself(TimeStep *tStep);
+    /**
+     * Writes the temp state of the last batched evaluation of the element into its statuses, uncommitted
+     * (ElementBatch::pushTempState), before an object oriented evaluation of the element (called by the elements
+     * with fixed size loops, Structural3DElement, Structural2DElement); nothing for an element that is not batched.
+     */
+    void pushTempState(const Element &e) const;
     /// Reads the committed state from the statuses again (e.g. after a restart).
     void initForNewStep();
 };

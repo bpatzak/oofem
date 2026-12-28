@@ -290,6 +290,15 @@ public:
     void pullFromStatuses();
     /// Writes the temp state into the statuses (if evaluated since the last push) and commits it in the batch.
     void pushToStatuses();
+    /**
+     * Writes the temp state of the last batched evaluation of the element at the position e of the batch into the
+     * temp state of its statuses, without committing it, so that its object oriented evaluation between the batched
+     * evaluations of a step (e.g. NonLinearDynamic: K v by the elements, EngngModel::timesMtrx) sees the state the
+     * batch computed (BatchManager::pushTempState). Nothing to do before the first batched evaluation of the step and
+     * for kernels that update the statuses themselves (MaterialKernel::updatesStatuses). Threads may call it for
+     * different elements at once.
+     */
+    void pushTempState(int e) const;
 };
 } // end namespace oofem
 #endif // elementbatch_h

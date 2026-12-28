@@ -849,6 +849,17 @@ work unchanged:
   updated: an export module that writes during the iterations sees their
   committed values. (Not so with the object oriented material kernel, whose
   statuses are updated in every evaluation.)
+- An object oriented evaluation of a batched element between the batched
+  evaluations of a step (e.g. ``NonLinearDynamic`` computes ``K v`` by the
+  elements, ``EngngModel::timesMtrx``) first writes the temp state of the last
+  batched evaluation of that element into its statuses, uncommitted
+  (``BatchManager::pushTempState``, ``ElementBatch::pushTempState``; called by
+  the internal forces, the stiffness and the internal state update of
+  ``Structural3DElement`` and ``Structural2DElement``), so that it sees the state
+  the batch computed. Only the elements evaluated this way pay for it (a push
+  of all batched elements after every evaluation cost about as much as the
+  batched internal forces); the transport kernels keep no state that their
+  object oriented evaluation would read.
 - ``StructuralEngngModel::updateInternalState`` evaluates batched elements by
   their batches (``ElementBatch::updateInternalState``), e.g. after the
   solution of a ``LinearStatic`` problem.

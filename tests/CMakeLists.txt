@@ -193,6 +193,9 @@ if (USE_SM)
         oofem_batch_split_ctest(quasicontinuum3d_batch01.in
             "Batched elements (domain 1): 0 of 804"
             "  object oriented path: 24 elements, LTRSpace: no material")
+        oofem_batch_split_ctest(nldyn_batch01.in
+            "Batched elements (domain 1): 4 of 4"
+            "  batch PlaneStress2d + MisesMat (plane stress): 4 elements, 16 integration points")
     endif()
     if (USE_PETSC)
         # PETSc-only inputs live below the general SM directory so builds

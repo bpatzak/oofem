@@ -62,6 +62,7 @@ BatchManager :: build()
 {
     this->batches.clear();
     this->batchOf.clear();
+    this->positionOf.clear();
     this->disabled = false;
     if ( this->mode == 0 ) {
         return;
@@ -188,6 +189,7 @@ BatchManager :: build()
     }
 
     this->batchOf.assign(nelem, -1);
+    this->positionOf.assign(nelem, -1);
     for ( auto &g : groups ) {
         Material *mat = g.second.first;
         auto &elems = g.second.second;
@@ -197,8 +199,9 @@ BatchManager :: build()
                                                        giveMaterialKernelKey(mat->giveClassName(), gm) ).c_str() );
         mk->initialize(mat);
         ek->initialize(elems);
-        for ( Element *e : elems ) {
-            this->batchOf [ e->giveNumber() - 1 ] = ( int ) this->batches.size();
+        for ( std::size_t k = 0; k < elems.size(); k++ ) {
+            this->batchOf [ elems [ k ]->giveNumber() - 1 ] = ( int ) this->batches.size();
+            this->positionOf [ elems [ k ]->giveNumber() - 1 ] = ( int ) k;
         }
         this->batches.push_back( std::make_unique< ElementBatch >(this->domain, std::move(ek), std::move(mk), elems,
                                                                   this->precomputedGeometry) );
@@ -316,6 +319,19 @@ BatchManager :: updateInternalState(TimeStep *tStep)
 {
     for ( auto &b : this->batches ) {
         b->updateInternalState(tStep);
+    }
+}
+
+
+void
+BatchManager :: pushTempState(const Element &e) const
+{
+    if ( this->disabled || this->batchOf.empty() ) {
+        return;
+    }
+    const int b = this->batchOf [ e.giveNumber() - 1 ];
+    if ( b >= 0 ) {
+        this->batches [ b ]->pushTempState(this->positionOf [ e.giveNumber() - 1 ]);
     }
 }
 

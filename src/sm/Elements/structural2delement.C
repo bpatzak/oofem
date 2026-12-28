@@ -33,6 +33,7 @@
  */
 
 #include "sm/Elements/structural2delement.h"
+#include "batch/batchmanager.h"
 #include "sm/Elements/solid2dloop.h"
 #include "engngm.h"
 #include "feinterpol2d.h"
@@ -44,6 +45,21 @@
 #include "paramkey.h"
 
 namespace oofem {
+
+namespace {
+/**
+ * Before an object oriented evaluation of a batched element: the temp state of the last batched evaluation into its
+ * statuses (BatchManager::pushTempState), which the material kernels of the batch keep in their arrays until the end
+ * of the step (e.g. NonLinearDynamic computes K v by the elements between the batched evaluations).
+ */
+void pushBatchTempState(Element &e)
+{
+    if ( const BatchManager *bm = e.giveDomain()->giveBatchManager() ) {
+        bm->pushTempState(e);
+    }
+}
+} // end anonymous namespace
+
 
 Structural2DElement::Structural2DElement(int n, Domain *aDomain) :
     NLStructuralElement(n, aDomain)
@@ -129,6 +145,7 @@ Structural2DElement::computeVolumeAround(GaussPoint *gp)
 void
 Structural2DElement::giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord)
 {
+    pushBatchTempState(* this);
     const Solid2dSmallStrainLoop *loop = this->giveSmallStrainLoop();
     // one integration rule, as computeStiffnessMatrix and updateInternalState (the loop evaluates the default one);
     // at large deformations not in the updated Lagrangian formulation (Cauchy stress, generic loop)
@@ -162,6 +179,7 @@ Structural2DElement::isTangentIndependentOfDisplacements() const
 void
 Structural2DElement::computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep)
 {
+    pushBatchTempState(* this);
     // the conditions of the fixed size loop (see isTangentIndependentOfDisplacements)
     const Solid2dSmallStrainLoop *loop = this->giveSmallStrainLoop();
     if ( this->isTangentIndependentOfDisplacements() ) {
@@ -189,6 +207,7 @@ Structural2DElement::computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode
 void
 Structural2DElement::updateInternalState(TimeStep *tStep)
 {
+    pushBatchTempState(* this);
     const Solid2dSmallStrainLoop *loop = this->giveSmallStrainLoop();
     if ( loop && integrationRulesArray.size() == 1 ) {
         if ( nlGeometry == 0 ) {
