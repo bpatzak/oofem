@@ -255,19 +255,33 @@ public:
     /// Iteratively calls giveRealStressVector_3d to find the stress controlled equal to zero·
     virtual FloatArray giveFirstPKStressVector_StressControl(const FloatArray &reducedvF, const IntArray &FControl, GaussPoint *gp, TimeStep *tStep) const;
     /**
+     * Whether the material defines its response at large deformations itself (giveFirstPKStressVector_3d and
+     * give3dMaterialStiffnessMatrix_dPdF of its own: hyperelastic and user materials) instead of applying its small
+     * strain response to the Green-Lagrange strain (the defaults). Decides how the defaults of the reduced modes at
+     * large deformations work (giveFirstPKStressVector_PlaneStress, giveFirstPKStressVector_1d and their dP/dF): a
+     * material with this flag through its 3D first Piola-Kirchhoff stress, the others through their own small strain
+     * response of the mode, which may differ from the 3D one evaluated at a point of that mode. A material that
+     * overrides giveFirstPKStressVector_3d must return true.
+     */
+    virtual bool providesLargeDeformationResponse() const { return false; }
+    /**
      * First Piola-Kirchhoff stress in plane stress (11, 22, 12, 21) of the deformation in the plane vF (the same
-     * components). Default: giveFirstPKStressVector_3d with F13 = F23 = F31 = F32 = 0 and the thickness stretch F33
-     * from P33 = 0 (Newton's method with dP33/dF33). The out-of-plane shear stresses are not driven to zero, which is
-     * exact for materials that do not couple the deformation in the plane with the out-of-plane shear (isotropic,
-     * orthotropic with axes in the plane); a material with such a coupling must override this method and
-     * givePlaneStressStiffnessMatrix_dPdF.
+     * components). Default for a small strain material (see providesLargeDeformationResponse): P = F S of its plane
+     * stress response S (giveRealStressVector_PlaneStress) at the Green-Lagrange strain (F33 internal to the material,
+     * kept as 1 in the status). For a material with its own large deformation response: giveFirstPKStressVector_3d with
+     * F13 = F23 = F31 = F32 = 0 and the thickness stretch F33 from P33 = 0 (Newton's method with dP33/dF33); the
+     * out-of-plane shear stresses are not driven to zero, which is exact for materials that do not couple the
+     * deformation in the plane with the out-of-plane shear (isotropic, orthotropic with axes in the plane); a material
+     * with such a coupling must override this method and givePlaneStressStiffnessMatrix_dPdF.
      */
     virtual FloatArrayF< 4 >giveFirstPKStressVector_PlaneStress(const FloatArrayF< 4 > &vF, GaussPoint *gp, TimeStep *tStep) const;
     /**
-     * First Piola-Kirchhoff stress P11 of uniaxial stress for the axial stretch vF (F11). Default:
-     * giveFirstPKStressVector_3d with the shear components of F zero and the lateral stretches F22, F33 from
-     * P22 = P33 = 0 (Newton's method); exact for materials that do not couple the axial stretch with shear, others
-     * must override this method and give1dStressStiffnessMatrix_dPdF.
+     * First Piola-Kirchhoff stress P11 of uniaxial stress for the axial stretch vF (F11). Default for a small strain
+     * material (see providesLargeDeformationResponse): P11 = F11 S11 of its uniaxial response (giveRealStressVector_1d)
+     * at the Green-Lagrange strain. For a material with its own large deformation response: giveFirstPKStressVector_3d
+     * with the shear components of F zero and the lateral stretches F22, F33 from P22 = P33 = 0 (Newton's method);
+     * exact for materials that do not couple the axial stretch with shear, others must override this method and
+     * give1dStressStiffnessMatrix_dPdF.
      */
     virtual FloatArrayF< 1 >giveFirstPKStressVector_1d(const FloatArrayF< 1 > &vF, GaussPoint *gp, TimeStep *tStep) const;
     //@}
@@ -547,8 +561,8 @@ public:
      */
     //@{
     virtual FloatMatrixF< 3, 3 >givePlaneStressStiffMtrx(MatResponseMode mmode, GaussPoint *gp, TimeStep *tStep) const;
-    /// dP/dF in plane stress (4 x 4); default: the 3D dP/dF condensed over the thickness stretch F33 (P33 = 0), for
-    /// materials without a coupling of the plane with the out-of-plane shear (see giveFirstPKStressVector_PlaneStress).
+    /// dP/dF in plane stress (4 x 4); default: from the plane stress dS/dE (givePlaneStressStiffMtrx) for a small strain
+    /// material, else the 3D dP/dF condensed over the thickness stretch F33 (see giveFirstPKStressVector_PlaneStress).
     virtual FloatMatrixF< 4, 4 >givePlaneStressStiffnessMatrix_dPdF(MatResponseMode mmode, GaussPoint *gp, TimeStep *tStep) const;
 
     virtual void givePlaneStressStiffMtrx_dCde(FloatMatrix &answer,
@@ -596,7 +610,8 @@ public:
      */
     //@{
     virtual FloatMatrixF< 1, 1 >give1dStressStiffMtrx(MatResponseMode mmode, GaussPoint *gp, TimeStep *tStep) const;
-    /// dP11/dF11 of uniaxial stress; default: the 3D dP/dF condensed over the lateral stretches F22, F33 (P22 = P33 = 0).
+    /// dP11/dF11 of uniaxial stress; default: S11 + F11^2 dS11/dE11 (give1dStressStiffMtrx) for a small strain material,
+    /// else the 3D dP/dF condensed over the lateral stretches F22, F33 (see giveFirstPKStressVector_1d).
     virtual FloatMatrixF< 1, 1 >give1dStressStiffnessMatrix_dPdF(MatResponseMode mmode, GaussPoint *gp, TimeStep *tStep) const;
 
     virtual void give1dStressStiffMtrx_dCde(FloatMatrix &answer,

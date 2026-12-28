@@ -1,5 +1,5 @@
 nlgeo1d01.out
-Uniaxial stress at large deformations, analytic: Truss1d bars with nlgeo 1 and isole (Saint Venant-Kirchhoff: S = C E, E = 1, nu = 0.3, area 0.01), bar A (elements 1, 2) stretched by lambda = 1.5, bar B (elements 3, 4) by lambda = 1 + 1e-6, the middle nodes free. The default first Piola-Kirchhoff stress of StructuralMaterial in 1D finds the lateral stretches from P22 = P33 = 0 (it passed F to the small strain stress control as strains, with the plane stress mask) and the default dP/dF condenses them (it took the small strain stiffness). Exact: E11 = (lambda^2 - 1) / 2, P11 = lambda E11, F22 = F33 = sqrt(1 - 2 nu E11), the reaction -P11 area, the middle displacement (lambda - 1) / 2
+Uniaxial stress at large deformations, analytic: Truss1d bars with nlgeo 1 and isole (Saint Venant-Kirchhoff: S = C E, E = 1, nu = 0.3, area 0.01), bar A (elements 1, 2) stretched by lambda = 1.5, bar B (elements 3, 4) by lambda = 1 + 1e-6, the middle nodes free. The default first Piola-Kirchhoff stress and dP/dF of StructuralMaterial in 1D for a small strain material: P11 = F11 S11 of its uniaxial response at the Green-Lagrange strain (before the fix of the 1D defaults they passed F to the small strain stress control as strains, with the plane stress mask, and took the small strain stiffness). Exact: E11 = (lambda^2 - 1) / 2, P11 = lambda E11, the reaction -P11 area, the middle displacement (lambda - 1) / 2
 NonLinearStatic nsteps 4 controlmode 1 stiffmode 0 rtolv 1e-12 maxiter 50 manrmsteps 1 lstype 0 smtype 0 nmodules 1
 errorcheck
 domain 1dTruss
@@ -28,8 +28,5 @@ PiecewiseLinFunction 1 nPoints 2 t 2 0. 3. f(t) 2 0. 1.
 #REACTION tStep 4 number 1 dof 1 value -9.375e-03 tolerance 1e-10
 #REACTION tStep 4 number 4 dof 1 value -1.0000015e-08 tolerance 1e-15
 #ELEMENT tStep 4 number 1 gp 1 keyword 92 component 1 value 0.9375 tolerance 1e-8
-#ELEMENT tStep 4 number 1 gp 1 keyword 91 component 2 value 7.90569415e-01 tolerance 1e-8
-#ELEMENT tStep 4 number 2 gp 1 keyword 91 component 3 value 7.90569415e-01 tolerance 1e-8
 #ELEMENT tStep 4 number 3 gp 1 keyword 92 component 1 value 1.0000015e-06 tolerance 1e-13
-#ELEMENT tStep 4 number 4 gp 1 keyword 91 component 2 value 9.9999970e-01 tolerance 1e-12
 #%END_CHECK%

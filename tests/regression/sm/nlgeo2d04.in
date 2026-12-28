@@ -1,5 +1,5 @@
 nlgeo2d04.out
-Plane stress at large deformations, analytic: a uniaxial stretch lambda = 1.5 of unit squares of PlaneStress2d, TrPlaneStress2d (two) and QPlaneStress2d with nlgeo 1 and isole (Saint Venant-Kirchhoff: S = C E, E = 1, nu = 0.3), the left edge u = 0, the bottom edge v = 0, the right edge u = 0.5, the top edge free. The default plane stress first Piola-Kirchhoff stress of StructuralMaterial finds the thickness stretch from P33 = 0 (it took the deformation gradient for small strains) and the default plane stress dP/dF condenses only F33 (it inverted the 9 x 9 dP/dF, singular at zero stress). Exact: E11 = (lambda^2 - 1) / 2 = 0.625, S11 = E E11, P11 = lambda S11 = 0.9375, E22 = E33 = -nu E11, F22 = F33 = sqrt(1 - 2 nu E11) = 0.790569415, the top displacement v = F22 - 1
+Plane stress at large deformations, analytic: a uniaxial stretch lambda = 1.5 of unit squares of PlaneStress2d, TrPlaneStress2d (two) and QPlaneStress2d with nlgeo 1 and isole (Saint Venant-Kirchhoff: S = C E, E = 1, nu = 0.3), the left edge u = 0, the bottom edge v = 0, the right edge u = 0.5, the top edge free. The default plane stress first Piola-Kirchhoff stress and dP/dF of StructuralMaterial for a small strain material: P = F S of its plane stress response at the Green-Lagrange strain (before the fix of the plane stress defaults they took the deformation gradient for small strains and inverted the singular 9 x 9 dP/dF). Exact: E11 = (lambda^2 - 1) / 2 = 0.625, S11 = E E11, P11 = lambda S11 = 0.9375, E22 = -nu E11, F22 = sqrt(1 - 2 nu E11) = 0.790569415, the top displacement v = F22 - 1
 NonLinearStatic nsteps 4 controlmode 1 stiffmode 0 rtolv 1e-12 maxiter 50 manrmsteps 1 lstype 0 smtype 0 nmodules 1
 errorcheck
 domain 2dPlaneStress
@@ -44,10 +44,6 @@ Set 4 elementranges {(1 4)}
 #NODE tStep 4 number 11 dof 2 unknown d value -2.09430585e-01 tolerance 1e-8
 #NODE tStep 4 number 15 dof 2 unknown d value -2.09430585e-01 tolerance 1e-8
 #ELEMENT tStep 4 number 1 gp 1 keyword 92 component 1 value 0.9375 tolerance 1e-8
-#ELEMENT tStep 4 number 1 gp 1 keyword 91 component 2 value 7.90569415e-01 tolerance 1e-8
-#ELEMENT tStep 4 number 1 gp 1 keyword 91 component 3 value 7.90569415e-01 tolerance 1e-8
 #ELEMENT tStep 4 number 2 gp 1 keyword 92 component 1 value 0.9375 tolerance 1e-8
-#ELEMENT tStep 4 number 3 gp 1 keyword 91 component 3 value 7.90569415e-01 tolerance 1e-8
 #ELEMENT tStep 4 number 4 gp 1 keyword 92 component 1 value 0.9375 tolerance 1e-8
-#ELEMENT tStep 4 number 4 gp 1 keyword 91 component 3 value 7.90569415e-01 tolerance 1e-8
 #%END_CHECK%

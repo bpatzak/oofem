@@ -1,0 +1,43 @@
+nlgeo1d02.out
+Uniaxial stress at large deformations with materials of the two kinds: Truss1d bars with nlgeo 1. Bar A (elements 1, 2): MooneyRivlinCompressibleMat, a material with its own large deformation response (providesLargeDeformationResponse): the default 1D first Piola-Kirchhoff stress takes its 3D stress with the lateral stretches F22 = F33 from P22 = P33 = 0, stretched by lambda = 1.5. Bars B (elements 3, 4) and C (element 5): idm1, a small strain material whose 3D response is not valid at a 1D point (it branches on the material mode: "dimension mismatch" before): the default takes its own uniaxial response at the Green-Lagrange strain, P11 = F11 S11; B elastic (e0 10) stretched by 1.5, exact P11 = lambda E (lambda^2 - 1) / 2 = 0.9375; C damaged (e0 0.05) by a prescribed stretch 1.2. References of A and C from the run
+NonLinearStatic nsteps 4 controlmode 1 stiffmode 0 rtolv 1e-12 maxiter 50 manrmsteps 1 lstype 0 smtype 0 nmodules 1
+errorcheck
+domain 1dTruss
+OutputManager tstep_all dofman_all element_all
+ndofman 8 nelem 5 ncrosssect 1 nmat 3 nbc 4 nic 0 nltf 1 nset 0
+node 1 coords 3 0.0 0. 0. bc 1 1
+node 2 coords 3 0.5 0. 0.
+node 3 coords 3 1.0 0. 0. bc 1 2
+node 4 coords 3 2.0 0. 0. bc 1 1
+node 5 coords 3 2.5 0. 0.
+node 6 coords 3 3.0 0. 0. bc 1 2
+node 7 coords 3 4.0 0. 0. bc 1 1
+node 8 coords 3 5.0 0. 0. bc 1 3
+truss1d 1 nodes 2 1 2 mat 1 crossSect 1 nlgeo 1
+truss1d 2 nodes 2 2 3 mat 1 crossSect 1 nlgeo 1
+truss1d 3 nodes 2 4 5 mat 2 crossSect 1 nlgeo 1
+truss1d 4 nodes 2 5 6 mat 2 crossSect 1 nlgeo 1
+truss1d 5 nodes 2 7 8 mat 3 crossSect 1 nlgeo 1
+SimpleCS 1 area 0.01
+MooneyRivlinCompressibleMat 1 d 0. C1 0.4 C2 0.1 K 5.
+idm1 2 d 0. E 1. n 0.3 tAlpha 0. equivstraintype 0 damlaw 0 e0 10. wf 100.
+idm1 3 d 0. E 1. n 0.3 tAlpha 0. equivstraintype 0 damlaw 0 e0 0.05 wf 10.
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 1 values 1 0.
+BoundaryCondition 2 loadTimeFunction 1 dofs 1 1 values 1 0.5
+BoundaryCondition 3 loadTimeFunction 1 dofs 1 1 values 1 0.2
+BoundaryCondition 4 loadTimeFunction 1 dofs 1 1 values 1 0.
+PiecewiseLinFunction 1 nPoints 2 t 2 0. 3. f(t) 2 0. 1.
+
+#%BEGIN_CHECK%
+#NODE tStep 4 number 2 dof 1 unknown d value 2.50000000e-01 tolerance 2e-08
+#REACTION tStep 4 number 1 dof 1 value -8.95355309e-03 tolerance 9e-10
+#ELEMENT tStep 4 number 1 gp 1 keyword 92 component 1 value 8.95355309e-01 tolerance 9e-08
+#ELEMENT tStep 4 number 1 gp 1 keyword 91 component 2 value 8.53879848e-01 tolerance 9e-08
+#ELEMENT tStep 4 number 2 gp 1 keyword 91 component 3 value 8.53879848e-01 tolerance 9e-08
+#ELEMENT tStep 4 number 5 gp 1 keyword 92 component 1 value 5.89836251e-02 tolerance 6e-09
+#ELEMENT tStep 4 number 5 gp 1 keyword 52 component 1 value 7.76577178e-01 tolerance 8e-08
+#REACTION tStep 4 number 7 dof 1 value -5.89836251e-04 tolerance 6e-11
+#NODE tStep 4 number 5 dof 1 unknown d value 0.25 tolerance 1e-10
+#REACTION tStep 4 number 4 dof 1 value -9.375e-03 tolerance 1e-10
+#ELEMENT tStep 4 number 3 gp 1 keyword 92 component 1 value 0.9375 tolerance 1e-8
+#%END_CHECK%

@@ -1,5 +1,5 @@
 nlgeo2d03.out
-Fixed size loop of the plane stress elements at large deformations (Solid2dLoop, nlgeo 1, total Lagrangian: F with 4 components; PlaneStress2d with the rows du/dy, dv/dx of BH at the element center) and the default plane stress first Piola-Kirchhoff stress and dP/dF of StructuralMaterial (the thickness stretch F33 from P33 = 0, dP/dF condensed over F33): the mesh of solid2dloop01 (PlaneStress2d, TrPlaneStress2d, QPlaneStress2d, QTrPlaneStress2d, Q9PlaneStress2d) without material orientation, isole (Saint Venant-Kirchhoff), the nodal loads of solid2dloop01 in 8 steps (displacements up to 3.8 on elements of size 1); references from the fixed size loop, equal to those of the generic loop (NLStructuralElement, checked when the deck was made); first Piola-Kirchhoff stress (92) and the thickness stretch F33 (91, component 3) of the integration points, reactions
+Fixed size loop of the plane stress elements at large deformations (Solid2dLoop, nlgeo 1, total Lagrangian: F with 4 components; PlaneStress2d with the rows du/dy, dv/dx of BH at the element center) and the default plane stress first Piola-Kirchhoff stress and dP/dF of StructuralMaterial for a small strain material (P = F S of its plane stress response at the Green-Lagrange strain): the mesh of solid2dloop01 (PlaneStress2d, TrPlaneStress2d, QPlaneStress2d, QTrPlaneStress2d, Q9PlaneStress2d) without material orientation, isole (Saint Venant-Kirchhoff), the nodal loads of solid2dloop01 in 8 steps (displacements up to 3.8 on elements of size 1); references from the fixed size loop, equal to those of the generic loop (NLStructuralElement, checked when the deck was made); first Piola-Kirchhoff stress (92) of the integration points, reactions
 NonLinearStatic nsteps 8 controlmode 1 stiffmode 0 rtolv 1e-10 maxiter 50 manrmsteps 1 lstype 0 smtype 0 nmodules 1
 errorcheck
 domain 2dPlaneStress
@@ -90,50 +90,40 @@ Set 3 nodes 13 5 6 9 10 15 16 23 26 27 29 37 38 45
 #ELEMENT tStep 8 number 1 gp 1 keyword 92 component 2 value -7.02230176e-02 tolerance 7e-09
 #ELEMENT tStep 8 number 1 gp 1 keyword 92 component 6 value -8.61258867e-02 tolerance 9e-09
 #ELEMENT tStep 8 number 1 gp 1 keyword 92 component 9 value -5.15775641e-01 tolerance 5e-08
-#ELEMENT tStep 8 number 1 gp 1 keyword 91 component 3 value 9.10040469e-01 tolerance 9e-08
 #ELEMENT tStep 8 number 2 gp 1 keyword 92 component 1 value 2.17409015e-01 tolerance 2e-08
 #ELEMENT tStep 8 number 2 gp 1 keyword 92 component 2 value -2.71121915e-02 tolerance 3e-09
 #ELEMENT tStep 8 number 2 gp 1 keyword 92 component 6 value 9.43837139e-03 tolerance 9e-10
 #ELEMENT tStep 8 number 2 gp 1 keyword 92 component 9 value -4.30424576e-01 tolerance 4e-08
-#ELEMENT tStep 8 number 2 gp 1 keyword 91 component 3 value 8.84651192e-01 tolerance 9e-08
 #ELEMENT tStep 8 number 3 gp 1 keyword 92 component 1 value 7.21313839e-02 tolerance 7e-09
 #ELEMENT tStep 8 number 3 gp 1 keyword 92 component 2 value 1.70719536e-01 tolerance 2e-08
 #ELEMENT tStep 8 number 3 gp 1 keyword 92 component 6 value -1.83250442e-01 tolerance 2e-08
 #ELEMENT tStep 8 number 3 gp 1 keyword 92 component 9 value -3.04617015e-01 tolerance 3e-08
-#ELEMENT tStep 8 number 3 gp 1 keyword 91 component 3 value 9.58131751e-01 tolerance 1e-07
 #ELEMENT tStep 8 number 4 gp 1 keyword 92 component 1 value 3.96746453e-01 tolerance 4e-08
 #ELEMENT tStep 8 number 4 gp 1 keyword 92 component 2 value 3.55378257e-01 tolerance 4e-08
 #ELEMENT tStep 8 number 4 gp 1 keyword 92 component 6 value -3.14883997e-01 tolerance 3e-08
 #ELEMENT tStep 8 number 4 gp 1 keyword 92 component 9 value -6.07034479e-01 tolerance 6e-08
-#ELEMENT tStep 8 number 4 gp 1 keyword 91 component 3 value 8.37341419e-01 tolerance 8e-08
 #ELEMENT tStep 8 number 5 gp 1 keyword 92 component 1 value 5.30581737e-01 tolerance 5e-08
 #ELEMENT tStep 8 number 5 gp 1 keyword 92 component 2 value 1.78312371e-01 tolerance 2e-08
 #ELEMENT tStep 8 number 5 gp 1 keyword 92 component 6 value -1.02581027e-01 tolerance 1e-08
 #ELEMENT tStep 8 number 5 gp 1 keyword 92 component 9 value -9.59066714e-01 tolerance 1e-07
-#ELEMENT tStep 8 number 5 gp 1 keyword 91 component 3 value 7.57437459e-01 tolerance 8e-08
 #ELEMENT tStep 8 number 6 gp 1 keyword 92 component 1 value 3.32579712e-01 tolerance 3e-08
 #ELEMENT tStep 8 number 6 gp 1 keyword 92 component 2 value -2.51750831e-01 tolerance 3e-08
 #ELEMENT tStep 8 number 6 gp 1 keyword 92 component 6 value 8.07161177e-02 tolerance 8e-09
 #ELEMENT tStep 8 number 6 gp 1 keyword 92 component 9 value -5.59213576e-01 tolerance 6e-08
-#ELEMENT tStep 8 number 6 gp 1 keyword 91 component 3 value 8.65615490e-01 tolerance 9e-08
 #ELEMENT tStep 8 number 7 gp 1 keyword 92 component 1 value 1.21366998e-01 tolerance 1e-08
 #ELEMENT tStep 8 number 7 gp 1 keyword 92 component 2 value 1.61116742e-01 tolerance 2e-08
 #ELEMENT tStep 8 number 7 gp 1 keyword 92 component 6 value -1.90221171e-01 tolerance 2e-08
 #ELEMENT tStep 8 number 7 gp 1 keyword 92 component 9 value -4.29323807e-01 tolerance 4e-08
-#ELEMENT tStep 8 number 7 gp 1 keyword 91 component 3 value 9.51556406e-01 tolerance 1e-07
 #ELEMENT tStep 8 number 8 gp 1 keyword 92 component 1 value 3.52793356e-01 tolerance 4e-08
 #ELEMENT tStep 8 number 8 gp 1 keyword 92 component 2 value 2.28739767e-01 tolerance 2e-08
 #ELEMENT tStep 8 number 8 gp 1 keyword 92 component 6 value -2.24236280e-01 tolerance 2e-08
 #ELEMENT tStep 8 number 8 gp 1 keyword 92 component 9 value -6.62294077e-01 tolerance 7e-08
-#ELEMENT tStep 8 number 8 gp 1 keyword 91 component 3 value 8.65143176e-01 tolerance 9e-08
 #ELEMENT tStep 8 number 9 gp 1 keyword 92 component 1 value -1.38841713e-01 tolerance 1e-08
 #ELEMENT tStep 8 number 9 gp 1 keyword 92 component 2 value 6.58645146e-02 tolerance 7e-09
 #ELEMENT tStep 8 number 9 gp 1 keyword 92 component 6 value -8.58394620e-02 tolerance 9e-09
 #ELEMENT tStep 8 number 9 gp 1 keyword 92 component 9 value 1.27688856e-02 tolerance 1e-09
-#ELEMENT tStep 8 number 9 gp 1 keyword 91 component 3 value 1.05855333e+00 tolerance 1e-07
 #ELEMENT tStep 8 number 10 gp 1 keyword 92 component 1 value 2.04298915e-01 tolerance 2e-08
 #ELEMENT tStep 8 number 10 gp 1 keyword 92 component 2 value -1.97634851e-01 tolerance 2e-08
 #ELEMENT tStep 8 number 10 gp 1 keyword 92 component 6 value 8.04521011e-02 tolerance 8e-09
 #ELEMENT tStep 8 number 10 gp 1 keyword 92 component 9 value -4.76657092e-01 tolerance 5e-08
-#ELEMENT tStep 8 number 10 gp 1 keyword 91 component 3 value 8.68266771e-01 tolerance 9e-08
 #%END_CHECK%

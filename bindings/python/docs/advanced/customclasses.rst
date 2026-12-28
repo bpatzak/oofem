@@ -163,6 +163,12 @@ Each matteril model must define its material status contatining its internal sta
 
 You can follow https://github.com/oofem/oofem/blob/master/bindings/python/tests/test_4.py for a complete illustration.
 
+A material that defines its own response at large deformations (overrides ``giveFirstPKStressVector_3d`` and
+``give3dMaterialStiffnessMatrix_dPdF``) must also override ``providesLargeDeformationResponse`` to return ``True``:
+plane stress and 1D elements with ``nlgeo 1`` then use its 3D first Piola-Kirchhoff stress (with the free stretches
+from the stress condition of the mode), otherwise they apply its small strain response to the Green-Lagrange strain
+(see ``bindings/python/tests/test_largedeformationflag.py``).
+
 Custom equation numbering
 -------------------------
 The equation numbering of a problem follows the order in which its dof managers get their equation numbers. The order

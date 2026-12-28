@@ -47,6 +47,13 @@ matrix, which gives the strains in Voigt form when multiplied with the solution 
 :math:`\textbf{a}`,  :math:`\textbf{B}_H` should give the displacement gradient in Voigt
 form with 9 components for a full 3D state.
 
+In plane stress and in 1D (trusses) a material without its own large deformation response (a small strain material,
+whose stress is computed from the Green-Lagrange strain) is evaluated in its own plane stress or uniaxial mode; the
+thickness stretch :math:`F_{33}` (in 1D also :math:`F_{22}`) is then internal to the material and the deformation
+gradient it reports (the internal state ``IST_DeformationGradientTensor``, the ``F`` line of the output) has these
+components equal to 1. Materials with their own large deformation response (the hyperelastic ones) report the
+stretches that make the out-of-plane stresses vanish.
+
 .. table:: Nonlinear geometry modes
    :name: strain_tensor_table
    :widths: 13 30

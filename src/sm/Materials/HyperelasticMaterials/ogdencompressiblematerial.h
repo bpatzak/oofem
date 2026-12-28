@@ -89,6 +89,8 @@ public:
                                                            GaussPoint *gp,
                                                            TimeStep *tStep) const override;
 
+    /// Its own response at large deformations (see StructuralMaterial::providesLargeDeformationResponse).
+    bool providesLargeDeformationResponse() const override { return true; }
     FloatArrayF< 9 >giveFirstPKStressVector_3d(const FloatArrayF< 9 > &vF, GaussPoint *gp, TimeStep *tStep) const override;
 
     virtual void initializeFrom(const std::shared_ptr<InputRecord> &ir) override;

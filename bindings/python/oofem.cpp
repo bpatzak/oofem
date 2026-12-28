@@ -599,11 +599,14 @@ template <class ElementBase = oofem::Element> struct PyElement : public PyFemCom
     
 #ifdef __SM_MODULE
     template <class StructuralMaterialBase = oofem::StructuralMaterial> struct PyStructuralMaterial : public PyMaterial<StructuralMaterialBase> {
-        NB_TRAMPOLINE(PyMaterial<StructuralMaterialBase>,50);
+        NB_TRAMPOLINE(PyMaterial<StructuralMaterialBase>,52);
         PY_USING(PyMaterial<StructuralMaterial>::PyMaterial);
         // trampoline (need one for each virtual method)
         bool hasMaterialModeCapability(oofem::MaterialMode mode) const override {
             PYBIND11_OVERLOAD(bool, StructuralMaterialBase, hasMaterialModeCapability, mode);
+        }
+        bool providesLargeDeformationResponse() const override {
+            PYBIND11_OVERLOAD(bool, StructuralMaterialBase, providesLargeDeformationResponse, );
         }
         const char *giveClassName() const override {
             PYBIND11_OVERLOAD(const char*, StructuralMaterialBase, giveClassName, );
@@ -1523,6 +1526,7 @@ PYBIND11_MODULE(oofempy, m) {
 #ifdef __SM_MODULE
     py::class_<oofem::StructuralMaterial, oofem::Material, PyStructuralMaterial<>>(m, "StructuralMaterial")
         .def(py::init<int, oofem::Domain*>())
+        .def("providesLargeDeformationResponse", &oofem::StructuralMaterial::providesLargeDeformationResponse)
         .def("giveStatus", &oofem::StructuralMaterial::giveStatus, py::return_value_policy::reference)
         .def("CreateStatus", &oofem::StructuralMaterial::CreateStatus, py::return_value_policy::reference)
     ;

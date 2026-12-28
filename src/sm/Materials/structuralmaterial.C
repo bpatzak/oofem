@@ -459,8 +459,33 @@ StructuralMaterial::giveFirstPKStressVector_StressControl(const FloatArray &redu
 FloatArrayF< 4 >
 StructuralMaterial::giveFirstPKStressVector_PlaneStress(const FloatArrayF< 4 > &reducedvF, GaussPoint *gp, TimeStep *tStep) const
 {
-    // The deformation in the plane (F 11, 22, 12, 21) with F13 = F23 = F31 = F32 = 0; the thickness stretch F33 from
-    // the plane stress condition P33 = 0, from the converged F33 of the status. (Only F33 is free: freeing the
+    auto status = static_cast< StructuralMaterialStatus * >( this->giveStatus(gp) );
+    if ( !this->providesLargeDeformationResponse() ) {
+        // A small strain material at large deformations (as giveFirstPKStressVector_3d): its own plane stress response
+        // S(E) at the Green-Lagrange strain, P = F S. With F13 = F23 = F31 = F32 = 0, P33 = F33 S33, so the plane
+        // stress condition of the material (S33 = 0) is that of P; the material evaluates its plane stress mode (its 3D
+        // response at a plane stress point need not be valid: it may branch on the material mode). The thickness
+        // stretch stays internal to the material: F33 is kept as 1 in the status.
+        const double F11 = reducedvF [ 0 ], F22 = reducedvF [ 1 ], F12 = reducedvF [ 2 ], F21 = reducedvF [ 3 ];
+        const FloatArrayF< 3 >vE { 0.5 * ( F11 * F11 + F21 * F21 - 1. ), 0.5 * ( F12 * F12 + F22 * F22 - 1. ),
+                                   F11 * F12 + F21 * F22 };
+        auto vS = this->giveRealStressVector_PlaneStress(vE, gp, tStep);
+        const double S11 = vS [ 0 ], S22 = vS [ 1 ], S12 = vS [ 2 ];
+        const FloatArrayF< 4 >vP { F11 * S11 + F12 * S12, F21 * S12 + F22 * S22, F11 * S12 + F12 * S22,
+                                   F21 * S11 + F22 * S12 };
+        FloatArrayF< 9 >vF9;
+        vF9 [ 0 ] = F11;
+        vF9 [ 1 ] = F22;
+        vF9 [ 2 ] = 1.;
+        vF9 [ 5 ] = F12;
+        vF9 [ 8 ] = F21;
+        status->letTempPVectorBe(assemble< 9 >(vP, { 0, 1, 5, 8 }) );
+        status->letTempFVectorBe(vF9);
+        return vP;
+    }
+    // A material with its own response at large deformations: its 3D first Piola-Kirchhoff stress with the deformation
+    // in the plane (F 11, 22, 12, 21), F13 = F23 = F31 = F32 = 0, and the thickness stretch F33 from the plane stress
+    // condition P33 = 0, from the converged F33 of the status. (Only F33 is free: freeing the
     // out-of-plane shear components too would bring in the rotations about the in-plane axes, to which dP/dF is
     // singular at zero stress.) Newton's method with dP33/dF33 of the 3D tangent (at the state of the last evaluation),
     // safeguarded by a bracket lo < F33 < hi with P33(lo) < 0 < P33(hi) (lo starts at 0, where P33 is negative or, for
@@ -471,7 +496,6 @@ StructuralMaterial::giveFirstPKStressVector_PlaneStress(const FloatArrayF< 4 > &
     // exists (Saint Venant-Kirchhoff under a large stretch in the plane, P33 -> 0 at F33 -> 0), the iteration ends
     // near F33 = 0; this happens at far iterates of the global iteration, which then moves on (an error would stop
     // analyses that converge: sm/nlgeo2d03), so the stretch is not checked here.
-    auto status = static_cast< StructuralMaterialStatus * >( this->giveStatus(gp) );
     const FloatArray &Fc = status->giveFVector();
     double F33 = Fc.giveSize() == 9 && Fc [ 2 ] > 0. ? Fc [ 2 ] : 1.;
     double lo = 0., hi = -1.; // hi < 0: no upper bound yet
@@ -515,8 +539,25 @@ StructuralMaterial::giveFirstPKStressVector_PlaneStress(const FloatArrayF< 4 > &
 FloatArrayF< 1 >
 StructuralMaterial::giveFirstPKStressVector_1d(const FloatArrayF< 1 > &reducedvF, GaussPoint *gp, TimeStep *tStep) const
 {
-    // The axial stretch F11 with the shear components of F zero; the lateral stretches F22, F33 from the uniaxial
-    // stress condition P22 = P33 = 0 by Newton's method with the 2 x 2 block of dP/dF (at the state of the last
+    auto status = static_cast< StructuralMaterialStatus * >( this->giveStatus(gp) );
+    if ( !this->providesLargeDeformationResponse() ) {
+        // A small strain material at large deformations: its own uniaxial response S11(E11) at the Green-Lagrange
+        // strain, P11 = F11 S11 (see giveFirstPKStressVector_PlaneStress); the lateral stretches stay internal to the
+        // material and are kept as 1 in the status.
+        const double F11 = reducedvF [ 0 ];
+        auto vS = this->giveRealStressVector_1d(FloatArrayF< 1 > { 0.5 * ( F11 * F11 - 1. ) }, gp, tStep);
+        const double P11 = F11 * vS [ 0 ];
+        FloatArrayF< 9 >vF9, vP9;
+        vF9 [ 0 ] = F11;
+        vF9 [ 1 ] = vF9 [ 2 ] = 1.;
+        vP9 [ 0 ] = P11;
+        status->letTempPVectorBe(vP9);
+        status->letTempFVectorBe(vF9);
+        return { P11 };
+    }
+    // A material with its own response at large deformations: its 3D first Piola-Kirchhoff stress with the axial
+    // stretch F11, the shear components of F zero, and the lateral stretches F22, F33 from the uniaxial stress
+    // condition P22 = P33 = 0 by Newton's method with the 2 x 2 block of dP/dF (at the state of the last
     // evaluation), from the converged stretches of the status. Each stretch changes at most by a factor 5 per step, so
     // that it stays positive; if the block has no positive diagonal and determinant (a far global iterate), each
     // stretch takes the step of its diagonal entry, or is halved (P > 0) or doubled (P <= 0) where that entry is not
@@ -525,7 +566,6 @@ StructuralMaterial::giveFirstPKStressVector_1d(const FloatArrayF< 1 > &reducedvF
     // sqrt(1 + 1/nu)), the iteration ends near F22 = F33 = 0, unchecked, as in plane stress (far global iterates). As
     // in plane stress, the shear stresses are not driven to zero (exact without a coupling of the axial stretch with
     // shear).
-    auto status = static_cast< StructuralMaterialStatus * >( this->giveStatus(gp) );
     const FloatArray &Fc = status->giveFVector();
     double F22 = Fc.giveSize() == 9 && Fc [ 1 ] > 0. ? Fc [ 1 ] : 1.;
     double F33 = Fc.giveSize() == 9 && Fc [ 2 ] > 0. ? Fc [ 2 ] : 1.;
@@ -863,6 +903,50 @@ StructuralMaterial::givePlaneStressStiffnessMatrix_dPdF(MatResponseMode mode,
     // giveFirstPKStressVector_PlaneStress): A_pp - A_p3 A_3p / A_33 for p = 11, 22, 12, 21, at the state of the last
     // stress evaluation. The out-of-plane shear components are zero in the plane and not condensed (the inverse of the
     // full 9 x 9 dP/dF, used before, does not exist at zero stress: rotations give no stress).
+    if ( !this->providesLargeDeformationResponse() ) {
+        // A small strain material (see giveFirstPKStressVector_PlaneStress): dP/dF of P = F S(E) with its plane stress
+        // tangent dS/dE, A_iJkL = delta_ik S_JL + F_iM C_MJNL F_kN (C_MJNL the plane stress dS/dE, the shear entries
+        // for both orders of the indices), at the state of the last stress evaluation.
+        auto status = static_cast< StructuralMaterialStatus * >( this->giveStatus(gp) );
+        auto D = this->givePlaneStressStiffMtrx(mode, gp, tStep);
+        const FloatArray &vF = status->giveTempFVector();
+        const FloatArray &vP = status->giveTempPVector();
+        const double F [ 2 ] [ 2 ] = { { vF [ 0 ], vF [ 5 ] }, { vF [ 8 ], vF [ 1 ] } };
+        // S = F^-1 P of the stress stored by giveFirstPKStressVector_PlaneStress (the stress of the material status
+        // has 3 components or, through the 3D route of the plane stress default, 6)
+        const double P [ 2 ] [ 2 ] = { { vP [ 0 ], vP [ 5 ] }, { vP [ 8 ], vP [ 1 ] } };
+        const double detF = F [ 0 ] [ 0 ] * F [ 1 ] [ 1 ] - F [ 0 ] [ 1 ] * F [ 1 ] [ 0 ];
+        if ( !( std::fabs(detF) > 0. ) ) {
+            OOFEM_ERROR("plane stress: the in-plane deformation gradient is singular (det = %g)", detF);
+        }
+        const double Fi [ 2 ] [ 2 ] = { { F [ 1 ] [ 1 ] / detF, -F [ 0 ] [ 1 ] / detF }, { -F [ 1 ] [ 0 ] / detF, F [ 0 ] [ 0 ] / detF } };
+        double S [ 2 ] [ 2 ];
+        for ( int I = 0; I < 2; I++ ) {
+            for ( int J = 0; J < 2; J++ ) {
+                S [ I ] [ J ] = Fi [ I ] [ 0 ] * P [ 0 ] [ J ] + Fi [ I ] [ 1 ] * P [ 1 ] [ J ];
+            }
+        }
+        S [ 0 ] [ 1 ] = S [ 1 ] [ 0 ] = 0.5 * ( S [ 0 ] [ 1 ] + S [ 1 ] [ 0 ] ); // symmetric up to rounding
+        auto v = [] (int I, int J) { return I == J ? I : 2; }; // Voigt index of the plane stress strain and stress
+        auto q = [] (int i, int J) { return i == J ? i : ( i == 0 ? 2 : 3 ); }; // index of F and P (11, 22, 12, 21)
+        FloatMatrixF< 4, 4 >answer;
+        for ( int i = 0; i < 2; i++ ) {
+            for ( int J = 0; J < 2; J++ ) {
+                for ( int k = 0; k < 2; k++ ) {
+                    for ( int L = 0; L < 2; L++ ) {
+                        double a = i == k ? S [ J ] [ L ] : 0.;
+                        for ( int M = 0; M < 2; M++ ) {
+                            for ( int N = 0; N < 2; N++ ) {
+                                a += F [ i ] [ M ] * D(v(M, J), v(N, L) ) * F [ k ] [ N ];
+                            }
+                        }
+                        answer(q(i, J), q(k, L) ) = a;
+                    }
+                }
+            }
+        }
+        return answer;
+    }
     auto A = this->give3dMaterialStiffnessMatrix_dPdF(mode, gp, tStep);
     if ( A(2, 2) == 0. ) {
         OOFEM_ERROR("plane stress: dP33/dF33 is zero, F33 cannot be condensed");
@@ -885,6 +969,12 @@ StructuralMaterial::give1dStressStiffnessMatrix_dPdF(MatResponseMode mode,
     // The static condensation of the free lateral stretches F22, F33 (the uniaxial stress condition P22 = P33 = 0,
     // see giveFirstPKStressVector_1d): A11 - A1q Aqq^-1 Aq1 with q = 22, 33, at the state of the last stress
     // evaluation.
+    if ( !this->providesLargeDeformationResponse() ) {
+        // A small strain material (see giveFirstPKStressVector_1d): dP11/dF11 = S11 + F11^2 dS11/dE11
+        auto status = static_cast< StructuralMaterialStatus * >( this->giveStatus(gp) );
+        const double F11 = status->giveTempFVector() [ 0 ];
+        return { status->giveTempStressVector() [ 0 ] + F11 * F11 * this->give1dStressStiffMtrx(mode, gp, tStep)(0, 0) };
+    }
     auto A = this->give3dMaterialStiffnessMatrix_dPdF(mode, gp, tStep);
     const double a22 = A(1, 1), a23 = A(1, 2), a32 = A(2, 1), a33 = A(2, 2);
     const double det = a22 * a33 - a23 * a32;

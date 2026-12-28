@@ -560,6 +560,18 @@ Therefore, the services for reduced modes are overloaded.
 
     };
 
+At large deformations (``nlgeo 1``, total Lagrangian formulation) the elements ask for the first Piola-Kirchhoff stress
+and ``dP/dF`` (``giveFirstPKStressVector_3d``, ``give3dMaterialStiffnessMatrix_dPdF`` and their reduced modes). A
+small strain material needs nothing more: the defaults apply its small strain response to the Green-Lagrange strain
+``E`` and give ``P = F S``. In the reduced modes (plane stress, 1D) they use the material's own response of the mode
+(``giveRealStressVector_PlaneStress``, ``giveRealStressVector_1d`` and their stiffness), so a material that overloads
+the reduced services, as ``IsotropicDamageMaterial``, is evaluated consistently; the thickness (lateral) stretch is
+then internal to the material. A material that defines its own large deformation response (hyperelastic, user
+materials) overloads ``giveFirstPKStressVector_3d`` and ``give3dMaterialStiffnessMatrix_dPdF`` and **must** also
+return ``true`` from ``providesLargeDeformationResponse``: the reduced defaults then take its 3D first Piola-Kirchhoff
+stress with the free stretches found from the stress condition of the mode (``P33 = 0``; ``P22 = P33 = 0`` in 1D).
+Without the flag they would apply its small strain response, which such materials usually do not have.
+
 Finally we present the implementation of the selected methods of `IsotropicDamageMaterial` class.
 Let us start with the implementation of the `give3dMaterialStiffnessMatrix` method, which computes the 3D material stiffness, respecting the previous loading history described by state variable:
 

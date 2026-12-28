@@ -91,6 +91,8 @@ public:
 
     FloatArrayF<6> giveRealStressVector_3d(const FloatArrayF<6> &, GaussPoint *, TimeStep *) const override
     { OOFEM_ERROR("not implemented, this material is designed for large strains only"); }
+    /// Its own response at large deformations (see StructuralMaterial::providesLargeDeformationResponse).
+    bool providesLargeDeformationResponse() const override { return true; }
     FloatArrayF<9> giveFirstPKStressVector_3d(const FloatArrayF<9> &vF, GaussPoint *gp, TimeStep *tStep) const override;
 
     /// transformation matrices
