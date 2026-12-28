@@ -320,7 +320,20 @@ Both output formats can be visualized with ParaView.
     integration points: ``0`` simple nodal averaging, generally supported only
     by triangular and tetrahedral elements; ``1`` Zienkiewicz-Zhu recovery, the
     default; ``2`` Superconvergent Patch Recovery (SPR), based on least-squares
-    fitting.
+    fitting; ``3`` Zienkiewicz-Zhu recovery with the consistent projection.
+
+    The Zienkiewicz-Zhu recovery projects the integration point values onto
+    the shape functions.  With ``1`` the projection matrix is lumped, so the
+    nodal value is a positive weighted average of the integration point values:
+    by row sums when they are all positive (linear and Lagrange elements),
+    otherwise by the HRZ method (diagonal scaling), e.g. for the 6-node
+    triangle and the 8-node quadrilateral, whose row sums are zero or negative
+    at the corner nodes.  It is cheap but smooths peaks, in particular on
+    boundaries.  With ``3`` the consistent matrix is assembled and solved by
+    conjugate gradients (serial runs only), which is more accurate at stress
+    concentrations at the cost of a linear solve per exported variable;
+    elements integrated through the thickness (shells) contribute their lumped
+    matrix.
 
 :optparam:`setmembership{}`
     Triggers the export of set membership information for dof managers and

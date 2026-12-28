@@ -1,3 +1,6 @@
+2026-12-28 Borek Patzak
+	* ZZ nodal recovery: HRZ lumping for quadratic elements (row sums zero/negative at corners gave 0 or wrong values), ZZ enabled for qtrplstr; new stype 3 = ZZ with consistent projection; FEI3dWedgeQuad declares interpolation order 2 (was 1)
+
 2026-12-27 Borek Patzak
 	* Fixed DKTPlate lumped mass: was one third of rho*t*A (volume of a single Gauss point instead of the element area)
 	* Fixed GaussIntegrationRule line rule: even approximation orders got one point too few (integer division); affects edge/boundary loads on quadratic edges and weak periodic BCs

@@ -65,7 +65,13 @@ class ProblemCommunicator;
 class OOFEM_EXPORT NodalRecoveryModel
 {
 public:
-    enum NodalRecoveryModelType { NRM_NodalAveraging = 0, NRM_ZienkiewiczZhu = 1,  NRM_SPR = 2 };
+    /// Recovery model types, the values of the export modules' stype keyword.
+    enum NodalRecoveryModelType {
+        NRM_NodalAveraging = 0, ///< Simple nodal averaging.
+        NRM_ZienkiewiczZhu = 1, ///< Zienkiewicz-Zhu projection with a lumped N^T N matrix.
+        NRM_SPR = 2,            ///< Superconvergent patch recovery.
+        NRM_ZienkiewiczZhuConsistent = 3 ///< Zienkiewicz-Zhu projection with the consistent N^T N matrix.
+    };
 
 protected:
     /**
