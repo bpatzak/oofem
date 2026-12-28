@@ -406,11 +406,14 @@ DKTPlate::computeLumpedMassMatrix(FloatMatrix &answer, TimeStep *tStep)
     answer.resize(9, 9);
     answer.zero();
 
-    GaussPoint *gp = integrationRulesArray [ 0 ]->getIntegrationPoint(0);
-
-    double dV = this->computeVolumeAround(gp);
-    double density = this->giveStructuralCrossSection()->give('d', gp);
-    double mss1 = dV * this->giveCrossSection()->give(CS_Thickness, gp) * density / 3.;
+    // Total mass rho*t*A integrated over all points of the default rule (the volume around
+    // a single point is only a fraction of the area), lumped equally to the three w dofs.
+    double mass = 0.0;
+    for ( GaussPoint *gp : *this->giveDefaultIntegrationRulePtr() ) {
+        mass += this->computeVolumeAround(gp) * this->giveCrossSection()->give(CS_Thickness, gp) *
+                this->giveStructuralCrossSection()->give('d', gp);
+    }
+    double mss1 = mass / 3.;
 
     answer.at(1, 1) = mss1;
     answer.at(4, 4) = mss1;

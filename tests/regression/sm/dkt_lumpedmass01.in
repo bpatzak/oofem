@@ -1,0 +1,28 @@
+dkt_lumpedmass01.out
+Lumped mass of DKTPlate: rigid translation on springs, omega^2 = k/m
+# One DKT element, area A = 1.5, thickness t = 0.1, density 2, total mass rho*t*A = 0.3,
+# lumped to m = 0.1 per node. The rotations are fixed and every w dof has a spring k = 4.
+# The rigid translation (uniform w) has no plate strain energy, so it is a mode with
+# omega^2 = k/m = 40, and the lowest one because the plate stiffness is positive semidefinite.
+# A lumped mass of one third of rho*t*A gives omega^2 = 120.
+EigenValueDynamic nroot 1 rtolv 1.e-10 nmodules 1
+errorcheck
+domain 2dMindlinPlate
+OutputManager tstep_all dofman_all element_all
+ndofman 3 nelem 4 ncrosssect 1 nmat 1 nbc 1 nic 0 nltf 1 nset 2
+node 1 coords 3 0.0 0.0 0.0
+node 2 coords 3 2.0 0.0 0.0
+node 3 coords 3 0.0 1.5 0.0
+dktplate 1 nodes 3 1 2 3
+nodalspring 2 nodes 1 1 dofmask 1 3 k 1 4.0
+nodalspring 3 nodes 1 2 dofmask 1 3 k 1 4.0
+nodalspring 4 nodes 1 3 dofmask 1 3 k 1 4.0
+SimpleCS 1 thick 0.1 material 1 set 1
+IsoLE 1 d 2.0 E 1000.0 n 0.3 tAlpha 0.0
+BoundaryCondition 1 loadTimeFunction 1 dofs 2 4 5 values 2 0.0 0.0 set 2
+ConstantFunction 1 f(t) 1.0
+Set 1 elements 1 1
+Set 2 nodes 3 1 2 3
+#%BEGIN_CHECK% tolerance 1.e-6
+#EIGVAL tStep 1 EigNum 1 value 4.0e+01
+#%END_CHECK%
