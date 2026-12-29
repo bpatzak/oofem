@@ -59,7 +59,7 @@ REGISTER_Element(QTrPlaneStress2d);
 FEI2dTrQuad QTrPlaneStress2d :: interpolation(1, 2);
 
 QTrPlaneStress2d :: QTrPlaneStress2d(int n, Domain *aDomain) :
-    PlaneStressElement(n, aDomain), SpatialLocalizerInterface(this)
+    PlaneStressElement(n, aDomain), SpatialLocalizerInterface(this), ZZNodalRecoveryModelInterface(this)
 {
     numberOfDofMans  = 6;
     numberOfGaussPoints = 4;
@@ -72,15 +72,10 @@ FEInterpolation *QTrPlaneStress2d :: giveInterpolation() const { return & interp
 Interface *
 QTrPlaneStress2d :: giveInterface(InterfaceType interface)
 {
-    /*
-     * Note ZZNodalRecoveryModelInterface disabled, as the
-     * sum of row entries is zero for (N^T)N matrix for vertices,
-     * yielding zero entries in lumped form.
-     *
-     * if ( interface == ZZNodalRecoveryModelInterfaceType ) {
-     *    return static_cast< ZZNodalRecoveryModelInterface * >( this );
-     */
-    if ( interface == SPRNodalRecoveryModelInterfaceType ) {
+    // The row sums of N^T N are zero at the vertices; ZZNodalRecoveryModel lumps it by the HRZ method then.
+    if ( interface == ZZNodalRecoveryModelInterfaceType ) {
+        return static_cast< ZZNodalRecoveryModelInterface * >(this);
+    } else if ( interface == SPRNodalRecoveryModelInterfaceType ) {
         return static_cast< SPRNodalRecoveryModelInterface * >(this);
     } else if ( interface == SpatialLocalizerInterfaceType ) {
         return static_cast< SpatialLocalizerInterface * >(this);

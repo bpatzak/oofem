@@ -51,7 +51,7 @@ class FEI2dTrQuad;
  * stress elasticity finite element. Each node has 2 degrees of freedom.
  */
 class QTrPlaneStress2d : public PlaneStressElement, public SpatialLocalizerInterface,
-public SPRNodalRecoveryModelInterface
+public ZZNodalRecoveryModelInterface, public SPRNodalRecoveryModelInterface
 {
 protected:
     static FEI2dTrQuad interpolation;

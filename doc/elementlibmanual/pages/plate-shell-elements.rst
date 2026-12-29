@@ -313,7 +313,7 @@ complete set of 6 DOFs per node.  The element features are summarized in Table
 
    \end{tikzpicture}
 
-.. table:: tr_shell01 element summary
+.. table:: tr_shell11 element summary
    :name: trshell01summary
    :widths: 26 94
 
@@ -361,6 +361,51 @@ complete set of 6 DOFs per node.  The element features are summarized in Table
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/trshell11_1.in>`_             |
    +--------------------------+----------------------------------------------------------------------------------------------+
 
+.. _trshell01:
+
+Tr_shell01 Element
+~~~~~~~~~~~~~~~~~~
+
+Combination of the CCT3D plate element (Mindlin hypothesis) with the triangular plane stress
+element with rotational DOFs (trplanrot3d). It comes with a complete set of 6 DOFs per node. The
+element features are summarized in :numref:`trshell01elemsummary`.
+
+.. table:: tr_shell01 element summary
+   :name: trshell01elemsummary
+   :widths: 26 94
+
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Keyword                  | tr_shell01                                                                                   |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Description              | Triangular shell element combining the CCT plate element with the triangular plane stress    |
+   |                          | element with rotational DOFs                                                                 |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Specific parameters      | :optelemparam:`NIP{in}`                                                                      |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Parameters               | :param:`NIP`: number of integration points of both the plate and the membrane part (4 or 7,  |
+   |                          | default 4; one point makes the membrane stiffness singular).                                 |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Unknowns                 | Six dofs (u,v,w-displacements and u,v,w rotations) are in general required in each node.     |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Approximation            | See description of cct and trplanrot elements                                                |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Integration              | 4 integration points by default, the same rule for the plate and the membrane part.          |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Features                 | Layered cross section support.                                                               |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | CS properties            | Cross section thickness is required.                                                         |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Loads                    | Body loads are supported. Boundary loads are supported (only surface loads).                 |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Nlgeo                    | 0.                                                                                           |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Status                   | \-                                                                                           |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Note                     | Works only with linear material models, as bending and membrane actions are uncoupled        |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Tests/Examples           | ``tests/regression/sm/trshell_defaultnip01.in``                                              |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+
 \subsubsection tr_shell02 element Combination of thin-plate DKT plate element with plane
 stress element (TrPlanestressRotAllman). This element comes with complete set of 6 DOFs
 per node.  The element features are summarized in :numref:`trshell02summary`.
@@ -375,14 +420,16 @@ per node.  The element features are summarized in :numref:`trshell02summary`.
    | Description              | Triangular shell element combining DKT plate element with triangular plane stress element    |
    |                          | with rotational DOFs                                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Parameters               | :param:`NIP`: allows to set the number of integration points for integration of membrane     |
-   |                          | terms.                                                                                       |
+   | Specific parameters      | :optelemparam:`NIP{in}`                                                                      |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Parameters               | :param:`NIP`: number of integration points of both the plate and the membrane part           |
+   |                          | (default 4).                                                                                 |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Unknowns                 | Six dofs (u,v,w-displacements and u,v,w rotations) are in general required in each node.     |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Approximation            | See description of cct and trplanstrrot elements                                             |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Integration              | 4 integration points necessary, use "NIP 4" in element record.                               |
+   | Integration              | 4 integration points by default, the same rule for the plate and the membrane part.          |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Features                 | Layered cross section support.                                                               |
    +--------------------------+----------------------------------------------------------------------------------------------+
@@ -411,7 +458,8 @@ per node.  The element features are summarized in :numref:`trshell02summary`.
    | Note                     | Works only with linear material models, as bending and membrane actions are uncoupled        |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Tests/Examples           | `sm/trshell02_test.in                                                                        |
-   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/trshell02_test.in>`_          |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/trshell02_test.in>`_,         |
+   |                          | ``tests/regression/sm/trshell_defaultnip01.in``                                              |
    +--------------------------+----------------------------------------------------------------------------------------------+
 
 .. _quad1mindlin:
@@ -471,6 +519,55 @@ the lumped mass matrix. The element features are summarized in Table
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Tests/Examples           | `sm/patch_quad1mindlin.in                                                                    |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/patch_quad1mindlin.in>`_      |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+
+.. _quad1mindlinshell3d:
+
+Quad1MindlinShell3D Element
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+This class implements a flat, bilinear, four-node shell element made of a Mindlin plate and a
+membrane in the plane of the element. With full integration the transverse shear locks, so thin
+shells come out far too stiff; the flag :param:`reducedintegration` removes the locking. The
+element features are summarized in :numref:`quad1mindlinshell3dsummary`.
+
+.. table:: quad1mindlinshell3d element summary
+   :name: quad1mindlinshell3dsummary
+   :widths: 26 94
+
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Keyword                  | quad1mindlinshell3d                                                                          |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Description              | Quadrilateral, bilinear, four-node flat Mindlin shell                                        |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Specific parameters      | :optelemparam:`reducedintegration`                                                           |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Parameters               | :param:`reducedintegration`: evaluates the transverse shear strains at the element centre    |
+   |                          | (selective reduced integration). Removes shear locking, but admits hourglass modes in coarse |
+   |                          | meshes with few constraints.                                                                 |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Unknowns                 | Six dofs (u, v, w-displacements and u, v, w-rotations) are required in each node. The        |
+   |                          | drilling rotation only gets the artificial stiffness given by the cross section              |
+   |                          | (:param:`drillstiffness`).                                                                   |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Approximation            | Linear for all unknowns.                                                                     |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Integration              | 4 integration points in the element plane.                                                   |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | CS properties            | Cross section thickness is required.                                                         |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Mass matrix              | Lumped, :math:`\rho t A/4` on the translations of each node.                                 |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Loads                    | Dead weight and edge loads are supported.                                                    |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Nlgeo                    | 0.                                                                                           |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Reference                | [RobertCook1989]_                                                                            |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Status                   | Experimental                                                                                 |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Tests/Examples           | ``tests/regression/sm/quad1mindlinshell3d_ri01.in``,                                         |
+   |                          | ``tests/regression/sm/quad1mindlinshell3d_lumpedmass01.in``                                  |
    +--------------------------+----------------------------------------------------------------------------------------------+
 
 .. _tr2shell7:

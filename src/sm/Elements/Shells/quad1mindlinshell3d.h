@@ -42,7 +42,7 @@
 ///@name Input fields for Quad1MindlinShell3D element
 //@{
 #define _IFT_Quad1MindlinShell3D_Name "quad1mindlinshell3d"
-#define _IFT_Quad1MindlinShell3D_ReducedIntegration "reducedintegration"
+#define _IFT_Quad1MindlinShell3D_ReducedIntegration "reducedintegration" ///< Flag: selective one-point integration of the transverse shear terms
 //@}
 
 namespace oofem {
@@ -50,9 +50,12 @@ class FEI2dQuadLin;
 class ParamKey;
 /**
  * This class implements an quadrilateral four-node shell element, using Mindlin plate theory.
- * Each node has 3 degrees of freedom (out-of-plane displacement, in-plane rotations).
- * This type of element exhibit strong shear locking (thin plates exhibit almost no bending).
- * No reduced integration is used, as it causes numerical problems.
+ * Each node has 6 degrees of freedom (displacements and rotations); the drilling rotation gets
+ * an artificial stiffness only.
+ * With full integration the element locks in shear (thin plates exhibit almost no bending).
+ * The flag `reducedintegration` evaluates the transverse shear strains at the element centre
+ * (selective reduced integration), which removes the locking but admits hourglass modes
+ * in coarse meshes with few constraints.
  *
  * Loading types supported;
  * - Gravity load
@@ -102,7 +105,10 @@ public:
     // definition & identification
     const char *giveInputRecordName() const override { return _IFT_Quad1MindlinShell3D_Name; }
     const char *giveClassName() const override { return "Quad1MindlinShell3D"; }
+    /// Reads the optional flag `reducedintegration` (one-point integration of the transverse shear terms).
     void initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority) override;
+    /// Writes the element record, including the `reducedintegration` flag when it is set.
+    void giveInputRecord(DynamicInputRecord &input) override;
 
     int computeNumberOfDofs() override { return 24; }
     int computeNumberOfGlobalDofs() override { return 24; }

@@ -50,7 +50,7 @@ class OOFEM_EXPORT FEI3dWedgeQuad : public FEInterpolation3d
 protected:
 
 public:
-    FEI3dWedgeQuad() : FEInterpolation3d(1) { }
+    FEI3dWedgeQuad() : FEInterpolation3d(2) { }
 
     integrationDomain giveIntegrationDomain(const Element_Geometry_Type) const override { return _Wedge; }
     const Element_Geometry_Type giveGeometryType() const override { return EGT_wedge_2; }

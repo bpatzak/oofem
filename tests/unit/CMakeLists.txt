@@ -206,6 +206,30 @@ catch_discover_tests(test_inputrecord
         LABELS "unit"
 )
 
+# Zienkiewicz-Zhu nodal recovery on quadratic elements (lumped HRZ and consistent projection)
+if (USE_SM)
+    add_executable(test_zzrecovery test_zzrecovery.C)
+    target_link_libraries(test_zzrecovery PRIVATE Catch2::Catch2WithMain liboofem)
+    if (WIN32 AND USE_SHARED_LIB)
+        # catch_discover_tests runs the executable at build time (POST_BUILD), when oofem.dll is not on PATH;
+        # copy it next to the test to avoid exit code 0xc0000135 (DLL not found)
+        add_custom_command(
+            TARGET test_zzrecovery
+            POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:liboofem>
+                $<TARGET_FILE_DIR:test_zzrecovery>
+            COMMENT "Copying oofem.dll to test directory"
+        )
+    endif()
+    catch_discover_tests(test_zzrecovery
+        TEST_LIST zzrecovery_tests
+        PROPERTIES
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
+            LABELS "unit"
+    )
+endif()
+
 # Output file name read by the text input reader
 add_executable(test_txtdatareader test_txtdatareader.C)
 target_link_libraries(test_txtdatareader PRIVATE Catch2::Catch2WithMain liboofem)

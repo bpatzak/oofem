@@ -360,7 +360,9 @@ GaussIntegrationRule :: getRequiredNumberOfIntegrationPoints(integrationDomain d
 
     switch ( dType ) {
     case _Line:
-        requiredNIP = (int)ceil(( approxOrder + 1 ) / 2);
+        // n Gauss points integrate polynomials up to degree 2n-1 exactly,
+        // so n = ceil((p+1)/2) = p/2 + 1 in integer arithmetic.
+        requiredNIP = approxOrder / 2 + 1;
 
         if ( requiredNIP <= 8 ) {
             return requiredNIP;

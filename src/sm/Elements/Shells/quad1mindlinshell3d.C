@@ -52,6 +52,7 @@
 #include "classfactory.h"
 #include "parametermanager.h"
 #include "paramkey.h"
+#include "dynamicinputrecord.h"
 
 namespace oofem {
 REGISTER_Element(Quad1MindlinShell3D);
@@ -59,7 +60,7 @@ REGISTER_Element(Quad1MindlinShell3D);
 FEI2dQuadLin Quad1MindlinShell3D::interp(1, 2);
 IntArray Quad1MindlinShell3D::shellOrdering = { 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23 };
 IntArray Quad1MindlinShell3D::drillOrdering = { 6, 12, 18, 24 };
-ParamKey Quad1MindlinShell3D::IPK_Quad1MindlinShell3D_reducedIntegration("reducedintegration");
+ParamKey Quad1MindlinShell3D::IPK_Quad1MindlinShell3D_reducedIntegration(_IFT_Quad1MindlinShell3D_ReducedIntegration);
 
 
 Quad1MindlinShell3D::Quad1MindlinShell3D(int n, Domain *aDomain) :
@@ -459,7 +460,17 @@ Quad1MindlinShell3D::initializeFrom(const std::shared_ptr<InputRecord> &ir, int 
 {
     ParameterManager &ppm = this->giveDomain()->elementPPM;
     StructuralElement::initializeFrom(ir, priority);
-    PM_UPDATE_PARAMETER(reducedIntegrationFlag, ppm, ir, this->number, IPK_Element_activityTimeFunction, priority);
+    PM_CHECK_FLAG_AND_REPORT(ppm, ir, this->number, IPK_Quad1MindlinShell3D_reducedIntegration, priority, reducedIntegrationFlag);
+}
+
+
+void
+Quad1MindlinShell3D::giveInputRecord(DynamicInputRecord &input)
+{
+    StructuralElement::giveInputRecord(input);
+    if ( this->reducedIntegrationFlag ) {
+        input.setField(IPK_Quad1MindlinShell3D_reducedIntegration.getNameCStr());
+    }
 }
 
 
@@ -503,8 +514,10 @@ Quad1MindlinShell3D::computeLumpedMassMatrix(FloatMatrix &answer, TimeStep *tSte
 {
     double mass = 0.;
 
+    // computeVolumeAround returns the mid-surface area only
     for ( auto &gp: * integrationRulesArray [ 0 ] ) {
-        mass += this->computeVolumeAround(gp) * this->giveStructuralCrossSection()->give('d', gp);
+        double dV = this->computeVolumeAround(gp) * this->giveCrossSection()->give(CS_Thickness, gp);
+        mass += dV * this->giveStructuralCrossSection()->give('d', gp);
     }
 
     answer.resize(24, 24);

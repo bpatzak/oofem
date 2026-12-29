@@ -401,15 +401,29 @@ Both output formats can be visualized with ParaView.
     integration points: ``0`` simple nodal averaging, generally supported only
     by triangular and tetrahedral elements; ``1`` Zienkiewicz-Zhu recovery, the
     default; ``2`` Superconvergent Patch Recovery (SPR), based on least-squares
-    fitting.  All three methods use only the elements (integration points for
-    SPR) that have the value, with a single size in the region (that of the
-    first value found); the others do not count.  Nodes that only such elements
-    share are in general undetermined: they are written as zero, with a
-    warning.  If no element of the region has the value, all its nodal values
-    are zero, without a warning.  In parallel, the values of shared nodes are
-    exchanged between the partitions; a partition without the value takes
-    them from its neighbours, but partitions with values of different sizes
-    each keep their own size.
+    fitting; ``3`` Zienkiewicz-Zhu recovery with the consistent projection.
+    All methods use only the elements (integration points for SPR) that have
+    the value, with a single size in the region (that of the first value
+    found); the others do not count.  Nodes that only such elements share are
+    in general undetermined: they are written as zero, with a warning.  If no
+    element of the region has the value, all its nodal values are zero,
+    without a warning.  In parallel, the values of shared nodes are exchanged
+    between the partitions; a partition without the value takes them from its
+    neighbours, but partitions with values of different sizes each keep their
+    own size.
+
+    The Zienkiewicz-Zhu recovery projects the integration point values onto
+    the shape functions.  With ``1`` the projection matrix is lumped, so the
+    nodal value is a positive weighted average of the integration point values:
+    by row sums when they are all positive (linear and Lagrange elements),
+    otherwise by the HRZ method (diagonal scaling), e.g. for the 6-node
+    triangle and the 8-node quadrilateral, whose row sums are zero or negative
+    at the corner nodes.  It is cheap but smooths peaks, in particular on
+    boundaries.  With ``3`` the consistent matrix is assembled and solved by
+    conjugate gradients (serial runs only; parallel runs use ``1``), which is
+    more accurate at stress concentrations at the cost of a linear solve per
+    exported variable; elements integrated through the thickness (shells)
+    contribute their lumped matrix.
 
 :optparam:`setmembership{}`
     Triggers the export of set membership information for dof managers and

@@ -810,6 +810,13 @@ public:
     /// Sets number of element dof managers
     void setNumberOfDofManagers(int i) {this->numberOfDofMans = i;}
     /**
+     * Sets the number of integration points of the default rule, as the `nip` keyword does.
+     * Takes effect only before the integration rules are set up (computeGaussPoints); used by
+     * composite elements to give their sub-elements a common default.
+     * @param nip Number of integration points.
+     */
+    void setNumberOfGaussPoints(int nip) { this->numberOfGaussPoints = nip; }
+    /**
      * Returns number of nodes of receiver.
      * Default implementation returns number of dofmanagers of element
      * @return Number of nodes of element.
