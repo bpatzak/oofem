@@ -359,7 +359,8 @@ public:
      * @param mode Value mode VM_Incremental or VM_Total.
      * @return Hydration degree or increment in given gp.
      */
-    double giveHydrationDegree(GaussPoint *gp, TimeStep *tStep, ValueModeType mode) const;
+    // exported for the unit tests (the class owns a unique_ptr, which an exported class cannot have with MSVC)
+    OOFEM_EXPORT double giveHydrationDegree(GaussPoint *gp, TimeStep *tStep, ValueModeType mode) const;
 };
 } // end namespace oofem
 #endif // hydram_h

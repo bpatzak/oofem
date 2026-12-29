@@ -193,7 +193,7 @@ protected:
  * Callback class for assembling CBS pressure matrices
  * @author Mikael Öhman
  */
-class IntSourceLHSAssembler : public MatrixAssembler
+class OOFEM_EXPORT IntSourceLHSAssembler : public MatrixAssembler
 {
 public:
     void matrixFromElement(FloatMatrix &mat, Element &element, TimeStep *tStep) const override;
