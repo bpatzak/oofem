@@ -38,6 +38,15 @@
 #include "dofmanager.h"
 #include "engngm.h"
 #include "classfactory.h"
+#include "feinterpol.h"
+#include "gausspoint.h"
+#include "integrationrule.h"
+#include "node.h"
+#include "floatmatrix.h"
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
 
 #ifdef __MPI_PARALLEL_MODE
  #include "problemcomm.h"
@@ -48,8 +57,163 @@
 namespace oofem {
 REGISTER_NodalRecoveryModel(NodalAveragingRecoveryModel, NodalRecoveryModel :: NRM_NodalAveraging);
 
+namespace {
+// Solves A X = B (A small, square) in place by Gaussian elimination with partial pivoting; false if A is singular
+// relative to its largest entry (B then holds X)
+bool solveSmall(FloatMatrix A, FloatMatrix &B)
+{
+    const int n = A.giveNumberOfRows(), m = B.giveNumberOfColumns();
+    double scale = 0.;
+    for ( int i = 1; i <= n; i++ ) {
+        for ( int j = 1; j <= n; j++ ) {
+            scale = std::max( scale, std::fabs( A.at(i, j) ) );
+        }
+    }
+    for ( int k = 1; k <= n; k++ ) {
+        int p = k;
+        for ( int i = k + 1; i <= n; i++ ) {
+            if ( std::fabs( A.at(i, k) ) > std::fabs( A.at(p, k) ) ) {
+                p = i;
+            }
+        }
+        if ( std::fabs( A.at(p, k) ) <= 1.e-12 * scale ) {
+            return false;
+        }
+        if ( p != k ) {
+            for ( int j = 1; j <= n; j++ ) {
+                std::swap( A.at(k, j), A.at(p, j) );
+            }
+            for ( int j = 1; j <= m; j++ ) {
+                std::swap( B.at(k, j), B.at(p, j) );
+            }
+        }
+        for ( int i = k + 1; i <= n; i++ ) {
+            const double f = A.at(i, k) / A.at(k, k);
+            for ( int j = k; j <= n; j++ ) {
+                A.at(i, j) -= f * A.at(k, j);
+            }
+            for ( int j = 1; j <= m; j++ ) {
+                B.at(i, j) -= f * B.at(k, j);
+            }
+        }
+    }
+    for ( int k = n; k >= 1; k-- ) {
+        for ( int j = 1; j <= m; j++ ) {
+            double s = B.at(k, j);
+            for ( int l = k + 1; l <= n; l++ ) {
+                s -= A.at(k, l) * B.at(l, j);
+            }
+            B.at(k, j) = s / A.at(k, k);
+        }
+    }
+    return true;
+}
+}
+
 NodalAveragingRecoveryModel :: NodalAveragingRecoveryModel(Domain *d) : NodalRecoveryModel(d)
 { }
+
+bool
+NodalAveragingRecoveryModel :: fitIPValues(FloatMatrix &coeff, Element *element, InternalStateType type,
+                                          TimeStep *tStep, IPValueFrame frame)
+{
+    FEInterpolation *interp = element->giveInterpolation();
+    IntegrationRule *ir = element->giveDefaultIntegrationRulePtr();
+    const Element_Geometry_Type egt = element->giveGeometryType();
+    if ( !interp || !ir || ir->giveNumberOfIntegrationPoints() == 0 || egt == EGT_Composite || egt == EGT_unknown ) {
+        return false;
+    }
+    // only continuum elements, whose natural coordinates span the space of their interpolation and of the domain
+    // (nsd 0 or less: not given, e.g. the transport domains, where only the interpolation is compared: a 2D
+    // interpolation outside the xy plane would not be detected there, no such transport element exists):
+    // global2local of their nodes is then well defined.
+    // Beams, trusses and interface or contact elements in 2D, shells and surface elements in 3D (their nodes outside
+    // the plane of a 2D interpolation, or global2local not implemented) are ignored, as without the fit.
+    const int nip = ir->giveNumberOfIntegrationPoints();
+    const int nc = ir->getIntegrationPoint(0)->giveNaturalCoordinates().giveSize();
+    const int nsd = element->giveDomain()->giveNumberOfSpatialDimensions();
+    if ( nc != interp->giveNsd(egt) || ( nsd > 0 && nc != nsd ) ) {
+        return false;
+    }
+    // the values and the natural coordinates of the points. The linear fit in the natural coordinates of the points is
+    // evaluated at the coordinates global2local gives for the node, which are those of the points in their leading
+    // components (e.g. the area coordinates of triangles and tetrahedra)
+    std::vector< FloatArray >values(nip);
+    int size = 0;
+    for ( int i = 0; i < nip; i++ ) {
+        GaussPoint *gp = ir->getIntegrationPoint(i);
+        if ( !element->giveIPValueInFrame(values [ i ], gp, type, tStep, frame) || values [ i ].giveSize() == 0 ) {
+            return false;
+        }
+        if ( i == 0 ) {
+            size = values [ 0 ].giveSize();
+        } else if ( values [ i ].giveSize() != size ) {
+            return false;
+        }
+    }
+    // least squares with the basis 1, xi_1, ..., xi_nc; with fewer points than coefficients (or points that do not
+    // determine a linear function) the constant: the average
+    const int nb = nip >= nc + 1 ? nc + 1 : 1;
+    FloatMatrix A(nb, nb), b(nb, size);
+    FloatArray phi(nb);
+    for ( int i = 0; i < nip; i++ ) {
+        const FloatArray &xi = ir->getIntegrationPoint(i)->giveNaturalCoordinates();
+        phi.at(1) = 1.;
+        for ( int k = 2; k <= nb; k++ ) {
+            phi.at(k) = xi.at(k - 1);
+        }
+        for ( int k = 1; k <= nb; k++ ) {
+            for ( int l = 1; l <= nb; l++ ) {
+                A.at(k, l) += phi.at(k) * phi.at(l);
+            }
+            for ( int j = 1; j <= size; j++ ) {
+                b.at(k, j) += phi.at(k) * values [ i ].at(j);
+            }
+        }
+    }
+    if ( nb > 1 ) {
+        coeff = b;
+        // points on a line (or a plane in 3D) do not determine the linear function: the average
+        if ( !solveSmall(A, coeff) ) {
+            coeff.resize(1, size);
+            for ( int j = 1; j <= size; j++ ) {
+                coeff.at(1, j) = b.at(1, j) / nip;
+            }
+        }
+    } else {
+        coeff = b;
+        coeff.times(1. / nip);
+    }
+    return true;
+}
+
+
+void
+NodalAveragingRecoveryModel :: evaluateFitAtNode(FloatArray &answer, const FloatMatrix &coeff, Element *element, int node)
+{
+    const int nb = coeff.giveNumberOfRows(), size = coeff.giveNumberOfColumns();
+    answer.resize(size);
+    for ( int j = 1; j <= size; j++ ) {
+        answer.at(j) = coeff.at(1, j);
+    }
+    if ( nb == 1 ) {
+        return;
+    }
+    FloatArray xi;
+    element->giveInterpolation()->global2local( xi, element->giveNode(node)->giveCoordinates(),
+                                                FEIElementGeometryWrapper(element) );
+    // the return value of global2local (whether the point is inside) is not asked: the nodes lie on the boundary,
+    // and some interpolations answer false there; coordinates it cannot give leave the constant term (the average)
+    if ( xi.giveSize() < nb - 1 ) {
+        return;
+    }
+    for ( int k = 2; k <= nb; k++ ) {
+        for ( int j = 1; j <= size; j++ ) {
+            answer.at(j) += coeff.at(k, j) * xi.at(k - 1);
+        }
+    }
+}
+
 
 NodalAveragingRecoveryModel :: ~NodalAveragingRecoveryModel()
 { }
@@ -99,10 +263,12 @@ NodalAveragingRecoveryModel :: recoverValues(Set elementSet, InternalStateType t
             continue;
         }
 
-        // If an element doesn't implement the interface, it is ignored.
-        if ( ( interface = static_cast< NodalAveragingRecoveryModelInterface * >
-                           ( element->giveInterface(NodalAveragingRecoveryModelInterfaceType) ) ) == NULL ) {
-            //abort();
+        // an element without the interface gives the linear fit of its integration point values (see fitIPValues);
+        // one that cannot (not a continuum element, no interpolation, no such variable) is ignored
+        FloatMatrix fit;
+        interface = static_cast< NodalAveragingRecoveryModelInterface * >
+                    ( element->giveInterface(NodalAveragingRecoveryModelInterfaceType) );
+        if ( !interface && !fitIPValues(fit, element, type, tStep, this->recoveryFrame) ) {
             continue;
         }
 
@@ -110,7 +276,11 @@ NodalAveragingRecoveryModel :: recoverValues(Set elementSet, InternalStateType t
         // ask element contributions
         for ( int elementNode = 1; elementNode <= elemNodes; elementNode++ ) {
             int node = element->giveDofManager(elementNode)->giveNumber();
-            interface->NodalAveragingRecoveryMI_computeNodalValue(val, elementNode, type, tStep, this->recoveryFrame);
+            if ( interface ) {
+                interface->NodalAveragingRecoveryMI_computeNodalValue(val, elementNode, type, tStep, this->recoveryFrame);
+            } else {
+                evaluateFitAtNode(val, fit, element, elementNode);
+            }
             // if the element cannot evaluate this variable, it is ignored
             if ( val.giveSize() == 0 ) {
                 continue;

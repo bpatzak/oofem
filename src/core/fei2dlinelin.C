@@ -103,7 +103,7 @@ int FEI2dLineLin :: global2local(FloatArray &answer, const Coordinates &gcoords,
     // Map to [-1,1] domain.
     xi = xi * 2 - 1;
 
-    answer.zero();
+    answer.resize(1);
     answer[0] = clamp(xi, -1., 1.);
     return false;
 }

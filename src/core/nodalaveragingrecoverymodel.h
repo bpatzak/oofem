@@ -48,6 +48,13 @@ class ProcessCommunicator;
  * The nodal recovery model based on nodal averaging. The recovery is based
  * on nodal averaging or projection process in which element contributions are averaged
  * at node with the same weight.
+ *
+ * An element gives its value at a node through NodalAveragingRecoveryModelInterface. A continuum element without the
+ * interface (its natural coordinates span the space of its interpolation and of the domain) gives the value of a
+ * linear polynomial in its natural coordinates fitted to the values of its integration points by least squares (the
+ * average with fewer points than coefficients), at the natural coordinates of the node (FEInterpolation::global2local;
+ * as LSpace does it). Other elements (beams, shells, interface and contact elements without the interface) are
+ * ignored.
  */
 class OOFEM_EXPORT NodalAveragingRecoveryModel : public NodalRecoveryModel
 {
@@ -74,6 +81,28 @@ public:
     int recoverValues(Set elementSet, InternalStateType type, TimeStep *tStep) override;
 
     const char *giveClassName() const override { return "NodalAveragingRecoveryModel"; }
+
+    /**
+     * The linear least squares fit of the values of an element without the interface (see the class description).
+     * @param coeff The coefficients (rows: 1, then the natural coordinates; columns: the value components).
+     * @param element The element.
+     * @param type The internal variable.
+     * @param tStep Time step.
+     * @param frame Frame of the values (Element::giveIPValueInFrame).
+     * @return False if the element is not a continuum element with an interpolation (see the class description) or
+     * does not give the variable.
+     */
+    static bool fitIPValues(FloatMatrix &coeff, Element *element, InternalStateType type, TimeStep *tStep,
+                            IPValueFrame frame);
+    /**
+     * The value of the fit of fitIPValues at a node of the element.
+     * @param answer The value.
+     * @param coeff The coefficients of fitIPValues.
+     * @param element The element.
+     * @param node Element node number.
+     * Where the natural coordinates of the node cannot be found, the constant term (the average).
+     */
+    static void evaluateFitAtNode(FloatArray &answer, const FloatMatrix &coeff, Element *element, int node);
 
 private:
 #ifdef __MPI_PARALLEL_MODE

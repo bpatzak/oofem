@@ -398,8 +398,12 @@ Both output formats can be visualized with ParaView.
 
 :optparam:`stype{in}`
     Smoothing procedure used to compute nodal values from the values at the
-    integration points: ``0`` simple nodal averaging, generally supported only
-    by triangular and tetrahedral elements; ``1`` Zienkiewicz-Zhu recovery, the
+    integration points: ``0`` simple nodal averaging (each element gives its
+    value at its nodes: its own extrapolation where it has one, otherwise, for
+    a continuum element, the linear least squares fit of its integration point
+    values in its natural coordinates, the average with too few points; beams,
+    shells and interface elements without their own extrapolation are
+    ignored); ``1`` Zienkiewicz-Zhu recovery, the
     default; ``2`` Superconvergent Patch Recovery (SPR), based on least-squares
     fitting; ``3`` Zienkiewicz-Zhu recovery with the consistent projection.
     All methods use only the elements (integration points for SPR) that have

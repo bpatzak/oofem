@@ -502,6 +502,17 @@ the SPR fit and `NodalAveragingRecoveryModelInterface::NodalAveragingRecoveryMI_
 get the frame and pass it to `giveIPValueInFrame`, so that an element
 implementing the nodal averaging interface takes its integration point values
 in the given frame before it extrapolates them to the nodes.
+`NodalAveragingRecoveryModel` asks a continuum element without that interface
+(the natural coordinates of its integration points span the space of its
+interpolation, `FEInterpolation::giveNsd`, and of the domain) for the linear
+least squares fit of its integration point values (in the same frame) in its
+natural coordinates (`NodalAveragingRecoveryModel::fitIPValues`), evaluated at
+the natural coordinates of each node (`FEInterpolation::global2local`,
+`evaluateFitAtNode`); the average if the points do not determine a linear
+function or global2local cannot give the coordinates. Beams, shells, interface
+and contact elements without the interface stay ignored (their nodes lie
+outside the space of their natural coordinates). A continuum element needs the
+interface only for another extrapolation.
 
 Transport elements
 ------------------

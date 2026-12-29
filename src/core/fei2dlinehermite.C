@@ -96,7 +96,7 @@ int FEI2dLineHermite :: global2local(FloatArray &answer, const Coordinates &gcoo
     // Map to [-1,1] domain.
     xi = xi * 2.0 - 1.0;
 
-    answer.zero();
+    answer.resize(1);
     answer.at(1) = clamp(xi, -1., 1.);
     return false;
 }
