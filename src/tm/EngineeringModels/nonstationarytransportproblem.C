@@ -51,6 +51,9 @@
 #include "unknownnumberingscheme.h"
 #include "domain.h"
 #include "batch/batchmanager.h"
+#include "bodyload.h"
+#include "boundaryload.h"
+#include "feinterpol.h"
 
 #include <typeinfo>
 
@@ -60,6 +63,78 @@
 
 namespace oofem {
 REGISTER_EngngModel(NonStationaryTransportProblem);
+
+namespace {
+// The rows of the dofs of the nodes bNodes (element numbers) of an element vector, node by node (the element dofs are
+// ordered node by node, with the same number of unknowns at each node, see TransportElement::assembleLocalContribution),
+// as EngngModel::assembleVectorFromBC locates the vector of a boundary load (locationFromElementNodes).
+void restrictToNodes(FloatArray &answer, const FloatArray &full, const IntArray &bNodes, int nnodes)
+{
+    const int nu = full.giveSize() / nnodes;
+    answer.resize(bNodes.giveSize() * nu);
+    for ( int k = 0; k < bNodes.giveSize(); k++ ) {
+        for ( int j = 0; j < nu; j++ ) {
+            answer [ k * nu + j ] = full [ ( bNodes [ k ] - 1 ) * nu + j ];
+        }
+    }
+}
+
+
+// The rows and columns of the dofs of the nodes bNodes of an element matrix (see above)
+void restrictToNodes(FloatMatrix &answer, const FloatMatrix &full, const IntArray &bNodes, int nnodes)
+{
+    const int nu = full.giveNumberOfRows() / nnodes;
+    const int n = bNodes.giveSize() * nu;
+    answer.resize(n, n);
+    for ( int k = 0; k < bNodes.giveSize(); k++ ) {
+        for ( int j = 0; j < nu; j++ ) {
+            for ( int l = 0; l < bNodes.giveSize(); l++ ) {
+                for ( int m = 0; m < nu; m++ ) {
+                    answer(k * nu + j, l * nu + m) = full( ( bNodes [ k ] - 1 ) * nu + j, ( bNodes [ l ] - 1 ) * nu + m );
+                }
+            }
+        }
+    }
+}
+
+
+// The vector of a boundary load given by a set on the nodes bNodes; empty for a load of the element record
+void setLoadVector(FloatArray &vec, Element &element, BoundaryLoad *load, int boundary, const IntArray &bNodes,
+                   TimeStep *tStep, ValueModeType mode)
+{
+    vec.clear();
+    auto &telem = static_cast< TransportElement & >( element );
+    if ( telem.hasBCInRecord(load, boundary) ) {
+        return;
+    }
+    FloatArray full;
+    telem.computeBCVectorOfLoad(full, load, boundary, tStep, mode);
+    if ( full.isNotEmpty() ) {
+        restrictToNodes(vec, full, bNodes, element.giveNumberOfDofManagers() );
+    }
+}
+
+
+// The convection matrix of a boundary load given by a set on the nodes bNodes; empty for a load of the element record
+// or a load without one
+void setLoadMatrix(FloatMatrix &mat, Element &element, BoundaryLoad *load, int boundary, const IntArray &bNodes,
+                   TimeStep *tStep)
+{
+    mat.clear();
+    auto &telem = static_cast< TransportElement & >( element );
+    // the set loop of EngngModel::assemble does not ask for the activity of the element, the vector loops do
+    // (EngngModel::assembleVectorFromBC): an element switched off gives no load, as with the loads of its record
+    if ( telem.hasBCInRecord(load, boundary) || !element.isActivated(tStep) ||
+         !element.giveDomain()->giveEngngModel()->isElementActivated(& element) ) {
+        return;
+    }
+    FloatMatrix full;
+    telem.computeBCMtrxOfLoad(full, load, boundary, tStep);
+    if ( full.isNotEmpty() ) {
+        restrictToNodes(mat, full, bNodes, element.giveNumberOfDofManagers() );
+    }
+}
+} // end anonymous namespace
 
 void TransportExternalForceAssembler :: vectorFromElement(FloatArray &vec, Element &element, TimeStep *tStep, ValueModeType mode) const
 {
@@ -80,6 +155,67 @@ void TransportExternalForceAssembler :: vectorFromNodeLoad(FloatArray &vec, DofM
 }
 
 
+void TransportExternalForceAssembler :: vectorFromLoad(FloatArray &vec, Element &element, BodyLoad *load, TimeStep *tStep, ValueModeType mode) const
+{
+    vec.clear();
+    auto &telem = static_cast< TransportElement & >( element );
+    if ( !telem.hasBCInRecord(load, 0) ) {
+        telem.computeBCVectorOfLoad(vec, load, 0, tStep, mode);
+    }
+}
+
+
+void TransportExternalForceAssembler :: vectorFromSurfaceLoad(FloatArray &vec, Element &element, BoundaryLoad *load, int boundary, TimeStep *tStep, ValueModeType mode) const
+{
+    // the nodes of EngngModel::assembleVectorFromBC
+    setLoadVector(vec, element, load, boundary, element.giveBoundarySurfaceNodes(boundary), tStep, mode);
+}
+
+
+void TransportExternalForceAssembler :: vectorFromEdgeLoad(FloatArray &vec, Element &element, BoundaryLoad *load, int edge, TimeStep *tStep, ValueModeType mode) const
+{
+    setLoadVector(vec, element, load, edge, element.giveBoundaryEdgeNodes(edge), tStep, mode);
+}
+
+
+void TransportLoadProductAssembler :: computeLoadProduct(FloatArray &vec, Element &element, BoundaryLoad *load, int boundary,
+                                                         const IntArray &bNodes, TimeStep *tStep, ValueModeType mode) const
+{
+    vec.clear();
+    auto &telem = static_cast< TransportElement & >( element );
+    if ( telem.hasBCInRecord(load, boundary) ) {
+        return;
+    }
+    // the vector first: most elements have no prescribed values (MidpointDirichletRhsAssembler)
+    FloatArray x;
+    double c = 0.;
+    if ( !this->giveLoadProductVector(x, c, element, tStep, mode) ) {
+        return;
+    }
+    FloatMatrix h;
+    telem.computeBCMtrxOfLoad(h, load, boundary, tStep);
+    if ( !h.isNotEmpty() ) {
+        return;
+    }
+    FloatArray full;
+    full.beProductOf(h, x);
+    full.times(c);
+    restrictToNodes(vec, full, bNodes, element.giveNumberOfDofManagers() );
+}
+
+
+void TransportLoadProductAssembler :: vectorFromSurfaceLoad(FloatArray &vec, Element &element, BoundaryLoad *load, int boundary, TimeStep *tStep, ValueModeType mode) const
+{
+    this->computeLoadProduct(vec, element, load, boundary, element.giveBoundarySurfaceNodes(boundary), tStep, mode);
+}
+
+
+void TransportLoadProductAssembler :: vectorFromEdgeLoad(FloatArray &vec, Element &element, BoundaryLoad *load, int edge, TimeStep *tStep, ValueModeType mode) const
+{
+    this->computeLoadProduct(vec, element, load, edge, element.giveBoundaryEdgeNodes(edge), tStep, mode);
+}
+
+
 MidpointLhsAssembler :: MidpointLhsAssembler(bool lumped, double alpha) : 
     MatrixAssembler(), lumped(lumped), alpha(alpha)
 {}
@@ -92,6 +228,21 @@ void MidpointLhsAssembler :: matrixFromElement(FloatMatrix &answer, Element &el,
     el.giveCharacteristicMatrix(capacity, this->lumped ? LumpedMassMatrix : MassMatrix, tStep);
     answer.times(this->alpha);
     answer.add(1. / tStep->giveTimeIncrement(), capacity);
+}
+
+
+void MidpointLhsAssembler :: matrixFromSurfaceLoad(FloatMatrix &answer, Element &el, BoundaryLoad *load, int boundary, TimeStep *tStep) const
+{
+    // the nodes of EngngModel::assemble
+    setLoadMatrix(answer, el, load, boundary, el.giveInterpolation()->boundaryGiveNodes( boundary, el.giveGeometryType() ), tStep);
+    answer.times(this->alpha);
+}
+
+
+void MidpointLhsAssembler :: matrixFromEdgeLoad(FloatMatrix &answer, Element &el, BoundaryLoad *load, int edge, TimeStep *tStep) const
+{
+    setLoadMatrix(answer, el, load, edge, el.giveInterpolation()->boundaryEdgeGiveNodes( edge, el.giveGeometryType() ), tStep);
+    answer.times(this->alpha);
 }
 
 
@@ -149,6 +300,26 @@ void MidpointDirichletRhsAssembler :: vectorFromElement(FloatArray &vec, Element
 
     vec.beProductOf(s, rp);
     vec.negated();
+}
+
+
+bool MidpointRhsAssembler :: giveLoadProductVector(FloatArray &x, double &c, Element &element, TimeStep *tStep, ValueModeType /*mode*/) const
+{
+    // (alpha - 1) H u, as the tangent in vectorFromElement
+    element.computeVectorOf(VM_Total, tStep, x);
+    c = this->alpha - 1.0;
+    return true;
+}
+
+
+bool MidpointDirichletRhsAssembler :: giveLoadProductVector(FloatArray &x, double &c, Element &element, TimeStep *tStep, ValueModeType mode) const
+{
+    // -alpha H r_p, as the tangent in vectorFromElement
+    IntArray dofids;
+    element.giveElementDofIDMask(dofids);
+    element.computeVectorOfPrescribed(dofids, mode, tStep, x);
+    c = -this->alpha;
+    return !x.containsOnlyZeroes();
 }
 
 
@@ -686,8 +857,10 @@ NonStationaryTransportProblem :: assembleAlgorithmicPartOfRhs(FloatArray &answer
                                                               const UnknownNumberingScheme &s, TimeStep *tStep)
 {
     // the elements in parallel, the batched ones through their batches (see MidpointRhsAssembler)
-    this->assembleVectorFromElements(answer, tStep, MidpointRhsAssembler(this->lumpedCapacityStab != 0, this->alpha),
-                                     VM_Total, s, this->giveDomain(1) );
+    MidpointRhsAssembler va(this->lumpedCapacityStab != 0, this->alpha);
+    this->assembleVectorFromElements(answer, tStep, va, VM_Total, s, this->giveDomain(1) );
+    // the boundary loads given by sets (see TransportLoadProductAssembler)
+    this->assembleVectorFromBC(answer, tStep, va, VM_Total, s, this->giveDomain(1) );
 }
 
 
@@ -777,8 +950,10 @@ NonStationaryTransportProblem :: assembleDirichletBcRhsVector(FloatArray &answer
                                                               const UnknownNumberingScheme &ns, Domain *d)
 {
     // the elements in parallel (the elements of the matrix, see EngngModel::assembleVectorFromElements)
-    this->assembleVectorFromElements(answer, tStep, MidpointDirichletRhsAssembler(this->lumpedCapacityStab != 0, this->alpha),
-                                     mode, ns, d);
+    MidpointDirichletRhsAssembler va(this->lumpedCapacityStab != 0, this->alpha);
+    this->assembleVectorFromElements(answer, tStep, va, mode, ns, d);
+    // the boundary loads given by sets (see TransportLoadProductAssembler)
+    this->assembleVectorFromBC(answer, tStep, va, mode, ns, d);
 }
 
 #ifdef __CEMHYD_MODULE

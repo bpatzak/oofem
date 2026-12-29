@@ -393,9 +393,11 @@ NLTransientTransportProblem :: assembleAlgorithmicPartOfRhs(FloatArray &answer,
     // r_c and r_p (prepared when the time of the current step is not exactly reproduced, see giveFreeUnknownVector)
     this->prepareFreeUnknowns(VM_Total, cStep, BO_MatrixProduct);
     this->prepareFreeUnknowns(VM_Total, pStep, BO_MatrixProduct);
-    this->assembleVectorFromElements(answer, tStep, NLTransientRhsAssembler(this->lumpedCapacityStab != 0, this->alpha, pStep, cStep),
-                                     VM_Total, ns, this->giveDomain(1) );
+    NLTransientRhsAssembler va(this->lumpedCapacityStab != 0, this->alpha, pStep, cStep);
+    this->assembleVectorFromElements(answer, tStep, va, VM_Total, ns, this->giveDomain(1) );
     this->releaseFreeUnknowns();
+    // the boundary loads given by sets (see TransportLoadProductAssembler)
+    this->assembleVectorFromBC(answer, tStep, va, VM_Total, ns, this->giveDomain(1) );
 }
 
 
@@ -518,6 +520,20 @@ NLTransientRhsAssembler :: vectorFromElement(FloatArray &vec, Element &element, 
     vec.beProductOf(charMtrxCond, r);
     vec.add(help);
     vec.negated();
+}
+
+
+bool
+NLTransientRhsAssembler :: giveLoadProductVector(FloatArray &x, double &c, Element &element, TimeStep * /*tStep*/, ValueModeType /*mode*/) const
+{
+    // r = alpha r_c + (1 - alpha) r_p, as in vectorFromElement
+    FloatArray rp;
+    element.computeVectorOf(VM_Total, this->currentStep, x);
+    element.computeVectorOf(VM_Total, this->previousStep, rp);
+    x.times(this->alpha);
+    x.add(1. - this->alpha, rp);
+    c = -1.;
+    return true;
 }
 
 

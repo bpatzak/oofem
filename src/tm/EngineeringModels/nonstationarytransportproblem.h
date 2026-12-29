@@ -60,7 +60,8 @@ namespace oofem {
 
 /**
  * Callback class for assembling element external forces:
- * - edge or surface load on elements (in the element records)
+ * - edge, surface and body loads of the element records (TransportElement::computeBCVectorAt) and given by sets
+ *   (vectorFromEdgeLoad, vectorFromSurfaceLoad, vectorFromLoad)
  * - add internal source vector on elements
  * - nodal loads (in the node records and given by sets)
  * @author Mikael Öhman
@@ -72,6 +73,47 @@ public:
     /// The nodal loads, in the node records (EngngModel::assembleVectorFromDofManagers) and given by sets
     /// (EngngModel::assembleVectorFromBC), as ExternalForceAssembler.
     void vectorFromNodeLoad(FloatArray &vec, DofManager &dman, NodalLoad *load, TimeStep *tStep, ValueModeType mode) const override;
+    /**
+     * The loads given by sets (EngngModel::assembleVectorFromBC), as TransportElement::computeBCVectorOfLoad;
+     * nothing for a load of the element record, which vectorFromElement gives (EngngModel::assembleVectorFromElements
+     * calls these for the loads of the records too).
+     */
+    void vectorFromLoad(FloatArray &vec, Element &element, BodyLoad *load, TimeStep *tStep, ValueModeType mode) const override;
+    void vectorFromSurfaceLoad(FloatArray &vec, Element &element, BoundaryLoad *load, int boundary, TimeStep *tStep, ValueModeType mode) const override;
+    void vectorFromEdgeLoad(FloatArray &vec, Element &element, BoundaryLoad *load, int edge, TimeStep *tStep, ValueModeType mode) const override;
+};
+
+
+/**
+ * Base of the vector assemblers of the transport problems with the legacy load formulation
+ * (NonStationaryTransportProblem, NLTransientTransportProblem) that multiply the element matrices with element
+ * vectors. The tangent of an element contains the convection matrices H of the boundary loads of its record
+ * (TransportElement::computeBCMtrxAt); for the boundary loads given by sets (EngngModel::assembleVectorFromBC) this
+ * class gives c H x on the nodes of the boundary, with c and x of giveLoadProductVector. Nothing for a load of the
+ * element record (EngngModel::assembleVectorFromElements calls the load methods for these too), so that a load given
+ * both in the record and by a set on the same boundary acts once in these problems (twice in TransientTransport and
+ * the structural problems, whose assemblers add every load they are called with).
+ */
+class TransportLoadProductAssembler : public VectorAssembler
+{
+public:
+    void vectorFromSurfaceLoad(FloatArray &vec, Element &element, BoundaryLoad *load, int boundary, TimeStep *tStep, ValueModeType mode) const override;
+    void vectorFromEdgeLoad(FloatArray &vec, Element &element, BoundaryLoad *load, int edge, TimeStep *tStep, ValueModeType mode) const override;
+
+protected:
+    /**
+     * The factor and the element vector of the product with the matrix of a boundary load.
+     * @param x The vector on the element dofs.
+     * @param c The factor.
+     * @param element The element.
+     * @param tStep Step of the assembly.
+     * @param mode Value mode of the assembly.
+     * @return False if there is no contribution (e.g. zero prescribed values).
+     */
+    virtual bool giveLoadProductVector(FloatArray &x, double &c, Element &element, TimeStep *tStep, ValueModeType mode) const = 0;
+    /// c H x of a boundary load on the boundary nodes bNodes (element numbers), empty if none.
+    void computeLoadProduct(FloatArray &vec, Element &element, BoundaryLoad *load, int boundary, const IntArray &bNodes,
+                            TimeStep *tStep, ValueModeType mode) const;
 };
 
 
@@ -88,6 +130,13 @@ protected:
 public:
     MidpointLhsAssembler(bool lumped, double alpha);
     void matrixFromElement(FloatMatrix &mat, Element &element, TimeStep *tStep) const override;
+    /**
+     * alpha H of a boundary load given by a set (EngngModel::assemble), H its convection matrix
+     * (TransportElement::computeBCMtrxOfLoad) on the boundary nodes; nothing for a load of the element record, whose H
+     * is in the tangent of matrixFromElement.
+     */
+    void matrixFromSurfaceLoad(FloatMatrix &mat, Element &element, BoundaryLoad *load, int boundary, TimeStep *tStep) const override;
+    void matrixFromEdgeLoad(FloatMatrix &mat, Element &element, BoundaryLoad *load, int edge, TimeStep *tStep) const override;
     /// BO_EffectiveTangent alpha K + C / dt (dt the increment of tStep), C lumped or not.
     BatchMatrixOperation giveBatchOperation(TimeStep *tStep) const override;
 };
@@ -97,9 +146,10 @@ public:
  * The part of the right hand side of NonStationaryTransportProblem that depends on the solution of the previous step:
  * per element ((alpha - 1) K + C / dt) u, K the tangent (conductivity and the boundary terms of the element), C the
  * capacity matrix (lumped or not), dt the increment of the step and u the unknowns of the element at the step passed
- * to the assembly (the previous step). Batched elements give the same vectors (BO_MatrixProduct).
+ * to the assembly (the previous step). Batched elements give the same vectors (BO_MatrixProduct). The boundary loads
+ * given by sets add (alpha - 1) H u (see TransportLoadProductAssembler).
  */
-class MidpointRhsAssembler : public VectorAssembler
+class MidpointRhsAssembler : public TransportLoadProductAssembler
 {
 protected:
     bool lumped; ///< Lumped capacity matrix.
@@ -111,15 +161,19 @@ public:
     void vectorFromElement(FloatArray &vec, Element &element, TimeStep *tStep, ValueModeType mode) const override;
     BatchOperation giveBatchOperation() const override;
     BatchProductOperation giveBatchProduct(TimeStep *tStep) const override;
+
+protected:
+    bool giveLoadProductVector(FloatArray &x, double &c, Element &element, TimeStep *tStep, ValueModeType mode) const override;
 };
 
 
 /**
  * The part of the right hand side of NonStationaryTransportProblem from the prescribed values: per element with a
  * nonzero prescribed value -(alpha K + C / dt) r_p, r_p the prescribed values of the element (value mode of the
- * assembly; zero at its free dofs), K the tangent and C the capacity matrix (lumped or not).
+ * assembly; zero at its free dofs), K the tangent and C the capacity matrix (lumped or not). The boundary loads given
+ * by sets add -alpha H r_p (see TransportLoadProductAssembler).
  */
-class MidpointDirichletRhsAssembler : public VectorAssembler
+class MidpointDirichletRhsAssembler : public TransportLoadProductAssembler
 {
 protected:
     bool lumped; ///< Lumped capacity matrix.
@@ -129,6 +183,9 @@ public:
     /// @param lumped Lumped capacity matrix. @param alpha Parameter of the generalized midpoint rule.
     MidpointDirichletRhsAssembler(bool lumped, double alpha) : lumped(lumped), alpha(alpha) { }
     void vectorFromElement(FloatArray &vec, Element &element, TimeStep *tStep, ValueModeType mode) const override;
+
+protected:
+    bool giveLoadProductVector(FloatArray &x, double &c, Element &element, TimeStep *tStep, ValueModeType mode) const override;
 };
 
 

@@ -61,6 +61,8 @@
 #include "engngm.h"
 #include "parallelcontext.h"
 
+#include <utility>
+
 #ifdef __CEMHYD_MODULE
  #include "tm/Materials/cemhyd/cemhydmat.h"
 #endif
@@ -1356,94 +1358,8 @@ TransportElement :: computeBCSubMtrxAt(FloatMatrix &answer, TimeStep *tStep, Val
     for ( int i = 1; i <= nLoads; i++ ) {
         int k = boundaryLoadArray.at(1 + ( i - 1 ) * 2);
         int id = boundaryLoadArray.at(i * 2);
-        GeneralBoundaryCondition *load = domain->giveLoad(k);
-        if ( load->giveType() == ConvectionBC ) {
-            bcGeomType ltype = load->giveBCGeoType();
-            if ( ltype == EdgeLoadBGT ) {
-                BoundaryLoad *edgeLoad = static_cast< BoundaryLoad * >(load);
-                if ( edgeLoad->isDofExcluded(indx) || !edgeLoad->isImposed(tStep) ) {
-                    continue;
-                }
-
-                defined = 1;
-                int approxOrder = 2 * this->giveApproxOrder(indx);
-                int numberOfEdgeIPs = ( int ) ceil( ( approxOrder + 1. ) / 2. );
-                GaussIntegrationRule iRule(1, this, 1, 1);
-                iRule.SetUpPointsOnLine(numberOfEdgeIPs, _Unknown);
-                FloatArray n;
-                IntArray mask;
-                FloatMatrix subAnswer;
-
-                for ( auto &gp: iRule ) {
-                    this->computeEgdeNAt( n, id, gp->giveNaturalCoordinates() );
-                    double dV = this->computeEdgeVolumeAround(gp, id);
-                    if ( load->giveType() == ConvectionBC ) {
-                        double a;
-                        if( edgeLoad->propertyMultExpr.isDefined() ) {
-                            if ( emode != HeatTransferEM && emode != Mass1TransferEM ) {
-                                ///@todo Deal with coupled fields
-                                OOFEM_ERROR("Not implemented for >=2 coupled fields");
-                            }
-                            FloatArray unknowns;
-                            IntArray dofid;
-                            this->giveElementDofIDMask(dofid);
-                            this->giveEdgeDofMapping(mask, id);
-                            this->computeBoundaryVectorOf(mask, dofid, VM_TotalIntrinsic, tStep, unknowns);
-                            double value = n.dotProduct(unknowns);//unknown in IP
-                            a = edgeLoad->giveProperty('a', tStep, { { "u", value }, {"t", tStep->giveIntrinsicTime()} } );
-                        } else {
-                            a = edgeLoad->giveProperty('a', tStep);
-                        }
-                        subAnswer.plusDyadSymmUpper( n, dV * a );
-                    }
-                }
-
-                subAnswer.symmetrized();
-                this->giveEdgeDofMapping(mask, id);
-                answer.assemble(subAnswer, mask);
-            } else if ( ltype == SurfaceLoadBGT ) {
-                FloatArray n;
-                IntArray mask;
-                FloatMatrix subAnswer;
-
-                BoundaryLoad *surfLoad = static_cast< BoundaryLoad * >(load);
-                if ( surfLoad->isDofExcluded(indx) || !surfLoad->isImposed(tStep) ) {
-                    continue;
-                }
-
-                defined = 1;
-                int approxOrder = 2;
-                auto iRule = this->giveBoundarySurfaceIntegrationRule(approxOrder, id);
-                for ( auto &gp: *iRule ) {
-                    this->computeSurfaceNAt( n, id, gp->giveNaturalCoordinates() );
-                    double dV = this->computeSurfaceVolumeAround(gp, id);
-                    if ( load->giveType() == ConvectionBC ) {
-                        double a;
-                        if ( surfLoad->propertyMultExpr.isDefined() ) {
-                            if ( emode != HeatTransferEM && emode != Mass1TransferEM ) {
-                                ///@todo Deal with coupled fields
-                                OOFEM_ERROR("Not implemented for >=2 coupled fields");
-                            }
-                            FloatArray unknowns;
-                            IntArray dofid;
-                            this->giveElementDofIDMask(dofid);
-                            this->giveSurfaceDofMapping(mask, id);
-                            this->computeBoundaryVectorOf(mask, dofid, VM_TotalIntrinsic, tStep, unknowns);
-                            double value = n.dotProduct(unknowns);//unknown in IP
-                            a = surfLoad->giveProperty('a', tStep, { { "u", value }, {"t", tStep->giveIntrinsicTime()} } );
-                        } else {
-                            a = surfLoad->giveProperty('a', tStep);
-                        }
-                        subAnswer.plusDyadSymmUpper( n, dV * a );
-                    }
-                }
-
-                subAnswer.symmetrized();
-                this->giveSurfaceDofMapping(mask, id);
-                answer.assemble(subAnswer, mask);
-            } else {
-                OOFEM_ERROR("unsupported bc type encountered");
-            }
+        if ( this->computeBCSubMtrxOfLoad(answer, domain->giveLoad(k), id, tStep, indx) ) {
+            defined = 1;
         }
     }
 
@@ -1452,6 +1368,196 @@ TransportElement :: computeBCSubMtrxAt(FloatMatrix &answer, TimeStep *tStep, Val
     if ( !defined ) {
         answer.clear();
     }
+}
+
+
+bool
+TransportElement :: computeBCSubMtrxOfLoad(FloatMatrix &answer, GeneralBoundaryCondition *load, int id, TimeStep *tStep, int indx)
+{
+    bool defined = false;
+    if ( load->giveType() == ConvectionBC ) {
+        bcGeomType ltype = load->giveBCGeoType();
+        if ( ltype == EdgeLoadBGT ) {
+            BoundaryLoad *edgeLoad = static_cast< BoundaryLoad * >(load);
+            if ( edgeLoad->isDofExcluded(indx) || !edgeLoad->isImposed(tStep) ) {
+                return false;
+            }
+
+            defined = true;
+            int approxOrder = 2 * this->giveApproxOrder(indx);
+            int numberOfEdgeIPs = ( int ) ceil( ( approxOrder + 1. ) / 2. );
+            GaussIntegrationRule iRule(1, this, 1, 1);
+            iRule.SetUpPointsOnLine(numberOfEdgeIPs, _Unknown);
+            FloatArray n;
+            IntArray mask;
+            FloatMatrix subAnswer;
+
+            for ( auto &gp: iRule ) {
+                this->computeEgdeNAt( n, id, gp->giveNaturalCoordinates() );
+                double dV = this->computeEdgeVolumeAround(gp, id);
+                if ( load->giveType() == ConvectionBC ) {
+                    double a;
+                    if( edgeLoad->propertyMultExpr.isDefined() ) {
+                        if ( emode != HeatTransferEM && emode != Mass1TransferEM ) {
+                            ///@todo Deal with coupled fields
+                            OOFEM_ERROR("Not implemented for >=2 coupled fields");
+                        }
+                        FloatArray unknowns;
+                        IntArray dofid;
+                        this->giveElementDofIDMask(dofid);
+                        this->giveEdgeDofMapping(mask, id);
+                        this->computeBoundaryVectorOf(mask, dofid, VM_TotalIntrinsic, tStep, unknowns);
+                        double value = n.dotProduct(unknowns);//unknown in IP
+                        a = edgeLoad->giveProperty('a', tStep, { { "u", value }, {"t", tStep->giveIntrinsicTime()} } );
+                    } else {
+                        a = edgeLoad->giveProperty('a', tStep);
+                    }
+                    subAnswer.plusDyadSymmUpper( n, dV * a );
+                }
+            }
+
+            subAnswer.symmetrized();
+            this->giveEdgeDofMapping(mask, id);
+            answer.assemble(subAnswer, mask);
+        } else if ( ltype == SurfaceLoadBGT ) {
+            FloatArray n;
+            IntArray mask;
+            FloatMatrix subAnswer;
+
+            BoundaryLoad *surfLoad = static_cast< BoundaryLoad * >(load);
+            if ( surfLoad->isDofExcluded(indx) || !surfLoad->isImposed(tStep) ) {
+                return false;
+            }
+
+            defined = true;
+            int approxOrder = 2;
+            auto iRule = this->giveBoundarySurfaceIntegrationRule(approxOrder, id);
+            for ( auto &gp: *iRule ) {
+                this->computeSurfaceNAt( n, id, gp->giveNaturalCoordinates() );
+                double dV = this->computeSurfaceVolumeAround(gp, id);
+                if ( load->giveType() == ConvectionBC ) {
+                    double a;
+                    if ( surfLoad->propertyMultExpr.isDefined() ) {
+                        if ( emode != HeatTransferEM && emode != Mass1TransferEM ) {
+                            ///@todo Deal with coupled fields
+                            OOFEM_ERROR("Not implemented for >=2 coupled fields");
+                        }
+                        FloatArray unknowns;
+                        IntArray dofid;
+                        this->giveElementDofIDMask(dofid);
+                        this->giveSurfaceDofMapping(mask, id);
+                        this->computeBoundaryVectorOf(mask, dofid, VM_TotalIntrinsic, tStep, unknowns);
+                        double value = n.dotProduct(unknowns);//unknown in IP
+                        a = surfLoad->giveProperty('a', tStep, { { "u", value }, {"t", tStep->giveIntrinsicTime()} } );
+                    } else {
+                        a = surfLoad->giveProperty('a', tStep);
+                    }
+                    subAnswer.plusDyadSymmUpper( n, dV * a );
+                }
+            }
+
+            subAnswer.symmetrized();
+            this->giveSurfaceDofMapping(mask, id);
+            answer.assemble(subAnswer, mask);
+        } else {
+            OOFEM_ERROR("unsupported bc type encountered");
+        }
+    }
+    return defined;
+}
+
+
+void
+TransportElement :: computeBCMtrxOfLoad(FloatMatrix &answer, Load *load, int boundary, TimeStep *tStep)
+{
+    // as computeBCMtrxAt for the one load
+    answer.clear();
+    const int nnodes = this->giveNumberOfDofManagers();
+    FloatMatrix subAnswer;
+    if ( emode == HeatTransferEM || emode == Mass1TransferEM ) {
+        subAnswer.resize(nnodes, nnodes);
+        subAnswer.zero();
+        if ( this->computeBCSubMtrxOfLoad(subAnswer, load, boundary, tStep, 1) ) {
+            answer = std::move(subAnswer);
+        }
+    } else if ( emode == HeatMass1TransferEM ) {
+        for ( int i = 1; i <= 2; i++ ) {
+            subAnswer.resize(nnodes, nnodes);
+            subAnswer.zero();
+            if ( this->computeBCSubMtrxOfLoad(subAnswer, load, boundary, tStep, i) ) {
+                if ( !answer.isNotEmpty() ) {
+                    answer.resize(2 * nnodes, 2 * nnodes);
+                    answer.zero();
+                }
+                this->assembleLocalContribution(answer, subAnswer, 2, i, i);
+            }
+        }
+    } else {
+        OOFEM_ERROR("Unknown ElementMode");
+    }
+}
+
+
+void
+TransportElement :: computeBCVectorOfLoad(FloatArray &answer, Load *load, int boundary, TimeStep *tStep, ValueModeType mode)
+{
+    // as computeBCVectorAt (computeBCSubVectorAt) for the one load
+    answer.clear();
+    if ( !load->isImposed(tStep) ) {
+        return;
+    }
+    int nunknowns = 1;
+    if ( emode == HeatTransferEM || emode == Mass1TransferEM ) {
+        nunknowns = 1;
+    } else if ( emode == HeatMass1TransferEM ) {
+        nunknowns = 2;
+    } else {
+        OOFEM_ERROR("Unknown ElementMode");
+    }
+    const int nnodes = this->giveNumberOfDofManagers();
+    answer.resize(nunknowns * nnodes);
+    answer.zero();
+    FloatArray subAnswer;
+    for ( int indx = 1; indx <= nunknowns; indx++ ) {
+        if ( boundary == 0 ) {
+            // a body load (computeBCSubVectorAt does not ask isDofExcluded for these)
+            subAnswer.resize(nnodes);
+            subAnswer.zero();
+            this->computeBodyBCSubVectorAt(subAnswer, load, tStep, mode, indx);
+        } else {
+            if ( load->isDofExcluded(indx) ) {
+                continue;
+            }
+            bcGeomType ltype = load->giveBCGeoType();
+            if ( ltype == EdgeLoadBGT ) {
+                this->computeEdgeBCSubVectorAt(subAnswer, load, boundary, tStep, mode, indx);
+            } else if ( ltype == SurfaceLoadBGT ) {
+                this->computeSurfaceBCSubVectorAt(subAnswer, load, boundary, tStep, mode, indx);
+            } else {
+                OOFEM_ERROR("unsupported bc type encountered");
+            }
+        }
+        if ( nunknowns == 1 ) {
+            answer.add(subAnswer);
+        } else {
+            this->assembleLocalContribution(answer, subAnswer, 2, indx);
+        }
+    }
+}
+
+
+bool
+TransportElement :: hasBCInRecord(const Load *load, int boundary) const
+{
+    if ( boundary == 0 ) {
+        return this->bodyLoadArray.contains( load->giveNumber() );
+    }
+    for ( int i = 1; i <= this->boundaryLoadArray.giveSize() / 2; i++ ) {
+        if ( this->boundaryLoadArray.at(2 * i - 1) == load->giveNumber() && this->boundaryLoadArray.at(2 * i) == boundary ) {
+            return true;
+        }
+    }
+    return false;
 }
 
 

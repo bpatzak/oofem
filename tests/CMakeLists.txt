@@ -471,6 +471,20 @@ if (USE_TM)
         oofem_tm_batch_split_ctest(transportbatch15.in
             "Batched elements (domain 1): 6 of 6"
             "  batch Brick1_ht + HydratingConcreteMat (object oriented material): 6 elements, 48 integration points")
+        # loads given by sets keep the elements on the batched path (the loads are added by the set loop)
+        oofem_tm_batch_split_ctest(nonstat_setloads01.in
+            "Batched elements (domain 1): 4 of 4"
+            "  batch Quad1_ht + IsotropicHeatTransferMaterial (2D): 4 elements, 16 integration points")
+        oofem_tm_batch_split_ctest(nltransient_setloads01.in
+            "Batched elements (domain 1): 4 of 4"
+            "  batch Quad1_ht + IsotropicHeatTransferMaterial (2D): 4 elements, 16 integration points")
+        oofem_tm_batch_split_ctest(nonstat_setloads03.in
+            "Batched elements (domain 1): 3 of 4"
+            "  batch Quad1_ht + IsotropicHeatTransferMaterial (2D): 3 elements, 12 integration points"
+            "  object oriented path: 1 elements, Quad1_ht: activity time function")
+        oofem_tm_batch_split_ctest(nonstat_setloads02.in
+            "Batched elements (domain 1): 4 of 4"
+            "  batch Brick1_ht + IsotropicHeatTransferMaterial: 4 elements, 32 integration points")
         # Restart tests: the deck runs with context files (-c), then again from the context file of the given step
         # (-r); its errorcheck rules check the steps after the restart against the uninterrupted run. The first step
         # the second run solves (the line "user time consumed by solution step" of EngngModel) must be the one after

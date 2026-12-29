@@ -55,7 +55,7 @@ namespace oofem {
  * and the previous step, r = alpha r_c + (1 - alpha) r_p, dt the increment of the current step. Batched elements give
  * the same vectors (BO_MatrixProduct).
  */
-class NLTransientRhsAssembler : public VectorAssembler
+class NLTransientRhsAssembler : public TransportLoadProductAssembler
 {
 protected:
     bool lumped; ///< Lumped capacity matrix.
@@ -73,6 +73,10 @@ public:
     void vectorFromElement(FloatArray &vec, Element &element, TimeStep *tStep, ValueModeType mode) const override;
     BatchOperation giveBatchOperation() const override;
     BatchProductOperation giveBatchProduct(TimeStep *tStep) const override;
+
+protected:
+    /// -H r of the boundary loads given by sets, r = alpha r_c + (1 - alpha) r_p (see TransportLoadProductAssembler).
+    bool giveLoadProductVector(FloatArray &x, double &c, Element &element, TimeStep *tStep, ValueModeType mode) const override;
 };
 
 

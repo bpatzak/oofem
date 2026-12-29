@@ -143,6 +143,34 @@ public:
     virtual void computeBCVectorAt(FloatArray &answer, TimeStep *tStep, ValueModeType mode);
     /** Computes the LHS contribution to balance equation(s) due to boundary conditions */
     virtual void computeBCMtrxAt(FloatMatrix &answer, TimeStep *tStep, ValueModeType mode);
+    /**
+     * Computes the RHS contribution of one load as computeBCVectorAt does for the loads of the element record (the
+     * legacy formulation of NonStationaryTransportProblem and NLTransientTransportProblem: a convection load gives
+     * a T_inf N): used for the loads given by sets.
+     * @param answer The vector on the element dofs; empty if the load is not imposed.
+     * @param load Edge, surface or body load.
+     * @param boundary Edge or surface number of the element, 0 for a body load.
+     * @param tStep Solution step.
+     * @param mode Mode of the load values.
+     */
+    void computeBCVectorOfLoad(FloatArray &answer, Load *load, int boundary, TimeStep *tStep, ValueModeType mode);
+    /**
+     * Computes the LHS contribution of one load as computeBCMtrxAt does for the loads of the element record (the
+     * matrix a N^T N of a convection load): used for the loads given by sets.
+     * @param answer The matrix on the element dofs; empty if the load gives none (other than convection, not imposed).
+     * @param load Edge or surface load.
+     * @param boundary Edge or surface number of the element.
+     * @param tStep Solution step.
+     */
+    void computeBCMtrxOfLoad(FloatMatrix &answer, Load *load, int boundary, TimeStep *tStep);
+    /**
+     * Whether a load is in the element record (boundaryloads with this boundary, or bodyloads for boundary 0), so
+     * that computeBCVectorAt and computeBCMtrxAt include it.
+     * @param load The load.
+     * @param boundary Edge or surface number of the element, 0 for a body load.
+     * @return True if the record lists the load (on this boundary).
+     */
+    bool hasBCInRecord(const Load *load, int boundary) const;
     /** Computes the contribution to balance equation(s) due to internal sources */
     virtual void computeInternalSourceRhsVectorAt(FloatArray &answer, TimeStep *tStep, ValueModeType mode);
     /** Computes the LHS contribution to balance equation(s) due to material internal source */
@@ -252,6 +280,16 @@ protected:
      * @param indx Unknown index.
      */
     void computeBCSubMtrxAt(FloatMatrix &answer, TimeStep *tStep, ValueModeType mode, int indx);
+    /**
+     * Adds the part of LHS of one load (the convection matrix a N^T N on the boundary) for the unknown indx.
+     * @param answer Matrix of the size of the number of nodes, to which the part is added.
+     * @param load The load (convection; other loads give nothing).
+     * @param id Edge or surface number of the element.
+     * @param tStep Solution step.
+     * @param indx Unknown index.
+     * @return Whether the load gives a part.
+     */
+    bool computeBCSubMtrxOfLoad(FloatMatrix &answer, GeneralBoundaryCondition *load, int id, TimeStep *tStep, int indx);
     void computeBodyBCSubVectorAt(FloatArray &answer, Load *load, TimeStep *tStep, ValueModeType mode, int indx);
     /**
      * Computes the part of RHS due to applied BCs on particular edge.

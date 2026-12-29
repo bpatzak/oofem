@@ -220,6 +220,17 @@ the same generalized midpoint rule as :ref:`TransientTransport`.
     problem does not grow or shrink during the solution it is more efficient to
     use the conventional strategy and omit this flag.
 
+**Loads.**  Edge, surface and body loads act the same whether they are given
+in the element records (:param:`boundaryLoads`, :param:`bodyLoads`, see
+:ref:`ElementsRecords`) or by sets (the :param:`set` of the load): an edge load
+on the element edges of the set (``elementedges``), a surface load on its
+element boundaries (``elementboundaries``) and a body load on its elements.
+Elements switched off (activity time function) carry no load.  A load given
+both in an element record and by a set on the same boundary acts once.  Flux
+(``loadType`` 2) and convection (``loadType`` 3) are supported, radiation
+(``loadType`` 7) is not (the analysis stops with an error; use
+:ref:`TransientTransport`).
+
 .. _TransientTransport2:
 
 Transient transport problem — nonlinear case (obsolete)
@@ -290,3 +301,6 @@ kept from step to step, see :ref:`transportconstantmatrix`.
 
 :optparam:`changingProblemSize{}`
     See :ref:`LinearTransientTransport`.
+
+The loads are those of :ref:`LinearTransientTransport` (given in the element
+records or by sets, no radiation).
