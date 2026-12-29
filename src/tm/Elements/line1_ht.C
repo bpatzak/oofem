@@ -79,6 +79,8 @@ Line1_ht :: computeGaussPoints()
         integrationRulesArray.resize( 1 );
         integrationRulesArray [ 0 ] = std::make_unique<GaussIntegrationRule>(1, this, 1, 1);
         this->giveCrossSection()->setupIntegrationPoints(* integrationRulesArray [ 0 ], numberOfGaussPoints, this);
+        // the capacity integrated exactly with one material point (see giveCapacityIntegrationRule)
+        this->setUpCapacityRule();
     }
 }
 

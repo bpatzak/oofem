@@ -67,6 +67,8 @@ public:
     const char *giveInputRecordName() const override { return _IFT_Tr1_ht_Name; }
     const char *giveClassName() const override { return "Tr1_htElement"; }
     Element_Geometry_Type giveGeometryType() const override {return EGT_triangle_1;}
+    /// Three points: N^T N exactly (the default rule has one point).
+    int giveNumberOfCapacityPoints() const override { return 3; }
 
 
     int computeNumberOfDofs() override { return ( emode == HeatMass1TransferEM ) ? 6 : 3; }

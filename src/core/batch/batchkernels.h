@@ -263,7 +263,8 @@ public:
      * Whether the kernel evaluates the operation op (see BatchOperation); the default: the internal forces and the
      * stiffness. A kernel supporting BO_InertiaForces, BO_LumpedMass, BO_EffectiveTangent or BO_MatrixProduct
      * implements computeMassTerms and computeMassMatrix, one supporting BO_FieldState computeFieldValues, one
-     * supporting BO_SourceTangent computeMassMatrix (with the source derivative in place of the mass density).
+     * supporting BO_SourceTangent computeSourceMatrix (by default computeMassMatrix with the source derivative in place
+     * of the mass density).
      */
     virtual bool supports(BatchOperation op) const { return op == BO_InternalForces || op == BO_Tangent; }
     /**
@@ -280,6 +281,13 @@ public:
                                   double * /*fe*/) const { }
     /// Mass (capacity) matrix of a group (number of dofs squared, row major) from the mass density at the IPs.
     virtual void computeMassMatrix(const double * /*geo*/, const double * /*rho*/, double * /*Me*/) const { }
+    /**
+     * Matrix N^T s N dV of a group (number of dofs squared, row major) from a coefficient s at the IPs (BO_SourceTangent:
+     * the source derivative), integrated as the element integrates its material terms; by default as the mass matrix.
+     * A kernel that integrates the mass with other points than the material (TransportKernel with capacity points)
+     * overrides it.
+     */
+    virtual void computeSourceMatrix(const double *geo, const double *s, double *Ke) const { this->computeMassMatrix(geo, s, Ke); }
     /**
      * Values of the field at the IPs of a group (nip values, e.g. N u of a scalar field) from the element unknowns
      * ue (number of dofs), as the element computes them for its material statuses (Element::updateInternalState).

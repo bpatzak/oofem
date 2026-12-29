@@ -46,8 +46,8 @@ Set 5 elements 6 1 2 3 4 7 8
 #NODE tStep 3 number 9 dof 10 unknown d value 1.27581588e+00 tolerance 1e-06
 #NODE tStep 3 number 7 dof 10 unknown d value 3.20793869e+00 tolerance 3e-06
 #NODE tStep 3 number 12 dof 10 unknown d value 1.03442600e+00 tolerance 1e-06
-#NODE tStep 3 number 16 dof 10 unknown d value 4.51007837e+00 tolerance 5e-06
+#NODE tStep 3 number 16 dof 10 unknown d value 4.48308874e+00 tolerance 5e-06
 #REACTION tStep 3 number 1 dof 10 value 4.43434898e+00 tolerance 4e-06
 #REACTION tStep 3 number 4 dof 10 value 4.89350215e+00 tolerance 5e-06
-#REACTION tStep 3 number 13 dof 10 value 7.86755542e+01 tolerance 8e-05
+#REACTION tStep 3 number 13 dof 10 value 7.74357635e+01 tolerance 8e-05
 #%END_CHECK%

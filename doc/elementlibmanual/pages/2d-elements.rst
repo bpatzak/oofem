@@ -56,7 +56,9 @@ in :numref:`Tr1htsummary`.
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Approximation            | Linear approximation of temperature.                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Integration              | Integration using one point gauss integration formula.                                       |
+   | Integration              | Integration using one point gauss integration formula (the default; NIP changes it). With    |
+   |                          | one point the capacity matrix is integrated exactly by three points, with the capacity of    |
+   |                          | the material point.                                                                          |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Loads                    | Body loads are supported. Boundary loads are supported and are computed using numerical      |
    |                          | integration. The side numbering is following. Each i-th element side begins in i-th element  |

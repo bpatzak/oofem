@@ -67,6 +67,8 @@ public:
     void initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority) override;
     MaterialMode giveMaterialMode() override { return _3dHeat; }
     Element_Geometry_Type giveGeometryType() const override {return EGT_line_1;}
+    /// Two points: N^T N exactly (the default rule has one point).
+    int giveNumberOfCapacityPoints() const override { return 2; }
 
 
     Interface *giveInterface(InterfaceType t) override;

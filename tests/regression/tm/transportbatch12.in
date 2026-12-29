@@ -76,7 +76,7 @@ Set 3 nodes 21 1 4 5 8 9 10 11 12 17 18 19 20 29 30 33 41 42 44 45 48 49
 #NODE tStep 3 number 3 dof 14 unknown d value 5.49645610e-01 tolerance 5e-07
 #NODE tStep 3 number 15 dof 14 unknown d value 5.88674710e-01 tolerance 6e-07
 #NODE tStep 3 number 36 dof 14 unknown d value 6.30302087e-01 tolerance 6e-07
-#NODE tStep 3 number 50 dof 14 unknown d value 5.10282256e-01 tolerance 5e-07
+#NODE tStep 3 number 50 dof 14 unknown d value 5.16796578e-01 tolerance 5e-07
 #ELEMENT tStep 3 number 1 gp 1 keyword 37 component 1 value 5.10373697e-01 tolerance 5e-07
-#ELEMENT tStep 3 number 7 gp 1 keyword 37 component 1 value 5.03427419e-01 tolerance 5e-07
+#ELEMENT tStep 3 number 7 gp 1 keyword 37 component 1 value 5.05598859e-01 tolerance 5e-07
 #%END_CHECK%

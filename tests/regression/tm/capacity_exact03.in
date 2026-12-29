@@ -1,0 +1,33 @@
+capacity_exact03.out
+TransientTransport with tetrah1ht and a consistent capacity (item 16 of the NAFEMS study): the capacity of the one material point integrated exactly by four points, also on the batched path. Two tetrahedra, a ramp at node 1; references from the same deck with nip 4
+TransientTransport nsteps 4 deltat 2.0 alpha 0.5 rtolf 1e-10 nmodules 1
+errorcheck
+domain HeatTransfer
+OutputManager tstep_all dofman_all
+ndofman 5 nelem 2 ncrosssect 1 nmat 1 nbc 1 nic 1 nltf 2 nset 3
+node 1 coords 3 0 0 0
+node 2 coords 3 0.1 0 0
+node 3 coords 3 0 0.1 0
+node 4 coords 3 0 0 0.1
+node 5 coords 3 0.1 0.1 0.1
+tetrah1ht 1 nodes 4 1 2 3 4
+tetrah1ht 2 nodes 4 2 3 4 5
+SimpleTransportCS 1 mat 1 set 1
+IsoHeat 1 d 7200. k 35. c 440.5
+BoundaryCondition 1 loadTimeFunction 2 dofs 1 10 values 1 100. set 2
+InitialCondition 1 Conditions 1 u 0. dofs 1 10 set 3
+ConstantFunction 1 f(t) 1.0
+PiecewiseLinFunction 2 t 3 -2. 0. 100. f(t) 3 0. 0. 1.
+Set 1 elementranges {(1 2)}
+Set 2 nodes 1 1
+Set 3 allNodes
+#%BEGIN_CHECK%
+#NODE tStep 2 number 2 dof 10 unknown d value -4.16341427e-01 tolerance 1e-6
+#NODE tStep 2 number 3 dof 10 unknown d value -4.16341427e-01 tolerance 1e-6
+#NODE tStep 2 number 4 dof 10 unknown d value -4.16341427e-01 tolerance 1e-6
+#NODE tStep 2 number 5 dof 10 unknown d value 6.07210000e-01 tolerance 1e-6
+#NODE tStep 4 number 2 dof 10 unknown d value -7.78116705e-01 tolerance 1e-6
+#NODE tStep 4 number 3 dof 10 unknown d value -7.78116705e-01 tolerance 1e-6
+#NODE tStep 4 number 4 dof 10 unknown d value -7.78116705e-01 tolerance 1e-6
+#NODE tStep 4 number 5 dof 10 unknown d value 1.10148234e+00 tolerance 1e-6
+#%END_CHECK%

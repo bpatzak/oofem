@@ -817,15 +817,16 @@ ElementBatch :: computeGroupTangent(int g, const bool *active, const BatchMatrix
     const int nd = this->ndofe;
     const double *geo = this->giveGeometry(g, w);
     if ( mop.op == BO_SourceTangent ) {
-        // N^T (ds/du) N dV: the mass matrix of the element kernel with the source derivative at the IPs in place of the
-        // mass density (as TransportElement::computeIntSourceLHSSubMatrix sums it like the capacity matrix)
+        // N^T (ds/du) N dV: ElementKernel::computeSourceMatrix (by default the mass matrix of the element kernel) with the
+        // source derivative at the IPs in place of the mass density (as TransportElement::computeIntSourceLHSSubMatrix
+        // sums it like the capacity matrix, on the material points)
         const std::size_t b0 = ( std::size_t ) g * this->nip;
         w.rho.resize( ( std::size_t ) this->nip * W );
         this->mk->computeSourceTangent(this->nip, this->ncState ? this->stateC.data() + b0 * this->ncState * W : nullptr,
                                        this->stateT.data() + b0 * this->ntState * W, w.rho.data(), mop.rmode, tStep,
                                        this->giveGroupLanes(g, active) );
         w.Ke.resize( ( std::size_t ) nd * nd * W );
-        this->ek->computeMassMatrix(geo, w.rho.data(), w.Ke.data() );
+        this->ek->computeSourceMatrix(geo, w.rho.data(), w.Ke.data() );
 #if defined( DEBUG ) && !defined( __LAPACK_MODULE ) && !defined( _USE_EIGEN )
         // the matrices of the object oriented path, exactly (the same sums without the LAPACK and Eigen products)
         FloatMatrix check;

@@ -63,6 +63,12 @@ protected:
     static const double stefanBoltzmann;
     /// Fuction determining the relative volume of reference material in element
     int vofFunction = 0;
+    /**
+     * Rule integrating the shape function products of the capacity exactly, for an element whose default rule has
+     * one point (see giveNumberOfCapacityPoints, setUpCapacityRule); null otherwise. Its points carry no material
+     * status: the capacity coefficient is that of the one material point.
+     */
+    std :: unique_ptr< IntegrationRule > capacityRule;
 
     static ParamKey IPK_TransportElement_vof_function;
 
@@ -130,6 +136,23 @@ public:
      * computing these matrices in their own way answer false.
      */
     virtual bool isTangentIndependentOfState();
+
+    /**
+     * Rule for the capacity terms (computeCapacitySubMatrix, computeScalarInertiaForcesVector), or null for the
+     * default rule. The linear simplex and line elements integrate their material, conductivity and internal source
+     * with one point at the centroid, which is exact for them, but it gives a rank-one capacity matrix N^T N; with
+     * this rule the shape functions of the capacity are integrated exactly, with the capacity coefficient of the
+     * material point (constant over the element).
+     */
+    IntegrationRule *giveCapacityIntegrationRule() const { return this->capacityRule.get(); }
+    /**
+     * Number of points of the rule that integrates the capacity of the element exactly (N^T N, times the radius in
+     * axisymmetry) when its default rule has one point; 0 (the default): the default rule.
+     */
+    virtual int giveNumberOfCapacityPoints() const { return 0; }
+    /// Also sets up the capacity rule of an element rebuilt from the context (CM_Definition, e.g. a migrated element),
+    /// whose default rule Element::restoreContext recreates without computeGaussPoints.
+    void restoreContext(DataStream &stream, ContextMode mode) override;
 
     /**
      * Computes the capacity matrix of the receiver. The capacity terms of an element with an interpolation and one
@@ -288,6 +311,11 @@ protected:
      * @param tStep Solution step.
      */
     void computeRadiationMtrxOfRecord(FloatMatrix &answer, TimeStep *tStep);
+    /**
+     * Sets up capacityRule (giveNumberOfCapacityPoints points on the integration domain of the element) when the
+     * default rule has one point and the element asks for one; called by computeGaussPoints after the default rule.
+     */
+    void setUpCapacityRule();
     /**
      * Adds the part of LHS of one load (the convection matrix a N^T N on the boundary) for the unknown indx.
      * @param answer Matrix of the size of the number of nodes, to which the part is added.

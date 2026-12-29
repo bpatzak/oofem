@@ -77,14 +77,14 @@ Set 3 nodes 21 1 4 5 8 9 10 11 12 17 18 19 20 29 30 33 41 42 44 45 48 49
 #NODE tStep 3 number 15 dof 14 unknown d value 5.88348657e-01 tolerance 6e-06
 #NODE tStep 3 number 31 dof 14 unknown d value 5.65154333e-01 tolerance 6e-06
 #NODE tStep 3 number 36 dof 14 unknown d value 6.29565243e-01 tolerance 6e-06
-#NODE tStep 3 number 43 dof 14 unknown d value 5.10282228e-01 tolerance 5e-06
+#NODE tStep 3 number 43 dof 14 unknown d value 5.16839718e-01 tolerance 5e-06
 #NODE tStep 3 number 47 dof 14 unknown d value 5.51572114e-01 tolerance 6e-06
-#NODE tStep 3 number 50 dof 14 unknown d value 5.10282228e-01 tolerance 5e-06
+#NODE tStep 3 number 50 dof 14 unknown d value 5.16796536e-01 tolerance 5e-06
 #REACTION tStep 3 number 1 dof 14 value -5.24008363e-09 tolerance 5e-13
 #REACTION tStep 3 number 9 dof 14 value 1.07637053e-08 tolerance 1e-12
 #REACTION tStep 3 number 29 dof 14 value -1.15805116e-06 tolerance 1e-10
 #REACTION tStep 3 number 33 dof 14 value -2.04651235e-06 tolerance 2e-10
-#REACTION tStep 3 number 41 dof 14 value -2.64663338e-07 tolerance 3e-11
+#REACTION tStep 3 number 41 dof 14 value -3.06094637e-07 tolerance 3e-11
 #REACTION tStep 3 number 44 dof 14 value -1.58891437e-07 tolerance 2e-11
-#REACTION tStep 3 number 48 dof 14 value -4.40067727e-08 tolerance 4e-12
+#REACTION tStep 3 number 48 dof 14 value -4.93411565e-08 tolerance 4e-12
 #%END_CHECK%

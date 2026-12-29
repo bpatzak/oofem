@@ -35,9 +35,9 @@ Set 3 nodes 5 1 9 10 12 13
 
 #%BEGIN_CHECK%
 #NODE tStep 3 number 4 dof 10 unknown d value 5.22126693e-01 tolerance 5e-07
-#NODE tStep 3 number 11 dof 10 unknown d value 1.95936000e+00 tolerance 2e-06
+#NODE tStep 3 number 11 dof 10 unknown d value 2.91885800e+00 tolerance 2e-06
 #NODE tStep 3 number 15 dof 10 unknown d value 1.25684223e-01 tolerance 1e-07
 #REACTION tStep 3 number 1 dof 10 value 2.29762671e+00 tolerance 2e-06
-#REACTION tStep 3 number 9 dof 10 value 3.22940160e+00 tolerance 3e-06
+#REACTION tStep 3 number 9 dof 10 value 3.03936890e+00 tolerance 3e-06
 #REACTION tStep 3 number 12 dof 10 value 1.35860481e+02 tolerance 1e-04
 #%END_CHECK%

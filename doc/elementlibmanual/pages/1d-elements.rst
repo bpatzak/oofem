@@ -50,7 +50,9 @@ matrix is suggested in transient transport problems, using **lumped**.
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Approximation            | Linear approximation of temperature.                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Integration              | Integration using one point gauss integration formula.                                       |
+   | Integration              | Integration using one point gauss integration formula (the default; NIP changes it). With    |
+   |                          | one point the capacity matrix is integrated exactly by two points, with the capacity of the  |
+   |                          | material point.                                                                              |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Loads                    | Body loads are supported. Boundary loads are unsupported.                                    |
    +--------------------------+----------------------------------------------------------------------------------------------+

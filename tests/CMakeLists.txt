@@ -471,6 +471,14 @@ if (USE_TM)
         oofem_tm_batch_split_ctest(transportbatch15.in
             "Batched elements (domain 1): 6 of 6"
             "  batch Brick1_ht + HydratingConcreteMat (object oriented material): 6 elements, 48 integration points")
+        # the linear triangles and tetrahedra with one material point and their capacity points on the batched path
+        oofem_tm_batch_split_ctest(capacity_exact02.in
+            "Batched elements (domain 1): 4 of 4"
+            "  batch Tr1_htElement + IsotropicHeatTransferMaterial (2D): 2 elements, 2 integration points"
+            "  batch TrAxisym1_htElement + IsotropicHeatTransferMaterial (2D): 2 elements, 2 integration points")
+        oofem_tm_batch_split_ctest(capacity_exact03.in
+            "Batched elements (domain 1): 2 of 2"
+            "  batch Tetrah1_ht + IsotropicHeatTransferMaterial: 2 elements, 2 integration points")
         # loads given by sets keep the elements on the batched path (the loads are added by the set loop)
         oofem_tm_batch_split_ctest(nonstat_setloads01.in
             "Batched elements (domain 1): 4 of 4"

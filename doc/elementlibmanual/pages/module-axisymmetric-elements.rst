@@ -22,6 +22,9 @@ Traxisym1ht element
 
 Linear triangular finite element for axisymmetric heat transfer problems. The element
 description is similar to Tr1ht element, see section :ref:`Tr1ht`.
+With one integration point (the default) the capacity matrix, which contains the radius,
+is integrated exactly by six points, with the capacity of the material point; so is the
+lumped capacity (its row sums), which the one point gave only approximately.
 
 Tests/Examples: `tests/regression/tm/tmpatch44-1.in
 <https://github.com/oofem/oofem/blob/devel/tests/regression/tm/tmpatch44-1.in>`_,

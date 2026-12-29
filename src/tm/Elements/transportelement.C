@@ -216,7 +216,8 @@ TransportElement :: computeCapacityMatrix(FloatMatrix &answer, TimeStep *tStep)
     answer.zero();
 
     if ( emode == HeatTransferEM || emode == Mass1TransferEM ) {
-        const TransportScalarLoop *loop = this->giveScalarLoop();
+        // the fixed size loop integrates with the default rule (see giveCapacityIntegrationRule)
+        const TransportScalarLoop *loop = this->capacityRule ? nullptr : this->giveScalarLoop();
         if ( loop && loop->capacityMatrix(* this, answer, tStep) ) {
 #if defined( DEBUG ) && !defined( __LAPACK_MODULE ) && !defined( _USE_EIGEN )
             // the same sums in the same order (not with the LAPACK or Eigen products)
@@ -383,6 +384,29 @@ TransportElement :: giveApproxOrder(int unknownIndx)
 }
 
 void
+TransportElement :: restoreContext(DataStream &stream, ContextMode mode)
+{
+    Element :: restoreContext(stream, mode);
+    if ( mode & CM_Definition ) {
+        this->setUpCapacityRule();
+    }
+}
+
+
+void
+TransportElement :: setUpCapacityRule()
+{
+    this->capacityRule.reset();
+    const int n = this->giveNumberOfCapacityPoints();
+    if ( n > 0 && this->integrationRulesArray.size() > 0 &&
+         this->integrationRulesArray [ 0 ]->giveNumberOfIntegrationPoints() == 1 ) {
+        this->capacityRule = std::make_unique< GaussIntegrationRule >(1, this);
+        this->capacityRule->setUpIntegrationPoints( this->giveIntegrationDomain(), n, this->giveMaterialMode() );
+    }
+}
+
+
+void
 TransportElement :: computeCapacitySubMatrix(FloatMatrix &answer, MatResponseMode rmode, int iri, TimeStep *tStep)
 {
     // scratch kept per thread (no heap allocation per call): safe as long as nothing called here re-enters this
@@ -391,6 +415,17 @@ TransportElement :: computeCapacitySubMatrix(FloatMatrix &answer, MatResponseMod
     TransportMaterial *mat = static_cast< TransportMaterial * >( this->giveMaterial() );
 
     answer.clear();
+    if ( this->capacityRule && iri == 0 ) {
+        // the capacity coefficient of the one material point, the shape functions integrated exactly
+        const double c = mat->giveCharacteristicValue(rmode, integrationRulesArray [ 0 ]->getIntegrationPoint(0), tStep);
+        for ( auto &gp: *this->capacityRule ) {
+            this->computeNAt( n, gp->giveNaturalCoordinates() );
+            double dV = this->computeVolumeAround(gp);
+            answer.plusDyadSymmUpper(n, dV * c);
+        }
+        answer.symmetrized();
+        return;
+    }
     for ( auto &gp: *integrationRulesArray [ iri ] ) {
         this->computeNAt( n, gp->giveNaturalCoordinates() );
         // ask for capacity coefficient. In basic units [J/K/m3]
@@ -692,7 +727,8 @@ TransportElement :: computeInertiaForcesVector(FloatArray &answer, TimeStep *tSt
     static thread_local FloatArray vel;
     this->computeVectorOf(VM_Velocity, tStep, vel);
     const bool scalar = emode == HeatTransferEM || emode == Mass1TransferEM;
-    const TransportScalarLoop *loop = scalar ? this->giveScalarLoop() : nullptr;
+    // the fixed size loop integrates with the default rule (see giveCapacityIntegrationRule)
+    const TransportScalarLoop *loop = scalar && !this->capacityRule ? this->giveScalarLoop() : nullptr;
     if ( loop && loop->capacityTerms(* this, answer, vel, tStep) ) {
 #ifdef DEBUG
         // the same sums in the same order as computeScalarInertiaForcesVector (which Debug builds check against C v)
@@ -740,7 +776,11 @@ TransportElement :: computeScalarInertiaForcesVector(FloatArray &answer, const F
     const int nn = vel.giveSize();
     answer.resize(nn);
     answer.zero();
-    for ( auto &gp: *integrationRulesArray [ 0 ] ) {
+    // the points of the capacity (see giveCapacityIntegrationRule) with the coefficient of the one material point
+    IntegrationRule *rule = this->capacityRule ? this->capacityRule.get() : integrationRulesArray [ 0 ].get();
+    GaussPoint *materialPoint = this->capacityRule ? integrationRulesArray [ 0 ]->getIntegrationPoint(0) : nullptr;
+    const double cMaterial = materialPoint ? mat->giveCharacteristicValue(Capacity, materialPoint, tStep) : 0.;
+    for ( auto &gp: *rule ) {
         this->computeNAt( n, gp->giveNaturalCoordinates() );
         if ( n.giveSize() != nn ) {
             return false; // not one unknown per shape function: the capacity matrix
@@ -749,7 +789,7 @@ TransportElement :: computeScalarInertiaForcesVector(FloatArray &answer, const F
         for ( int b = 0; b < nn; b++ ) {
             nv += n [ b ] * vel [ b ];
         }
-        const double c = mat->giveCharacteristicValue(Capacity, gp, tStep);
+        const double c = materialPoint ? cMaterial : mat->giveCharacteristicValue(Capacity, gp, tStep);
         const double s = nv * c * this->computeVolumeAround(gp);
         for ( int a = 0; a < nn; a++ ) {
             answer [ a ] += n [ a ] * s;

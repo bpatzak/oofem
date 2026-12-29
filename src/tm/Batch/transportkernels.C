@@ -88,8 +88,8 @@ public:
     QBrick1_mtKernel() : TransportKernel("QBrick1_mt") { }
 };
 
-/// Tetrah1_ht: linear tetrahedron, heat, 1 point.
-class Tetrah1_htKernel : public TransportKernel< Tetrah1_ht, FEI3dTetLin, Tet4Geometry, 1, TransportVolume :: Plain >
+/// Tetrah1_ht: linear tetrahedron, heat, 1 point, the capacity on 4 points.
+class Tetrah1_htKernel : public TransportKernel< Tetrah1_ht, FEI3dTetLin, Tet4Geometry, 1, TransportVolume :: Plain, 4 >
 {
 public:
     Tetrah1_htKernel() : TransportKernel("Tetrah1_ht") { }
@@ -137,15 +137,15 @@ public:
     QQuad1_mtKernel() : TransportKernel("QQuad1_mt") { }
 };
 
-/// Tr1_ht: linear triangle, heat, 1 point.
-class Tr1_htKernel : public TransportKernel< Tr1_ht, FEI2dTrLin, Tri3Geometry, 1, TransportVolume :: Thickness >
+/// Tr1_ht: linear triangle, heat, 1 point, the capacity on 3 points.
+class Tr1_htKernel : public TransportKernel< Tr1_ht, FEI2dTrLin, Tri3Geometry, 1, TransportVolume :: Thickness, 3 >
 {
 public:
     Tr1_htKernel() : TransportKernel("Tr1_htElement") { }
 };
 
-/// Tr1_mt: linear triangle, mass, 1 point.
-class Tr1_mtKernel : public TransportKernel< Tr1_mt, FEI2dTrLin, Tri3Geometry, 1, TransportVolume :: Thickness >
+/// Tr1_mt: linear triangle, mass, 1 point, the capacity on 3 points.
+class Tr1_mtKernel : public TransportKernel< Tr1_mt, FEI2dTrLin, Tri3Geometry, 1, TransportVolume :: Thickness, 3 >
 {
 public:
     Tr1_mtKernel() : TransportKernel("Tr1_mt") { }
@@ -165,15 +165,15 @@ public:
     QuadAxisym1_mtKernel() : TransportKernel("QuadAxisym1_mt") { }
 };
 
-/// TrAxisym1_ht: axisymmetric linear triangle, heat, 1 point.
-class TrAxisym1_htKernel : public TransportKernel< TrAxisym1_ht, FEI2dTrLin, Tri3Geometry, 1, TransportVolume :: Radius >
+/// TrAxisym1_ht: axisymmetric linear triangle, heat, 1 point, the capacity on 6 points.
+class TrAxisym1_htKernel : public TransportKernel< TrAxisym1_ht, FEI2dTrLin, Tri3Geometry, 1, TransportVolume :: Radius, 6 >
 {
 public:
     TrAxisym1_htKernel() : TransportKernel("TrAxisym1_htElement") { }
 };
 
-/// TrAxisym1_mt: axisymmetric linear triangle, mass, 1 point.
-class TrAxisym1_mtKernel : public TransportKernel< TrAxisym1_mt, FEI2dTrLin, Tri3Geometry, 1, TransportVolume :: Radius >
+/// TrAxisym1_mt: axisymmetric linear triangle, mass, 1 point, the capacity on 6 points.
+class TrAxisym1_mtKernel : public TransportKernel< TrAxisym1_mt, FEI2dTrLin, Tri3Geometry, 1, TransportVolume :: Radius, 6 >
 {
 public:
     TrAxisym1_mtKernel() : TransportKernel("TrAxisym1_mt") { }

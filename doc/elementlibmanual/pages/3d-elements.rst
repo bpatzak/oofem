@@ -33,6 +33,8 @@ freedom. The same numbering convection is adopted as in mechanics, see Fig.
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Integration              | Integration using gauss integration formula in 1 (the default), or 4 integration points. The |
    |                          | default number of integration point used can be overloaded using :param:`NIP` parameter.     |
+   |                          | With one point the capacity matrix is integrated exactly by four points, with the capacity   |
+   |                          | of the material point.                                                                       |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Loads                    | Body loads are supported. Boundary loads are supported and computed using numerical          |
    |                          | integration. The side and surface numbering is shown in Fig. :ref:`lintetrahedron_fig`.      |

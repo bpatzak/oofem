@@ -1,0 +1,33 @@
+capacity_exact01.out
+TransientTransport with line1ht and a consistent capacity (item 16 of the NAFEMS study): one material point integrated the capacity matrix N^T N as a rank-one matrix (NAFEMS T3, 5 elements: 46.04 C instead of the consistent 40.99 C); now the capacity is integrated exactly by two points with the capacity of the material point. Four elements, a ramp at the right end; references from the same deck with nip 2
+TransientTransport nsteps 4 deltat 2.0 alpha 0.5 rtolf 1e-10 nmodules 1
+errorcheck
+domain HeatTransfer
+OutputManager tstep_all dofman_all
+ndofman 5 nelem 4 ncrosssect 1 nmat 1 nbc 1 nic 1 nltf 2 nset 3
+node 1 coords 3 0 0 0
+node 2 coords 3 0.025 0 0
+node 3 coords 3 0.05 0 0
+node 4 coords 3 0.075 0 0
+node 5 coords 3 0.1 0 0
+line1ht 1 nodes 2 1 2
+line1ht 2 nodes 2 2 3
+line1ht 3 nodes 2 3 4
+line1ht 4 nodes 2 4 5
+SimpleTransportCS 1 mat 1 area 1.e-4 set 1
+IsoHeat 1 d 7200. k 35. c 440.5
+BoundaryCondition 1 loadTimeFunction 2 dofs 1 10 values 1 100. set 2
+InitialCondition 1 Conditions 1 u 0. dofs 1 10 set 3
+ConstantFunction 1 f(t) 1.0
+PiecewiseLinFunction 2 t 3 -2. 0. 100. f(t) 3 0. 0. 1.
+Set 1 elementranges {(1 4)}
+Set 2 nodes 1 5
+Set 3 allNodes
+#%BEGIN_CHECK%
+#NODE tStep 2 number 2 dof 10 unknown d value -1.96476682e-02 tolerance 1e-6
+#NODE tStep 2 number 3 dof 10 unknown d value 1.24475853e-01 tolerance 1e-6
+#NODE tStep 2 number 4 dof 10 unknown d value -7.25049301e-01 tolerance 1e-6
+#NODE tStep 4 number 2 dof 10 unknown d value 1.41223723e-02 tolerance 1e-6
+#NODE tStep 4 number 3 dof 10 unknown d value 4.71283236e-02 tolerance 1e-6
+#NODE tStep 4 number 4 dof 10 unknown d value -8.83443392e-01 tolerance 1e-6
+#%END_CHECK%

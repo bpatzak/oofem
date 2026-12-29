@@ -73,15 +73,26 @@ namespace oofem {
  * Data of the elements (node coordinates, the thickness at the integration points) are copied at the initialization,
  * so the evaluation reads only flat arrays. The drivers are compiled also for AVX2 (OOFEM_BATCH_CLONES).
  *
+ * With NCAP_ > 0 (the linear simplex elements with one material point, see
+ * TransportElement::giveCapacityIntegrationRule) the capacity terms, the capacity matrix and the lumped capacity are
+ * integrated over the NCAP_ points of the capacity rule of the element, with the capacity of the one material point;
+ * their geometry data follow those of the material point. The internal source term of the matrix stays on the
+ * material point (computeSourceMatrix: the derivative of the source vector integrated there).
+ *
  * An element type gets a kernel by a class derived from an instance of the template (with its name) and the
  * registration REGISTER_ElementKernel, see src/tm/Batch/transportkernels.C.
  */
-template< class Elem, class Interp, class G, int NIP_, TransportVolume V >
+template< class Elem, class Interp, class G, int NIP_, TransportVolume V, int NCAP_ = 0 >
 class TransportKernel : public ElementKernel
 {
 public:
     typedef TransportBatch< G, NIP_, V >Batch;
     static constexpr int NN = G :: NN, NIP = NIP_, ND = Batch :: ND, GEO_IP = G :: NGEO;
+    /// Points of the capacity rule (0: the capacity on the NIP material points).
+    static constexpr int NCAP = NCAP_;
+    /// The capacity evaluation over NCAP points (one point unused for NCAP 0, to keep the arrays nonempty).
+    typedef TransportBatch< G, ( NCAP_ > 0 ? NCAP_ : 1 ), V >CapBatch;
+    static constexpr int NC = NCAP_ > 0 ? NCAP_ : 1;
 
 protected:
     /// Name of the element class (for messages).
@@ -96,6 +107,12 @@ protected:
     typename Batch :: DNdxi dNdxi;
     /// N at the integration points.
     typename Batch :: Shape N;
+    /// Weights, dN/dxi and N at the points of the capacity rule (NCAP > 0).
+    double capWeights [ NC ];
+    typename CapBatch :: DNdxi capdNdxi;
+    typename CapBatch :: Shape capN;
+    /// Thickness at the points of the capacity rule of the elements (NCAP per element; TransportVolume::Thickness).
+    std :: vector< double >capThickness;
 
     // the drivers: the geometry and the scalar field terms are inlined into them
     OOFEM_BATCH_CLONES static void geometryDriver(const typename Batch :: DNdxi &dn, const typename Batch :: Shape &n,
@@ -118,6 +135,25 @@ protected:
     OOFEM_BATCH_CLONES static void massMatrixDriver(const typename Batch :: Shape &n, const double *geo, const double *rho,
                                                     double *Me)
     { Batch :: massMatrix(n, geo, rho, Me); }
+    OOFEM_BATCH_CLONES static void capGeometryDriver(const typename CapBatch :: DNdxi &dn, const typename CapBatch :: Shape &n,
+                                                     const double *w, const double *t, const double *x, double *geo)
+    { CapBatch :: geometry(dn, n, w, t, x, geo); }
+    OOFEM_BATCH_CLONES static void capMassTermsDriver(const typename CapBatch :: Shape &n, const double *geo, const double *rho,
+                                                      const double *v, double *fe)
+    { CapBatch :: massTerms(n, geo, rho, v, fe); }
+    OOFEM_BATCH_CLONES static void capMassMatrixDriver(const typename CapBatch :: Shape &n, const double *geo,
+                                                       const double *rho, double *Me)
+    { CapBatch :: massMatrix(n, geo, rho, Me); }
+
+    /// The capacity of the one material point at every capacity point (NCAP per lane), from rho (NIP = 1 per lane).
+    static void capacityAtCapPoints(const double *rho, double *rhoCap)
+    {
+        for ( int ip = 0; ip < NC; ip++ ) {
+            for ( int l = 0; l < BatchLanes; l++ ) {
+                rhoCap [ ip * BatchLanes + l ] = rho [ l ];
+            }
+        }
+    }
 
     /// Node coordinates of an element (ND per node, as TransportLoopFor takes them).
     static void nodeCoordinates(Element &e, double *x)
@@ -138,7 +174,8 @@ public:
     { return ND == 3 ? GradientMeasure::ScalarField3d : GradientMeasure::ScalarField2d; }
     int giveNumberOfIPs() const override { return NIP; }
     int giveNumberOfDofs() const override { return NN; }
-    int giveGeometrySize() const override { return NIP * GEO_IP; }
+    /// The geometry data of the material points, then those of the capacity points (NCAP > 0).
+    int giveGeometrySize() const override { return ( NIP + NCAP ) * GEO_IP; }
     bool supports(BatchOperation op) const override { return isTransportBatchOperation(op); }
     ValueModeType giveUnknownMode() const override { return VM_TotalIntrinsic; }
 
@@ -157,6 +194,14 @@ public:
              el.giveDefaultIntegrationRulePtr()->giveNumberOfIntegrationPoints() != NIP ) {
             reason = "integration other than " + std :: to_string(NIP) + " points";
             return false;
+        }
+        if constexpr ( NCAP > 0 ) {
+            static_assert( NIP == 1, "a capacity rule goes with one material point" );
+            IntegrationRule *cr = el.giveCapacityIntegrationRule();
+            if ( !cr || cr->giveNumberOfIntegrationPoints() != NCAP ) {
+                reason = "capacity integration other than " + std :: to_string(NCAP) + " points";
+                return false;
+            }
         }
         if ( el.getActivityTimeFunctionNumber() ) {
             reason = "activity time function";
@@ -218,6 +263,37 @@ public:
             }
             this->ipWeights [ ip ] = gp->giveWeight();
         }
+        if constexpr ( NCAP > 0 ) {
+            // the points of the capacity rule (the same in all elements, see accepts), and their thickness
+            IntegrationRule *cr = static_cast< Elem * >( elements.front() )->giveCapacityIntegrationRule();
+            for ( int ip = 0; ip < NCAP; ip++ ) {
+                GaussPoint *gp = cr->getIntegrationPoint(ip);
+                const FloatArray &lc = gp->giveNaturalCoordinates();
+                FloatArrayF< ND >xi;
+                for ( int i = 0; i < ND; i++ ) {
+                    xi [ i ] = lc [ i ];
+                }
+                const auto n = Interp :: evalN(xi);
+                const auto d = Interp :: evaldNdxi(xi);
+                for ( int a = 0; a < NN; a++ ) {
+                    this->capN [ ip ] [ a ] = n [ a ];
+                    for ( int i = 0; i < ND; i++ ) {
+                        this->capdNdxi [ ip ] [ i ] [ a ] = d(i, a);
+                    }
+                }
+                this->capWeights [ ip ] = gp->giveWeight();
+            }
+            if constexpr ( V == TransportVolume :: Thickness ) {
+                this->capThickness.resize(elements.size() * NCAP);
+                for ( std :: size_t e = 0; e < elements.size(); e++ ) {
+                    IntegrationRule *ce = static_cast< Elem * >( elements [ e ] )->giveCapacityIntegrationRule();
+                    for ( int ip = 0; ip < NCAP; ip++ ) {
+                        this->capThickness [ e * NCAP + ip ] = elements [ e ]->giveCrossSection()->give(CS_Thickness,
+                                                                                                       ce->getIntegrationPoint(ip) );
+                    }
+                }
+            }
+        }
     }
 
     void computeGeometry(const int *elements, double *geo) const override
@@ -238,6 +314,19 @@ public:
             }
         }
         geometryDriver(this->dNdxi, this->N, this->ipWeights, V == TransportVolume :: Thickness ? t : nullptr, x, geo);
+        if constexpr ( NCAP > 0 ) {
+            double tc [ V == TransportVolume :: Thickness ? NC * BatchLanes : 1 ];
+            if constexpr ( V == TransportVolume :: Thickness ) {
+                for ( int l = 0; l < W; l++ ) {
+                    const double *te = this->capThickness.data() + ( std :: size_t ) elements [ l ] * NCAP;
+                    for ( int ip = 0; ip < NCAP; ip++ ) {
+                        tc [ ip * W + l ] = te [ ip ];
+                    }
+                }
+            }
+            capGeometryDriver(this->capdNdxi, this->capN, this->capWeights, V == TransportVolume :: Thickness ? tc : nullptr,
+                              x, geo + NIP * GEO_IP * W);
+        }
     }
     void computeGradients(const double *geo, const double *ue, double *grad) const override
     { gradientsDriver(this->dNdxi, this->N, geo, ue, grad); }
@@ -247,9 +336,28 @@ public:
     void computeStiffness(const double *geo, const double *D, bool /*symmetric*/, double *Ke) const override
     { stiffnessDriver(this->dNdxi, geo, D, Ke); }
     void computeMassTerms(const double *geo, const double *rho, const double *v, double *fe) const override
-    { massTermsDriver(this->N, geo, rho, v, fe); }
+    {
+        if constexpr ( NCAP > 0 ) {
+            double rc [ NC * BatchLanes ];
+            capacityAtCapPoints(rho, rc);
+            capMassTermsDriver(this->capN, geo + NIP * GEO_IP * BatchLanes, rc, v, fe);
+        } else {
+            massTermsDriver(this->N, geo, rho, v, fe);
+        }
+    }
     void computeMassMatrix(const double *geo, const double *rho, double *Me) const override
-    { massMatrixDriver(this->N, geo, rho, Me); }
+    {
+        if constexpr ( NCAP > 0 ) {
+            double rc [ NC * BatchLanes ];
+            capacityAtCapPoints(rho, rc);
+            capMassMatrixDriver(this->capN, geo + NIP * GEO_IP * BatchLanes, rc, Me);
+        } else {
+            massMatrixDriver(this->N, geo, rho, Me);
+        }
+    }
+    /// The internal source term on the material points (not on the capacity points).
+    void computeSourceMatrix(const double *geo, const double *s, double *Ke) const override
+    { massMatrixDriver(this->N, geo, s, Ke); }
     /// N.u at the integration points, as TransportElement::updateInternalState (N of the interpolation, see initialize).
     void computeFieldValues(const double *ue, double *values) const override
     { fieldsDriver(this->N, ue, values); }

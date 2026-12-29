@@ -904,6 +904,20 @@ The transport elements with one unknown per node (``HeatTransferEM``,
   the unknowns at the intermediate time of the step. The node coordinates and
   the thicknesses are copied at the initialization, so the evaluation reads
   flat arrays only.
+- **Capacity points**: the linear simplex and line elements (``Line1_ht``,
+  ``Tr1_ht``, ``TrAxisym1_ht``, ``Tetrah1_ht`` and their variants) integrate
+  their material, conductivity and internal source with one point, which is
+  exact for them, but the capacity ``N^T c N`` needs more:
+  ``TransportElement::giveCapacityIntegrationRule`` gives a rule of
+  ``giveNumberOfCapacityPoints`` points (2, 3, 6 with the radius, 4) on which
+  the capacity matrix and terms are integrated with the capacity ``c`` of the
+  one material point (these points carry no status). The fixed size loop then
+  leaves the capacity to the general loop; the kernels of these elements
+  (``TransportKernel<..., NIP = 1, V, NCAP>``) compute the geometry of the
+  capacity points after that of the material point and integrate the capacity
+  there; the internal source term of the matrix stays on the material point
+  (``ElementKernel::computeSourceMatrix``), where the source vector is
+  integrated, so that it remains its derivative.
 
 The engineering models: ``TransientTransport`` uses the internal forces, the
 capacity terms (``BO_InertiaForces``, ``BO_LumpedMass``) and the effective
@@ -914,8 +928,9 @@ their element terms as products of element matrices with element vectors
 (1 - alpha) r_p``; ``BO_MatrixProduct``), assemble ``alpha K + C/dt``
 (``MidpointLhsAssembler``, ``BO_EffectiveTangent``) and the internal source
 term ``N^T (ds/du) N dV`` of ``NLTransientTransportProblem``
-(``IntSourceLHSAssembler``, ``BO_SourceTangent``: the mass matrix of the
-element kernel with the source derivative of the material kernel,
+(``IntSourceLHSAssembler``, ``BO_SourceTangent``: the matrix
+``ElementKernel::computeSourceMatrix`` of the element kernel, by default its
+mass matrix, with the source derivative of the material kernel,
 ``MaterialKernel::computeSourceTangent``, in place of the capacity; nothing
 for a material without an internal source, ``MaterialKernel::contributes``;
 Debug builds compare it exactly with the elements, and the unit test
