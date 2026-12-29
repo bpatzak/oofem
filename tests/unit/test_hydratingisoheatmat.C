@@ -60,11 +60,32 @@
 #include <memory>
 #include <random>
 #include <string>
+#include <system_error>
+#include <vector>
 
 using namespace oofem;
 using Catch::Matchers::WithinRel;
 
 namespace {
+/**
+ * Removes the file at the end of the program, when the problems that keep their output file open are gone: Windows
+ * cannot remove an open file (Linux can, so removing it right after the solution passed there). Errors are ignored.
+ */
+void removeAtExit(const std::filesystem::path &path)
+{
+    static struct Files {
+        std::vector< std::filesystem::path >paths;
+        ~Files()
+        {
+            for ( const auto &p : paths ) {
+                std::error_code ec;
+                std::filesystem::remove(p, ec);
+            }
+        }
+    } files;
+    files.paths.push_back(path);
+}
+
 /// Latent heat of the hydration of the deck [J/m3] (hheat).
 const double latentHeat = 1.5e8;
 
@@ -119,7 +140,8 @@ std::unique_ptr< EngngModel > solve()
     problem->checkProblemConsistency();
     problem->init();
     problem->solveYourself();
-    std::filesystem::remove(out);
+    // the problem keeps its output file open (see removeAtExit)
+    removeAtExit(out);
     return problem;
 }
 } // end anonymous namespace

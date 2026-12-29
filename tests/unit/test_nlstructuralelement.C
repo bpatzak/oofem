@@ -59,11 +59,31 @@
 #include <memory>
 #include <random>
 #include <string>
+#include <system_error>
 #include <vector>
 
 using namespace oofem;
 
 namespace {
+/**
+ * Removes the file at the end of the program, when the problems that keep their output file open are gone: Windows
+ * cannot remove an open file (Linux can, so removing it right after the solution passed there). Errors are ignored.
+ */
+void removeAtExit(const std::filesystem::path &path)
+{
+    static struct Files {
+        std::vector< std::filesystem::path >paths;
+        ~Files()
+        {
+            for ( const auto &p : paths ) {
+                std::error_code ec;
+                std::filesystem::remove(p, ec);
+            }
+        }
+    } files;
+    files.paths.push_back(path);
+}
+
 /// Whether a and b have the same size and values (exactly).
 bool same(const FloatArray &a, const FloatArray &b)
 {
@@ -128,7 +148,8 @@ TEST_CASE("updateInternalState keeps the finite strain state of the statuses (nl
     problem->checkProblemConsistency();
     problem->init();
     problem->solveYourself();
-    std::filesystem::remove(out);
+    // the problem keeps its output file open (see removeAtExit)
+    removeAtExit(out);
 
     TimeStep *tStep = problem->giveCurrentStep();
     Element *element = problem->giveDomain(1)->giveElement(1);
