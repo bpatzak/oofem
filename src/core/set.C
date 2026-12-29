@@ -162,6 +162,36 @@ const IntArray &Set :: giveBoundaryList() { return elementBoundaries; }
 
 const IntArray &Set :: giveEdgeList() { return elementEdges; }
 
+namespace {
+// Whether the boundaries of an element are its edges: a two dimensional interpolation (plane, axisymmetric and
+// transport elements, shells, XFEM elements whose geometry type is composite); an element without an interpolation by
+// its geometry type (giveSpatialDimension raises an error for a composite or unknown one)
+bool boundariesAreEdges(Element *e)
+{
+    if ( FEInterpolation *fei = e->giveInterpolation() ) {
+        return dynamic_cast< FEInterpolation2d * >( fei ) != nullptr;
+    }
+    const Element_Geometry_Type egt = e->giveGeometryType();
+    return egt != EGT_Composite && egt != EGT_unknown && e->giveSpatialDimension() == 2;
+}
+}
+
+IntArray Set :: giveEdgeLoadList()
+{
+    IntArray answer = this->elementEdges;
+    answer.preallocate( this->elementEdges.giveSize() + this->elementBoundaries.giveSize() );
+    for ( int i = 1; i <= this->elementBoundaries.giveSize() / 2; i++ ) {
+        int ielem = this->elementBoundaries.at(2 * i - 1);
+        if ( !boundariesAreEdges( this->domain->giveElement(ielem) ) ) {
+            OOFEM_ERROR("set %d: element %d is not two dimensional, its boundary %d is not an edge (give the edges of an edge load by elementedges)",
+                        this->giveNumber(), ielem, this->elementBoundaries.at(2 * i) );
+        }
+        answer.followedBy(ielem);
+        answer.followedBy( this->elementBoundaries.at(2 * i) );
+    }
+    return answer;
+}
+
 const IntArray &Set :: giveSurfaceList() { return elementSurfaces; }  
 
 const IntArray &Set :: giveInternalElementDofManagerList() { return this->elementInternalNodes;}

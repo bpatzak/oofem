@@ -49,7 +49,15 @@ The entity kind must match the dimensionality of what is applied to it:
 * bulk loads, in newtons per volume, belong on :param:`elements`;
 * surface loads, in newtons per area, belong on :param:`elementboundaries`;
 * edge loads — singular loads in newtons per length, or the equivalent — belong
-  on :param:`elementedges`.
+  on :param:`elementedges`.  The boundaries of two-dimensional elements are
+  their edges, so an edge load may also be given on the
+  :param:`elementboundaries` of such elements (the boundary number is the edge
+  number); a boundary of a three- or one-dimensional element is not an edge,
+  and an edge load on it stops the analysis with an error.  An edge load acts
+  on all the element edges and all the boundaries of two-dimensional elements
+  of its set, so a set shared with a surface load (e.g. the pressure on the
+  boundaries of axisymmetric elements, or on the surface of a shell) must not
+  be given to an edge load, and an edge listed both ways is loaded twice.
 
 **Example 1.**  A deadweight (gravity) load is applied to the
 :param:`elements` of a set, while a distributed line load is applied to the

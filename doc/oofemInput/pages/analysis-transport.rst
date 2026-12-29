@@ -223,8 +223,10 @@ the same generalized midpoint rule as :ref:`TransientTransport`.
 **Loads.**  Edge, surface and body loads act the same whether they are given
 in the element records (:param:`boundaryLoads`, :param:`bodyLoads`, see
 :ref:`ElementsRecords`) or by sets (the :param:`set` of the load): an edge load
-on the element edges of the set (``elementedges``), a surface load on its
-element boundaries (``elementboundaries``) and a body load on its elements.
+on the element edges of the set (``elementedges``) and on its element
+boundaries (``elementboundaries``) of two-dimensional elements, a surface load
+on its element boundaries and a body load on its elements (see
+:ref:`SetRecords`).
 Elements switched off (activity time function) carry no load.  A load given
 both in an element record and by a set on the same boundary acts once.  Flux
 (``loadType`` 2) and convection (``loadType`` 3) are supported, radiation

@@ -123,10 +123,19 @@ public:
      */
     const IntArray &giveBoundaryList();
     /**
-     * Returns list of element edges within set (must be edges of 3D elements).
+     * Returns list of element edges within set (elementedges; edges of 2D or 3D elements).
      * @return List of element edges.
      */
     const IntArray &giveEdgeList();
+    /**
+     * Returns the element edges an edge load given by the set acts on: the element edges (elementedges) and the
+     * element boundaries (elementboundaries) of two dimensional elements (a 2D interpolation), whose boundaries are
+     * their edges. A boundary of another element (a surface of a 3D element, a corner of a 1D element) is not an
+     * edge: an error. So a set given to an edge load and to another load must not list the boundaries the edge load
+     * is not meant for.
+     * @return Interleaved element numbers and edge numbers.
+     */
+    IntArray giveEdgeLoadList();
     /**
      * Returns list of element surfaces within set 
      * @return List of element surfaces.

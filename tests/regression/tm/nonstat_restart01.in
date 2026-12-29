@@ -33,13 +33,13 @@ Set 3 noderanges {(1 10)}
 Set 4 elementboundaries 2 4 2
 
 #%BEGIN_CHECK%
-#NODE tStep 2 number 3 dof 10 unknown d value 4.48638662e-02 tolerance 4e-08
-#NODE tStep 2 number 5 dof 10 unknown d value 1.60917741e-03 tolerance 2e-09
-#NODE tStep 2 number 10 dof 10 unknown d value 1.60917741e-03 tolerance 2e-09
-#NODE tStep 3 number 3 dof 10 unknown d value -1.05176977e-01 tolerance 1e-07
-#NODE tStep 3 number 5 dof 10 unknown d value -8.82581340e-03 tolerance 9e-09
-#NODE tStep 3 number 10 dof 10 unknown d value -8.82581340e-03 tolerance 9e-09
-#NODE tStep 4 number 3 dof 10 unknown d value -1.77787910e-01 tolerance 2e-07
-#NODE tStep 4 number 5 dof 10 unknown d value 6.39173869e-03 tolerance 6e-09
-#NODE tStep 4 number 10 dof 10 unknown d value 6.39173869e-03 tolerance 6e-09
+#NODE tStep 2 number 3 dof 10 unknown d value 5.28899357e-02 tolerance 5e-08
+#NODE tStep 2 number 5 dof 10 unknown d value 4.49142813e-01 tolerance 4e-07
+#NODE tStep 2 number 10 dof 10 unknown d value 4.49142813e-01 tolerance 4e-07
+#NODE tStep 3 number 3 dof 10 unknown d value -1.03937368e-01 tolerance 1e-07
+#NODE tStep 3 number 5 dof 10 unknown d value 1.46569165e+00 tolerance 1e-06
+#NODE tStep 3 number 10 dof 10 unknown d value 1.46569165e+00 tolerance 1e-06
+#NODE tStep 4 number 3 dof 10 unknown d value -2.07796391e-01 tolerance 2e-07
+#NODE tStep 4 number 5 dof 10 unknown d value 2.70719530e+00 tolerance 3e-06
+#NODE tStep 4 number 10 dof 10 unknown d value 2.70719530e+00 tolerance 3e-06
 #%END_CHECK%

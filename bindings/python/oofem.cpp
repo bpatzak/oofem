@@ -1543,6 +1543,7 @@ PYBIND11_MODULE(oofempy, m) {
         .def("setBoundaryList", &oofem::Set::setBoundaryList, "Sets list of element boundaries")
         .def("setNodeList", &oofem::Set::setNodeList, "Set DofMan list")
         .def("setEdgeList", &oofem::Set::setEdgeList, "Sets edge list")
+        .def("giveEdgeLoadList", &oofem::Set::giveEdgeLoadList, "Element edges an edge load given by the set acts on (element edges and boundaries of 2D elements)")
     ;
 
 

@@ -1415,7 +1415,8 @@ void EngngModel :: assemble(SparseMtrx &answer, TimeStep *tStep, const MatrixAss
                         }
                     }
                 } else if ( ( eLoad = dynamic_cast< EdgeLoad * >(load) ) ) {
-                    const auto &edges = set->giveEdgeList();
+                    // the element edges and the boundaries of 2D elements (see Set::giveEdgeLoadList)
+                    const IntArray edges = set->giveEdgeLoadList();
                     for ( int ibnd = 1; ibnd <= edges.giveSize() / 2; ++ibnd ) {
                         auto element = domain->giveElement( edges.at(ibnd * 2 - 1) );
                         int boundary = edges.at(ibnd * 2);
@@ -1799,7 +1800,8 @@ void EngngModel :: assembleVectorFromBC(FloatArray &answer, TimeStep *tStep,
                         }
                     }
                 } else if ( ( bLoad = dynamic_cast< BoundaryLoad * >(load) ) && (load->giveBCGeoType()==EdgeLoadBGT) ) { // Edge load:
-                    const IntArray &edgeBoundaries = set->giveEdgeList();
+                    // the element edges and the boundaries of 2D elements (see Set::giveEdgeLoadList)
+                    const IntArray edgeBoundaries = set->giveEdgeLoadList();
                     for ( int ibnd = 1; ibnd <= edgeBoundaries.giveSize() / 2; ++ibnd ) {
                         Element *element = domain->giveElement( edgeBoundaries.at(ibnd * 2 - 1) );
                         if ( element->isActivated(tStep) && this->isElementActivated(element) ) {
