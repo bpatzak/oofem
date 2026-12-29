@@ -289,9 +289,9 @@ instantiate them:
   formed, ``dV = |det J| r w`` (as the ``Axi`` interpolations, no ``2 pi``) and
   ``dN/dx`` gets the hoop row ``N / r``; the kinematics ``Axisym2d<NN>`` give 6
   strains in the 3D order (``rr``, ``zz``, hoop, 0, 0, ``rz``), so the material
-  is evaluated in its 3D mode. ``L4Axisymm`` and ``Q4Axisymm`` integrate the
-  hoop and shear terms reduced (``NIPfish`` 1, the default; ``Q4Axisymm``
-  with another value at the integration points): the loop takes these rows
+  is evaluated in its 3D mode. ``L4Axisymm`` integrates the hoop and shear
+  terms reduced, and so does ``Q4Axisymm`` with ``NIPfish`` 1 (its kernel is
+  the variant with all rows at the points, the default ``NIPfish`` 4): the loop takes these rows
   at the element center (``ReducedShear``); a loop reports its variant
   (``Solid2dSmallStrainLoop::hasReducedShear``), and an element kernel
   refuses an element whose loop is the other variant. At large deformations

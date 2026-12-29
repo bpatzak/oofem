@@ -174,21 +174,26 @@ if (USE_SM)
             "  batch Axisymm3d + IsotropicLinearElasticMaterial: 6 elements, 6 integration points"
             "  batch L4Axisymm + IsotropicLinearElasticMaterial: 5 elements, 20 integration points"
             "  batch Q4Axisymm + IsotropicLinearElasticMaterial: 5 elements, 20 integration points")
+        # the Q4Axisymm elements of batch25 keep nipfish 1 (the 2x2 rule lets Newton cycle in its softening): not batched
         oofem_batch_split_ctest(batch25.in
-            "Batched elements (domain 1): 16 of 16"
+            "Batched elements (domain 1): 11 of 16"
             "  batch Axisymm3d + IsotropicDamageMaterial1 (object oriented material): 6 elements, 6 integration points, stored geometry"
             "  batch L4Axisymm + IsotropicDamageMaterial1 (object oriented material): 5 elements, 20 integration points, stored geometry"
-            "  batch Q4Axisymm + IsotropicDamageMaterial1 (object oriented material): 5 elements, 20 integration points, stored geometry")
+            "  object oriented path: 5 elements, Q4axisymm: other integration of the shear terms")
         oofem_batch_split_ctest(batch26.in
             "Batched elements (domain 1): 6 of 6"
             "  batch L4Axisymm + MisesMat: 6 elements, 24 integration points")
         oofem_batch_split_ctest(batch27.in
-            "Batched elements (domain 1): 2 of 6"
+            "Batched elements (domain 1): 3 of 6"
             "  batch Axisymm3d + OrthotropicLinearElasticMaterial (object oriented material): 1 elements, 1 integration points"
             "  batch L4Axisymm + OrthotropicLinearElasticMaterial (object oriented material): 1 elements, 4 integration points"
+            "  batch Q4Axisymm + OrthotropicLinearElasticMaterial (object oriented material): 1 elements, 4 integration points"
             "  object oriented path: 1 elements, Axisymm3d: material orientation"
             "  object oriented path: 1 elements, L4Axisymm: material orientation"
-            "  object oriented path: 2 elements, Q4axisymm: other integration of the shear terms")
+            "  object oriented path: 1 elements, Q4axisymm: material orientation")
+        oofem_batch_split_ctest(batch28.in
+            "Batched elements (domain 1): 4 of 4"
+            "  batch Q4Axisymm + MisesMat: 4 elements, 16 integration points, stored geometry")
         # elements without a material (the quasicontinuum interpolation elements) stay on the object oriented path
         oofem_batch_split_ctest(quasicontinuum3d_batch01.in
             "Batched elements (domain 1): 0 of 804"

@@ -1,5 +1,5 @@
 batch25.out
-Batched element path (batched 1) of the axisymmetric elements with a nonlinear material without a kernel of its own (IsotropicDamageMaterial1, crack band softening), evaluated by the object oriented material at the integration points (StructuralMaterialKernel, 3D), which keeps the statuses: the strips of batch24, left edges fixed, right edges pulled and sheared by prescribed displacements; tension with damage, unloading, reloading beyond the previous maximum; the geometry data stored (batchgeometry 1); the reference values are those of the object oriented path (5 steps)
+Batched element path (batched 1) of the axisymmetric elements with a nonlinear material without a kernel of its own (IsotropicDamageMaterial1, crack band softening), evaluated by the object oriented material at the integration points (StructuralMaterialKernel, 3D), which keeps the statuses: the strips of batch24 (the Q4Axisymm elements keep nipfish 1: with the 2x2 rule Newton cycles in this softening; they stay on the object oriented path), left edges fixed, right edges pulled and sheared by prescribed displacements; tension with damage, unloading, reloading beyond the previous maximum; the geometry data stored (batchgeometry 1); the reference values are those of the object oriented path (5 steps)
 NonLinearStatic nsteps 5 controlmode 1 stiffmode 0 rtolv 1e-10 maxiter 300 manrmsteps 1 batched 1 batchgeometry 1 nmodules 1
 errorcheck
 domain 3dAxisymm
@@ -64,11 +64,11 @@ Axisymm3d 8 nodes 3 15 17 18 mat 1 crossSect 1
 Axisymm3d 9 nodes 3 15 18 16 mat 1 crossSect 1
 Axisymm3d 10 nodes 3 17 19 20 mat 1 crossSect 1
 Axisymm3d 11 nodes 3 17 20 18 mat 1 crossSect 1
-Q4Axisymm 12 nodes 8 21 23 24 22 33 34 35 36 mat 1 crossSect 1
-Q4Axisymm 13 nodes 8 23 25 26 24 37 38 39 34 mat 1 crossSect 1
-Q4Axisymm 14 nodes 8 25 27 28 26 40 41 42 38 mat 1 crossSect 1
-Q4Axisymm 15 nodes 8 27 29 30 28 43 44 45 41 mat 1 crossSect 1
-Q4Axisymm 16 nodes 8 29 31 32 30 46 47 48 44 mat 1 crossSect 1
+Q4Axisymm 12 nodes 8 21 23 24 22 33 34 35 36 mat 1 crossSect 1 nipfish 1
+Q4Axisymm 13 nodes 8 23 25 26 24 37 38 39 34 mat 1 crossSect 1 nipfish 1
+Q4Axisymm 14 nodes 8 25 27 28 26 40 41 42 38 mat 1 crossSect 1 nipfish 1
+Q4Axisymm 15 nodes 8 27 29 30 28 43 44 45 41 mat 1 crossSect 1 nipfish 1
+Q4Axisymm 16 nodes 8 29 31 32 30 46 47 48 44 mat 1 crossSect 1 nipfish 1
 SimpleCS 1
 idm1 1 d 0. E 30000. n 0.2 tAlpha 0. equivstraintype 0 damlaw 0 e0 0.0001 wf 0.05
 BoundaryCondition 1 loadTimeFunction 1 dofs 2 1 2 values 2 0. 0. set 2

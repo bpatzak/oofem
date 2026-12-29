@@ -63,7 +63,7 @@ namespace oofem {
  * material gives the stress zz) or axisymmetry (NS = 6 with G = AxiGeometry2d, GradientMeasure::SmallStrain3d: the 3D
  * material kernels apply): the 2D counterpart of Solid3dKernel. ReducedShear: the shear rows of B take dN/dx at the
  * element center (PlaneStress2d with PlaneStress2d_reducedShearIntegration, Quad1PlaneStrain with
- * Quad1PlaneStrain_reducedShearIntegration; the hoop and shear rows of L4Axisymm and Q4Axisymm), as the object
+ * Quad1PlaneStrain_reducedShearIntegration; the hoop and shear rows of L4Axisymm), as the object
  * oriented loop of the element.
  *
  * It accepts the elements whose object oriented evaluation is the fixed size loop of the element
@@ -163,7 +163,7 @@ public:
             return false;
         }
         if ( loop->hasReducedShear() != ReducedShear ) {
-            // e.g. Q4Axisymm with NIPfish other than 1: the kernel evaluates the other variant of B
+            // e.g. Q4Axisymm with nipfish 1 (its kernel: the default 4): the kernel evaluates the other variant of B
             reason = "other integration of the shear terms";
             return false;
         }

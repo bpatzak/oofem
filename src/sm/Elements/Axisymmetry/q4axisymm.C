@@ -67,7 +67,9 @@ Q4Axisymm :: Q4Axisymm(int n, Domain *aDomain) :
 {
     numberOfDofMans = 8;
     numberOfGaussPoints = 4;
-    numberOfFiAndShGaussPoints = 1;
+    // the hoop and shear terms at the 2x2 points too (the uniform reduced integration of the 8-node element): with
+    // nipfish 1 (at the element center) the element has zero energy modes (a singular stiffness, zero eigenvalues)
+    numberOfFiAndShGaussPoints = 4;
 }
 
 
@@ -116,8 +118,8 @@ void
 Q4Axisymm :: computeBmatrixAt(GaussPoint *gp, FloatMatrix &answer, int li, int ui)
 {
     // Returns the [ 6 x (nno*2) ] strain-displacement matrix {B} of the receiver,
-    // evaluated at gp. With numberOfFiAndShGaussPoints 1 (the default) the hoop and shear rows are evaluated at the
-    // element center (reduced integration of these terms), otherwise at gp (as L4Axisymm).
+    // evaluated at gp. With numberOfFiAndShGaussPoints 1 the hoop and shear rows are evaluated at the element center
+    // (reduced integration of these terms, with zero energy modes), otherwise (the default 4) at gp.
     // (epsilon_x,epsilon_y,...,Gamma_xy) = B . r
     // r = ( u1,v1,u2,v2,u3,v3,u4,v4)
 

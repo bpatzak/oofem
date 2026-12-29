@@ -110,10 +110,11 @@ summarized in :numref:`q4axisymmsummary`.
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Parameters               | :param:`NIP`: allows to set the number of integration points for integration of terms        |
    |                          | corresponding to :math:`\varepsilon_x` and :math:`\varepsilon_y` strains (possible           |
-   |                          | completions are 1, 4 (default), 9, and 16). :param:`NIPfish`: 1 (default) integrates the     |
+   |                          | completions are 1, 4 (default), 9, and 16). :param:`NIPfish`: 4 (default) integrates the     |
    |                          | remaining terms (corresponding to :math:`\varepsilon_\theta` and :math:`\gamma_{rz}`) with   |
-   |                          | one point at the element center, any other value with the integration points of :param:`NIP` |
-   |                          | (full integration).                                                                          |
+   |                          | the integration points of :param:`NIP` as well (any value other than 1); 1 integrates them   |
+   |                          | with one point at the element center, which leaves zero energy modes (a singular stiffness,  |
+   |                          | zero eigenfrequencies) and is not recommended.                                               |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Unknowns                 | Two dofs (u-displacement, v-displacement) are required in each node.                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
@@ -122,8 +123,11 @@ summarized in :numref:`q4axisymmsummary`.
    | Integration              | The integration of terms corresponding to :math:`\varepsilon_x` and :math:`\varepsilon_y`    |
    |                          | strains can be altered using :param:`NIP` parameter (default is 4 point formula). The        |
    |                          | remaining terms (corresponding to :math:`\varepsilon_\theta` and :math:`\gamma_{rz}`) are    |
-   |                          | integrated by default using 1 point formula, or with the points of :param:`NIP` (see         |
-   |                          | :param:`NIPfish` parameter).                                                                 |
+   |                          | integrated by default with the same points (the uniform 2x2 reduced integration of the       |
+   |                          | 8-node element), or with one point at the element center (:param:`NIPfish` 1). The 2x2 rule  |
+   |                          | leaves one spurious (hourglass) mode per element, which is harmless in most meshes; in a     |
+   |                          | mesh that hardly constrains it (e.g. a strip one element wide held at a few nodes) Newton    |
+   |                          | iterations with a nonlinear material may stall: then use full integration (``nip 9``).       |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Features                 | The material orientation :param:`matcs` (an element flag): the material x axis along         |
    |                          | :math:`dx/d\xi` of the element in the r-z plane (or along the first axis of an lcs record),  |
@@ -139,7 +143,9 @@ summarized in :numref:`q4axisymmsummary`.
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Status                   | \-                                                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Tests/Examples           | `sm/axisymm_nlgeo_1.in                                                                       |
+   | Tests/Examples           | `sm/q4axisymm_default01.in                                                                   |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/q4axisymm_default01.in>`_,    |
+   |                          | `sm/axisymm_nlgeo_1.in                                                                       |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/axisymm_nlgeo_1.in>`_,        |
    |                          | `sm/axisymm_nlgeo_2.in                                                                       |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/axisymm_nlgeo_2.in>`_,        |

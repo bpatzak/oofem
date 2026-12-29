@@ -68,7 +68,7 @@ public:
     /**
      * The fixed size small strain loops of the element (see Structural2DElement::giveSmallStrainLoop), for exactly
      * this class (derived elements may compute B differently): with the reduced integration of the hoop and shear
-     * terms (numberOfFiAndShGaussPoints 1, the default) these rows of B at the element center, otherwise at the
+     * terms (numberOfFiAndShGaussPoints 1) these rows of B at the element center, otherwise (the default 4) at the
      * integration points, as computeBmatrixAt.
      */
     const Solid2dSmallStrainLoop *giveSmallStrainLoop() const override;

@@ -1,5 +1,5 @@
 batch27.out
-Batched element path (batched 1) with the axisymmetric elements of solid2dloop07: the elements with a material orientation (matcs, patch A) and Q4Axisymm with nipfish 4 (another integration of the hoop and shear terms than its kernel) stay on the object oriented path, the others are batched; the reference values are those of solid2dloop07 (the object oriented path)
+Batched element path (batched 1) with the axisymmetric elements of solid2dloop07: only the elements with a material orientation (matcs, patch A) stay on the object oriented path, the others, including Q4Axisymm with nipfish 4, are batched; the reference values are those of solid2dloop07 (the object oriented path)
 LinearStatic nsteps 1 batched 1 nmodules 1
 errorcheck
 domain 3dAxisymm

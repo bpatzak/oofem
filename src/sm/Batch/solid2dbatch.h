@@ -51,8 +51,8 @@ namespace oofem {
  * Solid3dBatch. Every lane computes what Solid2dLoop computes with double for one element.
  *
  * Geometry data of an element: NIP x NGEO values (G::Data, with the thickness or the radius in dV), and with
- * ReducedShear (the reduced integration of the shear term of PlaneStress2d, of the hoop and shear terms of L4Axisymm
- * and Q4Axisymm) NGEO more, the geometry at the element center, of which these rows take their values (as
+ * ReducedShear (the reduced integration of the shear term of PlaneStress2d, of the hoop and shear terms of L4Axisymm)
+ * NGEO more, the geometry at the element center, of which these rows take their values (as
  * Solid2dLoopFor::shearDerivatives).
  *
  * The functions are inlined into the drivers of an element kernel, which are marked OOFEM_BATCH_CLONES (see

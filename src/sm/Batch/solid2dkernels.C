@@ -153,9 +153,9 @@ public:
     L4AxisymmKernel() : Solid2dKernel("L4Axisymm") { }
 };
 
-/// Q4Axisymm: 8-node quadrilateral, 2x2 integration points, the hoop and shear rows at the element center (the only
-/// variant with a fixed size loop, see Q4Axisymm::giveSmallStrainLoop).
-class Q4AxisymmKernel : public Solid2dKernel< Q4Axisymm, FEI2dQuadQuad, AxiGeometry2d< IsoGeometry2d< 8 > >, 6, 4, true >
+/// Q4Axisymm: 8-node quadrilateral, 2x2 integration points, all rows of B at the points (the default nipfish 4; with
+/// nipfish 1, the hoop and shear rows at the element center, the elements stay on the object oriented path).
+class Q4AxisymmKernel : public Solid2dKernel< Q4Axisymm, FEI2dQuadQuad, AxiGeometry2d< IsoGeometry2d< 8 > >, 6, 4, false >
 {
 public:
     Q4AxisymmKernel() : Solid2dKernel("Q4Axisymm") { }

@@ -145,7 +145,7 @@ meta-step records in meta-step syntax.
     (4), the plane strain elements ``Quad1PlaneStrain`` (4),
     ``TrPlaneStrain`` (1), ``QPlaneStrain`` (4) and ``QTrPlaneStrain`` (4),
     and the axisymmetric elements ``Axisymm3d`` (1), ``L4Axisymm`` (4) and
-    ``Q4Axisymm`` (4, with :param:`NIPfish` 1), with these numbers of
+    ``Q4Axisymm`` (4, with the default :param:`NIPfish` 4), with these numbers of
     integration points, at small strains, without
     material orientation, local coordinate systems of the dofs or activity
     time function.  ``IsoLE`` (3D, also axisymmetric, plane stress and plane
