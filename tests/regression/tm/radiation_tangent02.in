@@ -1,0 +1,39 @@
+radiation_tangent02.out
+TransientTransport with a radiation boundary condition in the element record (boundaryloads; item 15 of the NAFEMS study): the model of radiation_tangent01 in two steps of 1000 s from 1000 K; the tangent of the radiation of the element record (TransportElement::computeRadiationMtrxOfRecord) makes full Newton quadratic (3 and 2 iterations in the two steps instead of 12 and 10; maxiter 6 fails without it). References from the converged run without the tangent
+TransientTransport nsteps 2 deltat 1000.0 alpha 1.0 rtolf 1e-10 maxiter 6 manrmsteps 1 nmodules 1
+errorcheck
+domain HeatTransfer
+OutputManager tstep_all dofman_all
+ndofman 10 nelem 4 ncrosssect 1 nmat 1 nbc 2 nic 1 nltf 1 nset 2
+node 1 coords 3 0 0 0
+node 2 coords 3 0.01 0 0
+node 3 coords 3 0.01 0.01 0
+node 4 coords 3 0 0.01 0
+node 5 coords 3 0.02 0 0
+node 6 coords 3 0.02 0.01 0
+node 7 coords 3 0.03 0 0
+node 8 coords 3 0.03 0.01 0
+node 9 coords 3 0.04 0 0
+node 10 coords 3 0.04 0.01 0
+quad1ht 1 nodes 4 1 2 3 4
+quad1ht 2 nodes 4 2 5 6 3
+quad1ht 3 nodes 4 5 7 8 6
+quad1ht 4 nodes 4 7 9 10 8 boundaryloads 2 2 2
+SimpleTransportCS 1 mat 1 thickness 0.01 set 1
+IsoHeat 1 d 7850. k 55.6 c 460.
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 10 values 1 1000 set 2
+ConstantEdgeLoad 2 loadTimeFunction 1 components 1 300 properties 1 e 0.98 loadtype 7 temperoffset 0
+InitialCondition 1 Conditions 1 u 1000. dofs 1 10 set 1
+ConstantFunction 1 f(t) 1.0
+Set 1 allElements
+Set 2 nodes 2 1 4
+#%BEGIN_CHECK%
+#NODE tStep 1 number 2 dof 10 unknown d value 9.91779246e+02 tolerance 1e-5
+#NODE tStep 1 number 5 dof 10 unknown d value 9.83505044e+02 tolerance 1e-5
+#NODE tStep 1 number 8 dof 10 unknown d value 9.75123598e+02 tolerance 1e-5
+#NODE tStep 1 number 10 dof 10 unknown d value 9.66580414e+02 tolerance 1e-5
+#NODE tStep 2 number 2 dof 10 unknown d value 9.91408045e+02 tolerance 1e-5
+#NODE tStep 2 number 5 dof 10 unknown d value 9.82813735e+02 tolerance 1e-5
+#NODE tStep 2 number 8 dof 10 unknown d value 9.74215047e+02 tolerance 1e-5
+#NODE tStep 2 number 10 dof 10 unknown d value 9.65610627e+02 tolerance 1e-5
+#%END_CHECK%

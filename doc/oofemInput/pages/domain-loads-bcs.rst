@@ -341,6 +341,15 @@ in ``src/core/bctype.h``:
     :param:`components` holds the environmental values — the temperature of the
     environment.  Default units are degrees Celsius; set
     :param:`temperOffset` to 0 to compute in Kelvin.
+    The radiation adds its tangent :math:`4\varepsilon\sigma(T+T_0)^3` (with
+    :math:`T_0` the :param:`temperOffset`) to the conductivity matrix of
+    ``StationaryProblem`` and ``TransientTransport``, so that full Newton
+    iterations (``manrmsteps 1``) converge quadratically; the default modified
+    Newton method keeps the matrix of the first iteration of a step, whose
+    radiation term is evaluated at the temperatures at the start of the step,
+    and converges linearly.
+    ``NonStationaryProblem`` and ``NLTransientTransportProblem`` do not support
+    radiation.
 
 If the boundary condition corresponds to a distributed force load,
 :param:`components` holds the components of the distributed load corresponding

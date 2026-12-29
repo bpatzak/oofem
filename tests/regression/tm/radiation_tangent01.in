@@ -1,0 +1,36 @@
+radiation_tangent01.out
+StationaryProblem with a radiation boundary condition given by a set (item 15 of the NAFEMS study): four quad1ht in a strip, isoheat, the left edge at 1000 K, radiation (emissivity 0.98, ambient 300 K, temperatures in K) on the right edge. The tangent of the radiation, 4 e sigma T^3 N^T N, was missing, so full Newton (manrmsteps 1) converged only linearly (13 iterations to rtolf 1e-10); with it 4, and maxiter 6 fails without it. References from the converged run without the tangent (maxiter 500)
+StationaryProblem nsteps 1 rtolf 1e-10 maxiter 6 manrmsteps 1 nmodules 1
+errorcheck
+domain HeatTransfer
+OutputManager tstep_all dofman_all
+ndofman 10 nelem 4 ncrosssect 1 nmat 1 nbc 2 nic 1 nltf 1 nset 3
+node 1 coords 3 0 0 0
+node 2 coords 3 0.01 0 0
+node 3 coords 3 0.01 0.01 0
+node 4 coords 3 0 0.01 0
+node 5 coords 3 0.02 0 0
+node 6 coords 3 0.02 0.01 0
+node 7 coords 3 0.03 0 0
+node 8 coords 3 0.03 0.01 0
+node 9 coords 3 0.04 0 0
+node 10 coords 3 0.04 0.01 0
+quad1ht 1 nodes 4 1 2 3 4
+quad1ht 2 nodes 4 2 5 6 3
+quad1ht 3 nodes 4 5 7 8 6
+quad1ht 4 nodes 4 7 9 10 8
+SimpleTransportCS 1 mat 1 thickness 0.01 set 1
+IsoHeat 1 d 7850. k 55.6 c 460.
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 10 values 1 1000 set 2
+ConstantEdgeLoad 2 loadTimeFunction 1 components 1 300 properties 1 e 0.98 loadtype 7 temperoffset 0 set 3
+InitialCondition 1 Conditions 1 u 1000. dofs 1 10 set 1
+ConstantFunction 1 f(t) 1.0
+Set 1 allElements
+Set 2 nodes 2 1 4
+Set 3 elementedges 2 4 2
+#%BEGIN_CHECK%
+#NODE tStep 1 number 2 dof 10 unknown d value 9.91393775e+02 tolerance 1e-5
+#NODE tStep 1 number 5 dof 10 unknown d value 9.82787551e+02 tolerance 1e-5
+#NODE tStep 1 number 8 dof 10 unknown d value 9.74181326e+02 tolerance 1e-5
+#NODE tStep 1 number 10 dof 10 unknown d value 9.65575101e+02 tolerance 1e-5
+#%END_CHECK%

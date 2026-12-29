@@ -26,9 +26,9 @@ Set 2 nodes 2 1 2
 Set 3 elementedges 2 2 2
 
 #%BEGIN_CHECK%
-#NODE tStep 20 number 3 dof 10 unknown d value 2.91696720e+00
-#NODE tStep 20 number 4 dof 10 unknown d value 2.91696720e+00
-#NODE tStep 20 number 5 dof 10 unknown d value 7.84993483e+00
-#NODE tStep 20 number 6 dof 10 unknown d value 7.84993483e+00
+#NODE tStep 20 number 3 dof 10 unknown d value 2.91687280e+00
+#NODE tStep 20 number 4 dof 10 unknown d value 2.91687280e+00
+#NODE tStep 20 number 5 dof 10 unknown d value 7.84752114e+00
+#NODE tStep 20 number 6 dof 10 unknown d value 7.84752114e+00
 #%END_CHECK%
 

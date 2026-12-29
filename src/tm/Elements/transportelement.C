@@ -141,6 +141,7 @@ TransportElement :: giveCharacteristicMatrix(FloatMatrix &answer,
         this->computeConductivityMatrix(answer, Conductivity, tStep);
         this->computeBCMtrxAt(tmp, tStep, VM_TotalIntrinsic);
         answer.add(tmp);
+        this->computeRadiationMtrxOfRecord(answer, tStep);
     } else if ( mtrx == ConductivityMatrix ) {
         this->computeConductivityMatrix(answer, Conductivity, tStep);
     } else if ( mtrx == CapacityMatrix || mtrx == MassMatrix ) {
@@ -896,13 +897,42 @@ TransportElement :: computeBoundarySurfaceLoadVector(FloatArray &answer, Boundar
     }
 }
 
+namespace {
+// Adds N^T D N dA to answer, D diagonal with d/du of the radiation flux e sigma (u + offset)^4 of each unknown at the
+// integration point (u = N r): 4 e sigma (u + offset)^3, the derivative of the radiation term of
+// computeBoundarySurfaceLoadVector and computeBoundaryEdgeLoadVector (esigma: the emissivity times the Stefan-Boltzmann
+// constant)
+void addRadiationTangent(FloatMatrix &answer, const FloatArray &n, const FloatMatrix &N, const FloatArray &unknowns, double esigma, double offset, double dA)
+{
+    if ( N.giveNumberOfRows() == 1 ) {
+        // one unknown per node: a scaled dyad, without temporaries
+        const double t = n.dotProduct(unknowns) + offset;
+        answer.plusDyadSymmUpper(n, 4. * esigma * t * t * t * dA);
+        return;
+    }
+    FloatArray field;
+    field.beProductOf(N, unknowns);
+    FloatMatrix dN = N;
+    for ( int j = 1; j <= dN.giveNumberOfRows(); j++ ) {
+        const double t = field.at(j) + offset;
+        const double c = 4. * esigma * t * t * t;
+        for ( int k = 1; k <= dN.giveNumberOfColumns(); k++ ) {
+            dN.at(j, k) *= c;
+        }
+    }
+    answer.plusProductSymmUpper(N, dN, dA);
+}
+}
+
+
 //Contribution to conductivity matrix from convection and radiation
 void
 TransportElement :: computeTangentFromSurfaceLoad(FloatMatrix &answer, BoundaryLoad *load, int boundary, MatResponseMode rmode, TimeStep *tStep)
 {
     answer.clear();
 
-    if ( load->giveType() != ConvectionBC ) {
+    const bool radiation = load->giveType() == RadiationBC;
+    if ( ( load->giveType() != ConvectionBC && !radiation ) || !load->isImposed(tStep) ) {
         return;
     }
 
@@ -913,10 +943,11 @@ TransportElement :: computeTangentFromSurfaceLoad(FloatMatrix &answer, BoundaryL
 
     ///@todo Deal with coupled fields (I think they should be another class of problems completely).
     FEInterpolation *interp = this->giveInterpolation();
+    // the rule and the unknowns of the residual (computeBoundarySurfaceLoadVector)
     std :: unique_ptr< IntegrationRule > iRule( this->giveBoundarySurfaceIntegrationRule(load->giveApproxOrder() + interp->giveInterpolationOrder(), boundary) );
 
-    if ( load->propertyMultExpr.isDefined() ) {
-        if ( unknownsPerNode != 1 ) {
+    if ( load->propertyMultExpr.isDefined() || radiation ) {
+        if ( !radiation && load->propertyMultExpr.isDefined() && unknownsPerNode != 1 ) {
             OOFEM_ERROR("Load property multexpr not implemented for coupled fields");
         }
         IntArray dofid;
@@ -924,6 +955,7 @@ TransportElement :: computeTangentFromSurfaceLoad(FloatMatrix &answer, BoundaryL
         this->giveElementDofIDMask(dofid);
         this->computeBoundaryVectorOf(bNodes, dofid, VM_TotalIntrinsic, tStep, unknowns);
     }
+    const double esigma = radiation ? load->giveProperty('e', tStep) * stefanBoltzmann : 0.;
 
     for ( auto &gp : *iRule ) {
         const FloatArray &lcoords = gp->giveNaturalCoordinates();
@@ -934,7 +966,9 @@ TransportElement :: computeTangentFromSurfaceLoad(FloatMatrix &answer, BoundaryL
         double dA = this->giveThicknessAt(gcoords) * gp->giveWeight() * detJ;
         N.beNMatrixOf(n, unknownsPerNode);
 
-        if ( load->giveType() == ConvectionBC ){
+        if ( radiation ) {
+            addRadiationTangent(answer, n, N, unknowns, esigma, load->giveTemperOffset(), dA);
+        } else {
             double a;
             if ( load->propertyMultExpr.isDefined() ) {
                 double value = n.dotProduct(unknowns);
@@ -954,53 +988,92 @@ TransportElement :: computeTangentFromEdgeLoad(FloatMatrix &answer, BoundaryLoad
 {
     answer.clear();
 
-    if ( load->giveType() != ConvectionBC ) {
+    const bool radiation = load->giveType() == RadiationBC;
+    if ( ( load->giveType() != ConvectionBC && !radiation ) || !load->isImposed(tStep) ) {
         return;
     }
 
-    Coordinates gcoords;
     FloatArray n, unknowns;
     FloatMatrix N;
     int unknownsPerNode = this->emode == HeatMass1TransferEM ? 2 : 1;
 
     ///@todo Deal with coupled fields (I think they should be another class of problems completely).
     FEInterpolation *interp = this->giveInterpolation();
+    // the rule, the edge functions and the unknowns of the residual (computeBoundaryEdgeLoadVector; the boundary
+    // functions of a 3D element are those of its surfaces)
     std :: unique_ptr< IntegrationRule > iRule( this->giveBoundaryEdgeIntegrationRule(load->giveApproxOrder() + interp->giveInterpolationOrder(), boundary) );
 
-    if ( load->propertyMultExpr.isDefined() ) {
+    if ( load->propertyMultExpr.isDefined() || radiation ) {
         IntArray dofid;
         this->giveElementDofIDMask(dofid);
         const auto &bNodes = interp->boundaryEdgeGiveNodes(boundary, this->giveGeometryType());
-        this->giveElementDofIDMask(dofid);
         this->computeBoundaryVectorOf(bNodes, dofid, VM_TotalIntrinsic, tStep, unknowns);
     }
+    const double esigma = radiation ? load->giveProperty('e', tStep) * stefanBoltzmann : 0.;
 
     for ( auto &gp : *iRule ) {
         const FloatArray &lcoords = gp->giveNaturalCoordinates();
 
-        interp->boundaryEvalN( n, boundary, lcoords, FEIElementGeometryWrapper(this) );
-        interp->boundaryLocal2Global( gcoords, boundary, lcoords, FEIElementGeometryWrapper(this) );
-        double detJ = interp->boundaryGiveTransformationJacobian( boundary, lcoords, FEIElementGeometryWrapper(this) );
-        double dA = this->giveThicknessAt(gcoords) * gp->giveWeight() * detJ;
+        interp->boundaryEdgeEvalN( n, boundary, lcoords, FEIElementGeometryWrapper(this) );
+        double dV = this->computeEdgeVolumeAround(gp, boundary);
         N.beNMatrixOf(n, unknownsPerNode);
 
-        if ( load->giveType() == ConvectionBC ){
+        if ( radiation ) {
+            addRadiationTangent(answer, n, N, unknowns, esigma, load->giveTemperOffset(), dV);
+        } else {
             double a;
             if ( load->propertyMultExpr.isDefined() ) {
                 if ( unknownsPerNode != 1 ) {
                     OOFEM_ERROR("Not implemented for >=2 coupled fields");
                 }
-                FloatArray field, val;
+                FloatArray field;
                 field.beProductOf(N, unknowns);
-                val.subtract(field);
                 a = load->giveProperty('a', tStep, { { "u", field.at(1) } });
             } else {
                 a = load->giveProperty('a', tStep);
             }
-            answer.plusProductSymmUpper(N, N, a * dA);
+            answer.plusProductSymmUpper(N, N, a * dV);
         }
     }
     answer.symmetrized();
+}
+
+
+void
+TransportElement :: computeRadiationMtrxOfRecord(FloatMatrix &answer, TimeStep *tStep)
+{
+    // the radiation loads of the element record (computeBCMtrxAt has the convection only); their residual is
+    // computeBoundaryEdgeLoadVector and computeBoundarySurfaceLoadVector (EngngModel::assembleVectorFromElements)
+    FloatMatrix sub;
+    IntArray bNodes, loc;
+    const int nu = this->emode == HeatMass1TransferEM ? 2 : 1;
+    for ( int i = 1; i <= this->boundaryLoadArray.giveSize() / 2; i++ ) {
+        auto load = dynamic_cast< BoundaryLoad * >( domain->giveLoad( this->boundaryLoadArray.at(2 * i - 1) ) );
+        const int id = this->boundaryLoadArray.at(2 * i);
+        if ( !load || load->giveType() != RadiationBC ) {
+            continue;
+        }
+        if ( load->giveBCGeoType() == EdgeLoadBGT ) {
+            this->computeTangentFromEdgeLoad(sub, load, id, TangentStiffness, tStep);
+            bNodes = this->giveInterpolation()->boundaryEdgeGiveNodes( id, this->giveGeometryType() );
+        } else if ( load->giveBCGeoType() == SurfaceLoadBGT ) {
+            this->computeTangentFromSurfaceLoad(sub, load, id, TangentStiffness, tStep);
+            bNodes = this->giveInterpolation()->boundaryGiveNodes( id, this->giveGeometryType() );
+        } else {
+            continue;
+        }
+        if ( !sub.isNotEmpty() ) {
+            continue;
+        }
+        // the dofs of the boundary nodes, node by node
+        loc.resize(bNodes.giveSize() * nu);
+        for ( int k = 0; k < bNodes.giveSize(); k++ ) {
+            for ( int j = 0; j < nu; j++ ) {
+                loc [ k * nu + j ] = ( bNodes [ k ] - 1 ) * nu + j + 1;
+            }
+        }
+        answer.assemble(sub, loc);
+    }
 }
 
 

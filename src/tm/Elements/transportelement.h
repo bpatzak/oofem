@@ -281,6 +281,14 @@ protected:
      */
     void computeBCSubMtrxAt(FloatMatrix &answer, TimeStep *tStep, ValueModeType mode, int indx);
     /**
+     * Adds the tangent of the radiation loads of the element record (computeTangentFromEdgeLoad,
+     * computeTangentFromSurfaceLoad) to answer, a matrix on the element dofs: the part of the tangent
+     * (giveCharacteristicMatrix, TangentStiffnessMatrix) that computeBCMtrxAt, with the convection only, leaves out.
+     * @param answer Matrix on the element dofs, to which the tangent is added.
+     * @param tStep Solution step.
+     */
+    void computeRadiationMtrxOfRecord(FloatMatrix &answer, TimeStep *tStep);
+    /**
      * Adds the part of LHS of one load (the convection matrix a N^T N on the boundary) for the unknown indx.
      * @param answer Matrix of the size of the number of nodes, to which the part is added.
      * @param load The load (convection; other loads give nothing).
