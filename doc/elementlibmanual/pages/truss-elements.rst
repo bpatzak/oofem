@@ -188,3 +188,46 @@ specified in (x,y,z) space. The element features are summarized in Table
    |                          | `sm/linkslip02.in                                                                            |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/linkslip02.in>`_              |
    +--------------------------+----------------------------------------------------------------------------------------------+
+
+.. _Truss3dnl:
+
+Truss 3D element for large deformations
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Two node truss element for 3D analysis with large displacements and large strains. It
+extends ``truss3d`` and has the same geometry and unknowns. The element features are
+summarized in Table :numref:`truss3dnlsummary`.
+
+.. table:: truss3dnl element summary
+   :name: truss3dnlsummary
+   :widths: 26 94
+
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Keyword                  | truss3dnl                                                                                    |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Description              | 3D truss element for large deformations (total Lagrangian formulation)                       |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Specific parameters      | ``[nip #(in)]``, ``[initstretch #(rn)]``                                                     |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Parameters               | ``nip``: number of integration points, default 1 (one point is exact for the                 |
+   |                          | constant strain of the bar).                                                                 |
+   |                          | ``initstretch``: initial stretch of the bar, default 1 (no initial stress).                  |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Unknowns                 | Three displacement DOFs (in x, y, and z directions) are required in each node.               |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Approximation            | Linear approximation of displacements and geometry.                                          |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Integration              | Gauss integration, one point by default.                                                     |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Features                 | Green-Lagrange strain and second Piola-Kirchhoff stress, the material relation               |
+   |                          | is used as given (St. Venant-Kirchhoff for a linear elastic material). Consistent            |
+   |                          | tangent with the initial stress term. For a stiffening response, update the tangent          |
+   |                          | every iteration (``manrmsteps 1``); the default modified Newton-Raphson may diverge.         |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | CS properties            | cross section area should be provided.                                                       |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Status                   | Tested on uniaxial large-strain tension.                                                     |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Tests/Examples           | `sm/truss3dnl_default01.in                                                                   |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/truss3dnl_default01.in>`_     |
+   +--------------------------+----------------------------------------------------------------------------------------------+

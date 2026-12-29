@@ -1,0 +1,30 @@
+truss3dnl_default01.out
+Truss3dnl without nip (one Gauss point by default): a bar in large-strain tension.
+# Bar of unit length, area and Young's modulus, fixed at node 1 and pulled along x at node 2.
+# Green-Lagrange strain E = (l^2-1)/2 with stretch l = 1+u, St.Venant-Kirchhoff stress S = E,
+# axial force F = S*l = (l^2-1)*l/2.
+# Step 2: F = 0.9375 -> l = 1.5, u = 0.5 exactly.
+# Step 1: F = 0.46875 -> l^3 - l - 0.9375 = 0, u = 0.30985751.
+# manrmsteps 1: full Newton-Raphson (the default modified method diverges for this stiffening bar).
+StaticStructural nsteps 2 nmodules 1 rtolf 1.e-10 maxiter 50 manrmsteps 1
+errorcheck
+domain 3d
+OutputManager tstep_all dofman_all element_all
+ndofman 2 nelem 1 ncrosssect 1 nmat 1 nbc 3 nic 0 nltf 1 nset 3
+node 1 coords 3 0. 0. 0.
+node 2 coords 3 1. 0. 0.
+truss3dnl 1 nodes 2 1 2
+SimpleCS 1 area 1. material 1 set 1
+IsoLE 1 d 1. E 1. n 0.2 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 3 1 2 3 values 3 0. 0. 0. set 2
+BoundaryCondition 2 loadTimeFunction 1 dofs 2 2 3 values 2 0. 0. set 3
+NodalLoad 3 loadTimeFunction 1 dofs 3 1 2 3 Components 3 0.46875 0. 0. set 3
+PiecewiseLinFunction 1 t 3 0. 1. 2. f(t) 3 0. 1. 2.
+Set 1 elements 1 1
+Set 2 nodes 1 1
+Set 3 nodes 1 2
+#%BEGIN_CHECK% tolerance 1.e-8
+#NODE tStep 1 number 2 dof 1 unknown d value 0.30985751
+#NODE tStep 2 number 2 dof 1 unknown d value 0.5
+#REACTION tStep 2 number 1 dof 1 value -0.9375
+#%END_CHECK%

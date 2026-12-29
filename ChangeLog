@@ -1,3 +1,6 @@
+2026-12-29 Borek Patzak
+	* Fixed truss3dnl and truss3dnl2 without nip: the number of integration points was uninitialised ("unsupported number of IPs"); Truss3d now defaults to one point; truss3dnl documented and added to the Python bindings
+
 2026-12-28 Borek Patzak
 	* tr_shell01, tr_shell02: plate and membrane parts default to the same 4-point rule (without nip the run aborted with "incompatible integration rules"); new Element::setNumberOfGaussPoints
 	* Fixed quad1mindlinshell3d: reducedintegration was ignored (read under the activityltf key, so the element always locked in shear) and the lumped mass omitted the thickness
