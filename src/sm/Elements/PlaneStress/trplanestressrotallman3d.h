@@ -81,6 +81,10 @@ protected:
     void computeLocalNodalCoordinates(std::vector< Coordinates > &lxy) override;
 
     double computeVolumeAround(GaussPoint *gp) override;
+    /// The area around a point of the surface (the element itself) in the plane of the element, without the
+    /// thickness (the default takes the 2D interpolation in the global x, y coordinates: the projected area).
+    double computeSurfaceVolumeAround(GaussPoint *gp, int iSurf) override
+    { return this->computeVolumeAround(gp) / this->giveStructuralCrossSection()->give(CS_Thickness, gp); }
     /**
      * The characteristic tensor (3x3) at the integration point, in the element or the global axes: the membrane
      * forces (stresses times the thickness, force per unit length; printed as the stresses of the element) or the

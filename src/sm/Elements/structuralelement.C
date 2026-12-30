@@ -342,6 +342,10 @@ void StructuralElement :: computeBoundarySurfaceLoadVector(FloatArray &answer, B
 
         // Construct n-matrix
         this->computeSurfaceNMatrix(n, boundary, lcoords); // to allow adaptation on element level
+        if ( force.giveSize() != n.giveNumberOfRows() ) {
+            OOFEM_ERROR("the surface load %d has %d component(s), but element %d needs %d (one per DOF of its nodes, in their order)",
+                        load->giveNumber(), force.giveSize(), this->giveLabel(), n.giveNumberOfRows() );
+        }
 
         ///@todo Some way to ask for the thickness at a global coordinate maybe?
         double thickness = 1.0; // Should be the circumference for axisymm-elements.
@@ -365,7 +369,19 @@ StructuralElement :: computeSurfaceNMatrix(FloatMatrix &answer, int boundaryID, 
 {
     FloatArray n_vec;
     this->giveInterpolation()->boundarySurfaceEvalN(n_vec, boundaryID, lcoords, FEIElementGeometryWrapper(this) );
-    answer.beNMatrixOf(n_vec, this->giveInterpolation()->giveNsd(this->giveGeometryType()) );
+    // one row per unknown of the surface nodes, as the location array of the surface counts them (the number of
+    // spatial dimensions of the interpolation is not that for plates and shells: 2, but 3 and 6 DOFs per node)
+    IntArray bNodes = this->giveBoundarySurfaceNodes(boundaryID), dofIDMask, nodeMask;
+    this->giveDofManDofIDMask(bNodes.at(1), dofIDMask);
+    for ( int i = 2; i <= bNodes.giveSize(); i++ ) {
+        this->giveDofManDofIDMask(bNodes.at(i), nodeMask);
+        if ( nodeMask.giveSize() != dofIDMask.giveSize() ) {
+            // the location array of the surface would not match the columns of the matrix
+            OOFEM_ERROR("element %d, surface %d: the default surface interpolation needs the same DOFs at all nodes of the surface",
+                        this->giveLabel(), boundaryID);
+        }
+    }
+    answer.beNMatrixOf(n_vec, dofIDMask.giveSize() );
 }
 
 

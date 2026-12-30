@@ -107,6 +107,13 @@ LinQuad3DPlaneStress :: computeLocalNodalCoordinates(std::vector< Coordinates > 
     }
 }
 
+double
+LinQuad3DPlaneStress :: computeSurfaceVolumeAround(GaussPoint *gp, int iSurf)
+{
+    return this->computeVolumeAround(gp) / this->giveCrossSection()->give(CS_Thickness, gp);
+}
+
+
 void
 LinQuad3DPlaneStress :: giveDofManDofIDMask(int inode, IntArray &answer) const
 {

@@ -385,6 +385,24 @@ the integration point) is done at the cross section and material model levels:
 For further reference see src/sm/Elements/structuralelement.h
 and src/sm/Elements/structuralelement.C files located in your source oofem directory.
 
+Boundary surface loads (`computeBoundarySurfaceLoadVector`) integrate
+:math:`N^T f\,dA` over the boundary surface, with the integration rule of the
+interpolation, the matrix of `computeSurfaceNMatrix` and the area of
+`computeSurfaceVolumeAround`. The vector is assembled with the location array
+of the surface nodes, which has all DOFs of the element at each node, so the
+default `computeSurfaceNMatrix` has one row per DOF of the surface nodes (the
+DOF mask of the element at the first one): u, v, w of solids, w, theta_x,
+theta_y of plates, all six DOFs of shells, and the load gives one component
+per DOF, in that order (a load with another number of components stops with an
+error, as does a surface whose nodes have different DOFs, e.g. of mixed
+elements). An element whose unknowns are not interpolated by the shape
+functions of the surface, or that interpolates them otherwise, overrides it
+(CCTPlate, QDKTPlate, MITC4Shell, the subsoil elements). The default area comes
+from the Jacobian of the surface of the interpolation; a shell or membrane in
+3D with a 2D interpolation, which uses the global x and y coordinates, would
+get the projected area, so these elements return the area in their own plane,
+without the thickness (`computeSurfaceVolumeAround`).
+
 Material orientation
 --------------------
 With the element flag ``matcs`` the material is evaluated in material axes

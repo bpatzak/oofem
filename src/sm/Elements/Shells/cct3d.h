@@ -101,6 +101,10 @@ protected:
     void computeSurfaceNMatrixAt(FloatMatrix &answer, int iSurf, GaussPoint *gp);
     void giveSurfaceDofMapping(IntArray &answer, int iSurf) const override;
     double computeSurfaceVolumeAround(GaussPoint *gp, int iSurf) override;
+    /// The surface interpolation matrix for all six DOFs of the nodes (the StructuralElement default), not the
+    /// three plate unknowns of CCTPlate: the load gives six global components.
+    void computeSurfaceNMatrix(FloatMatrix &answer, int boundaryID, const FloatArray &lcoords) override
+    { StructuralElement::computeSurfaceNMatrix(answer, boundaryID, lcoords); }
     int computeLoadLSToLRotationMatrix(FloatMatrix &answer, int iSurf, GaussPoint *gp) override;
     //@}
 

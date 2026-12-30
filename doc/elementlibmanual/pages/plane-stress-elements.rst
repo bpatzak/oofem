@@ -139,7 +139,8 @@ in the same plane. The element features are summarized in Table
    |                          | integration. The side numbering is following. Each i-th element side begins in i-th element  |
    |                          | node and ends on next element node (i+1-th node or 1-st node, in the case of side number 4). |
    |                          | The local positive edge x-axis coincides with side direction, the positive local edge y-axis |
-   |                          | is rotated 90 degrees anti-clockwise (see fig. (:ref:`Planestress2dfig`)).                   |
+   |                          | is rotated 90 degrees anti-clockwise (see fig. (:ref:`Planestress2dfig`)). A surface load    |
+   |                          | gives three global components per unit area, over the area in the plane of the element.      |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Nlgeo                    | 0, 1.                                                                                        |
    +--------------------------+----------------------------------------------------------------------------------------------+
@@ -460,7 +461,8 @@ is elasticity modulus in shear.
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | Cross section thickness is required.                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Loads                    | \-                                                                                           |
+   | Loads                    | Surface loads are supported: six global components per unit area (forces and moments), over  |
+   |                          | the area in the plane of the element.                                                        |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Nlgeo                    | 0.                                                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+
@@ -564,7 +566,8 @@ midside nodes using vertex displacements and rotations. For a single edge, one o
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | Cross section thickness is required.                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Loads                    | \-                                                                                           |
+   | Loads                    | Surface loads are supported: six global components per unit area (forces and moments), over  |
+   |                          | the area in the plane of the element.                                                        |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Nlgeo                    | 0.                                                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+

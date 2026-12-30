@@ -86,6 +86,9 @@ public:
     int computeNumberOfDofs() override { return 8; }
     int computeNumberOfGlobalDofs() override { return 12; }
     void giveDofManDofIDMask(int inode, IntArray &) const override;
+    /// The area around a point of the surface (the element itself) in the plane of the element, without the
+    /// thickness (the default takes the 2D interpolation in the global x, y coordinates: the projected area).
+    double computeSurfaceVolumeAround(GaussPoint *gp, int iSurf) override;
 
     const FloatMatrix *computeGtoLRotationMatrix();
     bool computeGtoLRotationMatrix(FloatMatrix &answer) override;

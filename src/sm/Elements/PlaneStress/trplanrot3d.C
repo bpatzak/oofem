@@ -426,7 +426,8 @@ TrPlaneStrRot3d :: giveSurfaceDofMapping(IntArray &answer, int iSurf) const
 double
 TrPlaneStrRot3d :: computeSurfaceVolumeAround(GaussPoint *gp, int iSurf)
 {
-    return this->computeVolumeAround(gp);
+    // the area in the plane of the element (computeVolumeAround includes the thickness)
+    return this->computeVolumeAround(gp) / this->giveStructuralCrossSection()->give(CS_Thickness, gp);
 }
 
 

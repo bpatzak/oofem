@@ -1,0 +1,68 @@
+surfaceload_membranes01.out
+ConstantSurfaceLoad on the membranes in 3D trplanestrrot3d, trplanestressrotallman3d and linquad3dplanestress
+# NAFEMS benchmark study item 20 (the default surface interpolation with one row per DOF). Two triangles of area 0.5
+# and a unit square inclined by 30 degrees about x, global load components 0.2, -0.1, -1 per unit area; the surface
+# integral over the area in the plane of the element (not the thickness times it, nor the projected area). All nodes
+# fixed: the reactions are minus the consistent nodal loads, component times area / number of nodes.
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 3dShell
+OutputManager tstep_all dofman_all element_all
+ndofman 10 nelem 3 ncrosssect 1 nmat 1 nbc 4 nic 0 nltf 1 nset 5
+node 1 coords 3 0 0 0
+node 2 coords 3 1 0 0
+node 3 coords 3 0 0.866025403784439 0.5
+node 4 coords 3 2 0 0
+node 5 coords 3 3 0 0
+node 6 coords 3 2 0.866025403784439 0.5
+node 7 coords 3 4 0 0
+node 8 coords 3 5 0 0
+node 9 coords 3 5 0.866025403784439 0.5
+node 10 coords 3 4 0.866025403784439 0.5
+trplanestrrot3d 1 nodes 3 1 2 3
+trplanestressrotallman3d 2 nodes 3 4 5 6
+linquad3dplanestress 3 nodes 4 7 8 9 10
+SimpleCS 1 thick 0.01 material 1 set 1
+IsoLE 1 d 1. E 1000. n 0.2 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0. set 2
+ConstantSurfaceLoad 2 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 components 6 0.2 -0.1 -1 0 0 0 set 3
+BoundaryCondition 3 loadTimeFunction 1 dofs 3 1 2 3 values 3 0. 0. 0. set 4
+ConstantSurfaceLoad 4 loadTimeFunction 1 dofs 3 1 2 3 components 3 0.2 -0.1 -1 set 5
+ConstantFunction 1 f(t) 1.0
+Set 1 allElements
+Set 2 nodes 6 1 2 3 4 5 6
+Set 3 elementboundaries 4 1 1 2 1
+Set 4 nodes 4 7 8 9 10
+Set 5 elementboundaries 2 3 1
+#%BEGIN_CHECK% tolerance 1.e-8
+#REACTION tStep 1 number 1 dof 1 value -3.3333333333e-02
+#REACTION tStep 1 number 1 dof 2 value 1.6666666667e-02
+#REACTION tStep 1 number 1 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 2 dof 1 value -3.3333333333e-02
+#REACTION tStep 1 number 2 dof 2 value 1.6666666667e-02
+#REACTION tStep 1 number 2 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 3 dof 1 value -3.3333333333e-02
+#REACTION tStep 1 number 3 dof 2 value 1.6666666667e-02
+#REACTION tStep 1 number 3 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 4 dof 1 value -3.3333333333e-02
+#REACTION tStep 1 number 4 dof 2 value 1.6666666667e-02
+#REACTION tStep 1 number 4 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 5 dof 1 value -3.3333333333e-02
+#REACTION tStep 1 number 5 dof 2 value 1.6666666667e-02
+#REACTION tStep 1 number 5 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 6 dof 1 value -3.3333333333e-02
+#REACTION tStep 1 number 6 dof 2 value 1.6666666667e-02
+#REACTION tStep 1 number 6 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 7 dof 1 value -5.0000000000e-02
+#REACTION tStep 1 number 7 dof 2 value 2.5000000000e-02
+#REACTION tStep 1 number 7 dof 3 value 2.5000000000e-01
+#REACTION tStep 1 number 8 dof 1 value -5.0000000000e-02
+#REACTION tStep 1 number 8 dof 2 value 2.5000000000e-02
+#REACTION tStep 1 number 8 dof 3 value 2.5000000000e-01
+#REACTION tStep 1 number 9 dof 1 value -5.0000000000e-02
+#REACTION tStep 1 number 9 dof 2 value 2.5000000000e-02
+#REACTION tStep 1 number 9 dof 3 value 2.5000000000e-01
+#REACTION tStep 1 number 10 dof 1 value -5.0000000000e-02
+#REACTION tStep 1 number 10 dof 2 value 2.5000000000e-02
+#REACTION tStep 1 number 10 dof 3 value 2.5000000000e-01
+#%END_CHECK%

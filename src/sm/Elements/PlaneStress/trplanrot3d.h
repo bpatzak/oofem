@@ -90,6 +90,7 @@ protected:
     //@{
     void computeSurfaceNMatrixAt(FloatMatrix &answer, int iSurf, GaussPoint *gp);
     void giveSurfaceDofMapping(IntArray &answer, int iSurf) const override;
+    /// The area around a point of the surface (the element itself) in the plane of the element, without the thickness.
     double computeSurfaceVolumeAround(GaussPoint *gp, int iSurf) override;
     int computeLoadLSToLRotationMatrix(FloatMatrix &answer, int iSurf, GaussPoint *gp) override;
     //@}

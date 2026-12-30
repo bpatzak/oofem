@@ -120,6 +120,9 @@ public:
 
     double giveCharacteristicLength(const FloatArray &normalToCrackPlane) override;
     double computeVolumeAround(GaussPoint *gp) override;
+    /// The area around a point of the surface (the element itself), in the plane of the element: the default
+    /// takes the 2D interpolation in the global x, y coordinates, the projected area of an inclined element.
+    double computeSurfaceVolumeAround(GaussPoint *gp, int iSurf) override { return this->computeVolumeAround(gp); }
 
     void computeLumpedMassMatrix(FloatMatrix &answer, TimeStep *tStep) override;
     void computeMassMatrix(FloatMatrix &answer, TimeStep *tStep) override

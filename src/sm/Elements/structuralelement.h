@@ -503,10 +503,12 @@ public:
      * point of surface, based on local unknowns in surface nodes.
      * Local coordinate system of surface edge and element surface numbering is element dependent.
      * The integration point is specified using two-dimensional iso coordinates, or using area coordinates
-     * for triangular surface.
+     * for triangular surface. The default has one row per unknown of the surface nodes (the DOFs of the element
+     * at its first node: e.g. u, v, w of solids, w, theta_x, theta_y of plates, all six of shells), so that the load
+     * gives one component per unknown, in the order of the element's DOFs.
      * @param answer Interpolation matrix of surface.
      * @param boundaryID Surface number.
-     * @param local coordinates
+     * @param lcoords Local coordinates of the point on the surface.
      */
     virtual void computeSurfaceNMatrix(FloatMatrix &answer, int boundaryID, const FloatArray &lcoords);
 

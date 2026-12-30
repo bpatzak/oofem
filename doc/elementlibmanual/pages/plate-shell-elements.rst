@@ -34,7 +34,9 @@ anti-clockwise (positive rotation around z-axis). The element features are summa
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | Cross section thickness is required.                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Loads                    | Body loads are supported. Boundary load support is beta.                                     |
+   | Loads                    | Body loads and surface loads are supported; a surface load (ConstantSurfaceLoad) gives three |
+   |                          | components per unit area, for w, theta_x, theta_y (a force and two moments). Edge load       |
+   |                          | support is beta.                                                                             |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Output                   | On output, the generalized shell strain/force momentum vectors in global coordinate system   |
    |                          | are printed, with the following meaning: :math:`s_{\varepsilon}  = \{\varepsilon_x,          |
@@ -146,7 +148,9 @@ z-axis). The element features are summarized in :numref:`cctplatesummary`.
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | Cross section thickness is required.                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Loads                    | Body loads are supported. Boundary loads are not supported now.                              |
+   | Loads                    | Body loads and surface loads are supported; a surface load gives three components per unit   |
+   |                          | area, for w, theta_x, theta_y, distributed with the interpolation of the element (in which w |
+   |                          | depends on the nodal rotations, so a pressure also gives nodal moments).                     |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Output                   | On output, the generalized shell strain/force momentum vectors in global coordinate system   |
    |                          | are printed, with the following meaning: :math:`s_{\varepsilon}  =\{\varepsilon_x,           |
@@ -198,7 +202,8 @@ rotation around element normal).  The element features are summarized in Table
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | Cross section thickness is required.                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Loads                    | Body loads are supported. Boundary loads are not supported now.                              |
+   | Loads                    | Body loads and surface loads are supported; a surface load gives six global components per   |
+   |                          | unit area (forces and moments, linear interpolation over the element).                       |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Output                   | On output, the shell force (:math:`s_f`), shell strain (:math:`s_s`), shell momentum         |
    |                          | (:math:`s_m`), and shell curvature (:math:`s_c`) tensors in global coordinate system are     |
@@ -253,7 +258,8 @@ features are summarized in :numref:`rershellsummary`.
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | Cross section thickness is required.                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Loads                    | Body loads are supported. Boundary loads are not supported now.                              |
+   | Loads                    | Body loads and surface loads are supported; a surface load gives six global components per   |
+   |                          | unit area (forces and moments, linear interpolation over the element, as cctplate3d).        |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Output                   | On output, the shell force (:math:`s_f`), shell strain (:math:`s_s`), shell momentum         |
    |                          | (:math:`s_m`), and shell curvature (:math:`s_c`) tensors in **global coordinate system** are |
@@ -337,7 +343,8 @@ complete set of 6 DOFs per node.  The element features are summarized in Table
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | Cross section thickness is required.                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Loads                    | Body loads are supported. Boundary loads are supported (only surface loads).                 |
+   | Loads                    | Body loads are supported. Boundary loads are supported (only surface loads): six global      |
+   |                          | components per unit area (forces and moments), over the area in the plane of the element.    |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Output                   | On output, the shell force (:math:`s_f`), shell strain (:math:`s_s`), shell momentum         |
    |                          | (:math:`s_m`), and shell curvature (:math:`s_c`) tensors in **global coordinate system** are |
@@ -395,7 +402,8 @@ element features are summarized in :numref:`trshell01elemsummary`.
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | Cross section thickness is required.                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Loads                    | Body loads are supported. Boundary loads are supported (only surface loads).                 |
+   | Loads                    | Body loads are supported. Boundary loads are supported (only surface loads): six global      |
+   |                          | components per unit area (forces and moments), over the area in the plane of the element.    |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Nlgeo                    | 0.                                                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+
@@ -435,7 +443,8 @@ per node.  The element features are summarized in :numref:`trshell02summary`.
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | Cross section thickness is required.                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Loads                    | Body loads are supported. Boundary loads are supported (only surface loads).                 |
+   | Loads                    | Body loads are supported. Boundary loads are supported (only surface loads): six global      |
+   |                          | components per unit area (forces and moments), over the area in the plane of the element.    |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Output                   | On output, the shell force (:math:`s_f`), shell strain (:math:`s_s`), shell momentum         |
    |                          | (:math:`s_m`), and shell curvature (:math:`s_c`) tensors in **global coordinate system** are |
@@ -500,7 +509,8 @@ the lumped mass matrix. The element features are summarized in Table
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | Cross section thickness is required.                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Loads                    | Dead weight loads, and edge loads are supported.                                             |
+   | Loads                    | Dead weight loads, edge loads and surface loads are supported; a surface load gives three    |
+   |                          | components per unit area, for w, theta_x, theta_y (a force and two moments).                 |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Output                   | On output, the generalized shell strain/force momentum vectors in global coordinate system   |
    |                          | are printed, with the following meaning: :math:`s_{\varepsilon}  = \{\varepsilon_x,          |
@@ -561,7 +571,8 @@ element features are summarized in :numref:`quad1mindlinshell3dsummary`.
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Mass matrix              | Lumped, :math:`\rho t A/4` on the translations of each node.                                 |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Loads                    | Dead weight and edge loads are supported.                                                    |
+   | Loads                    | Dead weight, edge and surface loads are supported; a surface load gives six global components|
+   |                          | per unit area (forces and moments), over the area in the plane of the element.               |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Nlgeo                    | 0.                                                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+

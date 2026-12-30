@@ -1,0 +1,86 @@
+surfaceload_shells01.out
+ConstantSurfaceLoad on tr_shell01, tr_shell02 and tr_shell11 (they failed with a dimension mismatch)
+# NAFEMS benchmark study item 20. Triangles of area 0.5 inclined by 30 degrees about x, global load components
+# 0.2, -0.1, -1 per unit area (no moments). All nodes fixed: the reactions are minus the consistent nodal loads,
+# component times the area in the plane of the element (not the projected one) / 3; no reaction moments.
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 3dShell
+OutputManager tstep_all dofman_all element_all
+ndofman 9 nelem 3 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 1 nset 3
+node 1 coords 3 0 0 0
+node 2 coords 3 1 0 0
+node 3 coords 3 0 0.866025403784439 0.5
+node 4 coords 3 2 0 0
+node 5 coords 3 3 0 0
+node 6 coords 3 2 0.866025403784439 0.5
+node 7 coords 3 4 0 0
+node 8 coords 3 5 0 0
+node 9 coords 3 4 0.866025403784439 0.5
+tr_shell01 1 nodes 3 1 2 3
+tr_shell02 2 nodes 3 4 5 6
+tr_shell11 3 nodes 3 7 8 9
+SimpleCS 1 thick 0.01 material 1 set 1
+IsoLE 1 d 1. E 1000. n 0.2 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0. set 2
+ConstantSurfaceLoad 2 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 components 6 0.2 -0.1 -1 0 0 0 set 3
+ConstantFunction 1 f(t) 1.0
+Set 1 allElements
+Set 2 nodes 9 1 2 3 4 5 6 7 8 9
+Set 3 elementboundaries 6 1 1 2 1 3 1
+#%BEGIN_CHECK% tolerance 1.e-8
+#REACTION tStep 1 number 1 dof 1 value -3.3333333333e-02
+#REACTION tStep 1 number 1 dof 2 value 1.6666666667e-02
+#REACTION tStep 1 number 1 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 1 dof 4 value 0.0000000000e+00
+#REACTION tStep 1 number 1 dof 5 value 0.0000000000e+00
+#REACTION tStep 1 number 1 dof 6 value 0.0000000000e+00
+#REACTION tStep 1 number 2 dof 1 value -3.3333333333e-02
+#REACTION tStep 1 number 2 dof 2 value 1.6666666667e-02
+#REACTION tStep 1 number 2 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 2 dof 4 value 0.0000000000e+00
+#REACTION tStep 1 number 2 dof 5 value 0.0000000000e+00
+#REACTION tStep 1 number 2 dof 6 value 0.0000000000e+00
+#REACTION tStep 1 number 3 dof 1 value -3.3333333333e-02
+#REACTION tStep 1 number 3 dof 2 value 1.6666666667e-02
+#REACTION tStep 1 number 3 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 3 dof 4 value 0.0000000000e+00
+#REACTION tStep 1 number 3 dof 5 value 0.0000000000e+00
+#REACTION tStep 1 number 3 dof 6 value 0.0000000000e+00
+#REACTION tStep 1 number 4 dof 1 value -3.3333333333e-02
+#REACTION tStep 1 number 4 dof 2 value 1.6666666667e-02
+#REACTION tStep 1 number 4 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 4 dof 4 value 0.0000000000e+00
+#REACTION tStep 1 number 4 dof 5 value 0.0000000000e+00
+#REACTION tStep 1 number 4 dof 6 value 0.0000000000e+00
+#REACTION tStep 1 number 5 dof 1 value -3.3333333333e-02
+#REACTION tStep 1 number 5 dof 2 value 1.6666666667e-02
+#REACTION tStep 1 number 5 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 5 dof 4 value 0.0000000000e+00
+#REACTION tStep 1 number 5 dof 5 value 0.0000000000e+00
+#REACTION tStep 1 number 5 dof 6 value 0.0000000000e+00
+#REACTION tStep 1 number 6 dof 1 value -3.3333333333e-02
+#REACTION tStep 1 number 6 dof 2 value 1.6666666667e-02
+#REACTION tStep 1 number 6 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 6 dof 4 value 0.0000000000e+00
+#REACTION tStep 1 number 6 dof 5 value 0.0000000000e+00
+#REACTION tStep 1 number 6 dof 6 value 0.0000000000e+00
+#REACTION tStep 1 number 7 dof 1 value -3.3333333333e-02
+#REACTION tStep 1 number 7 dof 2 value 1.6666666667e-02
+#REACTION tStep 1 number 7 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 7 dof 4 value 0.0000000000e+00
+#REACTION tStep 1 number 7 dof 5 value 0.0000000000e+00
+#REACTION tStep 1 number 7 dof 6 value 0.0000000000e+00
+#REACTION tStep 1 number 8 dof 1 value -3.3333333333e-02
+#REACTION tStep 1 number 8 dof 2 value 1.6666666667e-02
+#REACTION tStep 1 number 8 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 8 dof 4 value 0.0000000000e+00
+#REACTION tStep 1 number 8 dof 5 value 0.0000000000e+00
+#REACTION tStep 1 number 8 dof 6 value 0.0000000000e+00
+#REACTION tStep 1 number 9 dof 1 value -3.3333333333e-02
+#REACTION tStep 1 number 9 dof 2 value 1.6666666667e-02
+#REACTION tStep 1 number 9 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 9 dof 4 value 0.0000000000e+00
+#REACTION tStep 1 number 9 dof 5 value 0.0000000000e+00
+#REACTION tStep 1 number 9 dof 6 value 0.0000000000e+00
+#%END_CHECK%

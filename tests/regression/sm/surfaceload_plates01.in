@@ -1,0 +1,50 @@
+surfaceload_plates01.out
+ConstantSurfaceLoad on dktplate and quad1mindlin (they failed with a dimension mismatch)
+# NAFEMS benchmark study item 20. Components w, theta_x, theta_y: a force per unit area -1 and moments per unit area
+# 0.3, -0.2. All nodes fixed: the reactions are minus the consistent nodal loads, component times area / number of nodes
+# (linear interpolation of the surface): 0.5 / 3 for the triangle, 1 / 4 for the square.
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 2dMindlinPlate
+OutputManager tstep_all dofman_all element_all
+ndofman 7 nelem 2 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 1 nset 3
+node 1 coords 3 0 0 0
+node 2 coords 3 1 0 0
+node 3 coords 3 0 1 0
+node 4 coords 3 2 0 0
+node 5 coords 3 3 0 0
+node 6 coords 3 3 1 0
+node 7 coords 3 2 1 0
+dktplate 1 nodes 3 1 2 3
+quad1mindlin 2 nodes 4 4 5 6 7
+SimpleCS 1 thick 0.01 material 1 set 1
+IsoLE 1 d 1. E 1000. n 0.2 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 3 3 4 5 values 3 0. 0. 0. set 2
+ConstantSurfaceLoad 2 loadTimeFunction 1 dofs 3 3 4 5 components 3 -1 0.3 -0.2 set 3
+ConstantFunction 1 f(t) 1.0
+Set 1 allElements
+Set 2 nodes 7 1 2 3 4 5 6 7
+Set 3 elementboundaries 4 1 1 2 1
+#%BEGIN_CHECK% tolerance 1.e-8
+#REACTION tStep 1 number 1 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 1 dof 4 value -5.0000000000e-02
+#REACTION tStep 1 number 1 dof 5 value 3.3333333333e-02
+#REACTION tStep 1 number 2 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 2 dof 4 value -5.0000000000e-02
+#REACTION tStep 1 number 2 dof 5 value 3.3333333333e-02
+#REACTION tStep 1 number 3 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 3 dof 4 value -5.0000000000e-02
+#REACTION tStep 1 number 3 dof 5 value 3.3333333333e-02
+#REACTION tStep 1 number 4 dof 3 value 2.5000000000e-01
+#REACTION tStep 1 number 4 dof 4 value -7.5000000000e-02
+#REACTION tStep 1 number 4 dof 5 value 5.0000000000e-02
+#REACTION tStep 1 number 5 dof 3 value 2.5000000000e-01
+#REACTION tStep 1 number 5 dof 4 value -7.5000000000e-02
+#REACTION tStep 1 number 5 dof 5 value 5.0000000000e-02
+#REACTION tStep 1 number 6 dof 3 value 2.5000000000e-01
+#REACTION tStep 1 number 6 dof 4 value -7.5000000000e-02
+#REACTION tStep 1 number 6 dof 5 value 5.0000000000e-02
+#REACTION tStep 1 number 7 dof 3 value 2.5000000000e-01
+#REACTION tStep 1 number 7 dof 4 value -7.5000000000e-02
+#REACTION tStep 1 number 7 dof 5 value 5.0000000000e-02
+#%END_CHECK%
