@@ -1,0 +1,48 @@
+mitc4_curved01.out
+MITC4Shell on a curved, warped mesh: the NAFEMS LE2 cylindrical shell bending patch test, coarse distorted 2 x 2 mesh
+# A 30 deg sector of a cylinder (R = 1, length 0.5, t = 0.01, E = 210e9, nu = 0.3), clamped on the edge theta = 0, a
+# uniform edge moment 1000 per unit length on the edge theta = 30 deg (nodes 7, 8, 9); interior node 3 at (20 deg, 0.3).
+# The elements are warped (their nodes lie on the cylinder): the strains are computed from the geometry of the nodes
+# out of the element plane, so that rigid motions are strain free. Exact end rotation M R theta / D = 0.0272271; the
+# coarse mesh gives 0.0222-0.0237 (0.0145-0.0179 when the out-of-plane offsets of the nodes were ignored). A small
+# drilling penalty (drillstiffness, relative to the mean drilling rotation of an element); the results hardly depend
+# on it.
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 3dShell
+OutputManager tstep_all dofman_all element_all
+ndofman 9 nelem 4 ncrosssect 1 nmat 1 nbc 5 nic 0 nltf 1 nset 6
+node 1 coords 3 1 0 0
+node 2 coords 3 0.965925826289068 0.258819045102521 0
+node 3 coords 3 0.939692620785908 0.342020143325669 0.3
+node 4 coords 3 1 0 0.25
+node 5 coords 3 0.965925826289068 0.258819045102521 0.5
+node 6 coords 3 1 0 0.5
+node 7 coords 3 0.866025403784439 0.5 0
+node 8 coords 3 0.866025403784439 0.5 0.25
+node 9 coords 3 0.866025403784439 0.5 0.5
+mitc4shell 1 nodes 4 1 2 3 4
+mitc4shell 2 nodes 4 4 3 5 6
+mitc4shell 3 nodes 4 2 7 8 3
+mitc4shell 4 nodes 4 3 8 9 5
+SimpleCS 1 thick 0.01 drillstiffness 1e3 material 1 set 1
+IsoLE 1 d 1. E 210e9 n 0.3 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0 0 0 0 0 0 set 2
+BoundaryCondition 2 loadTimeFunction 1 dofs 3 3 4 5 values 3 0 0 0 set 3
+NodalLoad 3 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 components 6 0 0 0 0 0 125 set 4
+NodalLoad 4 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 components 6 0 0 0 0 0 250 set 5
+NodalLoad 5 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 components 6 0 0 0 0 0 125 set 6
+ConstantFunction 1 f(t) 1.0
+Set 1 allElements
+Set 2 nodes 3 1 4 6
+Set 3 nodes 6 1 2 5 6 7 9
+Set 4 nodes 1 7
+Set 5 nodes 1 8
+Set 6 nodes 1 9
+#%BEGIN_CHECK% tolerance 1.e-8
+#NODE tStep 1 number 3 dof 6 unknown d value 1.33060934e-02
+#NODE tStep 1 number 7 dof 6 unknown d value 2.24587358e-02
+#NODE tStep 1 number 8 dof 6 unknown d value 2.36670852e-02
+#NODE tStep 1 number 9 dof 6 unknown d value 2.22258961e-02
+#NODE tStep 1 number 3 dof 1 unknown d value -2.27391659e-03
+#%END_CHECK%

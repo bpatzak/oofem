@@ -315,58 +315,107 @@ MITC4Shell::computeVolumeAround(GaussPoint *gp)
 }
 
 
+MITC4Shell::ShellGeometry
+MITC4Shell::giveShellGeometry()
+{
+    ShellGeometry geo;
+    geo.c = this->giveNodeCoordinates();
+    geo.a = this->giveThickness();
+    geo.V = this->giveLocalDirectorVectors();
+    const FloatArrayF< 3 >e2 = { 0., 1., 0. };
+    for ( int k = 0; k < 4; ++k ) {
+        geo.V1 [ k ] = normalize( cross(e2, geo.V [ k ]) );
+        geo.V2 [ k ] = cross(geo.V [ k ], geo.V1 [ k ]);
+    }
+    return geo;
+}
+
+
+FloatMatrixF< 3, 3 >
+MITC4Shell::computeJacobian(const FloatArrayF< 3 > &lcoords, const ShellGeometry &geo)
+{
+    // x(r1, r2, r3) = sum_k h_k (c_k + r3 a_k / 2 V_k), with the nodes out of the element plane (warped elements)
+    auto h = interp_lin.evalN(lcoords [ { 0, 1 } ]);
+    auto dh = interp_lin.evaldNdxi(lcoords [ { 0, 1 } ]);
+    const double r3 = lcoords [ 2 ];
+    FloatArrayF< 3 >g1, g2, g3;
+    for ( int k = 0; k < 4; ++k ) {
+        auto x = geo.c [ k ] + ( 0.5 * r3 * geo.a [ k ] ) * geo.V [ k ];
+        g1 += dh(0, k) * x;
+        g2 += dh(1, k) * x;
+        g3 += ( 0.5 * geo.a [ k ] * h [ k ] ) * geo.V [ k ];
+    }
+    FloatMatrixF< 3, 3 >J;
+    for ( int m = 0; m < 3; ++m ) {
+        J(0, m) = g1 [ m ];
+        J(1, m) = g2 [ m ];
+        J(2, m) = g3 [ m ];
+    }
+    return J;
+}
+
+
 FloatMatrixF< 3, 3 >
 MITC4Shell::giveJacobian(const FloatArrayF< 3 > &lcoords)
 {
-    // derivatives of interpolation functions
-    auto dn = interp_lin.evaldNdxi(lcoords [ { 0, 1 } ]);
-    auto hk1 = dn.row< 0 >(); // dh(r1,r2)/dr1
-    auto hk2 = dn.row< 1 >(); // dh(r1,r2)/dr2
-
-    // interpolation functions - h(r1,r2)
-    //auto [h1, h2, h3, h4] = interp_lin.evalN(lcoords[{0, 1}]);
-    auto h = interp_lin.evalN(lcoords [ { 0, 1 } ]);
-    double h1 = h [ 0 ];
-    double h2 = h [ 1 ];
-    double h3 = h [ 2 ];
-    double h4 = h [ 3 ];
-
-    //auto [a1, a2, a3, a4] = this->giveThickness();
-    auto a = this->giveThickness();
-    double a1 = a [ 0 ];
-    double a2 = a [ 1 ];
-    double a3 = a [ 2 ];
-    double a4 = a [ 3 ];
-
-    // get node coordinates
-    double r3 = lcoords.at(3);
-    auto c = this->giveNodeCoordinates();
-    //auto [x1, y1, z1] = c[0];
-    //auto [x2, y2, z2] = c[1];
-    //auto [x3, y3, z3] = c[2];
-    //auto [x4, y4, z4] = c[3];
-    double x1 = c [ 0 ] [ 0 ], y1 = c [ 0 ] [ 1 ];
-    double x2 = c [ 1 ] [ 0 ], y2 = c [ 1 ] [ 1 ];
-    double x3 = c [ 2 ] [ 0 ], y3 = c [ 2 ] [ 1 ];
-    double x4 = c [ 3 ] [ 0 ], y4 = c [ 3 ] [ 1 ];
-
-    //auto [V1, V2, V3, V4] = this->giveLocalDirectorVectors();
-    auto V = this->giveLocalDirectorVectors();
-    auto V1 = V [ 0 ], V2 = V [ 1 ], V3 = V [ 2 ], V4 = V [ 3 ];
-
-    // Jacobian Matrix
-    FloatMatrixF< 3, 3 >jacobianMatrix;
-    jacobianMatrix.at(1, 1) = hk1.at(1) * x1 + hk1.at(2) * x2 + hk1.at(3) * x3 + hk1.at(4) * x4 + r3 / 2. * ( a1 * hk1.at(1) * V1.at(1) + a2 * hk1.at(2) * V2.at(1) + a3 * hk1.at(3) * V3.at(1) + a4 * hk1.at(4) * V4.at(1) );
-    jacobianMatrix.at(1, 2) = hk1.at(1) * y1 + hk1.at(2) * y2 + hk1.at(3) * y3 + hk1.at(4) * y4 + r3 / 2. * ( a1 * hk1.at(1) * V1.at(2) + a2 * hk1.at(2) * V2.at(2) + a3 * hk1.at(3) * V3.at(2) + a4 * hk1.at(4) * V4.at(2) );
-    jacobianMatrix.at(1, 3) = r3 / 2. * ( a1 * hk1.at(1) * V1.at(3) + a2 * hk1.at(2) * V2.at(3) + a3 * hk1.at(3) * V3.at(3) + a4 * hk1.at(4) * V4.at(3) );
-    jacobianMatrix.at(2, 1) = hk2.at(1) * x1 + hk2.at(2) * x2 + hk2.at(3) * x3 + hk2.at(4) * x4 + r3 / 2. * ( a1 * hk2.at(1) * V1.at(1) + a2 * hk2.at(2) * V2.at(1) + a3 * hk2.at(3) * V3.at(1) + a4 * hk2.at(4) * V4.at(1) );
-    jacobianMatrix.at(2, 2) = hk2.at(1) * y1 + hk2.at(2) * y2 + hk2.at(3) * y3 + hk2.at(4) * y4 + r3 / 2. * ( a1 * hk2.at(1) * V1.at(2) + a2 * hk2.at(2) * V2.at(2) + a3 * hk2.at(3) * V3.at(2) + a4 * hk2.at(4) * V4.at(2) );
-    jacobianMatrix.at(2, 3) = r3 / 2. * ( a1 * hk2.at(1) * V1.at(3) + a2 * hk2.at(2) * V2.at(3) + a3 * hk2.at(3) * V3.at(3) + a4 * hk2.at(4) * V4.at(3) );
-    jacobianMatrix.at(3, 1) =  1. / 2. * ( a1 * h1 * V1.at(1) + a2 * h2 * V2.at(1) + a3 * h3 * V3.at(1) + a4 * h4 * V4.at(1) );
-    jacobianMatrix.at(3, 2) =  1. / 2. * ( a1 * h1 * V1.at(2) + a2 * h2 * V2.at(2) + a3 * h3 * V3.at(2) + a4 * h4 * V4.at(2) );
-    jacobianMatrix.at(3, 3) =  1. / 2. * ( a1 * h1 * V1.at(3) + a2 * h2 * V2.at(3) + a3 * h3 * V3.at(3) + a4 * h4 * V4.at(3) );
-    return jacobianMatrix;
+    return this->computeJacobian(lcoords, this->giveShellGeometry() );
 }
+
+
+void
+MITC4Shell::computeDisplacementDerivatives(const FloatArrayF< 3 > &lcoords, const ShellGeometry &geo,
+                                           FloatMatrixF< 3, 3 > &J, std::array< FloatMatrixF< 3, 24 >, 3 > &D)
+{
+    auto h = interp_lin.evalN(lcoords [ { 0, 1 } ]);
+    auto dh = interp_lin.evaldNdxi(lcoords [ { 0, 1 } ]);
+    const double r3 = lcoords [ 2 ];
+    J = this->computeJacobian(lcoords, geo);
+
+    // u = sum_k h_k (u_k + r3 a_k / 2 (-V2_k alpha_k + V1_k beta_k)); the drilling DOF does not enter
+    D = {};
+    for ( int k = 0; k < 4; ++k ) {
+        for ( int m = 0; m < 3; ++m ) {
+            D [ 0 ](m, 6 * k + m) = dh(0, k);
+            D [ 1 ](m, 6 * k + m) = dh(1, k);
+            const double ra = -0.5 * geo.a [ k ] * geo.V2 [ k ] [ m ];
+            const double rb = 0.5 * geo.a [ k ] * geo.V1 [ k ] [ m ];
+            D [ 0 ](m, 6 * k + 3) = dh(0, k) * r3 * ra;
+            D [ 0 ](m, 6 * k + 4) = dh(0, k) * r3 * rb;
+            D [ 1 ](m, 6 * k + 3) = dh(1, k) * r3 * ra;
+            D [ 1 ](m, 6 * k + 4) = dh(1, k) * r3 * rb;
+            D [ 2 ](m, 6 * k + 3) = h [ k ] * ra;
+            D [ 2 ](m, 6 * k + 4) = h [ k ] * rb;
+        }
+    }
+}
+
+
+FloatArrayF< 24 >
+MITC4Shell::computeCovariantStrain(const FloatMatrixF< 3, 3 > &J, const std::array< FloatMatrixF< 3, 24 >, 3 > &D, int p)
+{
+    // e_ij = (g_i . u_,j + g_j . u_,i) / 2, g_i the rows of J
+    const int i = covariantPairs [ p ] [ 0 ], j = covariantPairs [ p ] [ 1 ];
+    FloatArrayF< 24 >e;
+    for ( int n = 0; n < 24; ++n ) {
+        double v = 0.;
+        for ( int m = 0; m < 3; ++m ) {
+            v += J(i, m) * D [ j ](m, n) + J(j, m) * D [ i ](m, n);
+        }
+        e [ n ] = 0.5 * v;
+    }
+    return e;
+}
+
+
+FloatArrayF< 24 >
+MITC4Shell::computeCovariantStrain(const FloatArrayF< 3 > &lcoords, const ShellGeometry &geo, int p)
+{
+    FloatMatrixF< 3, 3 >J;
+    std::array< FloatMatrixF< 3, 24 >, 3 >D;
+    this->computeDisplacementDerivatives(lcoords, geo, J, D);
+    return this->computeCovariantStrain(J, D, p);
+}
+
 
 void
 MITC4Shell::computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep)
@@ -460,154 +509,53 @@ MITC4Shell::giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int us
 
 void
 MITC4Shell::computeBmatrixAt(GaussPoint *gp, FloatMatrix &answer, int li, int ui)
-// Returns the [6x20] strain-displacement matrix {B} of the receiver,
-// evaluated at gp.
+// Returns the [6x24] strain-displacement matrix {B} of the receiver, evaluated at gp: the strains in the local axes
+// of the element, xx, yy, zz (zero), yz, xz, xy, engineering shear.
 {
-    //auto [c1, c2, c3, c4] = this->giveNodeCoordinates();
-    auto c = this->giveNodeCoordinates();
-    auto c1 = c [ 0 ], c2 = c [ 1 ], c3 = c [ 2 ], c4 = c [ 3 ];
+    const double r1 = gp->giveNaturalCoordinate(1);
+    const double r2 = gp->giveNaturalCoordinate(2);
+    const double r3 = gp->giveNaturalCoordinate(3);
+    auto geo = this->giveShellGeometry();
 
-    double r1 = gp->giveNaturalCoordinate(1);
-    double r2 = gp->giveNaturalCoordinate(2);
-    double r3 = gp->giveNaturalCoordinate(3);
-    FloatArrayF< 3 >lcoords = { r1, r2, r3 };
+    // the covariant strains e_11, e_22, e_33, e_12 of the degenerated shell (rows 0, 1, 2, 5 of e), from the geometry
+    // of the nodes and directors (also out of the element plane, so that rigid motions of a warped element are strain
+    // free)
+    FloatMatrixF< 3, 3 >J;
+    std::array< FloatMatrixF< 3, 24 >, 3 >D;
+    this->computeDisplacementDerivatives({ r1, r2, r3 }, geo, J, D);
+    FloatMatrixF< 6, 24 >e;
+    for ( int p : { 0, 1, 2, 5 } ) {
+        e.setRow(this->computeCovariantStrain(J, D, p), p);
+    }
 
-    //auto [a1, a2, a3, a4] = this->giveThickness();
-    auto a = this->giveThickness();
-    double a1 = a [ 0 ], a2 = a [ 1 ], a3 = a [ 2 ], a4 = a [ 3 ];
+    // MITC4 (Dvorkin and Bathe 1984): the transverse shear strains e_13 (row 4) of the edge midpoints A (0, 1) and
+    // C (0, -1), and e_23 (row 3) of D (1, 0) and B (-1, 0), interpolated linearly across the element
+    auto eA = this->computeCovariantStrain({ 0., 1., r3 }, geo, 4);
+    auto eC = this->computeCovariantStrain({ 0., -1., r3 }, geo, 4);
+    auto eD = this->computeCovariantStrain({ 1., 0., r3 }, geo, 3);
+    auto eB = this->computeCovariantStrain({ -1., 0., r3 }, geo, 3);
+    e.setRow(0.5 * ( 1. + r2 ) * eA + 0.5 * ( 1. - r2 ) * eC, 4);
+    e.setRow(0.5 * ( 1. + r1 ) * eD + 0.5 * ( 1. - r1 ) * eB, 3);
 
-    //auto h = interp_lin.evalN(lcoords);
-    //auto dn = interp_lin.evaldNdxi(lcoords);
-
-    //auto [hkx, hky] = this->givedNdx(lcoords);
-    auto hk = this->givedNdx(lcoords);
-    auto hkx = hk [ 0 ], hky = hk [ 1 ];
-
-    auto J = this->giveJacobian(lcoords);
-    auto invJ = inv(J);
-    double sb = 2 * invJ.at(1, 1) * invJ.at(3, 3);
-    double sa = 2 * invJ.at(1, 2) * invJ.at(3, 3);
-    double cb = 2 * invJ.at(2, 1) * invJ.at(3, 3);
-    double ca = 2 * invJ.at(2, 2) * invJ.at(3, 3);
-
-    //auto [V1, V2, V3, V4] = this->giveLocalDirectorVectors();
-    auto V = this->giveLocalDirectorVectors();
-    auto V1 = V [ 0 ], V2 = V [ 1 ], V3 = V [ 2 ], V4 = V [ 3 ];
-
-    FloatArrayF< 3 >e2 = { 0., 1., 0. };
-
-    auto V11 = normalize( cross(e2, V1) );
-    auto V12 = normalize( cross(e2, V2) );
-    auto V13 = normalize( cross(e2, V3) );
-    auto V14 = normalize( cross(e2, V4) );
-
-    auto V21 = cross(V1, V11);
-    auto V22 = cross(V2, V12);
-    auto V23 = cross(V3, V13);
-    auto V24 = cross(V4, V14);
-
+    // to the local Cartesian axes: eps_kl = e_ij (dr_i/dx_k) (dr_j/dx_l), G = inv(J), G(k, i) = dr_i/dx_k; the
+    // normal strain zz is left zero (the degenerated shell material has sigma_zz = 0)
+    auto G = inv(J);
     answer.resize(6, 24);
     answer.zero();
-
-    answer.at(4, 1) = 1. / 32. * ( ( a1 * V1.at(1) + a2 * V2.at(1) ) * ( cb * ( 1. + r2 ) ) + ( a1 * V1.at(1) + a4 * V4.at(1) ) * ( ca * ( 1. + r1 ) ) );
-    answer.at(4, 2) = 1. / 32. * ( ( a1 * V1.at(2) + a2 * V2.at(2) ) * ( cb * ( 1. + r2 ) ) + ( a1 * V1.at(2) + a4 * V4.at(2) ) * ( ca * ( 1. + r1 ) ) );
-    answer.at(4, 3) = 1. / 32. * ( ( a1 * V1.at(3) + a2 * V2.at(3) ) * ( cb * ( 1. + r2 ) ) + ( a1 * V1.at(3) + a4 * V4.at(3) ) * ( ca * ( 1. + r1 ) ) );
-    answer.at(4, 4) = -a1 / 32. * ( ( dot(V21, c1 - c2) * ( cb * ( 1. + r2 ) ) ) + ( dot(V21, c1 - c4) * ( ca * ( 1. + r1 ) ) ) );
-    answer.at(4, 5) = a1 / 32. * ( ( dot(V11, c1 - c2) * ( cb * ( 1. + r2 ) ) ) + ( dot(V11, c1 - c4) * ( ca * ( 1. + r1 ) ) ) );
-
-    answer.at(4, 7) = 1. / 32. * ( -( a1 * V1.at(1) + a2 * V2.at(1) ) * ( cb * ( 1. + r2 ) ) + ( a2 * V2.at(1) + a3 * V3.at(1) ) * ( ca * ( 1. - r1 ) ) );
-    answer.at(4, 8) = 1. / 32. * ( -( a1 * V1.at(2) + a2 * V2.at(2) ) * ( cb * ( 1. + r2 ) ) + ( a2 * V2.at(2) + a3 * V3.at(2) ) * ( ca * ( 1. - r1 ) ) );
-    answer.at(4, 9) = 1. / 32. * ( -( a1 * V1.at(3) + a2 * V2.at(3) ) * ( cb * ( 1. + r2 ) ) + ( a2 * V2.at(3) + a3 * V3.at(3) ) * ( ca * ( 1. - r1 ) ) );
-    answer.at(4, 10) = -a1 / 32. * ( ( dot(V21, c1 - c2) * ( cb * ( 1. + r2 ) ) ) + ( dot(V21, c2 - c3) * ( ca * ( 1. - r1 ) ) ) );
-    answer.at(4, 11) = a1 / 32. * ( ( dot(V11, c1 - c2) * ( cb * ( 1. + r2 ) ) ) + ( dot(V11, c2 - c3) * ( ca * ( 1. - r1 ) ) ) );
-
-    answer.at(4, 13) = 1. / 32. * ( -( a3 * V3.at(1) + a4 * V4.at(1) ) * ( cb * ( 1. - r2 ) ) - ( a2 * V2.at(1) + a3 * V3.at(1) ) * ( ca * ( 1. - r1 ) ) );
-    answer.at(4, 14) = 1. / 32. * ( -( a3 * V3.at(2) + a4 * V4.at(2) ) * ( cb * ( 1. - r2 ) ) - ( a2 * V2.at(2) + a3 * V3.at(2) ) * ( ca * ( 1. - r1 ) ) );
-    answer.at(4, 15) = 1. / 32. * ( -( a3 * V3.at(3) + a4 * V4.at(3) ) * ( cb * ( 1. - r2 ) ) - ( a2 * V2.at(3) + a3 * V3.at(3) ) * ( ca * ( 1. - r1 ) ) );
-    answer.at(4, 16) = -a1 / 32. * ( ( dot(V21, c4 - c3) * ( cb * ( 1. - r2 ) ) ) + ( dot(V21, c2 - c3) * ( ca * ( 1. - r1 ) ) ) );
-    answer.at(4, 17) = a1 / 32. * ( ( dot(V11, c4 - c3) * ( cb * ( 1. - r2 ) ) ) + ( dot(V11, c2 - c3) * ( ca * ( 1. - r1 ) ) ) );
-
-    answer.at(4, 19) = 1. / 32. * ( ( a3 * V3.at(1) + a4 * V4.at(1) ) * ( cb * ( 1. - r2 ) ) - ( a1 * V1.at(1) + a4 * V4.at(1) ) * ( ca * ( 1. + r1 ) ) );
-    answer.at(4, 20) = 1. / 32. * ( ( a3 * V3.at(2) + a4 * V4.at(2) ) * ( cb * ( 1. - r2 ) ) - ( a1 * V1.at(2) + a4 * V4.at(2) ) * ( ca * ( 1. + r1 ) ) );
-    answer.at(4, 21) = 1. / 32. * ( ( a3 * V3.at(3) + a4 * V4.at(3) ) * ( cb * ( 1. - r2 ) ) - ( a1 * V1.at(3) + a4 * V4.at(3) ) * ( ca * ( 1. + r1 ) ) );
-    answer.at(4, 22) = -a1 / 32. * ( ( dot(V21, c4 - c3) * ( cb * ( 1. - r2 ) ) ) + ( dot(V21, c1 - c4) * ( ca * ( 1. + r1 ) ) ) );
-    answer.at(4, 23) = a1 / 32. * ( ( dot(V11, c4 - c3) * ( cb * ( 1. - r2 ) ) ) + ( dot(V11, c1 - c4) * ( ca * ( 1. + r1 ) ) ) );
-
-    answer.at(5, 1) = 1. / 32. * ( ( a1 * V1.at(1) + a2 * V2.at(1) ) * ( sb * ( 1. + r2 ) ) + ( a1 * V1.at(1) + a4 * V4.at(1) ) * ( sa * ( 1. + r1 ) ) );
-    answer.at(5, 2) = 1. / 32. * ( ( a1 * V1.at(2) + a2 * V2.at(2) ) * ( sb * ( 1. + r2 ) ) + ( a1 * V1.at(2) + a4 * V4.at(2) ) * ( sa * ( 1. + r1 ) ) );
-    answer.at(5, 3) = 1. / 32. * ( ( a1 * V1.at(3) + a2 * V2.at(3) ) * ( sb * ( 1. + r2 ) ) + ( a1 * V1.at(3) + a4 * V4.at(3) ) * ( sa * ( 1. + r1 ) ) );
-    answer.at(5, 4) = -a1 / 32. * ( ( dot(V21, c1 - c2) * ( sb * ( 1. + r2 ) ) ) + ( dot(V21, c1 - c4) * ( sa * ( 1. + r1 ) ) ) );
-    answer.at(5, 5) = a1 / 32. * ( ( dot(V11, c1 - c2) * ( sb * ( 1. + r2 ) ) ) + ( dot(V11, c1 - c4) * ( sa * ( 1. + r1 ) ) ) );
-
-    answer.at(5, 7) = 1. / 32. * ( -( a1 * V1.at(1) + a2 * V2.at(1) ) * ( sb * ( 1. + r2 ) ) + ( a2 * V2.at(1) + a3 * V3.at(1) ) * ( sa * ( 1. - r1 ) ) );
-    answer.at(5, 8) = 1. / 32. * ( -( a1 * V1.at(2) + a2 * V2.at(2) ) * ( sb * ( 1. + r2 ) ) + ( a2 * V2.at(2) + a3 * V3.at(2) ) * ( sa * ( 1. - r1 ) ) );
-    answer.at(5, 9) = 1. / 32. * ( -( a1 * V1.at(3) + a2 * V2.at(3) ) * ( sb * ( 1. + r2 ) ) + ( a2 * V2.at(3) + a3 * V3.at(3) ) * ( sa * ( 1. - r1 ) ) );
-    answer.at(5, 10) = -a1 / 32. * ( ( dot(V21, c1 - c2) * ( sb * ( 1. + r2 ) ) ) + ( dot(V21, c2 - c3) * ( sa * ( 1. - r1 ) ) ) );
-    answer.at(5, 11) = a1 / 32. * ( ( dot(V11, c1 - c2) * ( sb * ( 1. + r2 ) ) ) + ( dot(V11, c2 - c3) * ( sa * ( 1. - r1 ) ) ) );
-
-    answer.at(5, 13) = 1. / 32. * ( -( a3 * V3.at(1) + a4 * V4.at(1) ) * ( sb * ( 1. - r2 ) ) - ( a2 * V2.at(1) + a3 * V3.at(1) ) * ( sa * ( 1. - r1 ) ) );
-    answer.at(5, 14) = 1. / 32. * ( -( a3 * V3.at(2) + a4 * V4.at(2) ) * ( sb * ( 1. - r2 ) ) - ( a2 * V2.at(2) + a3 * V3.at(2) ) * ( sa * ( 1. - r1 ) ) );
-    answer.at(5, 15) = 1. / 32. * ( -( a3 * V3.at(3) + a4 * V4.at(3) ) * ( sb * ( 1. - r2 ) ) - ( a2 * V2.at(3) + a3 * V3.at(3) ) * ( sa * ( 1. - r1 ) ) );
-    answer.at(5, 16) = -a1 / 32. * ( ( dot(V21, c4 - c3) * ( sb * ( 1. - r2 ) ) ) + ( dot(V21, c2 - c3) * ( sa * ( 1. - r1 ) ) ) );
-    answer.at(5, 17) = a1 / 32. * ( ( dot(V11, c4 - c3) * ( sb * ( 1. - r2 ) ) ) + ( dot(V11, c2 - c3) * ( sa * ( 1. - r1 ) ) ) );
-
-    answer.at(5, 19) = 1. / 32. * ( ( a3 * V3.at(1) + a4 * V4.at(1) ) * ( sb * ( 1. - r2 ) ) - ( a1 * V1.at(1) + a4 * V4.at(1) ) * ( sa * ( 1. + r1 ) ) );
-    answer.at(5, 20) = 1. / 32. * ( ( a3 * V3.at(2) + a4 * V4.at(2) ) * ( sb * ( 1. - r2 ) ) - ( a1 * V1.at(2) + a4 * V4.at(2) ) * ( sa * ( 1. + r1 ) ) );
-    answer.at(5, 21) = 1. / 32. * ( ( a3 * V3.at(3) + a4 * V4.at(3) ) * ( sb * ( 1. - r2 ) ) - ( a1 * V1.at(3) + a4 * V4.at(3) ) * ( sa * ( 1. + r1 ) ) );
-    answer.at(5, 22) = -a1 / 32. * ( ( dot(V21, c4 - c3) * ( sb * ( 1. - r2 ) ) ) + ( dot(V21, c1 - c4) * ( sa * ( 1. + r1 ) ) ) );
-    answer.at(5, 23) = a1 / 32. * ( ( dot(V11, c4 - c3) * ( sb * ( 1. - r2 ) ) ) + ( dot(V11, c1 - c4) * ( sa * ( 1. + r1 ) ) ) );
-
-    answer.at(1, 1) = hkx.at(1);
-    answer.at(1, 4) = -r3 / 2. * a1 * hkx.at(1) * V21.at(1);
-    answer.at(1, 5) = r3 / 2. * a1 * hkx.at(1) * V11.at(1);
-
-    answer.at(1, 7) = hkx.at(2);
-    answer.at(1, 10) = -r3 / 2. * a2 * hkx.at(2) * V22.at(1);
-    answer.at(1, 11) = r3 / 2. * a2 * hkx.at(2) * V12.at(1);
-
-    answer.at(1, 13) = hkx.at(3);
-    answer.at(1, 16) = -r3 / 2. * a3 * hkx.at(3) * V23.at(1);
-    answer.at(1, 17) = r3 / 2. * a3 * hkx.at(3) * V13.at(1);
-
-    answer.at(1, 19) = hkx.at(4);
-    answer.at(1, 22) = -r3 / 2. * a4 * hkx.at(4) * V24.at(1);
-    answer.at(1, 23) = r3 / 2. * a4 * hkx.at(4) * V14.at(1);
-
-    answer.at(2, 2) = hky.at(1);
-    answer.at(2, 4) = -r3 / 2. * a1 * hky.at(1) * V21.at(2);
-    answer.at(2, 5) = r3 / 2. * a1 * hky.at(1) * V11.at(2);
-
-    answer.at(2, 8) = hky.at(2);
-    answer.at(2, 10) = -r3 / 2. * a2 * hky.at(2) * V22.at(2);
-    answer.at(2, 11) = r3 / 2. * a2 * hky.at(2) * V12.at(2);
-
-    answer.at(2, 14) = hky.at(3);
-    answer.at(2, 16) = -r3 / 2. * a3 * hky.at(3) * V23.at(2);
-    answer.at(2, 17) = r3 / 2. * a3 * hky.at(3) * V13.at(2);
-
-    answer.at(2, 20) = hky.at(4);
-    answer.at(2, 22) = -r3 / 2. * a4 * hky.at(4) * V24.at(2);
-    answer.at(2, 23) = r3 / 2. * a4 * hky.at(4) * V14.at(2);
-
-    answer.at(6, 1) = hky.at(1);
-    answer.at(6, 2) = hkx.at(1);
-    answer.at(6, 4) = -r3 / 2. * a1 * ( hkx.at(1) * V21.at(2) + hky.at(1) * V21.at(1) );
-    answer.at(6, 5) = r3 / 2. * a1 * ( hky.at(1) * V11.at(1) + hky.at(1) * V11.at(2) );
-
-    answer.at(6, 7) = hky.at(2);
-    answer.at(6, 8) = hkx.at(2);
-    answer.at(6, 10) = -r3 / 2. * a2 * ( hkx.at(2) * V22.at(2) + hky.at(2) * V22.at(1) );
-    answer.at(6, 11) = r3 / 2. * a2 * ( hky.at(2) * V12.at(1) + hky.at(2) * V12.at(2) );
-
-    answer.at(6, 13) = hky.at(3);
-    answer.at(6, 14) = hkx.at(3);
-    answer.at(6, 16) = -r3 / 2. * a3 * ( hkx.at(3) * V23.at(2) + hky.at(3) * V23.at(1) );
-    answer.at(6, 17) = r3 / 2. * a3 * ( hky.at(3) * V13.at(1) + hky.at(3) * V13.at(2) );
-
-    answer.at(6, 19) = hky.at(4);
-    answer.at(6, 20) = hkx.at(4);
-    answer.at(6, 22) = -r3 / 2. * a4 * ( hkx.at(4) * V24.at(2) + hky.at(4) * V24.at(1) );
-    answer.at(6, 23) = r3 / 2. * a4 * ( hky.at(4) * V14.at(1) + hky.at(4) * V14.at(2) );
+    for ( int q : { 0, 1, 3, 4, 5 } ) {
+        const int k = covariantPairs [ q ] [ 0 ], l = covariantPairs [ q ] [ 1 ];
+        const double engineering = ( k == l ) ? 1. : 2.;
+        for ( int p = 0; p < 6; ++p ) {
+            const int i = covariantPairs [ p ] [ 0 ], j = covariantPairs [ p ] [ 1 ];
+            double c = ( i == j ) ? G(k, i) * G(l, i) : G(k, i) * G(l, j) + G(k, j) * G(l, i);
+            c *= engineering;
+            if ( c != 0. ) {
+                for ( int n = 0; n < 24; ++n ) {
+                    answer(q, n) += c * e(p, n);
+                }
+            }
+        }
+    }
 }
 
 

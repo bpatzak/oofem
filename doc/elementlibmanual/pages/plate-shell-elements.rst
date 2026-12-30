@@ -666,7 +666,10 @@ element is applicable to thick and thin shells as the “mixed interpolation of 
 components” (MITC) approach is used to remove shear locking. The implementation is based
 on the following paper: Dvorkin, E.N., Bathe, K.J.: A continuum mechanics based
 four-node shell element for general non-linear analysis, Eng.Comput., Vol.1, 77-88,
-1984.
+1984. The strains are the covariant strains of the degenerated shell, computed from the
+nodes (also out of the plane of a warped element, as in a mesh of a curved shell) and the
+directors, and transformed to the local axes of the element, so that rigid motions of a
+warped element are strain free.
 
 Although element requires generally six DOFs per node, no stiffness to local rotation
 along z-axis (rotation around director vector) is supplied. The element features are
@@ -698,12 +701,19 @@ summarized in :numref:`mitc4shellsummary`.
    |                          | 1/4) over the element: a penalty on the drilling rotations relative to their mean over the   |
    |                          | element, as for quad1mindlinshell3d; it does not resist a rigid rotation when the directors  |
    |                          | of an element coincide, but does with directortype 1 or 2 on a curved mesh, so k should be   |
-   |                          | small there). Without either the drilling rotations must be supported.                       |
+   |                          | small there). Without either the drilling rotations must be supported. On a curved mesh with |
+   |                          | the default directors (directortype 0, normal to each element) the drilling rotation of an   |
+   |                          | element is in part a bending rotation of its neighbours, so the spring of drilltype 1        |
+   |                          | stiffens the shell (NAFEMS LE3 hemisphere, 3 x 32 x 32 elements: -40 % with the default      |
+   |                          | reldrillstiffness 0.001, -3 % with 1e-5); use directortype 1 (one director per node) there,  |
+   |                          | or drillstiffness.                                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Approximation            | Linear approximation of displacements and rotations.                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Integration              | Integration of all terms using Gauss integration formula in 8 points (default) or specified  |
-   |                          | using :param:`NIP` and :param:`NIPZ` parameters.                                             |
+   |                          | using :param:`NIP` and :param:`NIPZ` parameters. The transverse shear strains are the        |
+   |                          | assumed strains of MITC4: the covariant shear strains at the midpoints of the element edges, |
+   |                          | interpolated linearly across the element.                                                    |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Features                 | Variable cross section support.                                                              |
    +--------------------------+----------------------------------------------------------------------------------------------+
@@ -741,6 +751,10 @@ summarized in :numref:`mitc4shellsummary`.
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Tests/Examples           | `sm/scordelis_mitc4.in                                                                       |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/scordelis_mitc4.in>`_         |
+   |                          | `sm/mitc4_curved01.in                                                                        |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/mitc4_curved01.in>`_          |
+   |                          | `sm/mitc4_curved02.in                                                                        |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/mitc4_curved02.in>`_          |
    +--------------------------+----------------------------------------------------------------------------------------------+
 
 Sub-soil Elements

@@ -1,0 +1,236 @@
+/*
+ *
+ *                 #####    #####   ######  ######  ###   ###
+ *               ##   ##  ##   ##  ##      ##      ## ### ##
+ *              ##   ##  ##   ##  ####    ####    ##  #  ##
+ *             ##   ##  ##   ##  ##      ##      ##     ##
+ *            ##   ##  ##   ##  ##      ##      ##     ##
+ *            #####    #####   ##      ######  ##     ##
+ *
+ *
+ *             OOFEM : Object Oriented Finite Element Code
+ *
+ *               Copyright (C) 1993 - 2025   Borek Patzak
+ *
+ *
+ *
+ *       Czech Technical University, Faculty of Civil Engineering,
+ *   Department of Structural Mechanics, 166 29 Prague, Czech Republic
+ *
+ *  This library is free software; you can redistribute it and/or
+ *  modify it under the terms of the GNU Lesser General Public
+ *  License as published by the Free Software Foundation; either
+ *  version 2.1 of the License, or (at your option) any later version.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ *  Lesser General Public License for more details.
+ *
+ *  License along with this library; if not, write to the Free Software
+ *  Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+ */
+
+/*
+ * Unit tests of the stiffness of MITC4Shell on warped elements (nodes out of a common plane, as in a mesh of a curved
+ * shell). The rigid motions (three translations, three rotations) must be strain free: with the directors normal to the
+ * element (directortype 0), with a tilted director given at the cross section, and with directors and a thickness that
+ * differ from node to node (directortype 2 with a VariableCS). The element used to project its nodes onto the element
+ * plane, so that a rigid rotation of a warped element strained it, and its transverse shear used the director and the
+ * thickness of node 1 for all nodes. The stiffness has exactly the ten zero energy modes of the rigid motions and the
+ * four drilling rotations (no drilling spring), and does not depend on which node is the first one.
+ */
+#include "engngm.h"
+#include "domain.h"
+#include "element.h"
+#include "timestep.h"
+#include "floatmatrix.h"
+#include "floatarray.h"
+#include "classfactory.h"
+#include "oofemtxtdatareader.h"
+#include "chartype.h"
+#include "util.h"
+
+#include <catch2/catch_test_macros.hpp>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <random>
+#include <sstream>
+#include <string>
+#include <system_error>
+#include <vector>
+
+using namespace oofem;
+
+namespace {
+/// A model; its input and output files are removed with it (after the problem, which keeps them open).
+struct Model {
+    std::unique_ptr< EngngModel >problem;
+    std::filesystem::path in, out;
+    ~Model()
+    {
+        problem.reset();
+        std::error_code ec;
+        std::filesystem::remove(in, ec);
+        std::filesystem::remove(out, ec);
+    }
+};
+
+using Coords = std::vector< std::array< double, 3 > >;
+
+/// An element: its nodes, the option of the element and the cross section record (number 1, material 1).
+struct Case {
+    std::string name;
+    Coords xyz;
+    std::string option, cs;
+};
+
+/// The stiffness of one mitc4shell in the global DOFs u, v, w, r_x, r_y, r_z of its nodes (K_global = R^T K R).
+FloatMatrix globalStiffness(const Case &c)
+{
+    std::ostringstream f;
+    f.precision(17);
+    f << "mitc4shell\nLinearStatic nsteps 1\ndomain 3dShell\nOutputManager\n"
+      << "ndofman 4 nelem 1 ncrosssect 1 nmat 1 nbc 1 nic 0 nltf 1 nset 2\n";
+    for ( int i = 0; i < 4; i++ ) {
+        f << "node " << i + 1 << " coords 3 " << c.xyz [ i ] [ 0 ] << " " << c.xyz [ i ] [ 1 ] << " " << c.xyz [ i ] [ 2 ] << "\n";
+    }
+    f << "mitc4shell 1 nodes 4 1 2 3 4 " << c.option << "\n" << c.cs << " set 1\n"
+      << "IsoLE 1 d 1. E 1000. n 0.3 tAlpha 0.\n"
+      << "BoundaryCondition 1 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0. set 2\n"
+      << "ConstantFunction 1 f(t) 1.0\nSet 1 elements 1 1\nSet 2 nodes 4 1 2 3 4\n";
+    Model m;
+    static const auto processTag = std::random_device {}();
+    static int count = 0;
+    const std::string base = "oofem_test_mitc4shell_" + std::to_string(processTag) + "_" + std::to_string(++count);
+    m.in = std::filesystem::temp_directory_path() / ( base + ".in" );
+    m.out = std::filesystem::temp_directory_path() / ( base + ".out" );
+    {
+        std::ofstream file(m.in);
+        file << m.out.string() << "\n" << f.str();
+    }
+    OOFEMTXTDataReader dr(m.in.string() );
+    m.problem = InstanciateProblem(dr, _processor, 0);
+    m.problem->checkProblemConsistency();
+    m.problem->init();
+    m.problem->solveYourself();
+
+    Element *e = m.problem->giveDomain(1)->giveElement(1);
+    FloatMatrix K, R, KR, Kg;
+    e->giveCharacteristicMatrix(K, TangentStiffnessMatrix, m.problem->giveCurrentStep() );
+    REQUIRE(e->giveRotationMatrix(R) );
+    KR.beProductOf(K, R);
+    Kg.beTProductOf(R, KR);
+    return Kg;
+}
+
+/// The largest ratio |K u| / (|K| |u|) over the six rigid motions (translations, and rotations u = q x X).
+double rigidMotionResidual(const Case &c, const FloatMatrix &K)
+{
+    double worst = 0.;
+    for ( int mode = 0; mode < 6; mode++ ) {
+        std::array< double, 3 >t = { 0., 0., 0. }, q = { 0., 0., 0. };
+        ( mode < 3 ? t : q ) [ mode % 3 ] = 1.;
+        FloatArray u(24), r;
+        for ( int i = 0; i < 4; i++ ) {
+            const auto &x = c.xyz [ i ];
+            u [ 6 * i + 0 ] = t [ 0 ] + q [ 1 ] * x [ 2 ] - q [ 2 ] * x [ 1 ];
+            u [ 6 * i + 1 ] = t [ 1 ] + q [ 2 ] * x [ 0 ] - q [ 0 ] * x [ 2 ];
+            u [ 6 * i + 2 ] = t [ 2 ] + q [ 0 ] * x [ 1 ] - q [ 1 ] * x [ 0 ];
+            u [ 6 * i + 3 ] = q [ 0 ];
+            u [ 6 * i + 4 ] = q [ 1 ];
+            u [ 6 * i + 5 ] = q [ 2 ];
+        }
+        r.beProductOf(K, u);
+        worst = std::max(worst, r.computeNorm() / ( K.computeFrobeniusNorm() * u.computeNorm() ) );
+    }
+    return worst;
+}
+
+/// The number of eigenvalues of K below 1e-10 times the largest one.
+int zeroModes(FloatMatrix K)
+{
+    FloatMatrix v;
+    FloatArray lambda;
+    K.symmetrized();
+    REQUIRE(K.jaco_(lambda, v, 20) );
+    double lmax = 0.;
+    for ( double l : lambda ) {
+        lmax = std::max( lmax, std::fabs(l) );
+    }
+    return std::count_if(lambda.begin(), lambda.end(), [lmax](double l) { return std::fabs(l) < 1.e-10 * lmax; });
+}
+
+/// The largest difference of the stiffness of the element with its nodes renumbered cyclically (2 3 4 1) from K.
+double renumberingDifference(const Case &c, const FloatMatrix &K)
+{
+    Case r = c;
+    for ( int i = 0; i < 4; i++ ) {
+        r.xyz [ i ] = c.xyz [ ( i + 1 ) % 4 ];
+    }
+    FloatMatrix Kr = globalStiffness(r);
+    double diff = 0., kmax = 0.;
+    for ( int i = 0; i < 24; i++ ) {
+        for ( int j = 0; j < 24; j++ ) {
+            // node n of the renumbered element is node n + 1 of the original one
+            int io = ( i + 6 ) % 24, jo = ( j + 6 ) % 24;
+            diff = std::max( diff, std::fabs( Kr(i, j) - K(io, jo) ) );
+            kmax = std::max( kmax, std::fabs( K(io, jo) ) );
+        }
+    }
+    return diff / kmax;
+}
+
+// a warped element (the nodes alternate 0.08 above and below a plane), not aligned with the global axes
+const Coords warped = { { { 0.1, 0.0, 0.08 } }, { { 1.0, 0.2, -0.08 } }, { { 1.1, 1.0, 0.08 } }, { { -0.1, 0.9, -0.08 } } };
+// a piece of a sphere of radius 2 about the origin (its four nodes are not coplanar)
+const Coords spherical = [] {
+    Coords c;
+    for ( auto [ th, ph ] : { std::array< double, 2 > { 0.0, 0.1 }, { 0.45, 0.0 }, { 0.5, 0.5 }, { -0.05, 0.4 } } ) {
+        c.push_back({ { 2. * std::cos(ph) * std::cos(th), 2. * std::cos(ph) * std::sin(th), 2. * std::sin(ph) } });
+    }
+    return c;
+}();
+const Coords flat = { { { 0.1, 0.0, 0.0 } }, { { 1.0, 0.2, 0.0 } }, { { 1.1, 1.0, 0.0 } }, { { -0.1, 0.9, 0.0 } } };
+
+const std::string simple = "SimpleCS 1 thick 0.05 material 1";
+// a director tilted from the normal of the element (about z), the same at all nodes
+const std::string tilted = "SimpleCS 1 thick 0.05 directorx 0.2 directory -0.1 directorz 1. material 1";
+// directors and a thickness that differ from node to node: tilted with the position (about z), and the normals of the
+// sphere (radial)
+const std::string varying = "VariableCS 1 thick $0.04+0.02*x1$ directorX $0.2*x1$ directorY $-0.15*x2$ directorZ 1. material 1";
+const std::string radial = "VariableCS 1 thick $0.04+0.02*x2$ directorX $x1$ directorY $x2$ directorZ $x3$ material 1";
+
+const std::vector< Case >cases = {
+    { "flat", flat, "", simple },
+    { "warped", warped, "", simple },
+    { "spherical", spherical, "", simple },
+    { "flat, tilted director", flat, "directortype 2", tilted },
+    { "warped, tilted director", warped, "directortype 2", tilted },
+    { "warped, directors and thickness of the nodes", warped, "directortype 2", varying },
+    { "spherical, radial directors, thickness of the nodes", spherical, "directortype 2", radial },
+};
+}
+
+TEST_CASE("MITC4Shell: rigid motions of warped elements are strain free", "[mitc4shell]")
+{
+    for ( const auto &c : cases ) {
+        INFO(c.name);
+        CHECK(rigidMotionResidual(c, globalStiffness(c) ) < 1.e-12);
+    }
+}
+
+TEST_CASE("MITC4Shell: ten zero energy modes, independent of the first node", "[mitc4shell]")
+{
+    for ( const auto &c : cases ) {
+        INFO(c.name);
+        FloatMatrix K = globalStiffness(c);
+        // six rigid motions and the four drilling rotations (no drilling spring)
+        CHECK(zeroModes(K) == 10);
+        CHECK(renumberingDifference(c, K) < 1.e-12);
+    }
+}

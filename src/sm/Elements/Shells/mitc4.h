@@ -66,6 +66,13 @@ enum CharTensor {
  * This element is a shell element suitable for both thin and thick shells.
  * The element has 24 DOFs (u,v,w-displacements and three rotations) in each node
  *
+ * The strains are the covariant strains of the degenerated shell (E. N. Dvorkin, K. J. Bathe: A continuum mechanics
+ * based four-node shell element for general non-linear analysis, Eng. Comput. 1, 77-88, 1984), computed from the
+ * geometry x = sum_k h_k (c_k + r3 a_k / 2 V_k) of the nodes c_k (in the local axes of the element, also out of its
+ * plane when the element is warped) and the directors V_k, with the transverse shear strains e_13, e_23 of the edge
+ * midpoints interpolated linearly (MITC4), and transformed to the local Cartesian axes of the element with the inverse
+ * Jacobian. Rigid motions of a warped element are strain free.
+ *
  * Tasks:
  * - calculating its B,D matrices and dV.
  */
@@ -155,6 +162,31 @@ protected:
 
 
 private:
+    /// The geometry of the element in its local axes: node coordinates c (also out of the element plane), directors V
+    /// with the axes V1, V2 of the rotations alpha, beta, and nodal thicknesses a.
+    struct ShellGeometry {
+        std::array< FloatArrayF< 3 >, 4 >c, V, V1, V2;
+        std::array< double, 4 >a;
+    };
+    /// The index pairs (i, j) of the strain components in the Voigt order xx, yy, zz, yz, xz, xy (0-based).
+    static constexpr int covariantPairs [ 6 ] [ 2 ] = { { 0, 0 }, { 1, 1 }, { 2, 2 }, { 1, 2 }, { 0, 2 }, { 0, 1 } };
+    /// The geometry of the element (nodes, directors, thicknesses) in its local axes.
+    ShellGeometry giveShellGeometry();
+    /// The Jacobian dx_j/dr_i (rows g_1, g_2, g_3) of the degenerated shell at the natural coordinates lcoords.
+    FloatMatrixF< 3, 3 >computeJacobian(const FloatArrayF< 3 > &lcoords, const ShellGeometry &geo);
+    /**
+     * The Jacobian J (rows g_1, g_2, g_3) and the derivatives D[i] = du/dr_i of the displacement for each of the 24
+     * element DOFs (columns) at the natural coordinates lcoords.
+     */
+    void computeDisplacementDerivatives(const FloatArrayF< 3 > &lcoords, const ShellGeometry &geo, FloatMatrixF< 3, 3 > &J,
+                                        std::array< FloatMatrixF< 3, 24 >, 3 > &D);
+    /**
+     * The covariant strain component p (0 to 5: e_11, e_22, e_33, e_23, e_13, e_12, tensor components)
+     * e_ij = (g_i . u_,j + g_j . u_,i) / 2 for each of the 24 element DOFs, from J and D of computeDisplacementDerivatives.
+     */
+    FloatArrayF< 24 >computeCovariantStrain(const FloatMatrixF< 3, 3 > &J, const std::array< FloatMatrixF< 3, 24 >, 3 > &D, int p);
+    /// The covariant strain component p (as above) at the natural coordinates lcoords.
+    FloatArrayF< 24 >computeCovariantStrain(const FloatArrayF< 3 > &lcoords, const ShellGeometry &geo, int p);
     std::array< FloatArrayF< 3 >, 4 >giveNodeCoordinates();
     std::array< FloatArrayF< 3 >, 4 >giveDirectorVectors();
     std::array< FloatArrayF< 3 >, 4 >giveLocalDirectorVectors();

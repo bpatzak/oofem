@@ -85,6 +85,24 @@ if (USE_SM)
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
+    add_executable(test_mitc4shell test_mitc4shell.C)
+    target_link_libraries(test_mitc4shell PRIVATE Catch2::Catch2WithMain liboofem)
+    if (WIN32)
+        add_custom_command(
+            TARGET test_mitc4shell
+            POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:liboofem>
+                $<TARGET_FILE_DIR:test_mitc4shell>
+            COMMENT "Copying oofem.dll to test directory to fix Exit code 0xc0000135"
+        )
+    endif()
+    catch_discover_tests(test_mitc4shell
+        TEST_LIST mitc4shell_unit_tests
+        PROPERTIES
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
+            LABELS "unit"
+    )
     set_tests_properties(${quad1mindlin_unit_tests} PROPERTIES LABELS "unit" )
 
     add_executable(test_trshell11mass test_trshell11mass.C)
