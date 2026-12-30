@@ -452,9 +452,9 @@ int
 Node :: checkConsistency()
 {
     /*
-     * Checks internal data consistency in node.
-     * Current implementation checks (when receiver has slave dofs) if receiver has the same
-     * coordinate system as master dofManager of slave dof.
+     * Checks internal data consistency in node: the master dof managers of its simple slave dofs must be nodes.
+     * Their local coordinate systems may differ (a linked dof is equal in the local system of each node); a warning
+     * is given if a prescribed master dof is linked through different systems, as its reaction then mixes directions.
      */
     int result;
     int nslaves = 0;
@@ -488,20 +488,30 @@ Node :: checkConsistency()
                 }
             }
 
+            // a simple slave DOF takes the value of its master DOF in the local coordinate system of each node (the
+            // slave node rotates it with its own lcs, computeM2GTransformation), so the nodes may have different
+            // lcs: e.g. equal radial displacements of nodes with radial lcs
+            masterNode = dynamic_cast< Node * >( domain->giveDofManager(master) );
             if ( alreadyFound == 0 ) {
-                // check master for same coordinate system
                 // first mark master as checked
                 numberOfMDM++;
                 masterDofManagers.at(numberOfMDM) = master;
-                // compare coordinate systems
-                masterNode = dynamic_cast< Node * >( domain->giveDofManager(master) );
                 if ( !masterNode ) {
                     OOFEM_WARNING("master dofManager is not compatible");
                     result = 0;
-                } else if ( !this->hasSameLCS(masterNode) ) {
-                    OOFEM_WARNING("different lcs for master/slave nodes");
-                    result = 0;
                 }
+            }
+            auto masterDof = masterNode ? masterNode->findDofWithDofId( sdof->giveDofID() ) : std::vector< Dof * >::const_iterator();
+            if ( masterNode && masterDof == masterNode->end() ) {
+                OOFEM_WARNING("node %d: master node %d has no dof %d", this->giveLabel(), masterNode->giveLabel(), sdof->giveDofID() );
+                result = 0;
+            } else if ( masterNode && !this->hasSameLCS(masterNode) && ( *masterDof )->giveBcId() != 0 ) {
+                // the reaction of the shared prescribed equation is the sum of the components of both nodes in their
+                // own systems, reported at the master only: not a force component of either node
+                OOFEM_WARNING("node %d: dof %d is linked to the prescribed dof of node %d with another local coordinate "
+                              "system; the reaction reported at node %d is the sum of the components of both nodes in "
+                              "their local systems", this->giveLabel(), sdof->giveDofID(), masterNode->giveLabel(),
+                              masterNode->giveLabel() );
             }
         }
     }

@@ -57,9 +57,9 @@ class InitialCondition;
  * relying on fact that same function will be called also for master.
  * From this point of view, one can see slave dof as link to other dof.
  *
- * It is important to ensure (on input) that both slave dofManager and master dofManager
- * are using the same local coordinate system. In future releases, this can be checked
- * using checkConsistency function, where this check could be performed.
+ * The value of the slave is the value of the master, both in the local coordinate system of their own node (the
+ * slave node rotates it with its own lcs), so the nodes may have different local systems (e.g. equal radial
+ * displacements of nodes with radial local axes).
  *
  * Slave dof is special dof - connected to some master dof on other node (side), with
  * same equation number and same boundary and initial conditions. Typically, slave dof's node

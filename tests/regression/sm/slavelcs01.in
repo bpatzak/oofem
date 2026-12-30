@@ -1,0 +1,54 @@
+slavelcs01.out
+A simple slave DOF linked to a master DOF of a node with another local coordinate system
+# It was refused ("different lcs for master/slave nodes"). A linked DOF takes the value of its master as a component in
+# its own local system: bar 1 along global x from the fixed node 1 to node 2 (no lcs), bar 2 along global y from the
+# fixed node 4 to node 3, whose local x axis is global y; the local x DOF of node 3 is a slave of the x DOF of node 2,
+# so both bars stretch by the same u. Stiffnesses k1 = EA/L = 1 and k2 = 2 (area 2), load P = 1 on node 2 along x:
+# u = P / (k1 + k2) = 1/3, reactions -1/3 at node 1 (x) and -2/3 at node 4 (y); node 3 moves by 1/3 along global y.
+# The same with a master node with its own lcs: bar 3 from node 5 to node 6 at 30 degrees (k3 = 2), bar 4 from node 8 to
+# node 7 at -60 degrees (k4 = 1), the local x axes of nodes 6 and 7 along their bars, the local x DOF of node 7 a slave
+# of that of node 6, the load 1 along the local x of node 6 (nodal loads act in the nodal lcs): again u = 1/3.
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 3d
+OutputManager tstep_all dofman_all element_all
+ndofman 8 nelem 4 ncrosssect 2 nmat 1 nbc 3 nic 0 nltf 1 nset 5
+node 1 coords 3 0. 0. 0.
+node 2 coords 3 1. 0. 0.
+node 3 coords 3 5. 1. 0. lcs 6 0. 1. 0. -1. 0. 0. doftype 3 1 0 0 mastermask 3 2 0 0
+node 4 coords 3 5. 0. 0.
+node 5 coords 3 10. 0. 0.
+node 6 coords 3 10.8660254037844 0.5 0. lcs 6 0.866025403784439 0.5 0. -0.5 0.866025403784439 0.
+node 7 coords 3 20.5 -0.866025403784439 0. lcs 6 0.5 -0.866025403784439 0. 0.866025403784439 0.5 0. doftype 3 1 0 0 mastermask 3 6 0 0
+node 8 coords 3 20. 0. 0.
+truss3d 1 nodes 2 1 2
+truss3d 2 nodes 2 4 3
+truss3d 3 nodes 2 5 6
+truss3d 4 nodes 2 8 7
+SimpleCS 1 area 1. material 1 set 4
+SimpleCS 2 area 2. material 1 set 5
+IsoLE 1 d 0. E 1. n 0. tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 3 1 2 3 values 3 0. 0. 0. set 1
+BoundaryCondition 2 loadTimeFunction 1 dofs 2 2 3 values 2 0. 0. set 2
+NodalLoad 3 loadTimeFunction 1 dofs 3 1 2 3 components 3 1. 0. 0. set 3
+ConstantFunction 1 f(t) 1.0
+Set 1 nodes 4 1 4 5 8
+Set 2 nodes 4 2 3 6 7
+Set 3 nodes 2 2 6
+Set 4 elements 2 1 4
+Set 5 elements 2 2 3
+#%BEGIN_CHECK% tolerance 1.e-10
+#NODE tStep 1 number 2 dof 1 unknown d value 3.3333333333e-01
+#NODE tStep 1 number 3 dof 1 unknown d value 3.3333333333e-01
+#REACTION tStep 1 number 1 dof 1 value -3.3333333333e-01
+#REACTION tStep 1 number 4 dof 2 value -6.6666666667e-01
+#NODE tStep 1 number 6 dof 1 unknown d value 3.3333333333e-01
+#NODE tStep 1 number 7 dof 1 unknown d value 3.3333333333e-01
+#REACTION tStep 1 number 5 dof 1 value -5.7735026919e-01
+#REACTION tStep 1 number 5 dof 2 value -3.3333333333e-01
+#REACTION tStep 1 number 8 dof 1 value -1.6666666667e-01
+#REACTION tStep 1 number 8 dof 2 value 2.8867513459e-01
+#GLOBALNODE tStep 1 number 3 dof 2 unknown d value 3.3333333333e-01
+#GLOBALNODE tStep 1 number 7 dof 1 unknown d value 1.6666666667e-01
+#GLOBALNODE tStep 1 number 7 dof 2 unknown d value -2.8867513459e-01
+#%END_CHECK%

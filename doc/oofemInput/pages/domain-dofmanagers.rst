@@ -338,8 +338,17 @@ A node can create only master and simple slave DOFs, so the permitted values of
 :param:`doftype` are ``0`` and ``1``.  For a node, :param:`masterMask` is an
 array whose size equals the number of DOFs, the *i*-th value giving the master
 dof manager to which the *i*-th DOF is directly linked; DOFs with the same
-physical meaning are linked together.  A local coordinate system in a node with
-linked DOFs is supported, but it must be exactly the same as on the master.
+physical meaning are linked together.  The linked DOFs are equal in the local
+coordinate systems of their nodes: a slave DOF takes the value of its master DOF
+as a component in its own local system (or the global one), so nodes with
+different local systems can be linked, for example the radial displacements of
+the nodes on the two edges of a sector, each with a radial local axis.  The
+boundary and initial conditions of a linked DOF are those of its master (any
+given for it on the slave node are ignored), and a nodal load on the slave
+acts along its own local axis on the shared equation.  The reaction of a
+prescribed linked DOF is reported at the master only, as the sum of the
+components of both nodes in their local systems; with different local systems
+neither node's reactions are then force components (a warning says so).
 
 Rigid arm node
 ~~~~~~~~~~~~~~

@@ -103,7 +103,10 @@ Their brief description follows:
   askNewEquationNumber or context storing/restoring functions are empty
   functions, relying on fact that same function will be called also for
   master. From this point of view, one can see slave dof as link to
-  other dof.
+  other dof. The value of a simple slave dof is the value of its master,
+  each in the local coordinate system of its own node: the transformation
+  of the slave node (`computeM2GTransformation`) is the identity from the
+  master (M2L) followed by the rotation of the slave node's lcs (L2G).
 - `RigidArmSlaveDof` - class representing "rigid arm slave" degree
   of freedom. This DOF is linked to some master DOFs by linear
   combination (link slave-slave is
