@@ -38,6 +38,7 @@
 #include "sm/Elements/structuralelement.h"
 #include "sm/Elements/structural2delement.h"
 #include "zznodalrecoverymodel.h"
+#include "sprnodalrecoverymodel.h"
 
 ///@name Input fields for Q4Axisymm
 //@{
@@ -53,7 +54,7 @@ class ParamKey;
  * elasticity finite element for axisymmetric 3d continuum.
  * Each node has 2 degrees of freedom.
  */
-class Q4Axisymm : public AxisymElement, public ZZNodalRecoveryModelInterface
+class Q4Axisymm : public AxisymElement, public ZZNodalRecoveryModelInterface, public SPRQuadraticQuadInterface
 {
 protected:
     static FEI2dQuadQuadAxi interp;

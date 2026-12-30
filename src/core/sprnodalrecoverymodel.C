@@ -47,10 +47,44 @@
  #include "problemcomm.h"
 #endif
 
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
+#include <vector>
 #include <list>
 
 namespace oofem {
+namespace {
+/// The local coordinates axes (x - center) of the patch fit, over the components of the center (the coordinates of
+/// nodes and integration points may have two or three components; a missing component counts as zero)
+void patchCoordinates(FloatArray &answer, const FloatArray &x, const FloatArray &center, const FloatMatrix &axes)
+{
+    const int n = center.giveSize();
+    answer.resize(n);
+    answer.zero();
+    for ( int j = 1; j <= n; j++ ) {
+        const double d = ( j <= x.giveSize() ? x.at(j) : 0. ) - center.at(j);
+        for ( int i = 1; i <= n; i++ ) {
+            answer.at(i) += axes.at(i, j) * d;
+        }
+    }
+}
+
+/// The number of coordinates the polynomial of the patch type uses.
+int givePatchDimension(SPRPatchType type)
+{
+    switch ( type ) {
+    case SPRPatchType_2dxy:
+    case SPRPatchType_2dquadratic:
+        return 2;
+    case SPRPatchType_3dBiLin:
+    case SPRPatchType_3dBiQuadratic:
+        return 3;
+    default:
+        return 0;
+    }
+}
+}
 REGISTER_NodalRecoveryModel(SPRNodalRecoveryModel, NodalRecoveryModel :: NRM_SPR);
 
 SPRNodalRecoveryModel :: SPRNodalRecoveryModel(Domain *d) : NodalRecoveryModel(d)
@@ -65,7 +99,6 @@ SPRNodalRecoveryModel :: recoverValues(Set elementSet, InternalStateType type, T
     int nnodes = domain->giveNumberOfDofManagers();
     IntArray regionNodalNumbers(nnodes);
     IntArray patchElems, dofManToDetermine, pap;
-    FloatMatrix a;
     FloatArray dofManValues;
     IntArray dofManPatchCount;
 
@@ -102,23 +135,48 @@ SPRNodalRecoveryModel :: recoverValues(Set elementSet, InternalStateType type, T
     //pap = patch assembly points
     this->determinePatchAssemblyPoints(pap, regType, elementSet);
 
-    int npap = pap.giveSize();
+    // first pass: fit the patches. A patch with enough values whose integration points do not determine the
+    // polynomial (e.g. the two side-by-side quadrilaterals with 2x2 points at an edge of the mesh, whose points lie
+    // on two lines only) is dropped from the assembly points: as a boundary node, its nodes are then determined by
+    // the neighbouring patches whose elements it shares (initPatch adds them). A patch with too few values (of
+    // elements that do not have the value) stays an assembly point that determines nothing: its nodes must not get
+    // values extrapolated from other elements. (A boundary assembly point that determinePatchAssemblyPoints made
+    // regular for a node with too few integration points is dropped too when singular: that node may then stay
+    // undetermined, with a warning.)
+    struct PatchFit {
+        bool fitted;
+        FloatMatrix a;
+        FloatArray center;
+        FloatMatrix axes;
+    };
+    std::vector< PatchFit >fits;
+    IntArray keptPap;
     int nSkipped = 0;
-    for ( int ipap = 1; ipap <= npap; ipap++ ) {
-        int papNumber = pap.at(ipap);
+    const int neq = this->giveNumberOfUnknownPolynomialCoefficients(regType);
+    for ( int papNumber: pap ) {
+        PatchFit fit;
+        int nValues = 0;
+        this->initPatchElements(patchElems, papNumber, elementSet);
+        fit.fitted = this->computePatch(fit.a, fit.center, fit.axes, nValues, patchElems, regionValSize, nSkipped, regType, type, tStep);
+        if ( fit.fitted || nValues < neq ) {
+            fits.push_back( std::move(fit) );
+            keptPap.followedBy(papNumber);
+        }
+    }
 
-        this->initPatch(patchElems, dofManToDetermine, pap, papNumber, elementSet);
-        // a patch without enough values (e.g. of elements that do not have the value) determines nothing;
-        // its nodes are left to other patches or reported as undetermined below
-        if ( !this->computePatch(a, patchElems, regionValSize, nSkipped, regType, type, tStep) ) {
+    // second pass: the nodes each fitted patch determines, with the dropped assembly points left to their neighbours
+    for ( int ipap = 1; ipap <= keptPap.giveSize(); ipap++ ) {
+        const PatchFit &fit = fits [ ipap - 1 ];
+        if ( !fit.fitted ) {
             continue;
         }
+        this->initPatch(patchElems, dofManToDetermine, keptPap, keptPap.at(ipap), elementSet);
         if ( dofManValues.isEmpty() ) {
             dofManValues.resize(regionDofMans * regionValSize);
             dofManValues.zero();
         }
         this->determineValuesFromPatch(dofManValues, dofManPatchCount, regionNodalNumbers,
-                                       dofManToDetermine, a, regType);
+                                       dofManToDetermine, fit.a, fit.center, fit.axes, regType);
     }
 
     if ( nSkipped ) {
@@ -354,47 +412,30 @@ SPRNodalRecoveryModel :: determinePatchAssemblyPoints(IntArray &pap, SPRPatchTyp
 
 
 void
+SPRNodalRecoveryModel :: initPatchElements(IntArray &patchElems, int papNumber, Set &elementSet)
+{
+    const IntArray *papDofManConnectivity = domain->giveConnectivityTable()->giveDofManConnectivityArray(papNumber);
+    patchElems.clear();
+    for ( int ielem: *papDofManConnectivity ) {
+        if ( domain->giveElement(ielem)->giveParallelMode() == Element_local && elementSet.hasElement(ielem) ) {
+            patchElems.followedBy(ielem);
+        }
+    }
+}
+
+
+void
 SPRNodalRecoveryModel :: initPatch(IntArray &patchElems, IntArray &dofManToDetermine,
                                    IntArray &pap, int papNumber, Set &elementSet)
 {
-    int nelem, ndofman, count, patchElements, j, includes, npap, ipap;
-    const IntArray *papDofManConnectivity = domain->giveConnectivityTable()->giveDofManConnectivityArray(papNumber);
+    int ndofman, count, patchElements, j, includes, npap, ipap;
     std :: list< int >dofManToDetermineList;
     SPRNodalRecoveryModelInterface *interface;
     IntArray toDetermine, toDetermine2, elemPap, papInv;
     Element *element;
 
-    IntArray regionelements = elementSet.giveElementList();
-
-    // loop over elements sharing dofManager with papNumber and
-    // determine those in region in ireg
-    //
-    nelem = papDofManConnectivity->giveSize();
-    count = 0;
-    for ( int ielem = 1; ielem <= nelem; ielem++ ) {
-        if ( domain->giveElement( papDofManConnectivity->at(ielem) )->giveParallelMode() != Element_local ) {
-            continue;
-        }
-
-        if ( elementSet.hasElement(papDofManConnectivity->at(ielem)) ) {
-            count++;
-        }
-    }
-
-    patchElems.resize(count);
-    patchElements = 0;
-    //for ( int i = 1; i <= nelem; i++ ) {
-    for ( int ielem = 1; ielem <= nelem; ielem++ ) {
-        //int ielem = regionelements.at(i);
-
-        if ( domain->giveElement( papDofManConnectivity->at(ielem) )->giveParallelMode() != Element_local ) {
-            continue;
-        }
-
-        if ( elementSet.hasElement(papDofManConnectivity->at(ielem)) ) {
-            patchElems.at(++patchElements) = papDofManConnectivity->at(ielem);
-        }
-    }
+    this->initPatchElements(patchElems, papNumber, elementSet);
+    patchElements = patchElems.giveSize();
 
     // Invert the pap array for faster access later
     ndofman = this->domain->giveNumberOfDofManagers();
@@ -484,25 +525,18 @@ SPRNodalRecoveryModel :: initPatch(IntArray &patchElems, IntArray &dofManToDeter
 }
 
 
-
 bool
-SPRNodalRecoveryModel :: computePatch(FloatMatrix &a, IntArray &patchElems, int &regionValSize, int &nSkipped,
-                                      SPRPatchType regType, InternalStateType type, TimeStep *tStep)
+SPRNodalRecoveryModel :: computePatch(FloatMatrix &a, FloatArray &center, FloatMatrix &axes, int &nValues, IntArray &patchElems,
+                                      int &regionValSize, int &nSkipped, SPRPatchType regType, InternalStateType type,
+                                      TimeStep *tStep)
 {
-    int nelem, neq, nValues = 0;
+    const int neq = this->giveNumberOfUnknownPolynomialCoefficients(regType);
     FloatArray ipVal, P;
     Coordinates coords;
-    FloatMatrix A, rhs;
 
-    neq = this->giveNumberOfUnknownPolynomialCoefficients(regType);
-    rhs.resize(neq, regionValSize);
-    rhs.zero();
-    A.resize(neq, neq);
-    A.zero();
-
-    // loop over elements in patch
-    nelem = patchElems.giveSize();
-    for ( int ielem = 1; ielem <= nelem; ielem++ ) {
+    // the integration points of the patch elements with the value: their coordinates and values
+    std::vector< FloatArray >points, values;
+    for ( int ielem = 1; ielem <= patchElems.giveSize(); ielem++ ) {
         Element *element = domain->giveElement( patchElems.at(ielem) );
         if ( element->giveInterface(SPRNodalRecoveryModelInterfaceType) ) {
             IntegrationRule *iRule = element->giveDefaultIntegrationRulePtr();
@@ -514,49 +548,176 @@ SPRNodalRecoveryModel :: computePatch(FloatMatrix &a, IntArray &patchElems, int 
                     continue;
                 } else if ( regionValSize == 0 ) {
                     regionValSize = ipVal.giveSize();
-                    rhs.resize(neq, regionValSize);
-                    rhs.zero();
                 } else if ( ipVal.giveSize() != regionValSize ) {
                     nSkipped++;
                     continue;
                 }
-                nValues++;
-
                 element->computeGlobalCoordinates( coords, gp->giveSubPatchCoordinates() );
-                // compute ip contribution
-                this->computePolynomialTerms(P, coords, regType);
-                for ( int j = 1; j <= neq; j++ ) {
-                    for ( int k = 1; k <= regionValSize; k++ ) {
-                        rhs.at(j, k) += P.at(j) * ipVal.at(k);
-                    }
-
-                    for ( int k = 1; k <= neq; k++ ) {
-                        A.at(j, k) += P.at(j) * P.at(k);
-                    }
-                }
+                points.emplace_back(coords);
+                values.push_back(ipVal);
             } // end loop over nip
         }
     } // end loop over elements
 
+    nValues = ( int ) points.size();
     if ( nValues < neq ) {
         // the least squares fit is undetermined (singular A)
         return false;
     }
-    // A can still be singular when the points with the value are collinear (coplanar in 3D)
-    return A.solveForRhs(rhs, a);
+
+    // the polynomial in the principal axes of the points (relative to their center), each scaled by the extent of the
+    // points along it: an elongated or rotated patch becomes a square one
+    const int dim = givePatchDimension(regType);
+    if ( dim == 0 ) {
+        return false;
+    }
+    center.resize(dim);
+    center.zero();
+    for ( const auto &p : points ) {
+        for ( int i = 1; i <= std::min( dim, p.giveSize() ); i++ ) {
+            center.at(i) += p.at(i) / nValues;
+        }
+    }
+    FloatMatrix unit(dim, dim), C(dim, dim), v;
+    unit.beUnitMatrix();
+    FloatArray local, eval;
+    for ( const auto &p : points ) {
+        patchCoordinates(local, p, center, unit);
+        C.plusDyadSymmUpper(local, 1.);
+    }
+    C.symmetrized();
+    // the eigenvectors (columns of v, orthonormal); the return value is not used, as by the other callers: the
+    // native jaco_ returns 0 also on success (it stops with an error when it does not converge)
+    C.jaco_(eval, v, 12);
+    FloatArray extent(dim);
+    for ( const auto &p : points ) {
+        patchCoordinates(local, p, center, unit);
+        for ( int i = 1; i <= dim; i++ ) {
+            double xi = 0.;
+            for ( int j = 1; j <= dim; j++ ) {
+                xi += v.at(j, i) * local.at(j);
+            }
+            extent.at(i) = std::max( extent.at(i), std::fabs(xi) );
+        }
+    }
+    const double emax = extent.at( extent.giveIndexMaxElem() );
+    if ( emax <= 0. ) {
+        return false; // all points at one place
+    }
+    axes.resize(dim, dim);
+    axes.zero();
+    bool droppedAxis = false;
+    for ( int i = 1; i <= dim; i++ ) {
+        // an axis along which the points do not extend (beyond rounding: flat shell patches in the 3D linear
+        // polynomial, collinear points in a 2D one) gets the coordinate zero at all points and nodes, so that the
+        // fit is that of the remaining coordinates; scaling its rounding noise would add a term fitted to noise
+        if ( extent.at(i) > 1.e-8 * emax ) {
+            for ( int j = 1; j <= dim; j++ ) {
+                axes.at(i, j) = v.at(j, i) / extent.at(i);
+            }
+        } else {
+            droppedAxis = true;
+        }
+    }
+
+    FloatMatrix A(neq, neq), rhs(neq, regionValSize);
+    for ( int ip = 0; ip < nValues; ip++ ) {
+        patchCoordinates(local, points [ ip ], center, axes);
+        this->computePolynomialTerms(P, local, regType);
+        for ( int j = 1; j <= neq; j++ ) {
+            for ( int k = 1; k <= regionValSize; k++ ) {
+                rhs.at(j, k) += P.at(j) * values [ ip ].at(k);
+            }
+            for ( int k = 1; k <= neq; k++ ) {
+                A.at(j, k) += P.at(j) * P.at(k);
+            }
+        }
+    }
+
+    // A can still be singular when the points do not determine the polynomial (points on two lines for a
+    // quadratic). It is scaled by its diagonal, D^-1/2 A D^-1/2 (unit diagonal; the solution is D^-1/2 times that
+    // of the scaled system), and solved by Gaussian elimination with partial pivoting with an absolute pivot
+    // tolerance: a singular patch gives pivots at rounding level, a regular one of order 0.1-1
+    FloatArray dsqrt(neq);
+    for ( int j = 1; j <= neq; j++ ) {
+        if ( A.at(j, j) == 0. ) {
+            if ( !droppedAxis ) {
+                // a term zero at all points without a dropped axis (a mixed term of points on the axes only):
+                // the points do not determine it
+                return false;
+            }
+            // a term of a dropped axis (zero at all points, its row and column zero): its coefficient is zero
+            A.at(j, j) = 1.;
+        }
+        dsqrt.at(j) = std::sqrt( A.at(j, j) );
+    }
+    for ( int j = 1; j <= neq; j++ ) {
+        for ( int k = 1; k <= neq; k++ ) {
+            A.at(j, k) /= dsqrt.at(j) * dsqrt.at(k);
+        }
+        for ( int k = 1; k <= regionValSize; k++ ) {
+            rhs.at(j, k) /= dsqrt.at(j);
+        }
+    }
+    a = rhs;
+    for ( int k = 1; k <= neq; k++ ) {
+        int p = k;
+        for ( int i = k + 1; i <= neq; i++ ) {
+            if ( std::fabs( A.at(i, k) ) > std::fabs( A.at(p, k) ) ) {
+                p = i;
+            }
+        }
+        if ( std::fabs( A.at(p, k) ) <= 1.e-10 ) {
+            return false;
+        }
+        if ( p != k ) {
+            for ( int j = 1; j <= neq; j++ ) {
+                std::swap( A.at(k, j), A.at(p, j) );
+            }
+            for ( int j = 1; j <= regionValSize; j++ ) {
+                std::swap( a.at(k, j), a.at(p, j) );
+            }
+        }
+        for ( int i = k + 1; i <= neq; i++ ) {
+            const double f = A.at(i, k) / A.at(k, k);
+            for ( int j = k; j <= neq; j++ ) {
+                A.at(i, j) -= f * A.at(k, j);
+            }
+            for ( int j = 1; j <= regionValSize; j++ ) {
+                a.at(i, j) -= f * a.at(k, j);
+            }
+        }
+    }
+    for ( int k = neq; k >= 1; k-- ) {
+        for ( int j = 1; j <= regionValSize; j++ ) {
+            double sum = a.at(k, j);
+            for ( int l = k + 1; l <= neq; l++ ) {
+                sum -= A.at(k, l) * a.at(l, j);
+            }
+            a.at(k, j) = sum / A.at(k, k);
+        }
+    }
+    for ( int k = 1; k <= neq; k++ ) {
+        for ( int j = 1; j <= regionValSize; j++ ) {
+            a.at(k, j) /= dsqrt.at(k);
+        }
+    }
+    return true;
 }
 
 void
 SPRNodalRecoveryModel :: determineValuesFromPatch(FloatArray &dofManValues, IntArray &dofManCount,
                                                   IntArray &regionNodalNumbers, IntArray &dofManToDetermine,
-                                                  FloatMatrix &a, SPRPatchType type)
+                                                  const FloatMatrix &a, const FloatArray &center, const FloatMatrix &axes,
+                                                  SPRPatchType type)
 {
     int ndofMan = dofManToDetermine.giveSize();
-    FloatArray P, vals;
+    FloatArray P, vals, local;
 
     for ( int dofMan = 1; dofMan <= ndofMan; dofMan++ ) {
-        const auto &coords = domain->giveNode( dofManToDetermine.at(dofMan) )->giveCoordinates();
-        this->computePolynomialTerms(P, coords, type);
+        // the coordinates of computePatch
+        patchCoordinates(local, domain->giveNode( dofManToDetermine.at(dofMan) )->giveCoordinates(), center, axes);
+        this->computePolynomialTerms(P, local, type);
         vals.beTProductOf(a, P);
 
         // assemble values
@@ -627,18 +788,20 @@ SPRNodalRecoveryModel :: giveNumberOfUnknownPolynomialCoefficients(SPRPatchType 
 
 SPRPatchType SPRNodalRecoveryModel :: determinePatchType(Set &elementList)
 {
-    SPRNodalRecoveryModelInterface *interface;
-    if ( elementList.giveElementList().giveSize() ) {
-        Element *e = domain->giveElement( elementList.giveElementList().at(1) );
-        if ( ( interface = static_cast< SPRNodalRecoveryModelInterface * >( e->giveInterface(SPRNodalRecoveryModelInterfaceType) ) ) ) {
-            return interface->SPRNodalRecoveryMI_givePatchType();
-        } else {
-            OOFEM_ERROR("unable to determine region patchtype");
-        }
-    } else {
+    // the patch type of the first element with the interface: elements without it (e.g. interface elements or
+    // beams in the region) do not take part in the recovery and must not abort it
+    const IntArray &elements = elementList.giveElementList();
+    if ( elements.isEmpty() ) {
         OOFEM_ERROR("empty region set");
     }
-    // return SPRPatchType_none; // to make compiler happy
+    for ( int ielem: elements ) {
+        auto *interface = static_cast< SPRNodalRecoveryModelInterface * >( domain->giveElement(ielem)->giveInterface(SPRNodalRecoveryModelInterfaceType) );
+        if ( interface ) {
+            return interface->SPRNodalRecoveryMI_givePatchType();
+        }
+    }
+    OOFEM_WARNING("no element of the region supports the superconvergent patch recovery, it has no nodal values");
+    return SPRPatchType_none;
 }
 
 
@@ -733,4 +896,40 @@ SPRNodalRecoveryModel :: unpackSharedDofManData(parallelStruct *s, ProcessCommun
 }
 
 #endif
+
+
+void
+SPRQuadraticQuadInterface :: SPRNodalRecoveryMI_giveSPRAssemblyPoints(IntArray &pap)
+{
+    pap.resize(4);
+    for ( int i = 1; i <= 4; i++ ) {
+        pap.at(i) = this->element->giveNode(i)->giveNumber();
+    }
+}
+
+
+void
+SPRQuadraticQuadInterface :: SPRNodalRecoveryMI_giveDofMansDeterminedByPatch(IntArray &answer, int pap)
+{
+    // the midpoints of the two edges of corner i: edge i (i, i+1) is node 4 + i, edge i - 1 node 4 + (i + 2) % 4 + 1
+    const int nnodes = this->element->giveNumberOfDofManagers();
+    for ( int i = 1; i <= 4; i++ ) {
+        if ( this->element->giveNode(i)->giveNumber() == pap ) {
+            answer = { pap, this->element->giveNode(4 + i)->giveNumber(), this->element->giveNode(4 + ( i + 2 ) % 4 + 1)->giveNumber() };
+            if ( nnodes >= 9 ) {
+                answer.followedBy( this->element->giveNode(9)->giveNumber() );
+            }
+            return;
+        }
+    }
+    OOFEM_ERROR("node %d is not a corner of element %d", pap, this->element->giveNumber() );
+}
+
+
+int
+SPRQuadraticQuadInterface :: SPRNodalRecoveryMI_giveNumberOfIP()
+{
+    return this->element->giveDefaultIntegrationRulePtr()->giveNumberOfIntegrationPoints();
+}
+
 } // end namespace oofem

@@ -50,7 +50,7 @@ REGISTER_Element(QPlaneStrain);
 FEI2dQuadQuad QPlaneStrain :: interpolation(1, 2);
 
 QPlaneStrain :: QPlaneStrain(int n, Domain *aDomain) :
-    PlaneStrainElement(n, aDomain), ZZNodalRecoveryModelInterface(this)
+    PlaneStrainElement(n, aDomain), ZZNodalRecoveryModelInterface(this), SPRQuadraticQuadInterface(this)
 {
     numberOfDofMans  = 8;
     numberOfGaussPoints = 4;
@@ -73,6 +73,8 @@ QPlaneStrain :: giveInterface(InterfaceType interface)
 {
     if ( interface == ZZNodalRecoveryModelInterfaceType ) {
         return static_cast< ZZNodalRecoveryModelInterface * >(this);
+    } else if ( interface == SPRNodalRecoveryModelInterfaceType ) {
+        return static_cast< SPRNodalRecoveryModelInterface * >(this);
     }
 
     return NULL;

@@ -514,6 +514,28 @@ and contact elements without the interface stay ignored (their nodes lie
 outside the space of their natural coordinates). A continuum element needs the
 interface only for another extrapolation.
 
+`SPRNodalRecoveryModel` uses the elements with `SPRNodalRecoveryModelInterface`:
+the element names its patch assembly points (corner nodes), the nodes the patch
+of each one determines, its number of integration points and the patch
+polynomial (`SPRPatchType`). The 8- and 9-node quadrilaterals derive from
+`SPRQuadraticQuadInterface` (corners as assembly points, the patch of a corner
+determining the corner, the midpoints of its two edges and the center node,
+quadratic polynomial). `computePatch` fits the polynomial in the principal
+axes of the integration points of the patch (relative to their center), each
+scaled by the extent of the points along it (the bases of all patch types are
+complete polynomials, so the space of the fit does not change); an axis along
+which the points extend less than 1e-8 of the largest extent (flat shell
+patches in the 3D linear polynomial, collinear points) gets the coordinate zero
+and its terms get zero coefficients, so that rounding noise is not scaled up
+and the fit is that of the plane (line). It then scales the
+least squares matrix by its diagonal and rejects a patch with a pivot below
+1e-10: then thin and rotated patches are as well conditioned as square ones,
+while points that do not determine the polynomial give pivots at rounding
+level. `recoverValues` fits all patches first and drops the rejected ones that
+have enough values from the assembly points, so that `initPatch` hands their
+nodes to the neighbouring patches as it does for boundary nodes; a patch with
+too few values stays an assembly point that determines nothing.
+
 Transport elements
 ------------------
 `TransportElement` (src/tm/Elements/transportelement.h) evaluates the elements of the transport problems from their

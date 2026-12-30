@@ -52,7 +52,7 @@ REGISTER_Element(Q9PlaneStress2d);
 FEI2dQuadBiQuad Q9PlaneStress2d :: interpolation(1, 2);
 
 Q9PlaneStress2d :: Q9PlaneStress2d(int n, Domain *aDomain) :
-    PlaneStressElement(n, aDomain), ZZNodalRecoveryModelInterface(this), NodalAveragingRecoveryModelInterface()
+    PlaneStressElement(n, aDomain), ZZNodalRecoveryModelInterface(this), SPRQuadraticQuadInterface(this), NodalAveragingRecoveryModelInterface()
 {
     numberOfDofMans  = 9;
     numberOfGaussPoints = 4;
@@ -68,6 +68,8 @@ Q9PlaneStress2d :: giveInterface(InterfaceType interface)
 {
     if ( interface == ZZNodalRecoveryModelInterfaceType ) {
         return static_cast< ZZNodalRecoveryModelInterface * >(this);
+    } else if ( interface == SPRNodalRecoveryModelInterfaceType ) {
+        return static_cast< SPRNodalRecoveryModelInterface * >(this);
     } else if ( interface == NodalAveragingRecoveryModelInterfaceType ) {
         return static_cast< NodalAveragingRecoveryModelInterface * >(this);
     }

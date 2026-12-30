@@ -37,6 +37,7 @@
 
 #include "sm/Elements/structural2delement.h"
 #include "zznodalrecoverymodel.h"
+#include "sprnodalrecoverymodel.h"
 #include "nodalaveragingrecoverymodel.h"
 
 #define _IFT_Q9PlaneStress2d_Name "q9planestress2d"
@@ -50,7 +51,7 @@ class FEI2dQuadBiQuad;
  * @date May 22, 2013
  * @author Erik Svenning
  */
-class Q9PlaneStress2d : public PlaneStressElement, public ZZNodalRecoveryModelInterface, public NodalAveragingRecoveryModelInterface
+class Q9PlaneStress2d : public PlaneStressElement, public ZZNodalRecoveryModelInterface, public SPRQuadraticQuadInterface, public NodalAveragingRecoveryModelInterface
 {
 protected:
     static FEI2dQuadBiQuad interpolation;

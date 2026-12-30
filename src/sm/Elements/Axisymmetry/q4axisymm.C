@@ -63,7 +63,7 @@ ParamKey Q4Axisymm::IPK_Q4Axisymm_nipfish("nipfish");
 FEI2dQuadQuadAxi Q4Axisymm :: interp(1, 2);
 
 Q4Axisymm :: Q4Axisymm(int n, Domain *aDomain) :
-    AxisymElement(n, aDomain), ZZNodalRecoveryModelInterface(this)
+    AxisymElement(n, aDomain), ZZNodalRecoveryModelInterface(this), SPRQuadraticQuadInterface(this)
 {
     numberOfDofMans = 8;
     numberOfGaussPoints = 4;
@@ -164,6 +164,8 @@ Q4Axisymm :: giveInterface(InterfaceType interface)
 {
     if ( interface == ZZNodalRecoveryModelInterfaceType ) {
         return static_cast< ZZNodalRecoveryModelInterface * >(this);
+    } else if ( interface == SPRNodalRecoveryModelInterfaceType ) {
+        return static_cast< SPRNodalRecoveryModelInterface * >(this);
     }
 
     return NULL;

@@ -206,6 +206,30 @@ catch_discover_tests(test_inputrecord
         LABELS "unit"
 )
 
+# SPR recovery (stype 2) on the 8- and 9-node quadrilaterals (SPRQuadraticQuadInterface)
+if (USE_SM)
+    add_executable(test_sprrecovery test_sprrecovery.C)
+    target_link_libraries(test_sprrecovery PRIVATE Catch2::Catch2WithMain liboofem)
+    if (WIN32 AND USE_SHARED_LIB)
+        # catch_discover_tests runs the executable at build time (POST_BUILD), when oofem.dll is not on PATH;
+        # copy it next to the test to avoid exit code 0xc0000135 (DLL not found)
+        add_custom_command(
+            TARGET test_sprrecovery
+            POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:liboofem>
+                $<TARGET_FILE_DIR:test_sprrecovery>
+            COMMENT "Copying oofem.dll to test directory"
+        )
+    endif()
+    catch_discover_tests(test_sprrecovery
+        TEST_LIST sprrecovery_tests
+        PROPERTIES
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
+            LABELS "unit"
+    )
+endif()
+
 # Nodal averaging (stype 0) of elements without its interface: the linear fit of their integration point values
 if (USE_SM)
     add_executable(test_nodalaveraging test_nodalaveraging.C)

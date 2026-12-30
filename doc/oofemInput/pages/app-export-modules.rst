@@ -429,6 +429,25 @@ Both output formats can be visualized with ParaView.
     exported variable; elements integrated through the thickness (shells)
     contribute their lumped matrix.
 
+    The SPR fits a polynomial by least squares to the integration point
+    values of the elements around each corner node (the patch) and evaluates
+    it at the corner node and at the nodes its elements assign to it (the
+    midpoints of the adjacent edges, the center of a 9-node element); a node
+    determined by several patches gets their average.  The polynomial is linear for the
+    linear elements and quadratic for the 6-node triangles and the 8- and
+    9-node quadrilaterals (``qplanestress2d``, ``qplanestrain``,
+    ``q9planestress2d``, ``q4axisymm``, and their 3D counterparts), so fields
+    of that order are recovered exactly.  A patch whose integration points do
+    not determine the polynomial, e.g. two quadrilaterals side by side at an
+    edge of the mesh, is left out, and its nodes get their values from the
+    patches of the neighbouring corner nodes.  The fit is done in the
+    principal axes of the patch, scaled by its extent, so thin and rotated
+    patches are recovered as well as square ones; for a flat patch (e.g. of
+    shell elements) the polynomial is fitted in its plane.  Elements without SPR
+    support (e.g. beams and interface elements) do not take part; if no
+    element of a region supports it, the region has no nodal values (written
+    as zero), with a warning.
+
 :optparam:`setmembership{}`
     Triggers the export of set membership information for dof managers and
     cells, as a point and cell variable.  Since the VTK format does not support

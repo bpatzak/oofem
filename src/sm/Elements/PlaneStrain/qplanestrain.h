@@ -37,6 +37,7 @@
 
 #include "sm/Elements/structural2delement.h"
 #include "zznodalrecoverymodel.h"
+#include "sprnodalrecoverymodel.h"
 
 #define _IFT_QPlaneStrain_Name "qplanestrain"
 
@@ -47,7 +48,7 @@ class FEI2dQuadQuad;
  * This class implements an Quadratic isoparametric eight-node quadrilateral plane-
  * stress elasticity finite element. Each node has 2 degrees of freedom.
  */
-class QPlaneStrain : public PlaneStrainElement, public ZZNodalRecoveryModelInterface
+class QPlaneStrain : public PlaneStrainElement, public ZZNodalRecoveryModelInterface, public SPRQuadraticQuadInterface
 {
 protected:
     static FEI2dQuadQuad interpolation;
