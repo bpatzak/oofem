@@ -129,6 +129,17 @@ public:
 protected:
     void computeGaussPoints() override;
     void computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep) override;
+    /**
+     * The drilling stiffness of the absolute penalty (the drillstiffness k of the cross section, a moment per unit
+     * area per radian, i.e. a force per unit length, as for Quad1MindlinShell3D): k times the integral over the
+     * mid-surface of (N - 1/4)(N - 1/4)^T, a penalty on the drilling rotations (about the nodal directors) relative
+     * to their mean over the element. A rigid rotation does not load it when the directors of the element coincide
+     * (directorType 0, or a flat mesh); with averaged or given directors (directorType 1, 2) on a curved mesh it
+     * does, in proportion to k, so k should be small there. Used when the cross section has no drillType 1 (the
+     * relative spring).
+     * @param answer The 4x4 matrix for the drilling DOFs (6, 12, 18, 24), zero size without drillstiffness.
+     */
+    void computeAbsoluteDrillingStiffness(FloatMatrix &answer);
     void computeBmatrixAt(GaussPoint *gp, FloatMatrix &answer, int = 1, int = ALL_STRAINS) override;
     void computeNmatrixAt(const FloatArray &iLocCoord, FloatMatrix &answer) override;
     void computeConstitutiveMatrixAt(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override;
@@ -160,6 +171,9 @@ private:
     void giveEdgeDofMapping(IntArray &answer, int iEdge) const override;
     void giveDofManDofIDMask(int inode, IntArray &) const override;
     double computeSurfaceVolumeAround(GaussPoint *gp, int iSurf) override;
+    /// The Jacobian of the mid-surface in the element plane at the natural coordinates lcoords (area per unit area of
+    /// the parent square).
+    double computeMidSurfaceJacobian(const FloatArrayF< 2 > &lcoords);
     void computeSurfaceNMatrixAt(FloatMatrix &answer, int iSurf, GaussPoint *sgp);  ///@note This method isn't overloaded, it's never called for any class
     void giveSurfaceDofMapping(IntArray &answer, int iSurf) const override;
 

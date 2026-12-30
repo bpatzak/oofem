@@ -375,6 +375,7 @@ MITC4Shell::computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, T
     StructuralElement::computeStiffnessMatrix(answer, rMode, tStep);
 
     bool drillType = this->giveStructuralCrossSection()->give(CS_DrillingType, this->giveDefaultIntegrationRulePtr()->getIntegrationPoint(0) );
+    IntArray drillDofs = { 6, 12, 18, 24 };
     if ( drillType == 1 ) {
         double relDrillCoeff = this->giveStructuralCrossSection()->give(CS_RelDrillingStiffness, this->giveDefaultIntegrationRulePtr()->getIntegrationPoint(0) );
         if ( relDrillCoeff == 0.0 ) {
@@ -395,28 +396,40 @@ MITC4Shell::computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, T
 
         drillCoeff *= relDrillCoeff;
 
-        IntArray drillDofs = { 6, 12, 18, 24 };
         auto drillStiffness = eye< 4 >() * drillCoeff;
-#if 0
-        FloatMatrix drillStiffness;
-        for ( auto &gp : * integrationRulesArray [ 0 ] ) {
-            double dV = this->computeVolumeAround(gp);
-            // double drillCoeff = this->giveStructuralCrossSection()->give(CS_DrillingStiffness, gp);
-            double coeff = drillCoeff;
-            if ( this->giveStructuralCrossSection()->give(CS_DrillingStiffness, gp) > 0 ) {
-                drillCoeff *= this->giveStructuralCrossSection()->give(CS_DrillingStiffness, gp);
-            }
-            // Drilling stiffness is here for improved numerical properties
-            this->interp_lin.evalN(n, gp->giveNaturalCoordinates(), FEIVoidCellGeometry() );
-            for ( int j = 0; j < 4; j++ ) {
-                n [ j ] -= 0.25;
-            }
-            drillStiffness.plusDyadSymmUpper(n, coeff * dV);
-        }
-        drillStiffness.symmetrized();
-#endif
         answer.assemble(drillStiffness, drillDofs);
+    } else {
+        // the absolute penalty of drillstiffness (without it the drilling rotations have no stiffness)
+        FloatMatrix drillStiffness;
+        this->computeAbsoluteDrillingStiffness(drillStiffness);
+        if ( drillStiffness.isNotEmpty() ) {
+            answer.assemble(drillStiffness, drillDofs);
+        }
     }
+}
+
+
+void
+MITC4Shell::computeAbsoluteDrillingStiffness(FloatMatrix &answer)
+{
+    answer.clear();
+    GaussPoint *gp0 = this->giveDefaultIntegrationRulePtr()->getIntegrationPoint(0);
+    const double k = this->giveStructuralCrossSection()->give(CS_DrillingStiffness, gp0);
+    if ( k <= 0. ) {
+        return;
+    }
+    // the mid-surface with the 2x2 Gauss rule (weights 1), exact for the products of the bilinear functions on a
+    // parallelogram, and the area in the element plane; fixed-size types, no heap temporaries per point
+    const double g = 1. / std::sqrt(3.);
+    const FloatArrayF< 4 >quarter = { 0.25, 0.25, 0.25, 0.25 };
+    FloatMatrixF< 4, 4 >K;
+    for ( double xi : { -g, g } ) {
+        for ( double eta : { -g, g } ) {
+            auto dn = interp_lin.evalN({ xi, eta }) - quarter;
+            K += dyad(dn, dn) * ( k * this->computeMidSurfaceJacobian({ xi, eta }) );
+        }
+    }
+    answer = K;
 }
 
 void
@@ -426,43 +439,21 @@ MITC4Shell::giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int us
     StructuralElement::giveInternalForcesVector(answer, tStep, useUpdatedGpRecord);
 
     bool drillType = this->giveStructuralCrossSection()->give(CS_DrillingType, this->giveDefaultIntegrationRulePtr()->getIntegrationPoint(0) );
-
+    FloatMatrix drillStiffness;
     if ( drillType == 1 ) {
-        FloatArray n, tmp;
-        FloatArray drillUnknowns, drillMoment;
+        drillStiffness = eye< 4 >() * drillCoeff;
+    } else {
+        this->computeAbsoluteDrillingStiffness(drillStiffness);
+    }
+
+    if ( drillStiffness.isNotEmpty() ) {
+        FloatArray tmp, drillUnknowns, drillMoment;
         IntArray drillDofs = {
             6, 12, 18, 24
         };
         this->computeVectorOf(VM_Total, tStep, tmp);
         drillUnknowns.beSubArrayOf(tmp, drillDofs);
-
-#if 0
-        for ( auto &gp : * integrationRulesArray [ 0 ] ) {
-            double dV = this->computeVolumeAround(gp);
-            // double drillCoeff = this->giveStructuralCrossSection()->give(CS_DrillingStiffness, gp);
-            double coeff = drillCoeff;
-            if ( this->giveStructuralCrossSection()->give(CS_DrillingStiffness, gp) > 0 ) {
-                drillCoeff *= this->giveStructuralCrossSection()->give(CS_DrillingStiffness, gp);
-            }
-
-            this->interp_lin.evalN(n, gp->giveNaturalCoordinates(), FEIVoidCellGeometry() );
-            for ( int j = 0; j < 4; j++ ) {
-                n [ j ] -= 0.25;
-            }
-            double dtheta = n.dotProduct(drillUnknowns);
-            drillMoment.add(coeff * dV * dtheta, n);
-        }
-#endif
-
-        FloatMatrix drillStiffness;
-        drillStiffness.resize(4, 4);
-        drillStiffness.zero();
-        for ( int i = 1; i <= 4; i++ ) {
-            drillStiffness.at(i, i) = drillCoeff;
-        }
-
         drillMoment.beProductOf(drillStiffness, drillUnknowns);
-
         answer.assemble(drillMoment, drillDofs);
     }
 }
@@ -1153,11 +1144,13 @@ MITC4Shell::giveSurfaceDofMapping(IntArray &answer, int iSurf) const
 double
 MITC4Shell::computeSurfaceVolumeAround(GaussPoint *gp, int iSurf)
 {
-    FloatArrayF< 2 >lcoords = {
-        gp->giveNaturalCoordinate(1),
-        gp->giveNaturalCoordinate(2),
-    };
+    return this->computeMidSurfaceJacobian({ gp->giveNaturalCoordinate(1), gp->giveNaturalCoordinate(2) }) * gp->giveWeight();
+}
 
+
+double
+MITC4Shell::computeMidSurfaceJacobian(const FloatArrayF< 2 > &lcoords)
+{
     auto xyz = this->giveNodeCoordinates();
     auto dn = interp_lin.evaldNdxi(lcoords);
 
@@ -1172,7 +1165,8 @@ MITC4Shell::computeSurfaceVolumeAround(GaussPoint *gp, int iSurf)
         jacobianMatrix(1, 1) += dn(1, i) * y;
     }
 
-    return det(jacobianMatrix) * gp->giveWeight();
+    // the local axes follow the node order, so the determinant is positive
+    return det(jacobianMatrix);
 }
 
 void

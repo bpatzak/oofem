@@ -1,0 +1,49 @@
+mitc4_drillstiffness01.out
+mitc4shell with the absolute drilling stiffness (drillstiffness of the cross section, without drilltype)
+# It was ignored (only drilltype 1 added a drilling stiffness), so the drilling rotations had no stiffness: the
+# system was singular and the run stopped in the material ("Can't convert dynamic float array of size 0").
+# Element 1: a unit square, all DOFs fixed, the drilling rotation (rz) of node 1 prescribed 0.01: the reaction moments
+# are k times the integral of (N_j - 1/4)(N_1 - 1/4), k = 1000: 0.4861111 at node 1, -0.0694444 at the adjacent
+# nodes 2 and 4, -0.3472222 at the opposite node 3 (their sum is zero: a rigid drilling rotation is not penalized).
+# Elements 2-3: a cantilever strip 2 x 0.5 (thickness 0.1, E = 1000, nu = 0) clamped at x = 10, a tip load 0.01 in z:
+# the drilling rotations are not loaded, so the tip deflection is that with drilltype 1 (0.6008; beam theory 0.641).
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 3dShell
+OutputManager tstep_all dofman_all element_all
+ndofman 10 nelem 3 ncrosssect 1 nmat 1 nbc 4 nic 0 nltf 1 nset 5
+node 1 coords 3 0. 0. 0.
+node 2 coords 3 1. 0. 0.
+node 3 coords 3 1. 1. 0.
+node 4 coords 3 0. 1. 0.
+node 5 coords 3 10. 0. 0.
+node 6 coords 3 11. 0. 0.
+node 7 coords 3 12. 0. 0.
+node 8 coords 3 10. 0.5 0.
+node 9 coords 3 11. 0.5 0.
+node 10 coords 3 12. 0.5 0.
+mitc4shell 1 nodes 4 1 2 3 4
+mitc4shell 2 nodes 4 5 6 9 8
+mitc4shell 3 nodes 4 6 7 10 9
+SimpleCS 1 thick 0.1 material 1 set 1 drillstiffness 1000.
+IsoLE 1 d 0. E 1000. n 0. tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0. set 2
+BoundaryCondition 2 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0.01 set 3
+BoundaryCondition 3 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0. set 4
+NodalLoad 4 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 components 6 0. 0. 0.005 0. 0. 0. set 5
+ConstantFunction 1 f(t) 1.0
+Set 1 elementranges {(1 3)}
+Set 2 nodes 3 2 3 4
+Set 3 nodes 1 1
+Set 4 nodes 2 5 8
+Set 5 nodes 2 7 10
+#%BEGIN_CHECK% tolerance 1.e-6
+#REACTION tStep 1 number 1 dof 6 value 4.86111111e-01
+#REACTION tStep 1 number 2 dof 6 value -6.94444444e-02
+#REACTION tStep 1 number 3 dof 6 value -3.47222222e-01
+#REACTION tStep 1 number 4 dof 6 value -6.94444444e-02
+#REACTION tStep 1 number 1 dof 3 value 0.
+#REACTION tStep 1 number 3 dof 3 value 0.
+#NODE tStep 1 number 7 dof 3 unknown d value 6.00800000e-01
+#NODE tStep 1 number 10 dof 3 unknown d value 6.00800000e-01
+#%END_CHECK%

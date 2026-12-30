@@ -665,9 +665,15 @@ summarized in :numref:`mitc4shellsummary`.
    |                          | average of neighbouring elements of same crosssection (:param:`directorType` = 1), or can be |
    |                          | specified at crosssection (:param:`directorType` =2).                                        |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Unknowns                 | Six dofs (u,v,w-displacements and u,v,w rotations) are in general required in each node.     |
-   |                          | Note, that although element requires generally six DOFs per node, no stiffness to local      |
-   |                          | rotation along z-axis (rotation around director vector) is supplied.                         |
+   | Unknowns                 | Six dofs (u,v,w-displacements and u,v,w rotations) are in general required in each node. The |
+   |                          | element itself gives no stiffness to the rotation around the director vector (drilling       |
+   |                          | rotation); the cross section adds it with drilltype 1 (a spring of reldrillstiffness, default|
+   |                          | 0.001, times the smallest diagonal stiffness of the element) or, without drilltype, with     |
+   |                          | drillstiffness (k, a moment per unit area per radian, times the integral of (N - 1/4)(N -    |
+   |                          | 1/4) over the element: a penalty on the drilling rotations relative to their mean over the   |
+   |                          | element, as for quad1mindlinshell3d; it does not resist a rigid rotation when the directors  |
+   |                          | of an element coincide, but does with directortype 1 or 2 on a curved mesh, so k should be   |
+   |                          | small there). Without either the drilling rotations must be supported.                       |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Approximation            | Linear approximation of displacements and rotations.                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
