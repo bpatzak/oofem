@@ -1,6 +1,8 @@
 References
 ==========
 
+.. [BatheDvorkin1985] K. J. Bathe and E. N. Dvorkin, “A four-node plate bending element based on Mindlin/Reissner plate theory and a mixed interpolation”, International Journal for Numerical Methods in Engineering 21, 367-383, 1985.
+
 .. [RobertCook1989] R. D. Cook and D. S. Malkus and M. E. Plesha, “Concepts and Applications of Finite Element Analysis”, Third Edition, isbn: 0-471-84788-7, 1989.
 
 .. [BittnarSejnoha1996] Z. Bittnar and J. Sejnoha, “Numerical Methods in Structural Mechanics”,Thomas Telford,isbn:978-0784401705, 1996.

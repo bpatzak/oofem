@@ -482,9 +482,10 @@ per node.  The element features are summarized in :numref:`trshell02summary`.
 Quad1Mindlin Element
 ~~~~~~~~~~~~~~~~~~~~
 
-This class implements an quadrilateral, bilinear, four-node Mindlin plate. This type of
-element exhibit strong shear locking (thin plates exhibit almost no bending). Implements
-the lumped mass matrix. The element features are summarized in Table
+This class implements a quadrilateral, bilinear, four-node Mindlin plate. The transverse shear
+strains are the assumed strains of MITC4, so thin plates do not lock in shear; the flag
+:param:`fullintegration` gives the shear of the displacements at the integration points, which
+locks. Implements the lumped mass matrix. The element features are summarized in Table
 :numref:`quad1mindlinsummary`.
 
 .. table:: quad1mindlin element summary
@@ -496,17 +497,24 @@ the lumped mass matrix. The element features are summarized in Table
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Description              | Quadrilateral, bilinear, four-node Mindlin plate                                             |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Specific parameters      | :optelemparam:`NIP{in}`                                                                      |
+   | Specific parameters      | :optelemparam:`NIP{in}` :optelemparam:`fullintegration{}`                                    |
+   |                          | :optelemparam:`reducedintegration{}`                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Parameters               | :param:`NIP`: allows to set the number of integration points for integration of membrane     |
-   |                          | terms.                                                                                       |
+   |                          | terms. :param:`fullintegration`: the transverse shear strains of the displacements at the    |
+   |                          | integration points instead of the MITC4 assumed shear (the element then locks in shear for   |
+   |                          | thin plates). :param:`reducedintegration`: kept for older input, it gives the MITC4 shear of |
+   |                          | the default (it was the shear at the element center, which left two spurious zero energy     |
+   |                          | modes per element).                                                                          |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Unknowns                 | Three dofs (w-displacement, u and v - rotation) are required in each node.                   |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Approximation            | Linear for all unknowns.                                                                     |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Integration              | Default uses 4 integration points. No reduced integration is used, as it causes numerical    |
-   |                          | problems.                                                                                    |
+   | Integration              | Default uses 4 integration points. The transverse shear strains are the assumed strains of   |
+   |                          | MITC4 [BatheDvorkin1985]_: the covariant shear strains at the midpoints of the element edges,|
+   |                          | interpolated linearly across, so that the element neither locks in shear nor has spurious    |
+   |                          | zero energy modes.                                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Features                 | Layered cross section support.                                                               |
    +--------------------------+----------------------------------------------------------------------------------------------+
@@ -530,12 +538,16 @@ the lumped mass matrix. The element features are summarized in Table
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Nlgeo                    | 0.                                                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Reference                | [RobertCook1989]_                                                                            |
+   | Reference                | [RobertCook1989]_, [BatheDvorkin1985]_                                                       |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Status                   | Experimental                                                                                 |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Tests/Examples           | `sm/patch_quad1mindlin.in                                                                    |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/patch_quad1mindlin.in>`_      |
+   |                          | `sm/quad1mindlin_mitc01.in                                                                   |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/quad1mindlin_mitc01.in>`_     |
+   |                          | `sm/quad1mindlin_mitc02.in                                                                   |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/quad1mindlin_mitc02.in>`_     |
    +--------------------------+----------------------------------------------------------------------------------------------+
 
 .. _quad1mindlinshell3d:

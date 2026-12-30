@@ -40,7 +40,8 @@
 #include "sprnodalrecoverymodel.h"
 
 #define _IFT_Quad1Mindlin_Name "quad1mindlin"
-#define _IFT_Quad1Mindlin_ReducedIntegration "reducedintegration"
+#define _IFT_Quad1Mindlin_ReducedIntegration "reducedintegration" ///< Kept for old input: the MITC4 shear (the default).
+#define _IFT_Quad1Mindlin_FullIntegration "fullintegration" ///< The transverse shear of the displacements at the 2x2 points (locks).
 
 namespace oofem {
 class FEI2dQuadLin;
@@ -49,8 +50,13 @@ class ParamKey;
 /**
  * This class implements an quadrilateral four-node Mindlin plate.
  * Each node has 3 degrees of freedom (out-of-plane displacement, in-plane rotations).
- * This type of element exhibit strong shear locking (thin plates exhibit almost no bending).
- * No reduced integration is used, as it causes numerical problems.
+ * The transverse shear strains are the assumed strains of MITC4 (Bathe and Dvorkin, A four-node plate bending element
+ * based on Mindlin/Reissner plate theory and a mixed interpolation, Int. J. Numer. Meth. Engng. 21, 367-383, 1985):
+ * the covariant shear strains are taken at the midpoints of the element edges and interpolated linearly across, so
+ * that the element neither locks in shear nor has spurious zero energy modes. The bending strains are integrated at
+ * the 2x2 points. With fullintegration the shear strains of the displacements are used at the 2x2 points (the element
+ * locks in shear for thin plates); the former reducedintegration (the shear at the element center, two spurious zero
+ * energy modes per element) now gives the MITC4 shear.
  *
  * Loading types supported;
  * - Gravity load
@@ -68,10 +74,13 @@ class Quad1Mindlin : public StructuralElement,
 {
 protected:
     static FEI2dQuadLin interp_lin;
-    /// Flag controlling reduced (one - point) integration for shear
+    /// The former one-point shear integration, kept for old input: it gives the MITC4 shear, as the default.
     bool reducedIntegrationFlag = false;
+    /// The shear strains of the displacements at the integration points instead of the MITC4 assumed shear.
+    bool fullIntegrationFlag = false;
 
     static ParamKey IPK_Quad1Mindlin_reducedIntegration;
+    static ParamKey IPK_Quad1Mindlin_fullIntegration;
 
 public:
     Quad1Mindlin(int n, Domain *d);
@@ -86,6 +95,8 @@ public:
     const char *giveInputRecordName() const override { return _IFT_Quad1Mindlin_Name; }
     const char *giveClassName() const override { return "Quad1Mindlin"; }
     void initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority) override;
+    /// Writes the flags fullintegration and reducedintegration back, with the record of StructuralElement.
+    void giveInputRecord(DynamicInputRecord &input) override;
 
     int computeNumberOfDofs() override { return 12; }
     void giveDofManDofIDMask(int inode, IntArray &) const override;

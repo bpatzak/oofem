@@ -49,10 +49,12 @@
 #include "classfactory.h"
 #include "parametermanager.h"
 #include "paramkey.h"
+#include "dynamicinputrecord.h"
 
 namespace oofem {
 REGISTER_Element(Quad1Mindlin);
-ParamKey Quad1Mindlin::IPK_Quad1Mindlin_reducedIntegration("reducedintegration");
+ParamKey Quad1Mindlin::IPK_Quad1Mindlin_reducedIntegration(_IFT_Quad1Mindlin_ReducedIntegration);
+ParamKey Quad1Mindlin::IPK_Quad1Mindlin_fullIntegration(_IFT_Quad1Mindlin_FullIntegration);
 
 FEI2dQuadLin Quad1Mindlin::interp_lin(1, 2);
 
@@ -125,38 +127,77 @@ Quad1Mindlin::computeBodyLoadVectorAt(FloatArray &answer, Load *forLoad, TimeSte
 
 void
 Quad1Mindlin::computeBmatrixAt(GaussPoint *gp, FloatMatrix &answer, int li, int ui)
-// Returns the [5x9] strain-displacement matrix {B} of the receiver,
+// Returns the [5x12] strain-displacement matrix {B} of the receiver,
 // evaluated at gp.
 {
-    auto dn = this->interp_lin.evaldNdx( gp->giveNaturalCoordinates(), FEIElementGeometryWrapper(this) ).second;
-    auto n = this->interp_lin.evalN( gp->giveNaturalCoordinates() );
-
-    // enforce one-point reduced integration if requested
-    FloatArrayF< 4 >ns;
-    FloatMatrixF< 2, 4 >dns;
-    if ( this->reducedIntegrationFlag ) {
-        FloatArrayF< 2 >lc; // set to element center coordinates
-        dns = this->interp_lin.evaldNdx( lc, FEIElementGeometryWrapper(this) ).second;
-        ns = this->interp_lin.evalN(lc);
-    } else {
-        dns = dn;
-        ns = n;
-    }
+    const auto &lc = gp->giveNaturalCoordinates();
+    auto dn = this->interp_lin.evaldNdx( lc, FEIElementGeometryWrapper(this) ).second;
+    auto n = this->interp_lin.evalN(lc);
 
     answer.resize(5, 12);
     answer.zero();
 
-    ///@todo Check sign here
+    // the bending strains (the DOFs of a node: w, fi_x, fi_y)
     for ( int i = 0; i < 4; ++i ) {
         answer(0, 2 + i * 3) =  dn(0, i);// kappa_x = d(fi_y)/dx
         answer(1, 1 + i * 3) = -dn(1, i); // kappa_y = -d(fi_x)/dy
         answer(2, 2 + i * 3) =  dn(1, i);// kappa_xy=d(fi_y)/dy-d(fi_x)/dx
         answer(2, 1 + i * 3) = -dn(0, i);
+    }
 
-        answer(3, 0 + i * 3) = dns(0, i); // gamma_xz = fi_y+dw/dx
-        answer(3, 2 + i * 3) = ns [ i ];
-        answer(4, 0 + i * 3) = dns(1, i);// gamma_yz = -fi_x+dw/dy
-        answer(4, 1 + i * 3) = -ns [ i ];
+    if ( this->fullIntegrationFlag ) {
+        // the shear strains of the displacements at the point
+        for ( int i = 0; i < 4; ++i ) {
+            answer(3, 0 + i * 3) = dn(0, i); // gamma_xz = fi_y+dw/dx
+            answer(3, 2 + i * 3) = n [ i ];
+            answer(4, 0 + i * 3) = dn(1, i);// gamma_yz = -fi_x+dw/dy
+            answer(4, 1 + i * 3) = -n [ i ];
+        }
+        return;
+    }
+
+    // MITC4 (Bathe and Dvorkin 1985): the covariant shear strains gamma_xi = x_,xi . gamma (gamma = grad w + psi,
+    // psi = (fi_y, -fi_x)) taken at the midpoints of the edges eta = +-1 and interpolated linearly in eta, gamma_eta
+    // at the midpoints of the edges xi = +-1 interpolated in xi, transformed to x, y with the inverse Jacobian at the
+    // point: no shear locking and no spurious zero energy modes
+    FloatArrayF< 4 >x, y;
+    for ( int i = 0; i < 4; ++i ) {
+        x [ i ] = this->giveNode(i + 1)->giveCoordinate(1);
+        y [ i ] = this->giveNode(i + 1)->giveCoordinate(2);
+    }
+    // the covariant shear strain along the natural direction dir (0: xi, 1: eta) at the natural point p
+    auto covariantShear = [ & ] (const FloatArrayF< 2 > &p, int dir) {
+        auto np = this->interp_lin.evalN(p);
+        auto dnp = this->interp_lin.evaldNdxi(p);
+        double xd = 0., yd = 0.; // x_,dir and y_,dir
+        for ( int i = 0; i < 4; ++i ) {
+            xd += dnp(dir, i) * x [ i ];
+            yd += dnp(dir, i) * y [ i ];
+        }
+        FloatArrayF< 12 >row;
+        for ( int i = 0; i < 4; ++i ) {
+            row [ 0 + i * 3 ] = dnp(dir, i); // w_,dir
+            row [ 2 + i * 3 ] = np [ i ] * xd; // psi_x = fi_y
+            row [ 1 + i * 3 ] = -np [ i ] * yd; // psi_y = -fi_x
+        }
+        return row;
+    };
+    const double xi = lc.at(1), eta = lc.at(2);
+    auto gxi = 0.5 * ( 1. + eta ) * covariantShear({ 0., 1. }, 0) + 0.5 * ( 1. - eta ) * covariantShear({ 0., -1. }, 0);
+    auto geta = 0.5 * ( 1. + xi ) * covariantShear({ 1., 0. }, 1) + 0.5 * ( 1. - xi ) * covariantShear({ -1., 0. }, 1);
+    // gamma_nat = J gamma_cart with J = [x_,xi y_,xi; x_,eta y_,eta] at the point
+    auto dnxi = this->interp_lin.evaldNdxi({ xi, eta });
+    FloatMatrixF< 2, 2 >J;
+    for ( int i = 0; i < 4; ++i ) {
+        J(0, 0) += dnxi(0, i) * x [ i ];
+        J(0, 1) += dnxi(0, i) * y [ i ];
+        J(1, 0) += dnxi(1, i) * x [ i ];
+        J(1, 1) += dnxi(1, i) * y [ i ];
+    }
+    auto Ji = inv(J);
+    for ( int k = 0; k < 12; ++k ) {
+        answer(3, k) = Ji(0, 0) * gxi [ k ] + Ji(0, 1) * geta [ k ];
+        answer(4, k) = Ji(1, 0) * gxi [ k ] + Ji(1, 1) * geta [ k ];
     }
 }
 
@@ -180,7 +221,24 @@ Quad1Mindlin::initializeFrom(const std::shared_ptr<InputRecord> &ir, int priorit
 {
     ParameterManager &ppm = this->giveDomain()->elementPPM;
     PM_CHECK_FLAG_AND_REPORT(ppm, ir, this->number, IPK_Quad1Mindlin_reducedIntegration, priority, reducedIntegrationFlag);
+    PM_CHECK_FLAG_AND_REPORT(ppm, ir, this->number, IPK_Quad1Mindlin_fullIntegration, priority, fullIntegrationFlag);
+    if ( reducedIntegrationFlag && fullIntegrationFlag ) {
+        OOFEM_WARNING("element %d: reducedintegration (the MITC4 shear) and fullintegration given, fullintegration used", this->number);
+    }
     StructuralElement::initializeFrom(ir, priority);
+}
+
+
+void
+Quad1Mindlin::giveInputRecord(DynamicInputRecord &input)
+{
+    StructuralElement::giveInputRecord(input);
+    if ( fullIntegrationFlag ) {
+        input.setField(_IFT_Quad1Mindlin_FullIntegration);
+    }
+    if ( reducedIntegrationFlag ) {
+        input.setField(_IFT_Quad1Mindlin_ReducedIntegration);
+    }
 }
 
 

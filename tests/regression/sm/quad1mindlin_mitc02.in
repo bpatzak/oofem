@@ -1,0 +1,51 @@
+quad1mindlin_mitc02.out
+quad1mindlin with the MITC4 transverse shear: a constant bending patch test on a distorted mesh
+# The patch of five distorted elements of MacNeal and Harder (0.24 x 0.12), a pure bending field w = -(A x^2/2 + B x y +
+# C y^2/2), fi_x = -(B x + C y), fi_y = A x + B y (A = 0.3, B = 0.1, C = -0.2: no transverse shear) prescribed at the
+# corners, the four interior nodes free: MITC4 reproduces it exactly (the covariant shear strains at the edge midpoints
+# of a quadratic w are exact), the interior nodes below; fullintegration does not (it locks, the interior values err).
+# Together with the distorted geometry this checks the transformation of the assumed shear strains (inverse Jacobian).
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 2dMindlinPlate
+OutputManager tstep_all dofman_all element_all
+ndofman 8 nelem 5 ncrosssect 1 nmat 1 nbc 4 nic 0 nltf 1 nset 5
+node 1 coords 3 0 0 0.
+node 2 coords 3 0.24 0 0.
+node 3 coords 3 0.24 0.12 0.
+node 4 coords 3 0 0.12 0.
+node 5 coords 3 0.04 0.02 0.
+node 6 coords 3 0.18 0.03 0.
+node 7 coords 3 0.16 0.08 0.
+node 8 coords 3 0.08 0.08 0.
+quad1mindlin 1 nodes 4 1 2 6 5
+quad1mindlin 2 nodes 4 2 3 7 6
+quad1mindlin 3 nodes 4 3 4 8 7
+quad1mindlin 4 nodes 4 4 1 5 8
+quad1mindlin 5 nodes 4 5 6 7 8
+SimpleCS 1 thick 0.01 material 1 set 1
+IsoLE 1 d 1. E 1000. n 0.3 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 3 3 4 5 values 3 0. 0. 0. set 2
+BoundaryCondition 2 loadTimeFunction 1 dofs 3 3 4 5 values 3 -0.00864 -0.024 0.072 set 3
+BoundaryCondition 3 loadTimeFunction 1 dofs 3 3 4 5 values 3 -0.01008 0. 0.084 set 4
+BoundaryCondition 4 loadTimeFunction 1 dofs 3 3 4 5 values 3 0.00144 0.024 0.012 set 5
+ConstantFunction 1 f(t) 1.0
+Set 1 allElements
+Set 2 nodes 1 1
+Set 3 nodes 1 2
+Set 4 nodes 1 3
+Set 5 nodes 1 4
+#%BEGIN_CHECK% tolerance 1.e-12
+#NODE tStep 1 number 5 dof 3 unknown d value -2.800000000000000e-04
+#NODE tStep 1 number 5 dof 4 unknown d value -0.000000000000000e+00
+#NODE tStep 1 number 5 dof 5 unknown d value 1.400000000000000e-02
+#NODE tStep 1 number 6 dof 3 unknown d value -5.310000000000000e-03
+#NODE tStep 1 number 6 dof 4 unknown d value -1.200000000000000e-02
+#NODE tStep 1 number 6 dof 5 unknown d value 5.700000000000000e-02
+#NODE tStep 1 number 7 dof 3 unknown d value -4.480000000000000e-03
+#NODE tStep 1 number 7 dof 4 unknown d value -0.000000000000000e+00
+#NODE tStep 1 number 7 dof 5 unknown d value 5.600000000000000e-02
+#NODE tStep 1 number 8 dof 3 unknown d value -9.600000000000000e-04
+#NODE tStep 1 number 8 dof 4 unknown d value 8.000000000000000e-03
+#NODE tStep 1 number 8 dof 5 unknown d value 3.200000000000000e-02
+#%END_CHECK%
