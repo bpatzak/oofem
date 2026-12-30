@@ -865,7 +865,7 @@ MITC4Shell::computeLocalCoordinates(FloatArray &answer, const Coordinates &coord
     // rotate the input point Coordinate System into the element CS
     FloatArray llc;
     auto inputCoords_ElCS = this->giveLocalCoordinates(coords);
-    std::vector< Coordinates >lc(3);
+    std::vector< Coordinates >lc(4);
     for ( int _i = 0; _i < 4; _i++ ) {
         lc [ _i ] = this->giveLocalCoordinates( this->giveNode(_i + 1)->giveCoordinates() );
     }

@@ -234,3 +234,43 @@ TEST_CASE("MITC4Shell: ten zero energy modes, independent of the first node", "[
         CHECK(renumberingDifference(c, K) < 1.e-12);
     }
 }
+
+TEST_CASE("MITC4Shell: computeLocalCoordinates finds the points of the element", "[mitc4shell]")
+{
+    // the element "flat" (distorted) with SimpleCS thick 0.05; computeLocalCoordinates checks that a point lies in the
+    // element and within the thickness (its list of the four nodes had room for three)
+    std::ostringstream f;
+    f.precision(17);
+    f << "mitc4shell\nLinearStatic nsteps 1\ndomain 3dShell\nOutputManager\n"
+      << "ndofman 4 nelem 1 ncrosssect 1 nmat 1 nbc 1 nic 0 nltf 1 nset 2\n";
+    for ( int i = 0; i < 4; i++ ) {
+        f << "node " << i + 1 << " coords 3 " << flat [ i ] [ 0 ] << " " << flat [ i ] [ 1 ] << " " << flat [ i ] [ 2 ] << "\n";
+    }
+    f << "mitc4shell 1 nodes 4 1 2 3 4\n" << simple << " set 1\n"
+      << "IsoLE 1 d 1. E 1000. n 0.3 tAlpha 0.\n"
+      << "BoundaryCondition 1 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0. set 2\n"
+      << "ConstantFunction 1 f(t) 1.0\nSet 1 elements 1 1\nSet 2 nodes 4 1 2 3 4\n";
+    Model m;
+    static const auto processTag = std::random_device {}();
+    const std::string base = "oofem_test_mitc4shell_lc_" + std::to_string(processTag);
+    m.in = std::filesystem::temp_directory_path() / ( base + ".in" );
+    m.out = std::filesystem::temp_directory_path() / ( base + ".out" );
+    {
+        std::ofstream file(m.in);
+        file << m.out.string() << "\n" << f.str();
+    }
+    OOFEMTXTDataReader dr(m.in.string() );
+    m.problem = InstanciateProblem(dr, _processor, 0);
+    m.problem->checkProblemConsistency();
+    m.problem->init();
+    Element *e = m.problem->giveDomain(1)->giveElement(1);
+
+    FloatArray lc;
+    // the center of the element (the mean of its nodes)
+    Coordinates centre = { 0.525, 0.525, 0. };
+    CHECK(e->computeLocalCoordinates(lc, centre) );
+    // in the plane, but outside of the element
+    CHECK_FALSE(e->computeLocalCoordinates(lc, Coordinates { 2.5, 0.5, 0. }) );
+    // above the element, beyond half of the thickness
+    CHECK_FALSE(e->computeLocalCoordinates(lc, Coordinates { 0.525, 0.525, 0.2 }) );
+}
