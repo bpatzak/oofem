@@ -1,0 +1,49 @@
+tr2shell7_pressure01.out
+Tr2Shell7 cantilever under a pressure that follows the deformed surface (large deflection)
+# The pressure on Tr2Shell7 was not applied through sets, and its force had the area factor twice. Strip 1 x 0.2
+# (thickness 0.02, E = 1000), clamped at x = 0, pressure 0.002 in 4 steps, Newton with the tangent of every iteration
+# (manrmsteps 1). The pressure follows the configuration at the start of each step (the external forces are evaluated
+# once per step): 8 and 16 steps give tip deflections within 1e-4 of these (-0.18625, -0.18621 at the end), a dead
+# traction of the same size -0.18428. The tip deflection and in-plane displacement of the corners at the free end.
+# The 2 x 1 mesh is coarse and stiff (membrane locking; finer meshes give about -0.36 for the pressure, the elastica
+# -0.340 for the dead load), so the deck checks the load path and the convergence, not the converged deflection.
+# (The previous tangent of the pressure, added in the wrong order, made Newton diverge; it is no longer added.)
+StaticStructural nsteps 4 rtolf 1.e-10 maxiter 30 manrmsteps 1 nmodules 1
+errorcheck
+domain 3dDirShell
+OutputManager tstep_all dofman_all element_all
+ndofman 15 nelem 4 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 1 nset 3
+node      1 coords 3  0.00           0.           0.
+node      2 coords 3  0.50           0.           0.
+node      3 coords 3  1.00           0.           0.
+node      4 coords 3  0.00  0.200000003           0.
+node      5 coords 3  0.50  0.200000003           0.
+node      6 coords 3  1.00  0.200000003           0.
+node      7 coords 3  0.25           0.           0.
+node      8 coords 3  0.50  0.100000001           0.
+node      9 coords 3  0.25  0.100000001           0.
+node     10 coords 3  0.25  0.200000003           0.
+node     11 coords 3  0.00  0.100000001           0.
+node     12 coords 3  0.75           0.           0.
+node     13 coords 3  1.00  0.100000001           0.
+node     14 coords 3  0.75  0.100000001           0.
+node     15 coords 3  0.75  0.200000003           0.
+Tr2Shell7 1     nodes   6   1  2  5  7  8  9
+Tr2Shell7 2     nodes   6   5  4  1 10 11  9
+Tr2Shell7 3     nodes   6   2  3  6 12 13 14
+Tr2Shell7 4     nodes   6   6  5  2 15  8 14
+layeredCS 1 nlayers 1 layermaterials 1 1 thicks 1 2.e-2 nintegrationpoints 2 set 1
+IsoLE 1 d 1. E 1e3 n 0.0 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 7 1 2 3 15 16 17 18 values 7 0. 0. 0. 0. 0. 0. 0. set 2
+ConstantPressureLoad 2 loadTimeFunction 1 components 1 0.002 set 3
+PiecewiseLinFunction 1 nPoints 2 t 2 0. 4. f(t) 2 0. 1.
+Set 1 elementranges {(1 4)}
+Set 2 nodes 3 1 4 11
+Set 3 elementboundaries 8 1 1 2 1 3 1 4 1
+#%BEGIN_CHECK% tolerance 1.e-6
+#NODE tStep 2 number 3 dof 3 unknown d value -1.23531013e-01
+#NODE tStep 4 number 3 dof 1 unknown d value -2.13141096e-02
+#NODE tStep 4 number 3 dof 3 unknown d value -1.86302382e-01
+#NODE tStep 4 number 6 dof 1 unknown d value -2.11354345e-02
+#NODE tStep 4 number 6 dof 3 unknown d value -1.85236722e-01
+#%END_CHECK%

@@ -116,6 +116,9 @@ protected:
     // External loads
     // Overloaded, as the element is using enhanced approximation 
     void computeBoundaryEdgeLoadVector(FloatArray &answer, BoundaryLoad *load, int boundary, CharType type, ValueModeType mode, TimeStep *tStep, bool global) override;
+    /// Surface loads are not supported: the pressure of Shell7Base acts on the continuous DOFs only (the enriched
+    /// part is not implemented), and the surface vector would not match the full element location array below.
+    void computeBoundarySurfaceLoadVector(FloatArray &answer, BoundaryLoad *load, int boundary, CharType type, ValueModeType mode, TimeStep *tStep, bool global = true) override;
     // overloaded, the computeBoundaryEdgeLoadVector returns full element DOFs
     void giveBoundaryLocationArray(IntArray &locationArray, const IntArray &bNodes, const UnknownNumberingScheme &s, IntArray *dofIdArray) override
     { this->giveLocationArray (locationArray, s, dofIdArray);}

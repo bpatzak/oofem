@@ -103,6 +103,15 @@ public:
 
     // Overloaded, as the element is using enhanced approximation
     void computeBoundaryEdgeLoadVector(FloatArray &answer, BoundaryLoad *load, int boundary, CharType type, ValueModeType mode, TimeStep *tStep, bool global) override;
+    /**
+     * The load vector of a surface load on the mid-surface (surface 1; 0 in the older element boundaryloads):
+     * ConstantPressureLoad acts normal to the deformed surface at its load offset (computePressureForce; StaticStructural
+     * and NRSolver without soldepextforces evaluate the external forces once per step, so the pressure follows the
+     * configuration at the start of the step; no tangent is added to the stiffness, see computeStiffnessMatrix),
+     * ConstantSurfaceLoad gives a traction (force per unit initial area, its components assigned by its dofs 1-3, in
+     * the global coordinate system). In the element DOF order, which is that of the surface.
+     */
+    void computeBoundarySurfaceLoadVector(FloatArray &answer, BoundaryLoad *load, int boundary, CharType type, ValueModeType mode, TimeStep *tStep, bool global = true) override;
 
     void computeConstitutiveMatrix_dPdF_At(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override
     { OOFEM_ERROR("calling of this funciton is not allowed"); }

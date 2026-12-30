@@ -595,7 +595,7 @@ dofs), an extensible director field (3 dofs) and a seventh dof representing inho
 thickness strain. This last parameter is included in the model in order to deal with
 volumetric/Poisson lock effects.
 
-The element features are summarized in :numref:`quad1mindlinsummary`.
+The element features are summarized in :numref:`tr2shell7summary`.
 
 .. table:: tr2shell7 element summary
    :name: tr2shell7summary
@@ -620,7 +620,14 @@ The element features are summarized in :numref:`quad1mindlinsummary`.
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | This element must be used with a Layered cross section.                                      |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Loads                    | Edge loads, constant pressure loads and surface loads are supported.                         |
+   | Loads                    | Edge loads, constant pressure loads and surface loads are supported. A surface load acts on  |
+   |                          | the mid-surface (or the surface at its load offset) as surface 1 of a set (elementboundaries)|
+   |                          | or surface 0 of the element boundaryloads. ConstantPressureLoad acts along -g1 x g2 (against |
+   |                          | the normal by the node order) of the deformed surface; the external forces of                |
+   |                          | StaticStructural (and NRSolver without soldepextforces) are evaluated once per step, so it   |
+   |                          | follows the configuration at the start of each step. ConstantSurfaceLoad gives a traction per|
+   |                          | unit initial area, its components assigned by its dofs (1, 2, 3), in the global coordinate   |
+   |                          | system only (cstype 0). The XFEM variant (tr2shell7xfem) does not support surface loads.     |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Nlgeo                    | Not applicable. The implementation is for large defomrations and hence geometrical           |
    |                          | nonlinearities will always be present, regardless the value of Nlgeo.                        |
@@ -632,7 +639,9 @@ The element features are summarized in :numref:`quad1mindlinsummary`.
    | Tests/Examples           | `benchmark/sm/tr2shell7.in                                                                   |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/benchmark/sm/tr2shell7.in>`_,    |
    |                          | `sm/staggeredsolver.in                                                                       |
-   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/staggeredsolver.in>`_         |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/staggeredsolver.in>`_,        |
+   |                          | ``tests/regression/sm/tr2shell7_surfaceload01.in``,                                          |
+   |                          | ``tests/regression/sm/tr2shell7_pressure01.in``                                              |
    +--------------------------+----------------------------------------------------------------------------------------------+
 
 \subsubsection MITC4Shell Element A four-node quadrilateral shell element formulated

@@ -88,7 +88,10 @@ public:
     double surfaceEvalNormal(FloatArray &answer, int isurf, const FloatArray &lcoords, const FEICellGeometry &cellgeo) const override;
     void surfaceLocal2global(Coordinates &answer, int isurf, const FloatArray &lcoords, const FEICellGeometry &cellgeo) const override;
     double surfaceGiveTransformationJacobian(int isurf, const FloatArray &lcoords, const FEICellGeometry &cellgeo) const override;
-    IntArray computeLocalSurfaceMapping(int iedge) const override;
+    IntArray computeLocalSurfaceMapping(int isurf) const override;
+    /// The generic boundaries of the shell interpolation are its edges (boundary geometry EGT_line_2), as used by the
+    /// XFEM code; the surface loads take the surface (the triangle) through boundarySurfaceGiveNodes.
+    IntArray boundaryGiveNodes(int boundary, const Element_Geometry_Type) const override { return this->computeLocalEdgeMapping(boundary); }
     void surfaceEvalBaseVectorsAtG1G2(FloatArray &G1, FloatArray &G2, const FloatArray &lcoords, const FEICellGeometry &cellgeo) const ;
     void surfaceGiveJacobianMatrixAt(FloatMatrix &jacobianMatrix, const FloatArray &lcoords, const FEICellGeometry &cellgeo) const ;
 

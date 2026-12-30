@@ -1447,6 +1447,16 @@ Shell7BaseXFEM :: computeMassMatrixNum(FloatMatrix &answer, TimeStep *tStep)
 #endif
 }
 
+void Shell7BaseXFEM :: computeBoundarySurfaceLoadVector(FloatArray &answer, BoundaryLoad *load, int boundary, CharType type, ValueModeType mode, TimeStep *tStep, bool global)
+{
+    answer.clear();
+    if ( type != ExternalForcesVector ) {
+        return;
+    }
+    OOFEM_ERROR("element %d: surface loads are not supported by the XFEM shell elements (the enriched part)", this->giveLabel() );
+}
+
+
 void Shell7BaseXFEM :: computeBoundaryEdgeLoadVector(FloatArray &answer, BoundaryLoad *load, int boundary, CharType type, ValueModeType mode, TimeStep *tStep, bool global)
 {
   //@todo present formulation returns edge vector localized into element vector, efficient implementation can return only dofs related to edge (bp)

@@ -426,20 +426,13 @@ Shell7Base :: computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode,
     this->computeBulkTangentMatrix(answer, solVec, tStep);
 
 
-    // Add contribution due to pressure load ///@todo should later be compted by the load
-    int nLoads = this->boundaryLoadArray.giveSize() / 2;
-
-    for ( int i = 1; i <= nLoads; i++ ) {     // For each pressure load that is applied
-        int load_number = this->boundaryLoadArray.at(2 * i - 1);
-        int iSurf = this->boundaryLoadArray.at(2 * i);         // load_id
-        Load *load = this->domain->giveLoad(load_number);
-
-        if ( dynamic_cast< ConstantPressureLoad * >( load ) ) {
-            FloatMatrix K_pressure;
-            this->computePressureTangentMatrix(K_pressure, load, iSurf, tStep);
-            answer.add(K_pressure); // Should assemble with ordering
-        }
-    }
+    // No tangent of the pressure loads: the pressure follows the deformed surface, but StaticStructural (and NRSolver
+    // without soldepextforces) evaluates the external forces once per step, in the configuration at its start (the
+    // load lags one step), so its tangent does not belong to the Newton iteration: with it the iteration converged
+    // slower, and added in the wrong order (the order of the solution vector instead of the element DOFs) it
+    // diverged. With soldepextforces (external forces evaluated in every iteration) the pressure is a true follower
+    // load and its tangent would be needed for quadratic convergence; it is not implemented (see
+    // computePressureTangentMatrix).
 
 }
 
@@ -606,6 +599,9 @@ Shell7Base :: computeLinearizedStiffness(GaussPoint *gp, StructuralMaterial *mat
 void
 Shell7Base :: computePressureTangentMatrix(FloatMatrix &answer, Load *load, const int iSurf, TimeStep *tStep)
 {
+    // Not used (see computeStiffnessMatrix). Before it is used again: the matrix is in the order of the solution
+    // vector (assemble it with giveOrderingDofTypes), it is +dF_ext/du while the Newton tangent needs -dF_ext/du (to be
+    // confirmed by a finite difference of computePressureForce), and it is not scaled by the load level.
     // Computes tangent matrix associated with the linearization of pressure loading. Assumes constant pressure.
     ConstantPressureLoad* pLoad = dynamic_cast< ConstantPressureLoad * >( load );
     
@@ -651,10 +647,10 @@ Shell7Base :: computePressureTangentMatrix(FloatMatrix &answer, Load *load, cons
         L.beTProductOf(lambdaN, W2L);
         L.times( -pressure.at(1) );
 
-        // Tangent matrix (K = N^T*L*B*dA)
+        // Tangent matrix (K = N^T*L*B*dA), per unit area of the parent triangle as the pressure force
         LB.beProductOf(L,B);
         NLB.beTProductOf(N,LB);
-        double dA = this->computeAreaAround(ip, xi);
+        double dA = ip->giveWeight();
         answer.add(dA, NLB);
     }
 }
@@ -1093,6 +1089,19 @@ void Shell7Base :: computeBoundaryEdgeLoadVector(FloatArray &answer, BoundaryLoa
 }
 
 
+void
+Shell7Base :: computeBoundarySurfaceLoadVector(FloatArray &answer, BoundaryLoad *load, int boundary, CharType type, ValueModeType mode, TimeStep *tStep, bool global)
+{
+    answer.clear();
+    if ( type != ExternalForcesVector ) {
+        return;
+    }
+    FloatArray solVec;
+    this->giveUpdatedSolutionVector(solVec, tStep);
+    this->computePressureForce(answer, solVec, boundary, load, tStep, mode);
+}
+
+
 /*
 void
 Shell7Base :: computeSurfaceLoadVectorAt(FloatArray &answer, Load *load,
@@ -1130,14 +1139,24 @@ Shell7Base :: computePressureForce(FloatArray &answer, FloatArray solVec, const 
         //printf("sLoad xi = %e \n",xi);
     } 
     
+    if ( surfLoad->giveCoordSystMode() != Load :: CST_Global ) {
+        // the traction is assigned to the global components by the load's dofs (a local system is not implemented)
+        OOFEM_ERROR("element %d: surface load %d: only loads in the global coordinate system (cstype 0) are supported",
+                    this->giveLabel(), surfLoad->giveNumber() );
+    }
     int nPointsTri = 6; //todo generalize
-    auto iRule = std::make_unique<GaussIntegrationRule>(1, this);
-//     iRule->SetUpPointsOnWedge(nPointsTri, 1, _3dMat); //@todo replce with triangle which has a xi3-coord
-    iRule->SetUpPointsOnTriangle(nPointsTri, _3dMat);
+    GaussIntegrationRule iRuleSurf(1, this);
+    iRuleSurf.SetUpPointsOnTriangle(nPointsTri, _3dMat);
+    GaussIntegrationRule *iRule = & iRuleSurf;
     
     
     FloatMatrix N, B, lambda;
     FloatArray Fp, fp, genEps, genEpsC, traction, solVecC;
+    // the continuous solution for the current base vectors (solVec differs from it in the XFEM elements)
+    this->giveUpdatedSolutionVector(solVecC, tStep);
+    // the pressure traction p g1 x g2 is per unit area of the parent triangle (it contains the area change), so only
+    // the weight; the traction of ConstantSurfaceLoad is per unit initial area of the (offset) surface
+    const bool isPressure = dynamic_cast< ConstantPressureLoad * >( surfLoad ) != nullptr;
 
     for ( auto *ip: *iRule ) { // rule #2 for surface integration
         FloatArrayF<3> lCoords = {
@@ -1148,7 +1167,6 @@ Shell7Base :: computePressureForce(FloatArray &answer, FloatArray solVec, const 
         double zeta = giveGlobalZcoord( lCoords );
         this->computeBmatrixAt(lCoords, B);
         this->computeNmatrixAt(lCoords, N);
-        this->giveUpdatedSolutionVector(solVecC, tStep);
         genEpsC.beProductOf(B, solVecC);
         this->computePressureForceAt(ip, traction, iSurf, genEpsC, surfLoad, tStep, mode);
 
@@ -1156,7 +1174,7 @@ Shell7Base :: computePressureForce(FloatArray &answer, FloatArray solVec, const 
         lambda = this->computeLambdaNMatrix(genEps, zeta);
         fp.beTProductOf(lambda,traction);
 
-        double dA = this->computeAreaAround(ip, xi);
+        double dA = isPressure ? ip->giveWeight() : this->computeAreaAround(ip, xi);
 
         Fp.plusProduct(N, fp, dA);
     }
@@ -1171,8 +1189,8 @@ Shell7Base :: computePressureForceAt(GaussPoint *gp, FloatArray &traction, const
 {
     // Computes pressure loading. Acts normal to the current (deformed) surface.
     //@todo traction load should be moved outside this method
-    if ( iSurf != 0 ) {
-        OOFEM_ERROR("incompatible load surface must be 0 for this element");
+    if ( iSurf != 0 && iSurf != 1 ) {
+        OOFEM_ERROR("wrong load surface %d: the mid-surface is surface 1 (0 in element boundaryloads)", iSurf);
     }
 
     FloatArray load;
@@ -1198,9 +1216,17 @@ Shell7Base :: computePressureForceAt(GaussPoint *gp, FloatArray &traction, const
         surfLoad->computeValueAt(tempTraction, tStep, lcoords, mode);        // traction vector
         traction.resize(3);
         traction.zero();
-        //IntArray sLoadDofIDs = sLoad->giveDofIDs();
-        //sLoadDofIDs.printYourself("sLoadDofIDs");
-        traction.assemble(tempTraction,sLoad->giveDofIDs());
+        // the components are assigned to the displacements by the load's dofs (D_u, D_v, D_w: 1, 2, 3)
+        const IntArray &dofIDs = sLoad->giveDofIDs();
+        bool validDofs = dofIDs.giveSize() > 0 && dofIDs.giveSize() == tempTraction.giveSize();
+        for ( int id : dofIDs ) {
+            validDofs = validDofs && id >= 1 && id <= 3;
+        }
+        if ( !validDofs ) {
+            OOFEM_ERROR("element %d: surface load %d needs dofs among 1, 2, 3 (D_u, D_v, D_w), one per component",
+                        this->giveLabel(), surfLoad->giveNumber() );
+        }
+        traction.assemble(tempTraction, dofIDs);
     } else {
         OOFEM_ERROR("incompatible load type");
     }

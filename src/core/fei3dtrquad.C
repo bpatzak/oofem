@@ -376,10 +376,12 @@ FEI3dTrQuad :: surfaceGiveTransformationJacobian(int isurf, const FloatArray &lc
 IntArray
 FEI3dTrQuad :: computeLocalSurfaceMapping(int isurf) const
 {
-    //surfNodes.setValues(6, 1, 2, 3, 4, 5, 6);
-    //surfNodes = {1, 2, 3, 4, 5, 6};
-    ///@todo - fix wrt xfem
-    return computeLocalEdgeMapping(isurf);
+    // the surface of the shell interpolation is the triangle itself (surface 1; 0 in the older element boundary
+    // loads of the shells): all six nodes (it returned the nodes of the edge isurf)
+    if ( isurf != 0 && isurf != 1 ) {
+        OOFEM_ERROR("wrong surface number %d (the triangle is surface 1)", isurf);
+    }
+    return { 1, 2, 3, 4, 5, 6 };
 
 }
 
