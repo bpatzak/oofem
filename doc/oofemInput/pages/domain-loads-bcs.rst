@@ -429,6 +429,14 @@ A constant surface load or boundary condition.
     Offset of the load application point from the surface, along the surface
     normal.
 
+On structural elements the load gives one component per DOF of the element at
+its nodes, in their order (w, theta_x, theta_y for plates; the six components
+of forces and moments for shells).  For the shells and membranes in 3D the
+local system (:param:`csType` = 1) is that of the element (local z normal to the
+element by the node order, local x element specific, e.g. along the edge from
+node 1 to node 2), so that a pressure on a curved shell is the component -p
+along local z.
+
 LinearEdgeLoad
 ~~~~~~~~~~~~~~
 
@@ -479,7 +487,8 @@ configurable.
 :param:`intensityfunction{in}`
     Number of the function defining the flux intensity.  The function is
     defined in the global coordinate system as a function of position — the
-    ``x`` array variable — and time — the ``t`` variable.
+    ``x`` array variable (in 3D also for shells, whose interpolation is 2D) —
+    and time — the ``t`` variable.
 
 :optparam:`geomtype{in}`
     Type of geometry the flux is applied to: ``4`` for a surface flux (the

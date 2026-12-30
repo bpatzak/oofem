@@ -401,7 +401,15 @@ functions of the surface, or that interpolates them otherwise, overrides it
 from the Jacobian of the surface of the interpolation; a shell or membrane in
 3D with a 2D interpolation, which uses the global x and y coordinates, would
 get the projected area, so these elements return the area in their own plane,
-without the thickness (`computeSurfaceVolumeAround`).
+without the thickness (`computeSurfaceVolumeAround`). A load in the local
+coordinate system (cstype 1) is rotated by `computeLoadLSToLRotationMatrix` to
+the system of the load vector components; for the shells and membranes in 3D,
+whose load vector has global components, that is the rotation from the element
+axes to the global axes (`giveElementToGlobalLoadRotation`). A load defined in
+global coordinates (FT_Global) is evaluated at the point of the integration
+point, which for a 2D interpolation is computed from the coordinates of the
+surface nodes in 3D (the boundary mapping of a 2D interpolation is that of an
+edge, in x and y).
 
 Material orientation
 --------------------

@@ -94,6 +94,13 @@ public:
     /// The area around a point of the surface (the element itself), in the plane of the element: the default
     /// takes the 2D interpolation in the global x, y coordinates, the projected area of an inclined element.
     double computeSurfaceVolumeAround(GaussPoint *gp, int iSurf) override { return this->computeVolumeAround(gp); }
+    /// The rotation of the load components of a surface load in the local c.s. (cstype 1: the element axes) to the
+    /// global axes of the load vector.
+    int computeLoadLSToLRotationMatrix(FloatMatrix &answer, int iSurf, GaussPoint *gp) override
+    {
+        giveElementToGlobalLoadRotation(answer, *plate->computeGtoLRotationMatrix(), 6);
+        return 1;
+    }
     bool giveRotationMatrix(FloatMatrix &answer) override;
 
     void updateYourself(TimeStep *tStep) override;

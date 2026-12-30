@@ -308,30 +308,56 @@ void StructuralElement :: computeBoundarySurfaceLoadVector(FloatArray &answer, B
     FloatMatrix n, T;
     FloatArray force;
     Coordinates globalIPcoords;
-    //int nsd = fei->giveNsd();
+    const bool interpolation2d = fei->giveNsd(this->giveGeometryType() ) == 2;
+    const IntArray bNodes = this->giveBoundarySurfaceNodes(boundary);
 
     std :: unique_ptr< IntegrationRule >iRule(this->giveBoundarySurfaceIntegrationRule(load->giveApproxOrder(), boundary) );
 
     for ( GaussPoint *gp : * iRule ) {
         const FloatArray &lcoords = gp->giveNaturalCoordinates();
 
+        // Construct n-matrix
+        this->computeSurfaceNMatrix(n, boundary, lcoords); // to allow adaptation on element level
+
         if ( load->giveFormulationType() == Load :: FT_Entity ) {
             load->computeValueAt(force, tStep, lcoords, mode);
         } else {
-            fei->boundaryLocal2Global(globalIPcoords, boundary, lcoords, FEIElementGeometryWrapper(this) );
+            if ( interpolation2d ) {
+                // the boundary mapping of a 2D interpolation is that of an edge (boundaryLocal2Global), not of the
+                // surface, and in x, y only: the point in 3D from the coordinates of the surface nodes (isoparametric)
+                fei->boundarySurfaceEvalN(n_vec, boundary, lcoords, FEIElementGeometryWrapper(this) );
+                globalIPcoords = Coordinates { 0., 0., 0. };
+                for ( int i = 1; i <= bNodes.giveSize(); i++ ) {
+                    const auto &x = this->giveNode( bNodes.at(i) )->giveCoordinates();
+                    for ( int j = 1; j <= std::min(3, x.giveSize() ); j++ ) {
+                        globalIPcoords.at(j) += n_vec.at(i) * x.at(j);
+                    }
+                }
+            } else {
+                fei->boundaryLocal2Global(globalIPcoords, boundary, lcoords, FEIElementGeometryWrapper(this) );
+            }
             load->computeValueAt(force, tStep, globalIPcoords, mode);
         }
 
-        ///@todo Make sure this part is correct.
+        // one component per row of the n-matrix, in the c.s. of the load (checked before a rotation of the components)
+        if ( force.giveSize() != n.giveNumberOfRows() ) {
+            OOFEM_ERROR("the surface load %d has %d component(s), but element %d needs %d (one per DOF of its nodes, in their order)",
+                        load->giveNumber(), force.giveSize(), this->giveLabel(), n.giveNumberOfRows() );
+        }
+
         // We always want the global values in the end, so we might as well compute them here directly:
         // transform force
         if ( load->giveCoordSystMode() == Load :: CST_Global ) {
             // then just keep it in global c.s
         } else {
-            ///@todo Support this...
-            // transform from local boundary to element local c.s
+            // transform from the local surface c.s. to the c.s. of the load vector components (global for the shells
+            // and membranes in 3D, whose load vector has global components; see giveElementToGlobalLoadRotation)
             // uncommented since the other (now commented) approach did not work correctly
             if ( this->computeLoadLSToLRotationMatrix(T, boundary, gp) ) {
+                if ( T.giveNumberOfColumns() != force.giveSize() || T.giveNumberOfRows() != n.giveNumberOfRows() ) {
+                    OOFEM_ERROR("element %d: the rotation of the local surface load %d does not match its components",
+                                this->giveLabel(), load->giveNumber() );
+                }
                 force.rotatedWith(T, 'n');
             }
             // then to global c.s
@@ -340,19 +366,27 @@ void StructuralElement :: computeBoundarySurfaceLoadVector(FloatArray &answer, B
             //}
         }
 
-        // Construct n-matrix
-        this->computeSurfaceNMatrix(n, boundary, lcoords); // to allow adaptation on element level
-        if ( force.giveSize() != n.giveNumberOfRows() ) {
-            OOFEM_ERROR("the surface load %d has %d component(s), but element %d needs %d (one per DOF of its nodes, in their order)",
-                        load->giveNumber(), force.giveSize(), this->giveLabel(), n.giveNumberOfRows() );
-        }
-
         ///@todo Some way to ask for the thickness at a global coordinate maybe?
         double thickness = 1.0; // Should be the circumference for axisymm-elements.
         double dV = thickness * this->computeSurfaceVolumeAround(gp, boundary);
         answer.plusProduct(n, force, dV);
     }
 }
+
+void
+StructuralElement :: giveElementToGlobalLoadRotation(FloatMatrix &answer, const FloatMatrix &GtoL, int ncomp)
+{
+    answer.resize(ncomp, ncomp);
+    answer.zero();
+    for ( int b = 0; b < ncomp; b += 3 ) {
+        for ( int i = 1; i <= 3; i++ ) {
+            for ( int j = 1; j <= 3; j++ ) {
+                answer.at(b + i, b + j) = GtoL.at(j, i); // a global component is the sum over the local axes
+            }
+        }
+    }
+}
+
 
 double
 StructuralElement :: computeSurfaceVolumeAround(GaussPoint *gp, int iSurf)

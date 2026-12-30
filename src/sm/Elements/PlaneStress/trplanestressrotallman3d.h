@@ -85,6 +85,13 @@ protected:
     /// thickness (the default takes the 2D interpolation in the global x, y coordinates: the projected area).
     double computeSurfaceVolumeAround(GaussPoint *gp, int iSurf) override
     { return this->computeVolumeAround(gp) / this->giveStructuralCrossSection()->give(CS_Thickness, gp); }
+    /// The rotation of the load components of a surface load in the local c.s. (cstype 1: the element axes) to the
+    /// global axes of the load vector.
+    int computeLoadLSToLRotationMatrix(FloatMatrix &answer, int iSurf, GaussPoint *gp) override
+    {
+        giveElementToGlobalLoadRotation(answer, *this->computeGtoLRotationMatrix(), 6);
+        return 1;
+    }
     /**
      * The characteristic tensor (3x3) at the integration point, in the element or the global axes: the membrane
      * forces (stresses times the thickness, force per unit length; printed as the stresses of the element) or the

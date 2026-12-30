@@ -434,7 +434,9 @@ TrPlaneStrRot3d :: computeSurfaceVolumeAround(GaussPoint *gp, int iSurf)
 int
 TrPlaneStrRot3d :: computeLoadLSToLRotationMatrix(FloatMatrix &answer, int isurf, GaussPoint *gp)
 {
-    return 0;
+    // the element axes to the global axes: the load vector has global components
+    giveElementToGlobalLoadRotation(answer, *this->computeGtoLRotationMatrix(), 6);
+    return 1;
 }
 
 

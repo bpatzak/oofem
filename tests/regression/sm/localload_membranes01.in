@@ -1,0 +1,88 @@
+localload_membranes01.out
+Surface loads in the local c.s. on trplanestrrot3d, trplanestressrotallman3d and linquad3dplanestress
+# A surface load in the local coordinate system of the element (cstype 1) was applied as if global: the shells and
+# membranes in 3D now rotate it from their axes to the global axes (local z normal to the element by the node order,
+# local x along the edge from node 1 to node 2). Per unit area the forces 0.3, 0.2, -1 along local x, y, z and, for
+# the two triangles, the moments 0.1, -0.05, 0.02 about them (linquad3dplanestress has forces only),
+# on elements inclined by 30 degrees about x and turned by 0.4 about z. All nodes fixed: the reactions are minus
+# the consistent nodal loads, the load in global components times area / number of nodes.
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 3dShell
+OutputManager tstep_all dofman_all element_all
+ndofman 10 nelem 3 ncrosssect 1 nmat 1 nbc 4 nic 0 nltf 1 nset 5
+node 1 coords 3 0 0 0
+node 2 coords 3 0.921060994002885 0.389418342308651 0
+node 3 coords 3 -0.337246177138916 0.797662219241445 0.5
+node 4 coords 3 2 0 0
+node 5 coords 3 2.92106099400289 0.389418342308651 0
+node 6 coords 3 1.66275382286108 0.797662219241445 0.5
+node 7 coords 3 4 0 0
+node 8 coords 3 4.92106099400289 0.389418342308651 0
+node 9 coords 3 4.58381481686397 1.1870805615501 0.5
+node 10 coords 3 3.66275382286108 0.797662219241445 0.5
+trplanestrrot3d 1 nodes 3 1 2 3
+trplanestressrotallman3d 2 nodes 3 4 5 6
+linquad3dplanestress 3 nodes 4 7 8 9 10
+SimpleCS 1 thick 0.01 material 1 set 1 drilltype 1
+IsoLE 1 d 1. E 1000. n 0.2 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0. set 2
+ConstantSurfaceLoad 2 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 components 6 0.3 0.2 -1 0.1 -0.05 0.02 cstype 1 set 3
+BoundaryCondition 3 loadTimeFunction 1 dofs 3 1 2 3 values 3 0. 0. 0. set 4
+ConstantSurfaceLoad 4 loadTimeFunction 1 dofs 3 1 2 3 components 3 0.3 0.2 -1 cstype 1 set 5
+ConstantFunction 1 f(t) 1.0
+Set 1 allElements
+Set 2 nodes 6 1 2 3 4 5 6
+Set 3 elementboundaries 4 1 1 2 1
+Set 4 nodes 4 7 8 9 10
+Set 5 elementboundaries 2 3 1
+#%BEGIN_CHECK% tolerance 1.e-8
+#REACTION tStep 1 number 1 dof 1 value -2.3599819365e-03
+#REACTION tStep 1 number 1 dof 2 value -1.2281474059e-01
+#REACTION tStep 1 number 1 dof 3 value 1.2767090063e-01
+#REACTION tStep 1 number 1 dof 4 value -1.8810431947e-02
+#REACTION tStep 1 number 1 dof 5 value 1.6919811119e-03
+#REACTION tStep 1 number 1 dof 6 value 1.2799153207e-03
+#REACTION tStep 1 number 2 dof 1 value -2.3599819365e-03
+#REACTION tStep 1 number 2 dof 2 value -1.2281474059e-01
+#REACTION tStep 1 number 2 dof 3 value 1.2767090063e-01
+#REACTION tStep 1 number 2 dof 4 value -1.8810431947e-02
+#REACTION tStep 1 number 2 dof 5 value 1.6919811119e-03
+#REACTION tStep 1 number 2 dof 6 value 1.2799153207e-03
+#REACTION tStep 1 number 3 dof 1 value -2.3599819365e-03
+#REACTION tStep 1 number 3 dof 2 value -1.2281474059e-01
+#REACTION tStep 1 number 3 dof 3 value 1.2767090063e-01
+#REACTION tStep 1 number 3 dof 4 value -1.8810431947e-02
+#REACTION tStep 1 number 3 dof 5 value 1.6919811119e-03
+#REACTION tStep 1 number 3 dof 6 value 1.2799153207e-03
+#REACTION tStep 1 number 4 dof 1 value -2.3599819365e-03
+#REACTION tStep 1 number 4 dof 2 value -1.2281474059e-01
+#REACTION tStep 1 number 4 dof 3 value 1.2767090063e-01
+#REACTION tStep 1 number 4 dof 4 value -1.8810431947e-02
+#REACTION tStep 1 number 4 dof 5 value 1.6919811119e-03
+#REACTION tStep 1 number 4 dof 6 value 1.2799153207e-03
+#REACTION tStep 1 number 5 dof 1 value -2.3599819365e-03
+#REACTION tStep 1 number 5 dof 2 value -1.2281474059e-01
+#REACTION tStep 1 number 5 dof 3 value 1.2767090063e-01
+#REACTION tStep 1 number 5 dof 4 value -1.8810431947e-02
+#REACTION tStep 1 number 5 dof 5 value 1.6919811119e-03
+#REACTION tStep 1 number 5 dof 6 value 1.2799153207e-03
+#REACTION tStep 1 number 6 dof 1 value -2.3599819365e-03
+#REACTION tStep 1 number 6 dof 2 value -1.2281474059e-01
+#REACTION tStep 1 number 6 dof 3 value 1.2767090063e-01
+#REACTION tStep 1 number 6 dof 4 value -1.8810431947e-02
+#REACTION tStep 1 number 6 dof 5 value 1.6919811119e-03
+#REACTION tStep 1 number 6 dof 6 value 1.2799153207e-03
+#REACTION tStep 1 number 7 dof 1 value -3.5399729047e-03
+#REACTION tStep 1 number 7 dof 2 value -1.8422211089e-01
+#REACTION tStep 1 number 7 dof 3 value 1.9150635095e-01
+#REACTION tStep 1 number 8 dof 1 value -3.5399729047e-03
+#REACTION tStep 1 number 8 dof 2 value -1.8422211089e-01
+#REACTION tStep 1 number 8 dof 3 value 1.9150635095e-01
+#REACTION tStep 1 number 9 dof 1 value -3.5399729047e-03
+#REACTION tStep 1 number 9 dof 2 value -1.8422211089e-01
+#REACTION tStep 1 number 9 dof 3 value 1.9150635095e-01
+#REACTION tStep 1 number 10 dof 1 value -3.5399729047e-03
+#REACTION tStep 1 number 10 dof 2 value -1.8422211089e-01
+#REACTION tStep 1 number 10 dof 3 value 1.9150635095e-01
+#%END_CHECK%

@@ -848,7 +848,9 @@ TR_SHELL11 :: computeSurfaceVolumeAround(GaussPoint *gp, int iSurf)
 int
 TR_SHELL11 :: computeLoadLSToLRotationMatrix(FloatMatrix &answer, int isurf, GaussPoint *gp)
 {
-    return 0;
+    // the element axes to the global axes: the load vector has global components
+    giveElementToGlobalLoadRotation(answer, *this->computeGtoLRotationMatrix(), 6);
+    return 1;
 }
 
 

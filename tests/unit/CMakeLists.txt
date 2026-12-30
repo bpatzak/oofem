@@ -66,6 +66,28 @@ catch_discover_tests(test_floatmatrix_solve
 )
 set_tests_properties(${floatmatrix_solve_unit_tests} PROPERTIES LABELS "unit" )
 
+if (USE_SM)
+    add_executable(test_surfaceload test_surfaceload.C)
+    target_link_libraries(test_surfaceload PRIVATE Catch2::Catch2WithMain liboofem)
+    if (WIN32)
+        add_custom_command(
+            TARGET test_surfaceload
+            POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:liboofem>
+                $<TARGET_FILE_DIR:test_surfaceload>
+            COMMENT "Copying oofem.dll to test directory to fix Exit code 0xc0000135"
+        )
+    endif()
+    catch_discover_tests(test_surfaceload
+        TEST_LIST surfaceload_unit_tests
+        PROPERTIES
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
+            LABELS "unit"
+    )
+    set_tests_properties(${surfaceload_unit_tests} PROPERTIES LABELS "unit" )
+endif()
+
 add_executable(test_floatmatrix_jaco test_floatmatrix_jaco.C)
 target_link_libraries(test_floatmatrix_jaco PRIVATE Catch2::Catch2WithMain liboofem)
 if (WIN32)

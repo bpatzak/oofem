@@ -171,6 +171,13 @@ private:
     void giveEdgeDofMapping(IntArray &answer, int iEdge) const override;
     void giveDofManDofIDMask(int inode, IntArray &) const override;
     double computeSurfaceVolumeAround(GaussPoint *gp, int iSurf) override;
+    /// The rotation of the load components of a surface load in the local c.s. (cstype 1: the element axes) to the
+    /// global axes of the load vector.
+    int computeLoadLSToLRotationMatrix(FloatMatrix &answer, int iSurf, GaussPoint *gp) override
+    {
+        giveElementToGlobalLoadRotation(answer, FloatMatrix(GtoLRotationMatrix), 6);
+        return 1;
+    }
     /// The Jacobian of the mid-surface in the element plane at the natural coordinates lcoords (area per unit area of
     /// the parent square).
     double computeMidSurfaceJacobian(const FloatArrayF< 2 > &lcoords);

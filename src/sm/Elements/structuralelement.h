@@ -629,6 +629,15 @@ protected:
         answer.clear();
         return 0;
     }
+    /**
+     * The rotation of load components from the axes of a shell or membrane element in 3D to the global axes, for
+     * the surface loads in the local coordinate system (cstype 1) of an element whose load vector has global
+     * components: blockdiag(R^T, R^T) for forces and moments, R^T for forces only.
+     * @param answer The rotation (ncomp x ncomp).
+     * @param GtoL The global to local rotation of the element (3x3, its rows are the element axes).
+     * @param ncomp The number of load components: 3 (forces) or 6 (forces and moments).
+     */
+    static void giveElementToGlobalLoadRotation(FloatMatrix &answer, const FloatMatrix &GtoL, int ncomp);
     //@}
 
 public:
