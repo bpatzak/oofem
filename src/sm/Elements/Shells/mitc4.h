@@ -199,6 +199,12 @@ private:
     /// Reports the text of printOutputAt (no structured output yet).
     void reportOutput(OutputWriter &writer, TimeStep *tStep) override { this->reportLegacyOutput(writer, tStep); }
     int computeGlobalCoordinates(Coordinates &answer, const FloatArray &lcoords) override;
+    /**
+     * The natural coordinates (r1, r2, r3) of the point coords (global): r1, r2 of its projection along the local z
+     * axis onto the mid-surface, r3 its distance from the mid-surface in units of half the thickness (exact for the
+     * directors along the local z axis, directortype 0; approximate off the mid-surface with tilted directors).
+     * @return True when the point lies in the element and within the thickness.
+     */
     bool computeLocalCoordinates(FloatArray &answer, const Coordinates &coords) override;
     double computeVolumeAround(GaussPoint *gp) override;
     std::array< FloatArrayF< 3 >, 3 >computeLocalBaseVectors();

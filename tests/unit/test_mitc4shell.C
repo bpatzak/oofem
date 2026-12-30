@@ -274,3 +274,55 @@ TEST_CASE("MITC4Shell: computeLocalCoordinates finds the points of the element",
     // above the element, beyond half of the thickness
     CHECK_FALSE(e->computeLocalCoordinates(lc, Coordinates { 0.525, 0.525, 0.2 }) );
 }
+
+TEST_CASE("MITC4Shell: computeLocalCoordinates gives the natural coordinates on a warped element", "[mitc4shell]")
+{
+    // the element "warped" (its local z axis is the global z, the nodes alternate 0.08 above and below z = 0) with
+    // SimpleCS thick 0.05: the natural coordinates r1, r2 of the projection onto the mid-surface and r3 the distance from
+    // the mid-surface in units of half the thickness (the element measured it from the plane through node 1 and returned
+    // the local x, y)
+    std::ostringstream f;
+    f.precision(17);
+    f << "mitc4shell\nLinearStatic nsteps 1\ndomain 3dShell\nOutputManager\n"
+      << "ndofman 4 nelem 1 ncrosssect 1 nmat 1 nbc 1 nic 0 nltf 1 nset 2\n";
+    for ( int i = 0; i < 4; i++ ) {
+        f << "node " << i + 1 << " coords 3 " << warped [ i ] [ 0 ] << " " << warped [ i ] [ 1 ] << " " << warped [ i ] [ 2 ] << "\n";
+    }
+    f << "mitc4shell 1 nodes 4 1 2 3 4\n" << simple << " set 1\n"
+      << "IsoLE 1 d 1. E 1000. n 0.3 tAlpha 0.\n"
+      << "BoundaryCondition 1 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0. set 2\n"
+      << "ConstantFunction 1 f(t) 1.0\nSet 1 elements 1 1\nSet 2 nodes 4 1 2 3 4\n";
+    Model m;
+    static const auto processTag = std::random_device {}();
+    const std::string base = "oofem_test_mitc4shell_lcw_" + std::to_string(processTag);
+    m.in = std::filesystem::temp_directory_path() / ( base + ".in" );
+    m.out = std::filesystem::temp_directory_path() / ( base + ".out" );
+    {
+        std::ofstream file(m.in);
+        file << m.out.string() << "\n" << f.str();
+    }
+    OOFEMTXTDataReader dr(m.in.string() );
+    m.problem = InstanciateProblem(dr, _processor, 0);
+    m.problem->checkProblemConsistency();
+    m.problem->init();
+    Element *e = m.problem->giveDomain(1)->giveElement(1);
+
+    FloatArray lc;
+    // points of the mid-surface: back to their natural coordinates, r3 = 0
+    for ( auto [ r1, r2 ] : { std::array< double, 2 > { 0., 0. }, { 0.3, -0.4 }, { -0.9, 0.8 } } ) {
+        INFO("r1 " << r1 << ", r2 " << r2);
+        Coordinates x;
+        e->computeGlobalCoordinates(x, Vec3(r1, r2, 0.) );
+        CHECK(e->computeLocalCoordinates(lc, x) );
+        REQUIRE(lc.giveSize() == 3);
+        CHECK(std::fabs(lc [ 0 ] - r1) < 1.e-10);
+        CHECK(std::fabs(lc [ 1 ] - r2) < 1.e-10);
+        CHECK(std::fabs(lc [ 2 ]) < 1.e-10);
+    }
+    // the center (mid-surface at z = 0), 0.02 above it (r3 = 0.8) and 0.03 above it (r3 = 1.2, outside)
+    CHECK(e->computeLocalCoordinates(lc, Coordinates { 0.525, 0.525, 0. }) );
+    CHECK(e->computeLocalCoordinates(lc, Coordinates { 0.525, 0.525, 0.02 }) );
+    CHECK(std::fabs(lc [ 2 ] - 0.8) < 1.e-10);
+    CHECK_FALSE(e->computeLocalCoordinates(lc, Coordinates { 0.525, 0.525, 0.03 }) );
+    CHECK(std::fabs(lc [ 2 ] - 1.2) < 1.e-10);
+}

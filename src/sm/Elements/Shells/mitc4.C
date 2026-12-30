@@ -858,26 +858,34 @@ MITC4Shell::giveIPValue(FloatArray &answer, GaussPoint *gp, InternalStateType ty
 
 bool
 MITC4Shell::computeLocalCoordinates(FloatArray &answer, const Coordinates &coords)
-//converts global coordinates to local planar area coordinates,
-//does not return a coordinate in the thickness direction, but
-//does check that the point is in the element thickness
+// The natural coordinates (r1, r2, r3) of a point: r1, r2 of its projection along the local z axis of the element onto
+// the mid-surface, r3 = 2 d / a with d its distance from the mid-surface along z and a the thickness there (both from
+// the nodes, also out of the element plane when the element is warped). True when the point lies in the element and
+// within the thickness. Exact for the directors along the local z axis (directortype 0); with tilted directors the
+// coordinates of points off the mid-surface are approximate.
 {
-    // rotate the input point Coordinate System into the element CS
+    auto x = this->giveLocalCoordinates(coords);
+    auto c = this->giveNodeCoordinates();
+    std::vector< Coordinates >lc(c.begin(), c.end() );
     FloatArray llc;
-    auto inputCoords_ElCS = this->giveLocalCoordinates(coords);
-    std::vector< Coordinates >lc(4);
-    for ( int _i = 0; _i < 4; _i++ ) {
-        lc [ _i ] = this->giveLocalCoordinates( this->giveNode(_i + 1)->giveCoordinates() );
-    }
-    bool inplane = interp_lin.global2local(llc, inputCoords_ElCS, FEIVertexListGeometryWrapper(lc, interp_lin.giveGeometryType()) ) > 0;
-    answer.resize(2);
-    answer.at(1) = inputCoords_ElCS.at(1);
-    answer.at(2) = inputCoords_ElCS.at(2);
-    GaussPoint _gp(nullptr, 1, answer, 2.0, _2dPlate);
-    // now check if the third local coordinate is within the thickness of element
-    bool outofplane = ( fabs(inputCoords_ElCS.at(3) ) <= this->giveCrossSection()->give(CS_Thickness, & _gp) / 2. );
+    bool inplane = interp_lin.global2local(llc, x, FEIVertexListGeometryWrapper(lc, interp_lin.giveGeometryType() ) ) > 0;
 
-    return inplane && outofplane;
+    auto h = interp_lin.evalN({ llc [ 0 ], llc [ 1 ] });
+    // the thickness at the nodes in global coordinates (a cross section that asked for the local coordinates of a point
+    // would call this function again)
+    auto a = this->giveThickness();
+    double zmid = 0., thick = 0.;
+    for ( int k = 0; k < 4; k++ ) {
+        zmid += h [ k ] * c [ k ] [ 2 ];
+        thick += h [ k ] * a [ k ];
+    }
+    if ( thick <= 0. ) {
+        OOFEM_ERROR("element %d: no positive thickness of the cross section", this->giveNumber() );
+    }
+    const double r3 = 2. * ( x [ 2 ] - zmid ) / thick;
+    answer = Vec3(llc [ 0 ], llc [ 1 ], r3);
+
+    return inplane && std::fabs(r3) <= 1. + 1.e-6; // the tolerance of FEI2dQuadLin::global2local
 }
 
 
