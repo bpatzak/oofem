@@ -695,18 +695,17 @@ summarized in :numref:`mitc4shellsummary`.
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Unknowns                 | Six dofs (u,v,w-displacements and u,v,w rotations) are in general required in each node. The |
    |                          | element itself gives no stiffness to the rotation around the director vector (drilling       |
-   |                          | rotation); the cross section adds it with drilltype 1 (a spring of reldrillstiffness, default|
-   |                          | 0.001, times the smallest diagonal stiffness of the element) or, without drilltype, with     |
-   |                          | drillstiffness (k, a moment per unit area per radian, times the integral of (N - 1/4)(N -    |
-   |                          | 1/4) over the element: a penalty on the drilling rotations relative to their mean over the   |
-   |                          | element, as for quad1mindlinshell3d; it does not resist a rigid rotation when the directors  |
-   |                          | of an element coincide, but does with directortype 1 or 2 on a curved mesh, so k should be   |
-   |                          | small there). Without either the drilling rotations must be supported. On a curved mesh with |
-   |                          | the default directors (directortype 0, normal to each element) the drilling rotation of an   |
-   |                          | element is in part a bending rotation of its neighbours, so the spring of drilltype 1        |
-   |                          | stiffens the shell (NAFEMS LE3 hemisphere, 3 x 32 x 32 elements: -40 % with the default      |
-   |                          | reldrillstiffness 0.001, -3 % with 1e-5); use directortype 1 (one director per node) there,  |
-   |                          | or drillstiffness.                                                                           |
+   |                          | rotation); the cross section adds it with drilltype 1 (a spring of reldrillstiffness,        |
+   |                          | default 0.001, times the smallest diagonal stiffness of the element, on the deviations of    |
+   |                          | the drilling rotations from their mean over the element, and 1e-3 of it on the mean) or,     |
+   |                          | without drilltype, with drillstiffness (k, a moment per unit area per radian, times the      |
+   |                          | integral of (N - 1/4)(N - 1/4) over the element: a penalty on the drilling rotations         |
+   |                          | relative to their mean over the element, as for quad1mindlinshell3d; it does not resist a    |
+   |                          | rigid rotation when the directors of an element coincide, but does with directortype 1 or 2  |
+   |                          | on a curved mesh, so k should be small there). Without either the drilling rotations must be |
+   |                          | supported. On a curved mesh the bending of the elements needs the rotation of the shell      |
+   |                          | about its normal at the nodes, so a spring on the drilling rotations themselves would        |
+   |                          | stiffen the shell; the springs act mainly on their deviations from the mean.                 |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Approximation            | Linear approximation of displacements and rotations.                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
@@ -764,6 +763,8 @@ summarized in :numref:`mitc4shellsummary`.
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/mitc4_edgeload01.in>`_        |
    |                          | `sm/mitc4_curvature01.in                                                                     |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/mitc4_curvature01.in>`_       |
+   |                          | `sm/mitc4_curved03.in                                                                        |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/mitc4_curved03.in>`_          |
    +--------------------------+----------------------------------------------------------------------------------------------+
 
 Sub-soil Elements

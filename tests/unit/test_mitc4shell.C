@@ -326,3 +326,27 @@ TEST_CASE("MITC4Shell: computeLocalCoordinates gives the natural coordinates on 
     CHECK_FALSE(e->computeLocalCoordinates(lc, Coordinates { 0.525, 0.525, 0.03 }) );
     CHECK(std::fabs(lc [ 2 ] - 1.2) < 1.e-10);
 }
+
+TEST_CASE("MITC4Shell: the drilling spring of drilltype 1 acts on the deviations from the element mean", "[mitc4shell]")
+{
+    // a flat element in the plane z = 0 with drilltype 1: the drilling rotations are the global r_z (DOFs 6, 12, 18,
+    // 24); the spring is c on their deviations from the mean and 1e-3 c on the mean, so the energy of the uniform
+    // drilling rotation (1, 1, 1, 1) is 1e-3 of that of the same rotation norm in a deviation, (1, -1, 1, -1)
+    const Case c = { "flat, drilltype 1", flat, "", "SimpleCS 1 thick 0.05 drilltype 1 material 1" };
+    FloatMatrix K = globalStiffness(c);
+    auto energy = [ &K ](const std::array< double, 4 > &g) {
+        FloatArray u(24), Ku;
+        for ( int i = 0; i < 4; i++ ) {
+            u [ 6 * i + 5 ] = g [ i ];
+        }
+        Ku.beProductOf(K, u);
+        return u.dotProduct(Ku);
+    };
+    double uniform = energy({ { 1., 1., 1., 1. } });
+    double deviation = energy({ { 1., -1., 1., -1. } });
+    CHECK(deviation > 0.);
+    CHECK(std::fabs(uniform / deviation - 1.e-3) < 1.e-12);
+    // the six rigid motions with the drilling rotations zero (the drilling rotations are not coupled to the
+    // displacements): three translations, two rotations about in-plane axes, the in-plane rotation with u, v only
+    CHECK(zeroModes(K) == 6);
+}

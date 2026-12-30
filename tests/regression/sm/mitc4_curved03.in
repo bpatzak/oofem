@@ -1,0 +1,146 @@
+mitc4_curved03.out
+MITC4Shell with drilltype 1 and the directors normal to the elements on a doubly curved mesh: the NAFEMS LE3 hemisphere
+# A quarter of a hemisphere (R = 10, t = 0.04, E = 68.25e9, nu = 0.3) loaded by the radial point loads 2000 at A (node 1,
+# outwards along x) and C (inwards along y), as sm/mitc4_curved02, 3 patches of 4 x 4 elements, with the default
+# directors (directortype 0: the normal of each element) and the drilling spring of drilltype 1. The facets of a
+# curved mesh meet at an angle, so the bending of the elements needs the rotation of the shell about its normal at the
+# nodes; the spring acts on the deviations of the drilling rotations from their mean over the element (and 1e-3 of it
+# on the mean). A spring on the drilling rotations themselves resisted that rotation and stiffened the shell: u_x at A
+# 0.0504 on this mesh (0.111 with 3 x 32 x 32 elements), now 0.1720 (0.1841), target 0.185.
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 3dShell
+OutputManager tstep_all dofman_all
+ndofman 61 nelem 48 ncrosssect 1 nmat 1 nbc 5 nic 0 nltf 1 nset 6
+node 1 coords 3 10 0 0
+node 2 coords 3 9.82290257780874 1.87365550378891 0
+node 3 coords 3 9.63919536159428 1.88227426017297 1.88227426017297
+node 4 coords 3 9.82290257780874 0 1.87365550378891
+node 5 coords 3 9.06216118039941 1.81710292193864 3.81777051583041
+node 6 coords 3 9.23879532511287 0 3.8268343236509
+node 7 coords 3 8.12929167179916 1.67994782665545 5.57605525569219
+node 8 coords 3 8.27071553604001 0 5.62096651136674
+node 9 coords 3 6.99152023170523 1.49575723274634 6.99152023170523
+node 10 coords 3 7.07106781186548 0 7.07106781186548
+node 11 coords 3 9.23879532511287 3.8268343236509 0
+node 12 coords 3 9.06216118039941 3.81777051583041 1.81710292193864
+node 13 coords 3 8.54763435358738 3.67001001070657 3.67001001070657
+node 14 coords 3 7.73207377532052 3.39174917254599 5.35827142682548
+node 15 coords 3 6.73887338679049 3.02905446527686 6.73887338679049
+node 16 coords 3 8.27071553604001 5.62096651136674 0
+node 17 coords 3 8.12929167179916 5.57605525569219 1.67994782665545
+node 18 coords 3 7.73207377532052 5.35827142682548 3.39174917254599
+node 19 coords 3 7.10172565778394 4.97822722872175 4.97822722872175
+node 20 coords 3 6.31919269789199 4.48727169823903 6.31919269789199
+node 21 coords 3 7.07106781186548 7.07106781186548 0
+node 22 coords 3 6.99152023170523 6.99152023170523 1.49575723274634
+node 23 coords 3 6.73887338679049 6.73887338679049 3.02905446527686
+node 24 coords 3 6.31919269789199 6.31919269789199 4.48727169823903
+node 25 coords 3 5.77350269189626 5.77350269189626 5.77350269189626
+node 26 coords 3 5.62096651136674 8.27071553604001 0
+node 27 coords 3 5.57605525569219 8.12929167179916 1.67994782665545
+node 28 coords 3 5.35827142682548 7.73207377532052 3.39174917254599
+node 29 coords 3 4.97822722872175 7.10172565778394 4.97822722872175
+node 30 coords 3 4.48727169823903 6.31919269789199 6.31919269789199
+node 31 coords 3 3.8268343236509 9.23879532511287 0
+node 32 coords 3 3.81777051583041 9.06216118039941 1.81710292193864
+node 33 coords 3 3.67001001070657 8.54763435358738 3.67001001070657
+node 34 coords 3 3.39174917254599 7.73207377532052 5.35827142682548
+node 35 coords 3 3.02905446527686 6.73887338679049 6.73887338679049
+node 36 coords 3 1.87365550378891 9.82290257780874 0
+node 37 coords 3 1.88227426017297 9.63919536159428 1.88227426017297
+node 38 coords 3 1.81710292193864 9.06216118039941 3.81777051583041
+node 39 coords 3 1.67994782665545 8.12929167179916 5.57605525569219
+node 40 coords 3 1.49575723274634 6.99152023170523 6.99152023170523
+node 41 coords 3 0 10 0
+node 42 coords 3 0 9.82290257780874 1.87365550378891
+node 43 coords 3 0 9.23879532511287 3.8268343236509
+node 44 coords 3 0 8.27071553604001 5.62096651136674
+node 45 coords 3 0 7.07106781186548 7.07106781186548
+node 46 coords 3 4.97822722872175 4.97822722872175 7.10172565778394
+node 47 coords 3 5.35827142682548 3.39174917254599 7.73207377532052
+node 48 coords 3 5.57605525569219 1.67994782665545 8.12929167179916
+node 49 coords 3 5.62096651136674 0 8.27071553604001
+node 50 coords 3 3.39174917254599 5.35827142682548 7.73207377532052
+node 51 coords 3 3.67001001070657 3.67001001070657 8.54763435358738
+node 52 coords 3 3.81777051583041 1.81710292193864 9.06216118039941
+node 53 coords 3 3.8268343236509 0 9.23879532511287
+node 54 coords 3 1.67994782665545 5.57605525569219 8.12929167179916
+node 55 coords 3 1.81710292193864 3.81777051583041 9.06216118039941
+node 56 coords 3 1.88227426017297 1.88227426017297 9.63919536159427
+node 57 coords 3 1.87365550378891 0 9.82290257780874
+node 58 coords 3 0 5.62096651136674 8.27071553604001
+node 59 coords 3 0 3.8268343236509 9.23879532511287
+node 60 coords 3 0 1.87365550378891 9.82290257780874
+node 61 coords 3 0 0 10
+mitc4shell 1 nodes 4 1 2 3 4
+mitc4shell 2 nodes 4 4 3 5 6
+mitc4shell 3 nodes 4 6 5 7 8
+mitc4shell 4 nodes 4 8 7 9 10
+mitc4shell 5 nodes 4 2 11 12 3
+mitc4shell 6 nodes 4 3 12 13 5
+mitc4shell 7 nodes 4 5 13 14 7
+mitc4shell 8 nodes 4 7 14 15 9
+mitc4shell 9 nodes 4 11 16 17 12
+mitc4shell 10 nodes 4 12 17 18 13
+mitc4shell 11 nodes 4 13 18 19 14
+mitc4shell 12 nodes 4 14 19 20 15
+mitc4shell 13 nodes 4 16 21 22 17
+mitc4shell 14 nodes 4 17 22 23 18
+mitc4shell 15 nodes 4 18 23 24 19
+mitc4shell 16 nodes 4 19 24 25 20
+mitc4shell 17 nodes 4 21 26 27 22
+mitc4shell 18 nodes 4 22 27 28 23
+mitc4shell 19 nodes 4 23 28 29 24
+mitc4shell 20 nodes 4 24 29 30 25
+mitc4shell 21 nodes 4 26 31 32 27
+mitc4shell 22 nodes 4 27 32 33 28
+mitc4shell 23 nodes 4 28 33 34 29
+mitc4shell 24 nodes 4 29 34 35 30
+mitc4shell 25 nodes 4 31 36 37 32
+mitc4shell 26 nodes 4 32 37 38 33
+mitc4shell 27 nodes 4 33 38 39 34
+mitc4shell 28 nodes 4 34 39 40 35
+mitc4shell 29 nodes 4 36 41 42 37
+mitc4shell 30 nodes 4 37 42 43 38
+mitc4shell 31 nodes 4 38 43 44 39
+mitc4shell 32 nodes 4 39 44 45 40
+mitc4shell 33 nodes 4 25 30 46 20
+mitc4shell 34 nodes 4 20 46 47 15
+mitc4shell 35 nodes 4 15 47 48 9
+mitc4shell 36 nodes 4 9 48 49 10
+mitc4shell 37 nodes 4 30 35 50 46
+mitc4shell 38 nodes 4 46 50 51 47
+mitc4shell 39 nodes 4 47 51 52 48
+mitc4shell 40 nodes 4 48 52 53 49
+mitc4shell 41 nodes 4 35 40 54 50
+mitc4shell 42 nodes 4 50 54 55 51
+mitc4shell 43 nodes 4 51 55 56 52
+mitc4shell 44 nodes 4 52 56 57 53
+mitc4shell 45 nodes 4 40 45 58 54
+mitc4shell 46 nodes 4 54 58 59 55
+mitc4shell 47 nodes 4 55 59 60 56
+mitc4shell 48 nodes 4 56 60 61 57
+SimpleCS 1 thick 0.04 drilltype 1 material 1 set 1
+IsoLE 1 d 1. E 68.25e9 n 0.3 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 3 1 5 6 values 3 0 0 0 set 2
+BoundaryCondition 2 loadTimeFunction 1 dofs 3 2 4 6 values 3 0 0 0 set 3
+BoundaryCondition 3 loadTimeFunction 1 dofs 1 3 values 1 0 set 4
+NodalLoad 4 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 components 6 2000 0 0 0 0 0 set 5
+NodalLoad 5 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 components 6 0 -2000 0 0 0 0 set 6
+ConstantFunction 1 f(t) 1.0
+Set 1 allElements
+Set 2 nodes 9 41 42 43 44 45 58 59 60 61
+Set 3 nodes 9 1 4 6 8 10 49 53 57 61
+Set 4 nodes 1 61
+Set 5 nodes 1 1
+Set 6 nodes 1 41
+#%BEGIN_CHECK% tolerance 1.e-8
+#NODE tStep 1 number 1 dof 1 unknown d value 1.72026404e-01
+#NODE tStep 1 number 41 dof 2 unknown d value -1.72026365e-01
+#NODE tStep 1 number 1 dof 3 unknown d value 8.57804201e-02
+#NODE tStep 1 number 3 dof 1 unknown d value 1.06278069e-01
+#NODE tStep 1 number 3 dof 2 unknown d value -7.00842737e-04
+#NODE tStep 1 number 3 dof 3 unknown d value 7.38794431e-02
+#NODE tStep 1 number 3 dof 4 unknown d value -1.76771077e-03
+#%END_CHECK%

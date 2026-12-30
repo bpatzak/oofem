@@ -147,6 +147,17 @@ protected:
      * @param answer The 4x4 matrix for the drilling DOFs (6, 12, 18, 24), zero size without drillstiffness.
      */
     void computeAbsoluteDrillingStiffness(FloatMatrix &answer);
+    /**
+     * The spring of drilltype 1: drillCoeff (reldrillstiffness times the smallest diagonal stiffness) on the
+     * deviations of the drilling rotations (about the directors) from their mean over the element, and
+     * drillMeanFactor drillCoeff on the mean.
+     * @param answer The 4x4 matrix for the drilling DOFs (6, 12, 18, 24).
+     */
+    void computeDrillingSpringStiffness(FloatMatrix &answer);
+    /// The part of the spring of drilltype 1 on the mean drilling rotation of the element (relative to drillCoeff): small,
+    /// so that the spring does not resist the rotation of a curved shell about its normal, nonzero, so that the uniform
+    /// drilling rotation of a flat mesh is supported.
+    static constexpr double drillMeanFactor = 1.e-3;
     void computeBmatrixAt(GaussPoint *gp, FloatMatrix &answer, int = 1, int = ALL_STRAINS) override;
     void computeNmatrixAt(const FloatArray &iLocCoord, FloatMatrix &answer) override;
     /// The body load of StructuralElement, after the check of computeBodyLoadComponents (no nonzero component for a

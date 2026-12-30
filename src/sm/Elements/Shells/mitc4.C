@@ -445,7 +445,8 @@ MITC4Shell::computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, T
 
         drillCoeff *= relDrillCoeff;
 
-        auto drillStiffness = eye< 4 >() * drillCoeff;
+        FloatMatrix drillStiffness;
+        this->computeDrillingSpringStiffness(drillStiffness);
         answer.assemble(drillStiffness, drillDofs);
     } else {
         // the absolute penalty of drillstiffness (without it the drilling rotations have no stiffness)
@@ -490,7 +491,7 @@ MITC4Shell::giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int us
     bool drillType = this->giveStructuralCrossSection()->give(CS_DrillingType, this->giveDefaultIntegrationRulePtr()->getIntegrationPoint(0) );
     FloatMatrix drillStiffness;
     if ( drillType == 1 ) {
-        drillStiffness = eye< 4 >() * drillCoeff;
+        this->computeDrillingSpringStiffness(drillStiffness);
     } else {
         this->computeAbsoluteDrillingStiffness(drillStiffness);
     }
@@ -504,6 +505,25 @@ MITC4Shell::giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int us
         drillUnknowns.beSubArrayOf(tmp, drillDofs);
         drillMoment.beProductOf(drillStiffness, drillUnknowns);
         answer.assemble(drillMoment, drillDofs);
+    }
+}
+
+
+void
+MITC4Shell::computeDrillingSpringStiffness(FloatMatrix &answer)
+{
+    // drillCoeff on the deviations of the drilling rotations from their mean over the element, drillMeanFactor times
+    // it on the mean: (drillCoeff / 2) (sum_k (gamma_k - mean)^2 + drillMeanFactor 4 mean^2). On a curved mesh with directortype 0 (the
+    // directors are the normals of the elements, which differ at a node) the bending of the elements needs the
+    // rotation of the shell about its normal, which a spring on the drilling rotations themselves resisted: it
+    // stiffened the shell (NAFEMS LE3 hemisphere, 3 x 32 x 32 elements: u_x at A -40 %, now -0.5 %). The small part on
+    // the mean keeps the drilling rotations supported on a flat mesh, where the uniform drilling rotation of all the
+    // elements would otherwise be free.
+    answer.resize(4, 4);
+    for ( int i = 1; i <= 4; ++i ) {
+        for ( int j = 1; j <= 4; ++j ) {
+            answer.at(i, j) = drillCoeff * ( ( i == j ? 1. : 0. ) - 0.25 * ( 1. - drillMeanFactor ) );
+        }
     }
 }
 
