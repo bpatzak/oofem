@@ -1022,14 +1022,12 @@ MITC4Shell::giveEdgeDofMapping(IntArray &answer, int iEdge) const
 double
 MITC4Shell::computeEdgeVolumeAround(GaussPoint *gp, int iEdge)
 {
-    auto lcF = this->giveNodeCoordinates();
-    std::vector< Coordinates > lc(4);
-    lc [ 0 ] = lcF [ 0 ];
-    lc [ 1 ] = lcF [ 1 ];
-    lc [ 2 ] = lcF [ 2 ];
-    lc [ 3 ] = lcF [ 3 ];
-    double detJ = this->interp_lin.edgeGiveTransformationJacobian(iEdge, gp->giveNaturalCoordinates(), FEIVertexListGeometryWrapper(lc, interp_lin.giveGeometryType()) );
-    return detJ * gp->giveWeight();
+    // the edge is straight: half of its length in space (also when the element is warped, its nodes out of the element
+    // plane), per unit of the parent coordinate
+    const auto &edgeNodes = this->interp_lin.computeLocalEdgeMapping(iEdge);
+    auto n1 = FloatArrayF< 3 >( this->giveNode(edgeNodes.at(1) )->giveCoordinates() );
+    auto n2 = FloatArrayF< 3 >( this->giveNode(edgeNodes.at(2) )->giveCoordinates() );
+    return 0.5 * norm(n2 - n1) * gp->giveWeight();
 }
 
 #if 0
@@ -1058,21 +1056,25 @@ MITC4Shell::computeLoadLEToLRotationMatrix(FloatMatrix &answer, int iEdge, Gauss
     auto n1 = FloatArrayF< 3 >( this->giveNode(edgeNodes.at(1) )->giveCoordinates() );
     auto n2 = FloatArrayF< 3 >( this->giveNode(edgeNodes.at(2) )->giveCoordinates() );
 
+    // the axes of the edge: x along the edge (from its second node to its first one), y normal to the edge and to e3
+    // (in the element plane), z = x y (the part of e3 normal to the edge); orthonormal also when the edge of a warped
+    // element is not in the element plane
     auto xl = normalize(n1 - n2);
-    auto yl = cross(e [ 2 ], xl);
+    auto yl = normalize( cross(e [ 2 ], xl) );
+    auto zl = cross(xl, yl);
 
     answer.resize(6, 6);
     answer.zero();
 
     answer.at(1, 1) = answer.at(4, 4) = dot(e [ 0 ], xl);
     answer.at(1, 2) = answer.at(4, 5) = dot(e [ 0 ], yl);
-    answer.at(1, 3) = answer.at(4, 6) = dot(e [ 0 ], e [ 2 ]);
+    answer.at(1, 3) = answer.at(4, 6) = dot(e [ 0 ], zl);
     answer.at(2, 1) = answer.at(5, 4) = dot(e [ 1 ], xl);
     answer.at(2, 2) = answer.at(5, 5) = dot(e [ 1 ], yl);
-    answer.at(2, 3) = answer.at(5, 6) = dot(e [ 1 ], e [ 2 ]);
+    answer.at(2, 3) = answer.at(5, 6) = dot(e [ 1 ], zl);
     answer.at(3, 1) = answer.at(6, 4) = dot(e [ 2 ], xl);
     answer.at(3, 2) = answer.at(6, 5) = dot(e [ 2 ], yl);
-    answer.at(3, 3) = answer.at(6, 6) = dot(e [ 2 ], e [ 2 ]);
+    answer.at(3, 3) = answer.at(6, 6) = dot(e [ 2 ], zl);
 
     return 1;
 }

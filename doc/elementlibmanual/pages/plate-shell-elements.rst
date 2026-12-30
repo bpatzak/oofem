@@ -722,7 +722,9 @@ summarized in :numref:`mitc4shellsummary`.
    |                          | :optelemparam:`directorx{in}`:optelemparam:`directory{in}`:optelemparam:`directorz{in}` in   |
    |                          | case of :param:`directorType 2`.                                                             |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Loads                    | Body and boundary loads are supported.                                                       |
+   | Loads                    | Body and boundary loads are supported. The components of an edge load in local coordinates   |
+   |                          | (cstype 1) are in the axes of the edge: x along the edge (from its second node to its first  |
+   |                          | one), y normal to the edge and to the local z (in the element plane), z = x y.               |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Output                   | On output, the shell force (:math:`s_f`), shell momentum (:math:`s_m`), shell strain         |
    |                          | (:math:`s_s`), shell curvature (:math:`s_c`), strain (:math:`\varepsilon`), and stress       |
@@ -755,6 +757,8 @@ summarized in :numref:`mitc4shellsummary`.
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/mitc4_curved01.in>`_          |
    |                          | `sm/mitc4_curved02.in                                                                        |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/mitc4_curved02.in>`_          |
+   |                          | `sm/mitc4_edgeload01.in                                                                      |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/mitc4_edgeload01.in>`_        |
    +--------------------------+----------------------------------------------------------------------------------------------+
 
 Sub-soil Elements

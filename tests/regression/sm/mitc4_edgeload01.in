@@ -1,0 +1,52 @@
+mitc4_edgeload01.out
+MITC4Shell: edge loads on a warped element, in global and in local coordinates
+# Two copies of a warped element (the nodes alternate 0.08 above and below the plane z = 0), all DOFs fixed, a uniform
+# edge load on edge 1 (nodes 1, 2 of the element): global (0, 0, -2) per unit length on element 1, and local (cstype 1)
+# (0, 0.5, -2) on element 2, in the axes of the edge: x along the edge (from node 2 to node 1), y normal to the edge
+# and to e3 (in the element plane), z = x y (the part of e3 normal to the edge). The resultant is the load times the
+# length of the edge in space, 0.935735; each node of the edge carries half. The edge was taken in the element plane
+# (its projected length 0.921954) and the axes of a warped edge were not orthonormal (y not normalized, z = e3 not
+# normal to the edge).
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 3dShell
+OutputManager tstep_all dofman_all element_all
+ndofman 8 nelem 2 ncrosssect 1 nmat 1 nbc 3 nic 0 nltf 1 nset 4
+node 1 coords 3 0.1 0 0.08
+node 2 coords 3 1 0.2 -0.08
+node 3 coords 3 1.1 1 0.08
+node 4 coords 3 -0.1 0.9 -0.08
+node 5 coords 3 3.1 0 0.08
+node 6 coords 3 4 0.2 -0.08
+node 7 coords 3 4.1 1 0.08
+node 8 coords 3 2.9 0.9 -0.08
+mitc4shell 1 nodes 4 1 2 3 4
+mitc4shell 2 nodes 4 5 6 7 8
+SimpleCS 1 thick 0.05 material 1 set 1
+IsoLE 1 d 1. E 1000. n 0.3 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0 0 0 0 0 0 set 2
+ConstantEdgeLoad 2 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 components 6 0 0 -2 0 0 0 loadType 3 set 3
+ConstantEdgeLoad 3 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 components 6 0 0.5 -2 0 0 0 loadType 3 cstype 1 set 4
+ConstantFunction 1 f(t) 1.0
+Set 1 allElements
+Set 2 nodes 8 1 2 3 4 5 6 7 8
+Set 3 elementedges 2 1 1
+Set 4 elementedges 2 2 1
+#%BEGIN_CHECK% tolerance 1.e-8
+#REACTION tStep 1 number 1 dof 1 value 0.0000000000e+00
+#REACTION tStep 1 number 1 dof 2 value 0.0000000000e+00
+#REACTION tStep 1 number 1 dof 3 value 9.3573500522e-01
+#REACTION tStep 1 number 2 dof 1 value 0.0000000000e+00
+#REACTION tStep 1 number 2 dof 2 value 0.0000000000e+00
+#REACTION tStep 1 number 2 dof 3 value 9.3573500522e-01
+#REACTION tStep 1 number 5 dof 1 value 1.0544257386e-01
+#REACTION tStep 1 number 5 dof 2 value 2.6307197422e-01
+#REACTION tStep 1 number 5 dof 3 value 9.2195444573e-01
+#REACTION tStep 1 number 6 dof 1 value 1.0544257386e-01
+#REACTION tStep 1 number 6 dof 2 value 2.6307197422e-01
+#REACTION tStep 1 number 6 dof 3 value 9.2195444573e-01
+#REACTION tStep 1 number 3 dof 3 value 0.
+#REACTION tStep 1 number 4 dof 3 value 0.
+#REACTION tStep 1 number 7 dof 3 value 0.
+#REACTION tStep 1 number 8 dof 3 value 0.
+#%END_CHECK%
