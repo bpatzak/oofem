@@ -443,8 +443,9 @@ per node.  The element features are summarized in :numref:`trshell02summary`.
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | Cross section thickness is required.                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Loads                    | Body loads are supported. Boundary loads are supported (only surface loads): six global      |
-   |                          | components per unit area (forces and moments), over the area in the plane of the element.    |
+   | Loads                    | Body loads are supported (DeadWeight: the plate part normal to the element, the membrane part|
+   |                          | in its plane). Boundary loads are supported (only surface loads): six global components per  |
+   |                          | unit area (forces and moments), over the area in the plane of the element.                   |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Output                   | On output, the shell force (:math:`s_f`), shell strain (:math:`s_s`), shell momentum         |
    |                          | (:math:`s_m`), and shell curvature (:math:`s_c`) tensors in **global coordinate system** are |
@@ -510,7 +511,8 @@ the lumped mass matrix. The element features are summarized in Table
    | CS properties            | Cross section thickness is required.                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Loads                    | Dead weight loads, edge loads and surface loads are supported; a surface load gives three    |
-   |                          | components per unit area, for w, theta_x, theta_y (a force and two moments).                 |
+   |                          | components per unit area, for w, theta_x, theta_y (a force and two moments); the acceleration|
+   |                          | of DeadWeight in w is its first component (one per DOF).                                     |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Output                   | On output, the generalized shell strain/force momentum vectors in global coordinate system   |
    |                          | are printed, with the following meaning: :math:`s_{\varepsilon}  = \{\varepsilon_x,          |

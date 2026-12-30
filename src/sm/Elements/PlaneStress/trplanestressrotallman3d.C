@@ -302,7 +302,8 @@ TrPlanestressRotAllman3d :: computeBodyLoadVectorAt(FloatArray &answer, Load *fo
     irule.SetUpPointsOnTriangle( 1, this->giveMaterialMode() );
 
     // note: force is assumed to be in global coordinate system.
-    forLoad->computeComponentArrayAt(force, tStep, mode);
+    // the components for the DOFs of the element, in their order (or by the load's dofs)
+    this->computeBodyLoadComponents(force, forLoad, tStep, mode);
 
     if ( force.giveSize() ) {
         gp = irule.getIntegrationPoint(0);

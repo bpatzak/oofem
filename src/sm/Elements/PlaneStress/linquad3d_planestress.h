@@ -89,6 +89,10 @@ public:
     /// The area around a point of the surface (the element itself) in the plane of the element, without the
     /// thickness (the default takes the 2D interpolation in the global x, y coordinates: the projected area).
     double computeSurfaceVolumeAround(GaussPoint *gp, int iSurf) override;
+    /// The body load (dead weight): the accelerations in global components (one per DOF u, v, w, or by the load's
+    /// dofs) projected onto the plane of the element (its local x, y), in the local in-plane DOFs of the element; the
+    /// component normal to the element is not carried by the membrane.
+    void computeBodyLoadVectorAt(FloatArray &answer, Load *load, TimeStep *tStep, ValueModeType mode) override;
     /// The rotation of the load components of a surface load in the local c.s. (cstype 1: the element axes) to the
     /// global axes of the load vector.
     int computeLoadLSToLRotationMatrix(FloatMatrix &answer, int iSurf, GaussPoint *gp) override

@@ -330,7 +330,8 @@ RerShell :: computeBodyLoadVectorAt(FloatArray &answer, Load *forLoad, TimeStep 
     FloatMatrix T;
 
 
-    forLoad->computeComponentArrayAt(f, tStep, mode);
+    // the components for the DOFs of the element, in their order (or by the load's dofs)
+    this->computeBodyLoadComponents(f, forLoad, tStep, mode);
 
     if ( f.giveSize() == 0 ) {
         answer.clear();
@@ -340,6 +341,7 @@ RerShell :: computeBodyLoadVectorAt(FloatArray &answer, Load *forLoad, TimeStep 
         dV = this->computeVolumeAround(gp) * this->giveCrossSection()->give(CS_Thickness, gp);
 
         answer.resize(18);
+        answer.zero();
 
         load = f.at(1) * dens * dV / 3.0;
         answer.at(1) = load;

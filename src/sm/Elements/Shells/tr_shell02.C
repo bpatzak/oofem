@@ -216,7 +216,21 @@ TR_SHELL02 :: computeVolumeAround(GaussPoint *gp)
 void
 TR_SHELL02 :: computeBodyLoadVectorAt(FloatArray &answer, Load *forLoad, TimeStep *tStep, ValueModeType mode)
 {
-        OOFEM_ERROR("This function is not implemented yet.");
+    // the plate part (the load normal to the element) and the membrane part (in its plane), each in its local DOFs,
+    // as TR_SHELL01
+    FloatArray aux;
+    answer.resize(18);
+    answer.zero();
+
+    plate->computeBodyLoadVectorAt(aux, forLoad, tStep, mode);
+    if ( !aux.isEmpty() ) {
+        answer.assemble(aux, loc_plate);
+    }
+
+    membrane->computeBodyLoadVectorAt(aux, forLoad, tStep, mode);
+    if ( !aux.isEmpty() ) {
+        answer.assemble(aux, loc_membrane);
+    }
 }
 
 int

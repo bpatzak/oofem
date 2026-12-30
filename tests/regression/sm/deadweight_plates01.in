@@ -1,0 +1,59 @@
+deadweight_plates01.out
+DeadWeight on dktplate, cctplate, quad1mindlin and qdktplate: one component per DOF
+# NAFEMS benchmark study item 21: the components of DeadWeight are one per DOF of the element (w, theta_x, theta_y for
+# plates), in their order (missing ones zero) or by the load's dofs. quad1mindlin took the third component (theta_y) as
+# the acceleration in w. Element 1: only w; 2: all three; 3: only w (quad1mindlin); 4: by dofs (D_w = 3). rho = 1,
+# t = 0.1, acceleration -2 in w; all nodes fixed: the reactions are the weight per node, rho t A 2 / number of nodes.
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 2dMindlinPlate
+OutputManager tstep_all dofman_all element_all
+ndofman 14 nelem 4 ncrosssect 1 nmat 1 nbc 5 nic 0 nltf 1 nset 6
+node 1 coords 3 0 0 0
+node 2 coords 3 1 0 0
+node 3 coords 3 0 1 0
+node 4 coords 3 2 0 0
+node 5 coords 3 3 0 0
+node 6 coords 3 2 1 0
+node 7 coords 3 4 0 0
+node 8 coords 3 5 0 0
+node 9 coords 3 5 1 0
+node 10 coords 3 4 1 0
+node 11 coords 3 6 0 0
+node 12 coords 3 7 0 0
+node 13 coords 3 7 1 0
+node 14 coords 3 6 1 0
+dktplate 1 nodes 3 1 2 3
+cctplate 2 nodes 3 4 5 6
+quad1mindlin 3 nodes 4 7 8 9 10
+qdktplate 4 nodes 4 11 12 13 14
+SimpleCS 1 thick 0.1 material 1 set 1 drilltype 1
+IsoLE 1 d 1 E 1000. n 0.2 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 3 3 4 5 values 3 0. 0. 0. set 2
+DeadWeight 2 loadTimeFunction 1 components 1 -2. set 3
+DeadWeight 3 loadTimeFunction 1 components 3 -2. 0. 0. set 4
+DeadWeight 4 loadTimeFunction 1 components 1 -2. set 5
+DeadWeight 5 loadTimeFunction 1 components 1 -2. dofs 1 3 set 6
+ConstantFunction 1 f(t) 1.0
+Set 1 allElements
+Set 2 nodes 14 1 2 3 4 5 6 7 8 9 10 11 12 13 14
+Set 3 elements 1 1
+Set 4 elements 1 2
+Set 5 elements 1 3
+Set 6 elements 1 4
+#%BEGIN_CHECK% tolerance 1.e-8
+#REACTION tStep 1 number 1 dof 3 value 3.3333333333e-02
+#REACTION tStep 1 number 2 dof 3 value 3.3333333333e-02
+#REACTION tStep 1 number 3 dof 3 value 3.3333333333e-02
+#REACTION tStep 1 number 4 dof 3 value 3.3333333333e-02
+#REACTION tStep 1 number 5 dof 3 value 3.3333333333e-02
+#REACTION tStep 1 number 6 dof 3 value 3.3333333333e-02
+#REACTION tStep 1 number 7 dof 3 value 5.0000000000e-02
+#REACTION tStep 1 number 8 dof 3 value 5.0000000000e-02
+#REACTION tStep 1 number 9 dof 3 value 5.0000000000e-02
+#REACTION tStep 1 number 10 dof 3 value 5.0000000000e-02
+#REACTION tStep 1 number 11 dof 3 value 5.0000000000e-02
+#REACTION tStep 1 number 12 dof 3 value 5.0000000000e-02
+#REACTION tStep 1 number 13 dof 3 value 5.0000000000e-02
+#REACTION tStep 1 number 14 dof 3 value 5.0000000000e-02
+#%END_CHECK%

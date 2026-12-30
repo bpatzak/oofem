@@ -528,7 +528,8 @@ DKTPlate3d::computeBodyLoadVectorAt(FloatArray &answer, Load *forLoad, TimeStep 
     irule.SetUpPointsOnTriangle(1, _2dPlate);
 
     // note: force is assumed to be in global coordinate system.
-    forLoad->computeComponentArrayAt(force, tStep, mode);
+    // the components for the DOFs of the element, in their order (or by the load's dofs)
+    this->computeBodyLoadComponents(force, forLoad, tStep, mode);
 
     if ( force.giveSize() ) {
         GaussPoint *gp = irule.getIntegrationPoint(0);

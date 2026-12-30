@@ -140,7 +140,8 @@ in the same plane. The element features are summarized in Table
    |                          | node and ends on next element node (i+1-th node or 1-st node, in the case of side number 4). |
    |                          | The local positive edge x-axis coincides with side direction, the positive local edge y-axis |
    |                          | is rotated 90 degrees anti-clockwise (see fig. (:ref:`Planestress2dfig`)). A surface load    |
-   |                          | gives three global components per unit area, over the area in the plane of the element.      |
+   |                          | gives three global components per unit area, over the area in the plane of the element. Dead |
+   |                          | weight: the accelerations u, v, w projected onto the plane of the element.                   |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Nlgeo                    | 0, 1.                                                                                        |
    +--------------------------+----------------------------------------------------------------------------------------------+

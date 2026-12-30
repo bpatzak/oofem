@@ -638,6 +638,26 @@ protected:
      * @param ncomp The number of load components: 3 (forces) or 6 (forces and moments).
      */
     static void giveElementToGlobalLoadRotation(FloatMatrix &answer, const FloatMatrix &GtoL, int ncomp);
+    /**
+     * The components of a load (body or surface load) for the given DOFs of a node, in their order. With the load's
+     * dofs, each component goes to the DOF with that id (zero for the others); a nonzero component for a DOF that is
+     * not among them is an error. Without, the components belong to the DOFs in their order, missing ones are zero
+     * (e.g. the three forces of a shell with six DOFs, or only w of a plate), and components beyond the DOFs are
+     * allowed if they are zero (a nonzero one is an error). Whether a component is zero is judged on the components of
+     * the input (Load::giveComponentArray) where their number matches, so that a time function that is zero in a step
+     * does not hide an error.
+     * @param answer The components for dofIDs.
+     * @param load The load (its number and dofs).
+     * @param components The components given by the load.
+     * @param dofIDs The DOF ids.
+     */
+    void giveLoadComponentsForDofs(FloatArray &answer, Load *load, const FloatArray &components, const IntArray &dofIDs) const;
+    /**
+     * The components of a body load for the DOFs of the element at its first node (giveLoadComponentsForDofs), e.g.
+     * the accelerations of DeadWeight; a nonzero component for a rotation DOF is an error (the dead weight of plates,
+     * shells and membranes acts on the displacements).
+     */
+    void computeBodyLoadComponents(FloatArray &answer, Load *load, TimeStep *tStep, ValueModeType mode) const;
     //@}
 
 public:

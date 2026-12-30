@@ -257,13 +257,24 @@ heat generated per unit volume.
 
 The magnitude of the load for the *i*-th DOF is the product of the material
 density, the corresponding volume, and the *i*-th member of
-:param:`components`.
+:param:`components`.  On structural elements the components belong to the DOFs
+of the element at its nodes, in their order (u, v, w for solids, w, theta_x,
+theta_y for plates, u, v, w, theta_x, theta_y, theta_z for shells); missing
+trailing components are zero, so the three translations of a shell or the w
+component of a plate are enough, and components beyond the DOFs of an element
+must be zero (so one load with six components can act on shells and on trusses
+or solids).  With :param:`dofs` the components are assigned to the DOFs with
+these ids instead (for example ``components 1 -9.81 dofs 1 3`` for the
+acceleration in w on any plate or shell, the portable form for models with
+different elements).  On plates, shells and membranes the dead weight loads the
+displacements: a nonzero component for a rotation is an error, and the plates
+and membranes in 3D carry only the part normal to them or in their plane.
 
 .. record::
 
    :descitem:`DeadWeight` :elemparam:`num{in}`
    :elemparam:`loadTimeFunction{in}` :elemparam:`components{ra}`
-   :optelemparam:`set{in}`
+   :optelemparam:`set{in}` :optelemparam:`dofs{ia}`
 
 StructTemperatureLoad
 ~~~~~~~~~~~~~~~~~~~~~
@@ -418,7 +429,7 @@ A constant surface load or boundary condition.
 
    :descitem:`ConstantSurfaceLoad` :elemparam:`num{in}`
    :elemparam:`loadTimeFunction{in}` :elemparam:`loadType{in}`
-   :elemparam:`components{ra}` :optelemparam:`set{in}`
+   :elemparam:`components{ra}` :optelemparam:`set{in}` :optelemparam:`dofs{ia}`
    :optelemparam:`dofexcludemask{ia}` :optelemparam:`csType{in}`
    :optelemparam:`properties{dc}` :optelemparam:`propertytf{dc}`
    :optelemparam:`temperOffset{rn}` :optelemparam:`loadoffset{rn}`
@@ -431,7 +442,11 @@ A constant surface load or boundary condition.
 
 On structural elements the load gives one component per DOF of the element at
 its nodes, in their order (w, theta_x, theta_y for plates; the six components
-of forces and moments for shells).  For the shells and membranes in 3D the
+of forces and moments for shells), missing trailing components being zero and
+further ones zero, or by the DOF ids of :param:`dofs` (as for DeadWeight; with
+:param:`csType` = 1 the ids name the local axes, as the components are rotated
+afterwards).  Edge loads do not follow this rule: they give one component per
+DOF of the edge.  For the shells and membranes in 3D the
 local system (:param:`csType` = 1) is that of the element (local z normal to the
 element by the node order, local x element specific, e.g. along the edge from
 node 1 to node 2), so that a pressure on a curved shell is the component -p

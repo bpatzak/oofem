@@ -112,8 +112,10 @@ Quad1MindlinShell3D::computeBodyLoadVectorAt(FloatArray &answer, Load *forLoad, 
         OOFEM_ERROR("unknown load type");
     }
 
-    // note: force is assumed to be in global coordinate system.
-    forLoad->computeComponentArrayAt(glob_gravity, tStep, mode);
+    // the components for the six DOFs (or by the load's dofs); dead weight acts on the displacements, the first three
+    FloatArray components;
+    this->computeBodyLoadComponents(components, forLoad, tStep, mode);
+    glob_gravity = FloatArray::fromIniList({ components.at(1), components.at(2), components.at(3) });
     // Transform the load into the local c.s.
     gravity.beProductOf(this->lcsMatrix, glob_gravity); ///@todo Check potential transpose here.
 

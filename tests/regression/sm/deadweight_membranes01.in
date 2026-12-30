@@ -1,0 +1,74 @@
+deadweight_membranes01.out
+DeadWeight on the membranes in 3D trplanestrrot3d, trplanestressrotallman3d and linquad3dplanestress
+# NAFEMS benchmark study item 21: the components of DeadWeight are one per DOF (six for the triangles, u, v, w for
+# linquad3dplanestress), in their order (missing ones zero) or by the load's dofs; linquad3dplanestress had no working
+# body load (its 6x6 load rotation for 3 components); here six components, the last three zero. Elements inclined by
+# 30 degrees about x and turned by 0.4 about z, acceleration 0.3, -0.2, -2 in global components, rho = 1, t = 0.1; all
+# nodes fixed: a membrane carries the part of the weight in its plane, the reactions are minus it per node,
+# rho t A (g - (g.n) n) / number of nodes.
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 3dShell
+OutputManager tstep_all dofman_all element_all
+ndofman 10 nelem 3 ncrosssect 1 nmat 1 nbc 6 nic 0 nltf 1 nset 7
+node 1 coords 3 0 0 0
+node 2 coords 3 0.921060994002885 0.389418342308651 0
+node 3 coords 3 -0.337246177138916 0.797662219241445 0.5
+node 4 coords 3 2 0 0
+node 5 coords 3 2.92106099400289 0.389418342308651 0
+node 6 coords 3 1.66275382286108 0.797662219241445 0.5
+node 7 coords 3 4 0 0
+node 8 coords 3 4.92106099400289 0.389418342308651 0
+node 9 coords 3 4.58381481686397 1.1870805615501 0.5
+node 10 coords 3 3.66275382286108 0.797662219241445 0.5
+trplanestrrot3d 1 nodes 3 1 2 3
+trplanestressrotallman3d 2 nodes 3 4 5 6
+linquad3dplanestress 3 nodes 4 7 8 9 10
+SimpleCS 1 thick 0.1 material 1 set 1
+IsoLE 1 d 1 E 1000. n 0.2 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0. set 2
+DeadWeight 2 loadTimeFunction 1 components 3 0.3 -0.2 -2. set 3
+BoundaryCondition 3 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0. set 4
+DeadWeight 4 loadTimeFunction 1 components 6 0.3 -0.2 -2. 0. 0. 0. set 5
+BoundaryCondition 5 loadTimeFunction 1 dofs 3 1 2 3 values 3 0. 0. 0. set 6
+DeadWeight 6 loadTimeFunction 1 components 6 0.3 -0.2 -2. 0. 0. 0. set 7
+ConstantFunction 1 f(t) 1.0
+Set 1 allElements
+Set 2 nodes 3 1 2 3
+Set 3 elements 1 1
+Set 4 nodes 3 4 5 6
+Set 5 elements 1 2
+Set 6 nodes 4 7 8 9 10
+Set 7 elements 1 3
+#%BEGIN_CHECK% tolerance 1.e-8
+#REACTION tStep 1 number 1 dof 1 value -1.0132312941e-02
+#REACTION tStep 1 number 1 dof 2 value 1.5472394968e-02
+#REACTION tStep 1 number 1 dof 3 value 1.0505885808e-02
+#REACTION tStep 1 number 2 dof 1 value -1.0132312941e-02
+#REACTION tStep 1 number 2 dof 2 value 1.5472394968e-02
+#REACTION tStep 1 number 2 dof 3 value 1.0505885808e-02
+#REACTION tStep 1 number 3 dof 1 value -1.0132312941e-02
+#REACTION tStep 1 number 3 dof 2 value 1.5472394968e-02
+#REACTION tStep 1 number 3 dof 3 value 1.0505885808e-02
+#REACTION tStep 1 number 4 dof 1 value -1.0132312941e-02
+#REACTION tStep 1 number 4 dof 2 value 1.5472394968e-02
+#REACTION tStep 1 number 4 dof 3 value 1.0505885808e-02
+#REACTION tStep 1 number 5 dof 1 value -1.0132312941e-02
+#REACTION tStep 1 number 5 dof 2 value 1.5472394968e-02
+#REACTION tStep 1 number 5 dof 3 value 1.0505885808e-02
+#REACTION tStep 1 number 6 dof 1 value -1.0132312941e-02
+#REACTION tStep 1 number 6 dof 2 value 1.5472394968e-02
+#REACTION tStep 1 number 6 dof 3 value 1.0505885808e-02
+#REACTION tStep 1 number 7 dof 1 value -1.5198469412e-02
+#REACTION tStep 1 number 7 dof 2 value 2.3208592452e-02
+#REACTION tStep 1 number 7 dof 3 value 1.5758828712e-02
+#REACTION tStep 1 number 8 dof 1 value -1.5198469412e-02
+#REACTION tStep 1 number 8 dof 2 value 2.3208592452e-02
+#REACTION tStep 1 number 8 dof 3 value 1.5758828712e-02
+#REACTION tStep 1 number 9 dof 1 value -1.5198469412e-02
+#REACTION tStep 1 number 9 dof 2 value 2.3208592452e-02
+#REACTION tStep 1 number 9 dof 3 value 1.5758828712e-02
+#REACTION tStep 1 number 10 dof 1 value -1.5198469412e-02
+#REACTION tStep 1 number 10 dof 2 value 2.3208592452e-02
+#REACTION tStep 1 number 10 dof 3 value 1.5758828712e-02
+#%END_CHECK%

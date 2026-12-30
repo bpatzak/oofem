@@ -338,7 +338,8 @@ TrPlaneStrRot3d :: computeBodyLoadVectorAt(FloatArray &answer, Load *forLoad, Ti
     }
 
     // note: force is assumed to be in global coordinate system; 6 components
-    forLoad->computeComponentArrayAt(force, tStep, mode);
+    // the components for the DOFs of the element, in their order (or by the load's dofs)
+    this->computeBodyLoadComponents(force, forLoad, tStep, mode);
     // get it in local c.s.
     this->computeLoadGToLRotationMtrx(T);
     force.rotatedWith(T, 'n');

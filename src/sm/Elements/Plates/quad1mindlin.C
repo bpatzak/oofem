@@ -97,8 +97,9 @@ Quad1Mindlin::computeBodyLoadVectorAt(FloatArray &answer, Load *forLoad, TimeSte
         OOFEM_ERROR("unknown load type");
     }
 
-    // note: force is assumed to be in global coordinate system.
-    forLoad->computeComponentArrayAt(gravity, tStep, mode);
+    // the components for the DOFs w, theta_x, theta_y (or by the load's dofs): the acceleration in w is the first
+    // (it was the third, which is theta_y)
+    this->computeBodyLoadComponents(gravity, forLoad, tStep, mode);
 
     if ( gravity.giveSize() ) {
         FloatArrayF< 4 >force;
@@ -106,7 +107,7 @@ Quad1Mindlin::computeBodyLoadVectorAt(FloatArray &answer, Load *forLoad, TimeSte
         for ( auto &gp: * integrationRulesArray [ 0 ] ) {
             auto n = this->interp_lin.evalN( gp->giveNaturalCoordinates() );
             double dV = this->computeVolumeAround(gp) * this->giveCrossSection()->give(CS_Thickness, gp);
-            double load = this->giveStructuralCrossSection()->give('d', gp) * gravity.at(3) * dV;
+            double load = this->giveStructuralCrossSection()->give('d', gp) * gravity.at(1) * dV;
             force += load * n;
         }
 

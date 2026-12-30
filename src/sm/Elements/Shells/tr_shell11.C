@@ -778,7 +778,8 @@ TR_SHELL11 :: computeBodyLoadVectorAt(FloatArray &answer, Load *forLoad, TimeSte
     }
 
     // note: force is assumed to be in global coordinate system; 6 components
-    forLoad->computeComponentArrayAt(force, tStep, mode);
+    // the components for the DOFs of the element, in their order (or by the load's dofs)
+    this->computeBodyLoadComponents(force, forLoad, tStep, mode);
     // get it in local c.s.
     this->computeLoadGToLRotationMtrx(T);
     force.rotatedWith(T, 'n');
@@ -789,7 +790,8 @@ TR_SHELL11 :: computeBodyLoadVectorAt(FloatArray &answer, Load *forLoad, TimeSte
       GaussPoint *gp = iRule.getIntegrationPoint(0);
 
         dens = this->giveStructuralCrossSection()->give('d', gp);
-        dV   = this->computeVolumeAround(gp);// * this->giveCrossSection()->give(CS_Thickness, gp);
+        // the mass per unit area: the density (averaged over the layers of a layered section) times the thickness
+        dV   = this->computeVolumeAround(gp) * this->giveCrossSection()->give(CS_Thickness, gp);
 
         answer.resize(18);
         answer.zero();

@@ -310,6 +310,8 @@ void StructuralElement :: computeBoundarySurfaceLoadVector(FloatArray &answer, B
     Coordinates globalIPcoords;
     const bool interpolation2d = fei->giveNsd(this->giveGeometryType() ) == 2;
     const IntArray bNodes = this->giveBoundarySurfaceNodes(boundary);
+    IntArray surfaceDofs;
+    this->giveDofManDofIDMask(bNodes.at(1), surfaceDofs);
 
     std :: unique_ptr< IntegrationRule >iRule(this->giveBoundarySurfaceIntegrationRule(load->giveApproxOrder(), boundary) );
 
@@ -339,10 +341,14 @@ void StructuralElement :: computeBoundarySurfaceLoadVector(FloatArray &answer, B
             load->computeValueAt(force, tStep, globalIPcoords, mode);
         }
 
-        // one component per row of the n-matrix, in the c.s. of the load (checked before a rotation of the components)
-        if ( force.giveSize() != n.giveNumberOfRows() ) {
-            OOFEM_ERROR("the surface load %d has %d component(s), but element %d needs %d (one per DOF of its nodes, in their order)",
-                        load->giveNumber(), force.giveSize(), this->giveLabel(), n.giveNumberOfRows() );
+        // one component per row of the n-matrix (the DOFs of the surface nodes), in the c.s. of the load (before a
+        // rotation of the components): by the load's dofs, or in the order of the DOFs (missing ones zero)
+        if ( surfaceDofs.giveSize() != n.giveNumberOfRows() ) {
+            OOFEM_ERROR("element %d: the surface interpolation does not match the DOFs of the surface nodes", this->giveLabel() );
+        }
+        {
+            FloatArray given = force;
+            this->giveLoadComponentsForDofs(force, load, given, surfaceDofs);
         }
 
         // We always want the global values in the end, so we might as well compute them here directly:
@@ -372,6 +378,75 @@ void StructuralElement :: computeBoundarySurfaceLoadVector(FloatArray &answer, B
         answer.plusProduct(n, force, dV);
     }
 }
+
+void
+StructuralElement :: giveLoadComponentsForDofs(FloatArray &answer, Load *load, const FloatArray &components, const IntArray &dofIDs) const
+{
+    const IntArray &loadDofs = load->giveDofIDs();
+    // whether a component is zero is judged on the components of the input where the load has them (a time function
+    // that is zero in a step must not hide a component that has no DOF)
+    const FloatArray &given = load->giveComponentArray();
+    auto isNonzero = [ & ] (int k) {
+        return given.giveSize() == components.giveSize() ? given.at(k) != 0. : components.at(k) != 0.;
+    };
+    answer.resize( dofIDs.giveSize() );
+    answer.zero();
+    if ( loadDofs.giveSize() ) {
+        if ( loadDofs.giveSize() != components.giveSize() ) {
+            OOFEM_ERROR("load %d: %d dofs for %d component(s)", load->giveNumber(), loadDofs.giveSize(), components.giveSize() );
+        }
+        for ( int k = 1; k <= loadDofs.giveSize(); k++ ) {
+            int pos = dofIDs.findFirstIndexOf( loadDofs.at(k) );
+            if ( pos ) {
+                answer.at(pos) = components.at(k);
+            } else if ( isNonzero(k) ) {
+                OOFEM_ERROR("load %d: element %d has no DOF %d", load->giveNumber(), this->giveLabel(), loadDofs.at(k) );
+            }
+        }
+    } else {
+        // components beyond the DOFs of the element may be given if they are zero (e.g. one load with six components on
+        // shells and trusses or solids)
+        for ( int k = dofIDs.giveSize() + 1; k <= components.giveSize(); k++ ) {
+            if ( isNonzero(k) ) {
+                OOFEM_ERROR("load %d has %d component(s), but element %d has %d DOF(s) per node (one component per DOF, in "
+                            "their order; the components beyond them must be zero, or use the dofs of the load)",
+                            load->giveNumber(), components.giveSize(), this->giveLabel(), dofIDs.giveSize() );
+            }
+        }
+        for ( int k = 1; k <= std::min( components.giveSize(), dofIDs.giveSize() ); k++ ) {
+            answer.at(k) = components.at(k);
+        }
+    }
+}
+
+
+void
+StructuralElement :: computeBodyLoadComponents(FloatArray &answer, Load *load, TimeStep *tStep, ValueModeType mode) const
+{
+    FloatArray components;
+    IntArray dofIDs;
+    load->computeComponentArrayAt(components, tStep, mode);
+    this->giveDofManDofIDMask(1, dofIDs);
+    this->giveLoadComponentsForDofs(answer, load, components, dofIDs);
+    // dead weight acts on the displacements: a component for a rotation is an input error (e.g. the acceleration in
+    // w of a plate given as its third component, theta_y), not a load to drop silently; judged on the components of
+    // the input where they match (a time function zero in a step must not hide it)
+    FloatArray inputComponents;
+    const FloatArray &given = load->giveComponentArray();
+    if ( given.giveSize() == components.giveSize() ) {
+        this->giveLoadComponentsForDofs(inputComponents, load, given, dofIDs);
+    } else {
+        inputComponents = answer;
+    }
+    for ( int i = 1; i <= dofIDs.giveSize(); i++ ) {
+        if ( ( dofIDs.at(i) == R_u || dofIDs.at(i) == R_v || dofIDs.at(i) == R_w ) && inputComponents.at(i) != 0. ) {
+            OOFEM_ERROR("body load %d: element %d: a nonzero component for the rotation DOF %d (component %d); the body "
+                        "load acts on the displacements (for plates w is the first component), or use the dofs of the load",
+                        load->giveNumber(), this->giveLabel(), dofIDs.at(i), i);
+        }
+    }
+}
+
 
 void
 StructuralElement :: giveElementToGlobalLoadRotation(FloatMatrix &answer, const FloatMatrix &GtoL, int ncomp)
@@ -513,13 +588,35 @@ StructuralElement :: computeBodyLoadVectorAt(FloatArray &answer, Load *forLoad, 
     }
 
     // note: force is assumed to be in global coordinate system.
-    forLoad->computeComponentArrayAt(force, tStep, mode);
+    FloatArray components;
+    forLoad->computeComponentArrayAt(components, tStep, mode);
+    answer.clear();
+    if ( components.isEmpty() ) {
+        return;
+    }
+    // one component per row of the N-matrix: the first DOFs of the element (the displacements of mixed elements);
+    // an element without an N-matrix (e.g. lattice elements) or integration points gets no load, as before
+    IntegrationRule *defaultRule = this->giveDefaultIntegrationRulePtr();
+    if ( !defaultRule || defaultRule->giveNumberOfIntegrationPoints() == 0 ) {
+        return;
+    }
+    this->computeNmatrixAt(defaultRule->getIntegrationPoint(0)->giveSubPatchCoordinates(), n);
+    if ( n.giveNumberOfRows() == 0 ) {
+        return;
+    }
+    {
+        IntArray dofIDs, rowDofs;
+        this->giveDofManDofIDMask(1, dofIDs);
+        rowDofs.resize( std::min( n.giveNumberOfRows(), dofIDs.giveSize() ) );
+        for ( int i = 1; i <= rowDofs.giveSize(); i++ ) {
+            rowDofs.at(i) = dofIDs.at(i);
+        }
+        this->giveLoadComponentsForDofs(force, forLoad, components, rowDofs);
+    }
     // transform from global to element local c.s
     if ( this->computeLoadGToLRotationMtrx(T) ) {
         force.rotatedWith(T, 'n');
     }
-
-    answer.clear();
 
     if ( force.giveSize() ) {
         for ( GaussPoint *gp : * this->giveDefaultIntegrationRulePtr() ) {

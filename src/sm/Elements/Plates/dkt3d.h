@@ -90,6 +90,8 @@ protected:
     int computeLoadGToLRotationMtrx(FloatMatrix &answer) override;
     void computeBodyLoadVectorAt(FloatArray &answer, Load *forLoad, TimeStep *tStep, ValueModeType mode) override;
 
+    friend class TR_SHELL02; // its plate part (body load)
+
     /**
      * @name Edge load support
      */

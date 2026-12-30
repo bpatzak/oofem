@@ -36,6 +36,9 @@
 #include "classfactory.h"
 #include "sm/Materials/structuralms.h"
 #include "sm/CrossSections/structuralcrosssection.h"
+#include "load.h"
+#include "bcgeomtype.h"
+#include "bcvaltype.h"
 #include "gausspoint.h"
 
 #ifdef __OOFEG
@@ -106,6 +109,36 @@ LinQuad3DPlaneStress :: computeLocalNodalCoordinates(std::vector< Coordinates > 
         lxy[i] = (* GtoLRotationMatrix) * nc;//.beProductOf(* GtoLRotationMatrix, nc);
     }
 }
+
+void
+LinQuad3DPlaneStress :: computeBodyLoadVectorAt(FloatArray &answer, Load *load, TimeStep *tStep, ValueModeType mode)
+{
+    answer.clear();
+    if ( ( load->giveBCGeoType() != BodyLoadBGT ) || ( load->giveBCValType() != ForceLoadBVT ) ) {
+        OOFEM_ERROR("unknown load type");
+    }
+    FloatArray a;
+    this->computeBodyLoadComponents(a, load, tStep, mode);
+    if ( a.isEmpty() ) {
+        return;
+    }
+    // the in-plane components: the first two element axes (the rows of the global to local rotation)
+    const FloatMatrix &R = * this->computeGtoLRotationMatrix();
+    FloatArray aLocal(2);
+    for ( int i = 1; i <= 2; i++ ) {
+        for ( int j = 1; j <= 3; j++ ) {
+            aLocal.at(i) += R.at(i, j) * a.at(j);
+        }
+    }
+    FloatMatrix n;
+    for ( GaussPoint *gp : * this->giveDefaultIntegrationRulePtr() ) {
+        this->computeNmatrixAt(gp->giveSubPatchCoordinates(), n);
+        double dV = this->computeVolumeAround(gp);
+        double dens = this->giveCrossSection()->give('d', gp);
+        answer.plusProduct(n, aLocal, dV * dens);
+    }
+}
+
 
 double
 LinQuad3DPlaneStress :: computeSurfaceVolumeAround(GaussPoint *gp, int iSurf)

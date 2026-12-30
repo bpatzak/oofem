@@ -142,6 +142,14 @@ protected:
     void computeAbsoluteDrillingStiffness(FloatMatrix &answer);
     void computeBmatrixAt(GaussPoint *gp, FloatMatrix &answer, int = 1, int = ALL_STRAINS) override;
     void computeNmatrixAt(const FloatArray &iLocCoord, FloatMatrix &answer) override;
+    /// The body load of StructuralElement, after the check of computeBodyLoadComponents (no nonzero component for a
+    /// rotation: the rows of the rotations of the N-matrix are zero, such a component was dropped silently).
+    void computeBodyLoadVectorAt(FloatArray &answer, Load *load, TimeStep *tStep, ValueModeType mode) override
+    {
+        FloatArray components;
+        this->computeBodyLoadComponents(components, load, tStep, mode); // only for its check of the rotations
+        StructuralElement::computeBodyLoadVectorAt(answer, load, tStep, mode);
+    }
     void computeConstitutiveMatrixAt(FloatMatrix &answer, MatResponseMode rMode, GaussPoint *gp, TimeStep *tStep) override;
     void computeStressVector(FloatArray &answer, const FloatArray &strain, GaussPoint *gp, TimeStep *tStep) override;
 

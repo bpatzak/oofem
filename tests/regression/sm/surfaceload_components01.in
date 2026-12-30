@@ -1,0 +1,125 @@
+surfaceload_components01.out
+The components of surface loads: shortened, by the dofs of the load, in the local system and with zeros beyond the DOFs
+# NAFEMS benchmark study item 21: the components of a surface load belong to the DOFs of the element in their order,
+# missing trailing ones zero and further ones allowed if zero, or go to the DOF ids of the load's dofs. Inclined
+# elements (30 degrees about x, 0.4 about z), all nodes fixed: the reactions are minus the consistent nodal loads.
+# Element 1 (tr_shell02): the three forces 0.2, -0.1, -1 of its six DOFs; element 2 (tr_shell11): dofs 2 3 1 with
+# components 0, -1, 0.2 (u = 0.2, w = -1); element 3 (quad1mindlinshell3d): -1 along the local normal (cstype 1, three
+# components); element 4 (linquad3dplanestress, DOFs u, v, w): six components, the last three zero.
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 3dShell
+OutputManager tstep_all dofman_all element_all
+ndofman 14 nelem 4 ncrosssect 1 nmat 1 nbc 8 nic 0 nltf 1 nset 9
+node 1 coords 3 0 0 0
+node 2 coords 3 0.921060994002885 0.389418342308651 0
+node 3 coords 3 -0.337246177138916 0.797662219241445 0.5
+node 4 coords 3 2 0 0
+node 5 coords 3 2.92106099400289 0.389418342308651 0
+node 6 coords 3 1.66275382286108 0.797662219241445 0.5
+node 7 coords 3 4 0 0
+node 8 coords 3 4.92106099400289 0.389418342308651 0
+node 9 coords 3 4.58381481686397 1.1870805615501 0.5
+node 10 coords 3 3.66275382286108 0.797662219241445 0.5
+node 11 coords 3 6 0 0
+node 12 coords 3 6.92106099400289 0.389418342308651 0
+node 13 coords 3 6.58381481686397 1.1870805615501 0.5
+node 14 coords 3 5.66275382286108 0.797662219241445 0.5
+tr_shell02 1 nodes 3 1 2 3
+tr_shell11 2 nodes 3 4 5 6
+quad1mindlinshell3d 3 nodes 4 7 8 9 10
+linquad3dplanestress 4 nodes 4 11 12 13 14
+SimpleCS 1 thick 0.1 material 1 set 1 drilltype 1
+IsoLE 1 d 1. E 1000. n 0.2 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0. set 2
+ConstantSurfaceLoad 2 loadTimeFunction 1 components 3 0.2 -0.1 -1. set 3
+BoundaryCondition 3 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0. set 4
+ConstantSurfaceLoad 4 loadTimeFunction 1 components 3 0. -1. 0.2 dofs 3 2 3 1 set 5
+BoundaryCondition 5 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0. set 6
+ConstantSurfaceLoad 6 loadTimeFunction 1 components 3 0. 0. -1. cstype 1 set 7
+BoundaryCondition 7 loadTimeFunction 1 dofs 3 1 2 3 values 3 0. 0. 0. set 8
+ConstantSurfaceLoad 8 loadTimeFunction 1 components 6 0.2 -0.1 -1. 0. 0. 0. set 9
+ConstantFunction 1 f(t) 1.0
+Set 1 allElements
+Set 2 nodes 3 1 2 3
+Set 3 elementboundaries 2 1 1
+Set 4 nodes 3 4 5 6
+Set 5 elementboundaries 2 2 1
+Set 6 nodes 4 7 8 9 10
+Set 7 elementboundaries 2 3 1
+Set 8 nodes 4 11 12 13 14
+Set 9 elementboundaries 2 4 1
+#%BEGIN_CHECK% tolerance 1.e-8
+#REACTION tStep 1 number 1 dof 1 value -3.3333333333e-02
+#REACTION tStep 1 number 1 dof 2 value 1.6666666667e-02
+#REACTION tStep 1 number 1 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 1 dof 4 value 0.
+#REACTION tStep 1 number 1 dof 5 value 0.
+#REACTION tStep 1 number 1 dof 6 value 0.
+#REACTION tStep 1 number 2 dof 1 value -3.3333333333e-02
+#REACTION tStep 1 number 2 dof 2 value 1.6666666667e-02
+#REACTION tStep 1 number 2 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 2 dof 4 value 0.
+#REACTION tStep 1 number 2 dof 5 value 0.
+#REACTION tStep 1 number 2 dof 6 value 0.
+#REACTION tStep 1 number 3 dof 1 value -3.3333333333e-02
+#REACTION tStep 1 number 3 dof 2 value 1.6666666667e-02
+#REACTION tStep 1 number 3 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 3 dof 4 value 0.
+#REACTION tStep 1 number 3 dof 5 value 0.
+#REACTION tStep 1 number 3 dof 6 value 0.
+#REACTION tStep 1 number 4 dof 1 value -3.3333333333e-02
+#REACTION tStep 1 number 4 dof 2 value -0.0000000000e+00
+#REACTION tStep 1 number 4 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 4 dof 4 value 0.
+#REACTION tStep 1 number 4 dof 5 value 0.
+#REACTION tStep 1 number 4 dof 6 value 0.
+#REACTION tStep 1 number 5 dof 1 value -3.3333333333e-02
+#REACTION tStep 1 number 5 dof 2 value -0.0000000000e+00
+#REACTION tStep 1 number 5 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 5 dof 4 value 0.
+#REACTION tStep 1 number 5 dof 5 value 0.
+#REACTION tStep 1 number 5 dof 6 value 0.
+#REACTION tStep 1 number 6 dof 1 value -3.3333333333e-02
+#REACTION tStep 1 number 6 dof 2 value -0.0000000000e+00
+#REACTION tStep 1 number 6 dof 3 value 1.6666666667e-01
+#REACTION tStep 1 number 6 dof 4 value 0.
+#REACTION tStep 1 number 6 dof 5 value 0.
+#REACTION tStep 1 number 6 dof 6 value 0.
+#REACTION tStep 1 number 7 dof 1 value 4.8677292789e-02
+#REACTION tStep 1 number 7 dof 2 value -1.1513262425e-01
+#REACTION tStep 1 number 7 dof 3 value 2.1650635095e-01
+#REACTION tStep 1 number 7 dof 4 value 0.
+#REACTION tStep 1 number 7 dof 5 value 0.
+#REACTION tStep 1 number 7 dof 6 value 0.
+#REACTION tStep 1 number 8 dof 1 value 4.8677292789e-02
+#REACTION tStep 1 number 8 dof 2 value -1.1513262425e-01
+#REACTION tStep 1 number 8 dof 3 value 2.1650635095e-01
+#REACTION tStep 1 number 8 dof 4 value 0.
+#REACTION tStep 1 number 8 dof 5 value 0.
+#REACTION tStep 1 number 8 dof 6 value 0.
+#REACTION tStep 1 number 9 dof 1 value 4.8677292789e-02
+#REACTION tStep 1 number 9 dof 2 value -1.1513262425e-01
+#REACTION tStep 1 number 9 dof 3 value 2.1650635095e-01
+#REACTION tStep 1 number 9 dof 4 value 0.
+#REACTION tStep 1 number 9 dof 5 value 0.
+#REACTION tStep 1 number 9 dof 6 value 0.
+#REACTION tStep 1 number 10 dof 1 value 4.8677292789e-02
+#REACTION tStep 1 number 10 dof 2 value -1.1513262425e-01
+#REACTION tStep 1 number 10 dof 3 value 2.1650635095e-01
+#REACTION tStep 1 number 10 dof 4 value 0.
+#REACTION tStep 1 number 10 dof 5 value 0.
+#REACTION tStep 1 number 10 dof 6 value 0.
+#REACTION tStep 1 number 11 dof 1 value -5.0000000000e-02
+#REACTION tStep 1 number 11 dof 2 value 2.5000000000e-02
+#REACTION tStep 1 number 11 dof 3 value 2.5000000000e-01
+#REACTION tStep 1 number 12 dof 1 value -5.0000000000e-02
+#REACTION tStep 1 number 12 dof 2 value 2.5000000000e-02
+#REACTION tStep 1 number 12 dof 3 value 2.5000000000e-01
+#REACTION tStep 1 number 13 dof 1 value -5.0000000000e-02
+#REACTION tStep 1 number 13 dof 2 value 2.5000000000e-02
+#REACTION tStep 1 number 13 dof 3 value 2.5000000000e-01
+#REACTION tStep 1 number 14 dof 1 value -5.0000000000e-02
+#REACTION tStep 1 number 14 dof 2 value 2.5000000000e-02
+#REACTION tStep 1 number 14 dof 3 value 2.5000000000e-01
+#%END_CHECK%

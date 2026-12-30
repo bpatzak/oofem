@@ -1,0 +1,123 @@
+deadweight_shells01.out
+DeadWeight on tr_shell01, tr_shell02, tr_shell11 and quad1mindlinshell3d (inclined)
+# NAFEMS benchmark study item 21: the components of DeadWeight are one per DOF (six for shells, the translations first),
+# in their order (missing ones zero) or by the load's dofs. tr_shell01 needed six, quad1mindlinshell3d three, and
+# tr_shell02 had no body load. Elements inclined by 30 degrees about x and turned by 0.4 about z, acceleration -2 in
+# global z as three components, six, by dofs (D_w = 3) and three. rho = 1, t = 0.1; all nodes fixed: the reactions are
+# the weight per node, rho t A 2 / number of nodes, in global z.
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 3dShell
+OutputManager tstep_all dofman_all element_all
+ndofman 13 nelem 4 ncrosssect 1 nmat 1 nbc 5 nic 0 nltf 1 nset 6
+node 1 coords 3 0 0 0
+node 2 coords 3 0.921060994002885 0.389418342308651 0
+node 3 coords 3 -0.337246177138916 0.797662219241445 0.5
+node 4 coords 3 2 0 0
+node 5 coords 3 2.92106099400289 0.389418342308651 0
+node 6 coords 3 1.66275382286108 0.797662219241445 0.5
+node 7 coords 3 4 0 0
+node 8 coords 3 4.92106099400289 0.389418342308651 0
+node 9 coords 3 3.66275382286108 0.797662219241445 0.5
+node 10 coords 3 6 0 0
+node 11 coords 3 6.92106099400289 0.389418342308651 0
+node 12 coords 3 6.58381481686397 1.1870805615501 0.5
+node 13 coords 3 5.66275382286108 0.797662219241445 0.5
+tr_shell01 1 nodes 3 1 2 3
+tr_shell02 2 nodes 3 4 5 6
+tr_shell11 3 nodes 3 7 8 9
+quad1mindlinshell3d 4 nodes 4 10 11 12 13
+SimpleCS 1 thick 0.1 material 1 set 1 drilltype 1
+IsoLE 1 d 1 E 1000. n 0.2 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0. set 2
+DeadWeight 2 loadTimeFunction 1 components 3 0. 0. -2. set 3
+DeadWeight 3 loadTimeFunction 1 components 6 0. 0. -2. 0. 0. 0. set 4
+DeadWeight 4 loadTimeFunction 1 components 1 -2. dofs 1 3 set 5
+DeadWeight 5 loadTimeFunction 1 components 3 0. 0. -2. set 6
+ConstantFunction 1 f(t) 1.0
+Set 1 allElements
+Set 2 nodes 13 1 2 3 4 5 6 7 8 9 10 11 12 13
+Set 3 elements 1 1
+Set 4 elements 1 2
+Set 5 elements 1 3
+Set 6 elements 1 4
+#%BEGIN_CHECK% tolerance 1.e-8
+#REACTION tStep 1 number 1 dof 1 value -0.0000000000e+00
+#REACTION tStep 1 number 1 dof 2 value -0.0000000000e+00
+#REACTION tStep 1 number 1 dof 3 value 3.3333333333e-02
+#REACTION tStep 1 number 1 dof 4 value 0.
+#REACTION tStep 1 number 1 dof 5 value 0.
+#REACTION tStep 1 number 1 dof 6 value 0.
+#REACTION tStep 1 number 2 dof 1 value -0.0000000000e+00
+#REACTION tStep 1 number 2 dof 2 value -0.0000000000e+00
+#REACTION tStep 1 number 2 dof 3 value 3.3333333333e-02
+#REACTION tStep 1 number 2 dof 4 value 0.
+#REACTION tStep 1 number 2 dof 5 value 0.
+#REACTION tStep 1 number 2 dof 6 value 0.
+#REACTION tStep 1 number 3 dof 1 value -0.0000000000e+00
+#REACTION tStep 1 number 3 dof 2 value -0.0000000000e+00
+#REACTION tStep 1 number 3 dof 3 value 3.3333333333e-02
+#REACTION tStep 1 number 3 dof 4 value 0.
+#REACTION tStep 1 number 3 dof 5 value 0.
+#REACTION tStep 1 number 3 dof 6 value 0.
+#REACTION tStep 1 number 4 dof 1 value -0.0000000000e+00
+#REACTION tStep 1 number 4 dof 2 value -0.0000000000e+00
+#REACTION tStep 1 number 4 dof 3 value 3.3333333333e-02
+#REACTION tStep 1 number 4 dof 4 value 0.
+#REACTION tStep 1 number 4 dof 5 value 0.
+#REACTION tStep 1 number 4 dof 6 value 0.
+#REACTION tStep 1 number 5 dof 1 value -0.0000000000e+00
+#REACTION tStep 1 number 5 dof 2 value -0.0000000000e+00
+#REACTION tStep 1 number 5 dof 3 value 3.3333333333e-02
+#REACTION tStep 1 number 5 dof 4 value 0.
+#REACTION tStep 1 number 5 dof 5 value 0.
+#REACTION tStep 1 number 5 dof 6 value 0.
+#REACTION tStep 1 number 6 dof 1 value -0.0000000000e+00
+#REACTION tStep 1 number 6 dof 2 value -0.0000000000e+00
+#REACTION tStep 1 number 6 dof 3 value 3.3333333333e-02
+#REACTION tStep 1 number 6 dof 4 value 0.
+#REACTION tStep 1 number 6 dof 5 value 0.
+#REACTION tStep 1 number 6 dof 6 value 0.
+#REACTION tStep 1 number 7 dof 1 value -0.0000000000e+00
+#REACTION tStep 1 number 7 dof 2 value -0.0000000000e+00
+#REACTION tStep 1 number 7 dof 3 value 3.3333333333e-02
+#REACTION tStep 1 number 7 dof 4 value 0.
+#REACTION tStep 1 number 7 dof 5 value 0.
+#REACTION tStep 1 number 7 dof 6 value 0.
+#REACTION tStep 1 number 8 dof 1 value -0.0000000000e+00
+#REACTION tStep 1 number 8 dof 2 value -0.0000000000e+00
+#REACTION tStep 1 number 8 dof 3 value 3.3333333333e-02
+#REACTION tStep 1 number 8 dof 4 value 0.
+#REACTION tStep 1 number 8 dof 5 value 0.
+#REACTION tStep 1 number 8 dof 6 value 0.
+#REACTION tStep 1 number 9 dof 1 value -0.0000000000e+00
+#REACTION tStep 1 number 9 dof 2 value -0.0000000000e+00
+#REACTION tStep 1 number 9 dof 3 value 3.3333333333e-02
+#REACTION tStep 1 number 9 dof 4 value 0.
+#REACTION tStep 1 number 9 dof 5 value 0.
+#REACTION tStep 1 number 9 dof 6 value 0.
+#REACTION tStep 1 number 10 dof 1 value -0.0000000000e+00
+#REACTION tStep 1 number 10 dof 2 value -0.0000000000e+00
+#REACTION tStep 1 number 10 dof 3 value 5.0000000000e-02
+#REACTION tStep 1 number 10 dof 4 value 0.
+#REACTION tStep 1 number 10 dof 5 value 0.
+#REACTION tStep 1 number 10 dof 6 value 0.
+#REACTION tStep 1 number 11 dof 1 value -0.0000000000e+00
+#REACTION tStep 1 number 11 dof 2 value -0.0000000000e+00
+#REACTION tStep 1 number 11 dof 3 value 5.0000000000e-02
+#REACTION tStep 1 number 11 dof 4 value 0.
+#REACTION tStep 1 number 11 dof 5 value 0.
+#REACTION tStep 1 number 11 dof 6 value 0.
+#REACTION tStep 1 number 12 dof 1 value -0.0000000000e+00
+#REACTION tStep 1 number 12 dof 2 value -0.0000000000e+00
+#REACTION tStep 1 number 12 dof 3 value 5.0000000000e-02
+#REACTION tStep 1 number 12 dof 4 value 0.
+#REACTION tStep 1 number 12 dof 5 value 0.
+#REACTION tStep 1 number 12 dof 6 value 0.
+#REACTION tStep 1 number 13 dof 1 value -0.0000000000e+00
+#REACTION tStep 1 number 13 dof 2 value -0.0000000000e+00
+#REACTION tStep 1 number 13 dof 3 value 5.0000000000e-02
+#REACTION tStep 1 number 13 dof 4 value 0.
+#REACTION tStep 1 number 13 dof 5 value 0.
+#REACTION tStep 1 number 13 dof 6 value 0.
+#%END_CHECK%

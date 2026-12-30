@@ -401,7 +401,10 @@ functions of the surface, or that interpolates them otherwise, overrides it
 from the Jacobian of the surface of the interpolation; a shell or membrane in
 3D with a 2D interpolation, which uses the global x and y coordinates, would
 get the projected area, so these elements return the area in their own plane,
-without the thickness (`computeSurfaceVolumeAround`). A load in the local
+without the thickness (`computeSurfaceVolumeAround`). The components of a load for the DOFs of a node come from
+`giveLoadComponentsForDofs` (in the order of the DOFs, missing ones zero, or by
+the DOF ids of the load's dofs); `computeBodyLoadComponents` gives them for the
+body loads (DeadWeight) of an element. A load in the local
 coordinate system (cstype 1) is rotated by `computeLoadLSToLRotationMatrix` to
 the system of the load vector components; for the shells and membranes in 3D,
 whose load vector has global components, that is the rotation from the element
