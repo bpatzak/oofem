@@ -432,9 +432,33 @@ TR_SHELL11 :: computeNmatrixAt(const FloatArray &iLocCoord, FloatMatrix &answer)
     answer.at(5, 11) = l2;
     answer.at(5, 17) = l3;
 
-    answer.at(6, 6) = l1;  // fi_y
-    answer.at(12, 12) = l2;
-    answer.at(18, 18) = l3;
+    answer.at(6, 6) = l1;  // fi_z (it wrote to rows 12 and 18, outside the matrix)
+    answer.at(6, 12) = l2;
+    answer.at(6, 18) = l3;
+}
+
+
+void
+TR_SHELL11 :: computeLumpedMassMatrix(FloatMatrix &answer, TimeStep *tStep)
+{
+    // the mass rho t A (the density, averaged over the layers of a layered section, times the thickness) lumped
+    // equally to the translations of the three nodes, no rotary inertia (as the plate elements); the default
+    // consistent mass integrated the density over the area only (no thickness)
+    answer.resize(18, 18);
+    answer.zero();
+    if ( !this->isActivated(tStep) ) {
+        return;
+    }
+    double mass = 0.;
+    for ( GaussPoint *gp : * this->giveDefaultIntegrationRulePtr() ) {
+        mass += this->computeVolumeAround(gp) * this->giveStructuralCrossSection()->give('d', gp) *
+                this->giveCrossSection()->give(CS_Thickness, gp);
+    }
+    for ( int node = 0; node < 3; node++ ) {
+        for ( int i = 1; i <= 3; i++ ) {
+            answer.at(6 * node + i, 6 * node + i) = mass / 3.;
+        }
+    }
 }
 
 

@@ -105,6 +105,11 @@ public:
   int computeLoadLSToLRotationMatrix(FloatMatrix &answer, int iSurf, GaussPoint *gp) override;
   
   double computeVolumeAround(GaussPoint *gp) override;
+  /// The lumped mass: rho t A / 3 on the translations of each node (rho the density, averaged over the layers of a
+  /// layered section, t the thickness), no rotary inertia.
+  void computeLumpedMassMatrix(FloatMatrix &answer, TimeStep *tStep) override;
+  /// The mass matrix is the lumped one (as the plate elements).
+  void computeMassMatrix(FloatMatrix &answer, TimeStep *tStep) override { this->computeLumpedMassMatrix(answer, tStep); }
   double giveCharacteristicLength(const FloatArray &normalToCrackPlane) override;
   
   void printOutputAt(FILE *file, TimeStep *tStep) override;

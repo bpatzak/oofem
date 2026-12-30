@@ -339,7 +339,9 @@ complete set of 6 DOFs per node.  The element features are summarized in Table
    | Integration              | Four point integration, reduced integration of strain associated to normal rotation and      |
    |                          | shear terms.                                                                                 |
    +--------------------------+----------------------------------------------------------------------------------------------+
-   | Features                 | Layered cross section support.                                                               |
+   | Features                 | Layered cross section support. Lumped mass: rho t A / 3 on the translations of each node (rho|
+   |                          | the density, averaged over the layers of a layered section, t the thickness), no rotary      |
+   |                          | inertia.                                                                                     |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | Cross section thickness is required.                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+

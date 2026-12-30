@@ -67,6 +67,26 @@ catch_discover_tests(test_floatmatrix_solve
 set_tests_properties(${floatmatrix_solve_unit_tests} PROPERTIES LABELS "unit" )
 
 if (USE_SM)
+    add_executable(test_trshell11mass test_trshell11mass.C)
+    target_link_libraries(test_trshell11mass PRIVATE Catch2::Catch2WithMain liboofem)
+    if (WIN32)
+        add_custom_command(
+            TARGET test_trshell11mass
+            POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:liboofem>
+                $<TARGET_FILE_DIR:test_trshell11mass>
+            COMMENT "Copying oofem.dll to test directory to fix Exit code 0xc0000135"
+        )
+    endif()
+    catch_discover_tests(test_trshell11mass
+        TEST_LIST trshell11mass_unit_tests
+        PROPERTIES
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
+            LABELS "unit"
+    )
+    set_tests_properties(${trshell11mass_unit_tests} PROPERTIES LABELS "unit" )
+
     add_executable(test_surfaceload test_surfaceload.C)
     target_link_libraries(test_surfaceload PRIVATE Catch2::Catch2WithMain liboofem)
     if (WIN32)
