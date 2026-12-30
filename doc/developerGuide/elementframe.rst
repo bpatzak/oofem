@@ -266,7 +266,11 @@ element stiffness is symmetric, too. The numerical integration is used to evalua
 For numerical integration, we will use `IntegrationRule` class instance.
 The integration rules for a specific element are created during element
 initialization and are stored in `integrationRulesArray` attribute,
-defined/introduced by the parent `Element` class. In order to implement the stiffness
+defined/introduced by the parent `Element` class. Other components (export modules,
+localizers, mappers) reach them through the virtual `giveNumberOfIntegrationRules`
+and `giveIntegrationRule`; a composite element without rules of its own (TR_SHELL01
+and TR_SHELL02 consist of a plate and a membrane element) overrides both to give
+the rules of a part. In order to implement the stiffness
 evaluation, the methods for computing geometrical matrix B and material stiffness
 matrix D are declared (as virtual), but not implemented. They have to
 be implemented by specific elements, because they know their interpolation

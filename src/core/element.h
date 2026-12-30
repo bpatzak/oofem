@@ -1019,8 +1019,10 @@ public:
             return this->integrationRulesArray [ giveDefaultIntegrationRule() ].get();
         }
     }
-    /// @return Number of integration rules for element.
-    int giveNumberOfIntegrationRules() { return (int)this->integrationRulesArray.size(); }
+    /// @return Number of integration rules for element (virtual: composite elements, e.g. TR_SHELL01, give those of a
+    /// part, as their giveIntegrationRule does; an override keeps giveIntegrationRule(i) valid for
+    /// 0 <= i < giveNumberOfIntegrationRules()).
+    virtual int giveNumberOfIntegrationRules() { return (int)this->integrationRulesArray.size(); }
     /**
      * @param i Index of integration rule.
      * @return Requested integration rule.

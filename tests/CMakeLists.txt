@@ -345,6 +345,11 @@ if (USE_SM)
                           COMMAND bash -c "$<TARGET_FILE:oofem> -Werror -f ${case}.in && ${Python3_EXECUTABLE} -I ipframe_check.py ${case}.out")
                 set_tests_properties ("${test_rel_dir}/output/${case}.in" PROPERTIES LABELS "sm")
             endforeach ()
+            # Integration point export of the composite shells tr_shell01 and tr_shell02
+            add_test (NAME "${test_rel_dir}/output/gpexport_shell01.in"
+                      WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/output
+                      COMMAND bash -c "$<TARGET_FILE:oofem> -Werror -f gpexport_shell01.in && ${Python3_EXECUTABLE} -I gpexport_check.py gpexport_shell01.out.m0.1.gp")
+            set_tests_properties ("${test_rel_dir}/output/gpexport_shell01.in" PROPERTIES LABELS "sm")
             # Nodal recovery (ZZ, SPR) of a value that some elements of a region do not have or have with another
             # size; without -Werror: the nodes of those elements are undetermined and warned about
             add_test (NAME "${test_rel_dir}/output/recovery01.in"

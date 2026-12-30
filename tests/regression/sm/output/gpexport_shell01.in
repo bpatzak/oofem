@@ -1,0 +1,46 @@
+gpexport_shell01.out
+The integration point export (gpexportmodule) of tr_shell01 and tr_shell02
+# It wrote nothing for them: the composite elements had no integration rules of their own (giveNumberOfIntegrationRules
+# was not virtual, while giveIntegrationRule gave those of the plate part). Two triangles of legs 1 in the plane z = 0.5,
+# all nodes prescribed by uniform membrane strains eps_x = 1e-3, eps_y = 2e-3, gamma_xy = 1e-3 (E = 1000, nu = 0,
+# thickness 0.1): the shell forces n_x = 0.1, n_y = 0.2, n_xy = 0.05 and no moments at all points. Checked by
+# gpexport_check.py: the points of both elements, their area (the weights sum to 0.5), their coordinates (z = 0.5,
+# inside the triangle) and the forces and moments; the errorcheck block checks the forces at one point of each element.
+LinearStatic nsteps 1 nmodules 2
+gpexportmodule tstep_all domain_all vars 2 10 9 ncoords 3
+errorcheck
+domain 3dShell
+OutputManager tstep_all dofman_all element_all
+ndofman 6 nelem 2 ncrosssect 1 nmat 1 nbc 6 nic 0 nltf 1 nset 7
+node 1 coords 3 0. 0. 0.5
+node 2 coords 3 1. 0. 0.5
+node 3 coords 3 0. 1. 0.5
+node 4 coords 3 2. 0. 0.5
+node 5 coords 3 3. 0. 0.5
+node 6 coords 3 2. 1. 0.5
+tr_shell01 1 nodes 3 1 2 3
+tr_shell02 2 nodes 3 4 5 6
+SimpleCS 1 thick 0.1 material 1 set 1 drillstiffness 1.
+IsoLE 1 d 0. E 1000. n 0. tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0. set 2
+BoundaryCondition 2 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 1.e-3 0.5e-3 0. 0. 0. 0. set 3
+BoundaryCondition 3 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0.5e-3 2.e-3 0. 0. 0. 0. set 4
+BoundaryCondition 4 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 2.e-3 1.e-3 0. 0. 0. 0. set 5
+BoundaryCondition 5 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 3.e-3 1.5e-3 0. 0. 0. 0. set 6
+BoundaryCondition 6 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 2.5e-3 3.e-3 0. 0. 0. 0. set 7
+ConstantFunction 1 f(t) 1.0
+Set 1 elementranges {(1 2)}
+Set 2 nodes 1 1
+Set 3 nodes 1 2
+Set 4 nodes 1 3
+Set 5 nodes 1 4
+Set 6 nodes 1 5
+Set 7 nodes 1 6
+#%BEGIN_CHECK% tolerance 1.e-8
+#ELEMENT tStep 1 number 1 gp 2 keyword 10 component 1 value 1.0e-01
+#ELEMENT tStep 1 number 1 gp 2 keyword 10 component 2 value 2.0e-01
+#ELEMENT tStep 1 number 1 gp 2 keyword 10 component 6 value 5.0e-02
+#ELEMENT tStep 1 number 2 gp 2 keyword 10 component 1 value 1.0e-01
+#ELEMENT tStep 1 number 2 gp 2 keyword 10 component 2 value 2.0e-01
+#ELEMENT tStep 1 number 2 gp 2 keyword 10 component 6 value 5.0e-02
+#%END_CHECK%
