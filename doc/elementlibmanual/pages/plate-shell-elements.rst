@@ -745,7 +745,10 @@ summarized in :numref:`mitc4shellsummary`.
    |                          | z-coordinate). The shell force (:math:`s_f`), shell momentum (:math:`s_m`), shell strain     |
    |                          | (:math:`s_s`), and shell curvature (:math:`s_c`) tensors are evaluated at the midplane of    |
    |                          | the element (thus are constant along the thickness) while the strain (:math:`\varepsilon`),  |
-   |                          | and stress (:math:`\sigma`) tensors are evaluated at each Gausspoint.                        |
+   |                          | and stress (:math:`\sigma`) tensors are evaluated at each Gausspoint. The curvatures are the |
+   |                          | derivatives of the in-plane strains along the local z (the strains of the top surface minus  |
+   |                          | those of the bottom one, over their distance along z; :math:`\kappa_{xy}` of the engineering |
+   |                          | shear strain), at the point of the mid-surface of the integration point.                     |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Nlgeo                    | 0.                                                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+
@@ -759,6 +762,8 @@ summarized in :numref:`mitc4shellsummary`.
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/mitc4_curved02.in>`_          |
    |                          | `sm/mitc4_edgeload01.in                                                                      |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/mitc4_edgeload01.in>`_        |
+   |                          | `sm/mitc4_curvature01.in                                                                     |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/mitc4_curvature01.in>`_       |
    +--------------------------+----------------------------------------------------------------------------------------------+
 
 Sub-soil Elements

@@ -779,24 +779,37 @@ MITC4Shell::giveMidplaneIPValue(int gpXY, InternalStateType type, TimeStep *tSte
         // local to global
         return StructuralMaterial::transformStressVectorTo(GtoLRotationMatrix, mLocal, false);
     } else if ( type == IST_CurvatureTensor ) {
+        // the curvatures kappa_x, kappa_y, kappa_xy (engineering) in the local axes: the difference of the in-plane
+        // strains of the top (r3 = 1) and bottom (r3 = -1) surfaces divided by their distance along the local z (the
+        // thickness is measured along the director), at the point of the mid-surface below the integration point; on a
+        // flat element the strains vary linearly through the thickness and this is d(eps)/dz, for any directors (the
+        // rotations are about the axes V1, V2 of the directors, not the local x, y)
         auto gp = integrationRulesArray [ 0 ]->getIntegrationPoint(nPointsZ * gpXY);
         const auto &coords = gp->giveNaturalCoordinates();
-
-        //auto [hkx, hky] = this->givedNdx(coords);
-        auto hk = this->givedNdx(coords);
-
-        FloatArray dofs(24);
+        GaussIntegrationRule iRule(1, this, 1, 10);
+        FloatArray dofs, epsTop, epsBottom;
+        FloatMatrix B;
         this->computeVectorOf(VM_Total, tStep, dofs);
+        GaussPoint top(& iRule, 1, Vec3(coords.at(1), coords.at(2), 1.), 1., this->giveMaterialMode() );
+        GaussPoint bottom(& iRule, 2, Vec3(coords.at(1), coords.at(2), -1.), 1., this->giveMaterialMode() );
+        this->computeBmatrixAt(& top, B);
+        epsTop.beProductOf(B, dofs);
+        this->computeBmatrixAt(& bottom, B);
+        epsBottom.beProductOf(B, dofs);
 
-        FloatArrayF< 4 >rotX, rotY;
-        for ( int i = 0; i < 4; i++ ) {
-            rotX [ i ] = dofs.at(i * 6 + 4);
-            rotY [ i ] = dofs.at(i * 6 + 5);
+        auto h = interp_lin.evalN({ coords.at(1), coords.at(2) });
+        auto geo = this->giveShellGeometry();
+        double dz = 0.; // the local z of the top surface minus that of the bottom one
+        for ( int k = 0; k < 4; k++ ) {
+            dz += h [ k ] * geo.a [ k ] * geo.V [ k ] [ 2 ];
+        }
+        if ( std::fabs(dz) <= 1.e-12 * geo.a [ 0 ] ) {
+            OOFEM_ERROR("element %d: the directors are in the plane of the element", this->giveNumber() );
         }
         FloatArrayF< 6 >cLocal;
-        cLocal.at(1) = dot(rotY, hk [ 0 ]);
-        cLocal.at(2) = -dot(rotX, hk [ 1 ]);
-        cLocal.at(6) = dot(rotY, hk [ 1 ]) - dot(rotX, hk [ 0 ]);
+        for ( int i : { 1, 2, 6 } ) {
+            cLocal.at(i) = ( epsTop.at(i) - epsBottom.at(i) ) / dz;
+        }
 
         return StructuralMaterial::transformStrainVectorTo(GtoLRotationMatrix, cLocal, false);
     } else if ( type == IST_ShellStrainTensor ) {
@@ -812,20 +825,6 @@ MITC4Shell::giveMidplaneIPValue(int gpXY, InternalStateType type, TimeStep *tSte
     } else {
         throw std::runtime_error("unknown type");
     }
-}
-
-std::array< FloatArrayF< 4 >, 2 >
-MITC4Shell::givedNdx(const FloatArrayF< 3 > &coords)
-{
-    auto dn = interp_lin.evaldNdxi(coords [ { 0, 1 } ]);
-    auto J = this->giveJacobian(coords);
-    auto invJ = inv(J);
-    FloatMatrixF<2,2> invJ2 = invJ({ 0, 1 }, { 0, 1 });
-    auto dndx = dot(invJ2, dn);
-
-    auto hkx = dndx.row< 0 >();
-    auto hky = dndx.row< 1 >();
-    return { hkx, hky };
 }
 
 void
@@ -846,7 +845,7 @@ MITC4Shell::giveIPValue(FloatArray &answer, GaussPoint *gp, InternalStateType ty
         answer = to_voigt_stress_33(globTensor);
         return 1;
     } else if ( type == IST_ShellMomentTensor || type == IST_ShellForceTensor || type == IST_CurvatureTensor || type == IST_ShellStrainTensor ) {
-        int gpnXY = ( gp->giveNumber() - 1 ) / 2;
+        int gpnXY = ( gp->giveNumber() - 1 ) / nPointsZ; // the points through the thickness of each in-plane point are consecutive
         answer = this->giveMidplaneIPValue(gpnXY, type, tStep);
 
         return 1;

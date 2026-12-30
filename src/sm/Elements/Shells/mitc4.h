@@ -208,7 +208,6 @@ private:
     bool computeLocalCoordinates(FloatArray &answer, const Coordinates &coords) override;
     double computeVolumeAround(GaussPoint *gp) override;
     std::array< FloatArrayF< 3 >, 3 >computeLocalBaseVectors();
-    std::array< FloatArrayF< 4 >, 2 >givedNdx(const FloatArrayF< 3 > &coords);
 
     FloatArray giveMidplaneIPValue(int gpXY, InternalStateType type, TimeStep *tStep);
 

@@ -1,0 +1,74 @@
+mitc4_curvature01.out
+MITC4Shell: the curvature output of an element with a tilted director
+# Flat elements (in the plane z = 0, distorted) with the director (0.3, 0.2, 1) given at the cross section
+# (directortype 2) and the exact pure bending field w = -k x^2 / 2, r_y = k x (k = 0.01) prescribed at the nodes:
+# the in-plane strains are eps_x = k z, so the curvatures are kappa_x = k, kappa_y = kappa_xy = 0 (in global axes) at
+# every point. The curvature output (the difference of the strains of the top and bottom surfaces over their distance
+# along z) gives them for any director; it used the derivatives of the rotations as if they were about the local x and
+# y axes (true only for the directors normal to the element), and at the first point through the thickness. Element 2
+# (a copy shifted along y) has nipz 3: the in-plane point of its integration points 10-12 (the fourth) was found as if
+# nipz were 2.
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 3dShell
+OutputManager tstep_all dofman_all element_all
+ndofman 8 nelem 2 ncrosssect 1 nmat 1 nbc 8 nic 0 nltf 1 nset 9
+node 1 coords 3 0.0 0.0 0.0
+node 2 coords 3 1.0 0.0 0.0
+node 3 coords 3 1.2 0.9 0.0
+node 4 coords 3 -0.1 1.0 0.0
+node 5 coords 3 0.0 2.0 0.0
+node 6 coords 3 1.0 2.0 0.0
+node 7 coords 3 1.2 2.9 0.0
+node 8 coords 3 -0.1 3.0 0.0
+mitc4shell 1 nodes 4 1 2 3 4 directortype 2
+mitc4shell 2 nodes 4 5 6 7 8 directortype 2 nipz 3
+SimpleCS 1 thick 0.05 directorx 0.3 directory 0.2 directorz 1. material 1 set 1
+IsoLE 1 d 1. E 1000. n 0.3 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0 0 -0.0 0 0.0 0 set 2
+BoundaryCondition 2 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0 0 -0.005 0 0.01 0 set 3
+BoundaryCondition 3 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0 0 -0.0072 0 0.012 0 set 4
+BoundaryCondition 4 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0 0 -5e-05 0 -0.001 0 set 5
+BoundaryCondition 5 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0 0 -0.0 0 0.0 0 set 6
+BoundaryCondition 6 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0 0 -0.005 0 0.01 0 set 7
+BoundaryCondition 7 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0 0 -0.0072 0 0.012 0 set 8
+BoundaryCondition 8 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0 0 -5e-05 0 -0.001 0 set 9
+ConstantFunction 1 f(t) 1.0
+Set 1 allElements
+Set 2 nodes 1 1
+Set 3 nodes 1 2
+Set 4 nodes 1 3
+Set 5 nodes 1 4
+Set 6 nodes 1 5
+Set 7 nodes 1 6
+Set 8 nodes 1 7
+Set 9 nodes 1 8
+#%BEGIN_CHECK% tolerance 1.e-12
+#ELEMENT tStep 1 number 1 gp 1 keyword 11 component 1 value 0.01
+#ELEMENT tStep 1 number 1 gp 1 keyword 11 component 2 value 0.0
+#ELEMENT tStep 1 number 1 gp 1 keyword 11 component 6 value 0.0
+#ELEMENT tStep 1 number 1 gp 3 keyword 11 component 1 value 0.01
+#ELEMENT tStep 1 number 1 gp 3 keyword 11 component 2 value 0.0
+#ELEMENT tStep 1 number 1 gp 3 keyword 11 component 6 value 0.0
+#ELEMENT tStep 1 number 1 gp 5 keyword 11 component 1 value 0.01
+#ELEMENT tStep 1 number 1 gp 5 keyword 11 component 2 value 0.0
+#ELEMENT tStep 1 number 1 gp 5 keyword 11 component 6 value 0.0
+#ELEMENT tStep 1 number 1 gp 7 keyword 11 component 1 value 0.01
+#ELEMENT tStep 1 number 1 gp 7 keyword 11 component 2 value 0.0
+#ELEMENT tStep 1 number 1 gp 7 keyword 11 component 6 value 0.0
+#ELEMENT tStep 1 number 2 gp 1 keyword 11 component 1 value 0.01
+#ELEMENT tStep 1 number 2 gp 1 keyword 11 component 2 value 0.0
+#ELEMENT tStep 1 number 2 gp 1 keyword 11 component 6 value 0.0
+#ELEMENT tStep 1 number 2 gp 4 keyword 11 component 1 value 0.01
+#ELEMENT tStep 1 number 2 gp 4 keyword 11 component 2 value 0.0
+#ELEMENT tStep 1 number 2 gp 4 keyword 11 component 6 value 0.0
+#ELEMENT tStep 1 number 2 gp 7 keyword 11 component 1 value 0.01
+#ELEMENT tStep 1 number 2 gp 7 keyword 11 component 2 value 0.0
+#ELEMENT tStep 1 number 2 gp 7 keyword 11 component 6 value 0.0
+#ELEMENT tStep 1 number 2 gp 10 keyword 11 component 1 value 0.01
+#ELEMENT tStep 1 number 2 gp 10 keyword 11 component 2 value 0.0
+#ELEMENT tStep 1 number 2 gp 10 keyword 11 component 6 value 0.0
+#ELEMENT tStep 1 number 2 gp 12 keyword 11 component 1 value 0.01
+#ELEMENT tStep 1 number 2 gp 12 keyword 11 component 2 value 0.0
+#ELEMENT tStep 1 number 2 gp 12 keyword 11 component 6 value 0.0
+#%END_CHECK%
