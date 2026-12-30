@@ -49,7 +49,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
 #include <vector>
 #include <list>
 
@@ -196,7 +195,6 @@ SPRNodalRecoveryModel :: recoverValues(Set elementSet, InternalStateType type, T
 #endif
 
     // average  recovered values of active region
-    bool abortFlag = false;
     for ( int i = 1; i <= nnodes; i++ ) {
         if ( regionNodalNumbers.at(i) &&
             ( ( domain->giveDofManager(i)->giveParallelMode() == DofManager_local ) ||
@@ -214,12 +212,7 @@ SPRNodalRecoveryModel :: recoverValues(Set elementSet, InternalStateType type, T
                 for ( int j = 1; j <= regionValSize; j++ ) {
                     dofManValues.at(eq + j) = 0.0;
                 }
-                //abortFlag = true;
             }
-        }
-
-        if ( abortFlag ) {
-            abort();
         }
     }
 
@@ -316,7 +309,7 @@ SPRNodalRecoveryModel :: determinePatchAssemblyPoints(IntArray &pap, SPRPatchTyp
     // or the boundary paps must be employed. In such case these boundary paps are marked as regular ones
     // to force paches to be assembled.
     //
-    bool foundRegularPap, foundBoundaryPap, abort_flag = false;
+    bool foundRegularPap, foundBoundaryPap;
     // loop over boundary candidates to remove and try to confirm whether they can be removed
     for ( idofMan = 1; idofMan <= ndofMan; idofMan++ ) {
         foundRegularPap = foundBoundaryPap = false;
@@ -382,16 +375,10 @@ SPRNodalRecoveryModel :: determinePatchAssemblyPoints(IntArray &pap, SPRPatchTyp
                 // regular pap or boundary pap then we are unable to determine such value
                 if ( dofManFlags.at(idofMan) == papStatus_littleNIPs ) {
                     OOFEM_WARNING("unable to determine dofMan %d\n", idofMan);
-                    //abort_flag = true;
                 }
             }
         }
     }
-
-    if ( abort_flag ) {
-        abort();
-    }
-
 
     count = 0;
     // count regular paps - those for which patch will be assembled
