@@ -66,6 +66,26 @@ catch_discover_tests(test_floatmatrix_solve
 )
 set_tests_properties(${floatmatrix_solve_unit_tests} PROPERTIES LABELS "unit" )
 
+add_executable(test_floatmatrix_jaco test_floatmatrix_jaco.C)
+target_link_libraries(test_floatmatrix_jaco PRIVATE Catch2::Catch2WithMain liboofem)
+if (WIN32)
+    add_custom_command(
+        TARGET test_floatmatrix_jaco
+        POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            $<TARGET_FILE:liboofem>
+            $<TARGET_FILE_DIR:test_floatmatrix_jaco>
+        COMMENT "Copying oofem.dll to test directory to fix Exit code 0xc0000135"
+    )
+endif()
+catch_discover_tests(test_floatmatrix_jaco
+    TEST_LIST floatmatrix_jaco_unit_tests
+    PROPERTIES
+        ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
+        LABELS "unit"
+)
+set_tests_properties(${floatmatrix_jaco_unit_tests} PROPERTIES LABELS "unit" )
+
 if (USE_MPM)
     message(STATUS "Building unit test for MPM evaluator")
     add_executable(test_mpmevaluator test_mpmevaluator.C)

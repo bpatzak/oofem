@@ -2032,7 +2032,9 @@ FloatMatrix :: givePackSize(DataStream &buff) const
 
 #ifdef _USE_EIGEN__BROKEN
 bool FloatMatrix :: jaco_(FloatArray &eval, FloatMatrix &v, int nf){
-    Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> eig(*this,nf);
+    // the second argument is the options of the solver (not the number of significant figures, nf is not used)
+    ( void ) nf;
+    Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> eig(*this, Eigen::ComputeEigenvectors);
     if(eig.info()!=Eigen::Success) return false;
     v=eig.eigenvectors();
     eval=eig.eigenvalues();
@@ -2097,8 +2099,11 @@ bool FloatMatrix :: jaco_(FloatArray &eval, FloatMatrix &v, int nf)
         v.at(i, i) = 1.0;
     }
 
+    if ( !std::isfinite(sum) ) {
+        return false; // an entry is not a number or infinite
+    }
     if ( sum <= 0.0 ) {
-        return 0;
+        return true; // zero matrix: zero eigenvalues, unit eigenvectors
     }
 
 
@@ -2207,7 +2212,7 @@ bool FloatMatrix :: jaco_(FloatArray &eval, FloatMatrix &v, int nf)
         }
     }
 
-    return 0;
+    return true;
 } /* jaco_ */
 #endif
 

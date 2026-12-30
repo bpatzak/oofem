@@ -573,7 +573,8 @@ public:
      * @param eval Requested eigenvalues.
      * @param v Requested eigenvectors (stored colum wise).
      * @param nf Number of significant figures.
-     * @return True if ok,otherwise false.
+     * @return True if ok, false if an entry is not finite (the Jacobi method stops with an error when it does not
+     * converge).
      */
     bool jaco_(FloatArray &eval, FloatMatrix &v, int nf);
 

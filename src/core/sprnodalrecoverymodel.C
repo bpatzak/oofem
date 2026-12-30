@@ -573,9 +573,10 @@ SPRNodalRecoveryModel :: computePatch(FloatMatrix &a, FloatArray &center, FloatM
         C.plusDyadSymmUpper(local, 1.);
     }
     C.symmetrized();
-    // the eigenvectors (columns of v, orthonormal); the return value is not used, as by the other callers: the
-    // native jaco_ returns 0 also on success (it stops with an error when it does not converge)
-    C.jaco_(eval, v, 12);
+    // the eigenvectors (columns of v, orthonormal)
+    if ( !C.jaco_(eval, v, 12) ) {
+        return false;
+    }
     FloatArray extent(dim);
     for ( const auto &p : points ) {
         patchCoordinates(local, p, center, unit);
