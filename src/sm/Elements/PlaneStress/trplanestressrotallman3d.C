@@ -187,7 +187,7 @@ TrPlanestressRotAllman3d :: giveElementAxesAt(FloatMatrixF< 3, 3 > &answer, Gaus
 void
 TrPlanestressRotAllman3d :: giveCharacteristicTensor(FloatMatrix &answer, CharTensor type, GaussPoint *gp, TimeStep *tStep)
 // returns characteristic tensor of the receiver at given gp and tStep
-// strain vector = (Eps_X, Eps_y, Gamma_xy, Kappa_z)
+// strain vector = (Eps_X, Eps_y, Gamma_xy)
 {
     FloatArray charVect;
 
@@ -198,10 +198,12 @@ TrPlanestressRotAllman3d :: giveCharacteristicTensor(FloatMatrix &answer, CharTe
         //this->computeStressVector(charVect, gp, tStep);
         this->giveStatusStressVector(charVect, gp); // element axes (rotated back with matcs)
 
-        answer.at(1, 1) = charVect.at(1);
-        answer.at(2, 2) = charVect.at(2);
-        answer.at(1, 2) = charVect.at(3);
-        answer.at(2, 1) = charVect.at(3);
+        // the membrane forces: the stresses (averaged over the layers by a layered cross section) times the thickness
+        const double h = this->giveStructuralCrossSection()->give(CS_Thickness, gp);
+        answer.at(1, 1) = charVect.at(1) * h;
+        answer.at(2, 2) = charVect.at(2) * h;
+        answer.at(1, 2) = charVect.at(3) * h;
+        answer.at(2, 1) = charVect.at(3) * h;
     } else if ( ( type == LocalMomentTensor ) || ( type == GlobalMomentTensor ) ) {} else if ( ( type == LocalStrainTensor ) || ( type == GlobalStrainTensor ) ) {
         //this->computeStrainVector(charVect, gp, tStep);
         this->giveStatusStrainVector(charVect, gp); // element axes (rotated back with matcs)
@@ -246,7 +248,6 @@ TrPlanestressRotAllman3d :: giveIPValue(FloatArray &answer, GaussPoint *gp, Inte
         answer.at(4) = c * globTensor.at(2, 3); //yz
         answer.at(5) = c * globTensor.at(1, 3); //xz
         answer.at(6) = c * globTensor.at(1, 2); //xy
-        // mutiply stresses by thickness to get forces
 
         return 1;
     } else if ( type == IST_ShellMomentTensor || type == IST_CurvatureTensor ) {

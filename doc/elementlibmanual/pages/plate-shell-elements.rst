@@ -450,6 +450,8 @@ per node.  The element features are summarized in :numref:`trshell02summary`.
    |                          | shear forces), and :math:`m_x, m_y, m_z, m_{yz}, m_{xz}, m_{xy}` are bending moments. Please |
    |                          | note, for example, that bending moment :math:`m_x` is defined as :math:`m_x=\int \sigma_x z\ |
    |                          | dz`, so it acts along the y-axis and positive value causes tension in bottom layer.          |
+   |                          | The membrane forces are the membrane stresses (averaged over the layers of a layered cross   |
+   |                          | section) times the thickness.                                                                |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Nlgeo                    | 0.                                                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+
@@ -459,7 +461,8 @@ per node.  The element features are summarized in :numref:`trshell02summary`.
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Tests/Examples           | `sm/trshell02_test.in                                                                        |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/trshell02_test.in>`_,         |
-   |                          | ``tests/regression/sm/trshell_defaultnip01.in``                                              |
+   |                          | ``tests/regression/sm/trshell_defaultnip01.in``,                                             |
+   |                          | ``tests/regression/sm/trshell02_forces01.in``                                                |
    +--------------------------+----------------------------------------------------------------------------------------------+
 
 .. _quad1mindlin:

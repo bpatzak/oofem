@@ -558,6 +558,10 @@ midside nodes using vertex displacements and rotations. For a single edge, one o
    |                          | stresses in these axes, the shell tensor output is in the element (or global) axes. Small    |
    |                          | strains only.                                                                                |
    +--------------------------+----------------------------------------------------------------------------------------------+
+   | Output                   | The shell force tensor (``IST_ShellForceTensor``, also printed as the element stresses) holds|
+   |                          | the membrane forces: the stresses (averaged over the layers of a layered cross section) times|
+   |                          | the thickness.                                                                               |
+   +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | Cross section thickness is required.                                                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Loads                    | \-                                                                                           |

@@ -81,6 +81,11 @@ protected:
     void computeLocalNodalCoordinates(std::vector< Coordinates > &lxy) override;
 
     double computeVolumeAround(GaussPoint *gp) override;
+    /**
+     * The characteristic tensor (3x3) at the integration point, in the element or the global axes: the membrane
+     * forces (stresses times the thickness, force per unit length; printed as the stresses of the element) or the
+     * membrane strains (tensor components); the moment and curvature tensors are zero.
+     */
     void giveCharacteristicTensor(FloatMatrix &answer, CharTensor type, GaussPoint *gp, TimeStep *tStep);
 
     int computeLoadGToLRotationMtrx(FloatMatrix &answer) override;
