@@ -41,10 +41,10 @@
 ///@name Input fields for UserDefinedTemperatureField
 //@{
 #define _IFT_UserDefinedTemperatureField_Name "usrdeftempfield"
-#define _IFT_UserDefinedTemperatureField_size "size"
-#define _IFT_UserDefinedTemperatureField_t1 "t1(txyz)"
-#define _IFT_UserDefinedTemperatureField_t2 "t2(txyz)"
-#define _IFT_UserDefinedTemperatureField_t3 "t3(txyz)"
+#define _IFT_UserDefinedTemperatureField_size "size" ///< Number of field components (1 to 3; larger values are cut to 3).
+#define _IFT_UserDefinedTemperatureField_t1 "t1(txyz)" ///< Expression of component 1 in x, y, z and time t.
+#define _IFT_UserDefinedTemperatureField_t2 "t2(txyz)" ///< Expression of component 2 in x, y, z and time t.
+#define _IFT_UserDefinedTemperatureField_t3 "t3(txyz)" ///< Expression of component 3 in x, y, z and time t.
 //@}
 
 namespace oofem {
@@ -55,14 +55,15 @@ namespace oofem {
  * The load time function is not used here, the function provided is
  * supposed to be function of time and coordinates.
  *
- * Uses Parser class to parse given expression. Slow but useful.
+ * Uses Parser class to parse given expression (a parser per evaluation, so that the elements can evaluate the field
+ * in parallel). Slow but useful.
  * Temperature load as body load is typically attribute of  domain and is
- * attribute of one or more elements.
+ * attribute of one or more elements, given either by the elements' `bodyloads`
+ * or by the `set` of the load.
  */
 class UserDefinedTemperatureField : public StructuralTemperatureLoad
 {
 private:
-    Parser myParser;
     int size;
     std :: string ftExpression [ 3 ];
 
@@ -72,7 +73,7 @@ public:
      * @param n Load time function number
      * @param d Domain to which new object will belongs.
      */
-    UserDefinedTemperatureField(int n, Domain * d) : StructuralTemperatureLoad(n, d), myParser() { }
+    UserDefinedTemperatureField(int n, Domain * d) : StructuralTemperatureLoad(n, d) { }
     /// Destructor
     virtual ~UserDefinedTemperatureField() { }
 
@@ -90,6 +91,17 @@ public:
     const char *giveClassName() const override { return "UserDefinedTemperatureField"; }
 
     void initializeFrom(const std::shared_ptr<InputRecord> &ir) override;
+    void giveInputRecord(DynamicInputRecord &input) override;
+
+private:
+    /**
+     * Evaluates one component of the field.
+     * @param i Component number (1-based).
+     * @param coords Global coordinates of the point.
+     * @param time Time at which the expression is evaluated.
+     * @return Value of the component.
+     */
+    double evaluateExpression(int i, const FloatArray &coords, double time);
 };
 } // end namespace oofem
 #endif // usrdeftempfield_h

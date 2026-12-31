@@ -1,0 +1,49 @@
+usrdeftempfield01.out
+usrdeftempfield given through a set, in the incremental mode and with two components.
+# Four bars of unit length, area and Young's modulus, tAlpha 1e-3, fixed at both ends,
+# so the stress is -tAlpha*T at the Gauss point (x is the global x of the bar midpoint).
+# Load 3 (field 10*t+x) is assigned to elements 1-3 through set 3:
+#   element 1 (x = 0.5):  S = -1e-3*(10*t+0.5)
+#   element 2 (x = 2.5):  S = -1e-3*(10*t+2.5)
+#   element 3 (x = 0.5, material 2 with castingtime: incremental temperature, summed over the
+#             steps it must equal the total value): S = -1e-3*(10*t+0.5)
+# Load 4 (size 2, t1 = 20, t2 = 1, no loadTimeFunction) is assigned to element 4 through bodyloads:
+# S = -0.02.
+StaticStructural nsteps 3 deltat 1. nmodules 1
+errorcheck
+domain 3d
+OutputManager tstep_all dofman_all element_all
+ndofman 8 nelem 4 ncrosssect 1 nmat 2 nbc 4 nic 0 nltf 1 nset 4
+node 1 coords 3 0. 0. 0.
+node 2 coords 3 1. 0. 0.
+node 3 coords 3 2. 0. 0.
+node 4 coords 3 3. 0. 0.
+node 5 coords 3 0. 1. 0.
+node 6 coords 3 1. 1. 0.
+node 7 coords 3 0. 2. 0.
+node 8 coords 3 1. 2. 0.
+truss3d 1 nodes 2 1 2
+truss3d 2 nodes 2 3 4
+truss3d 3 nodes 2 5 6 mat 2
+truss3d 4 nodes 2 7 8 bodyloads 1 4
+SimpleCS 1 area 1. material 1 set 1
+IsoLE 1 d 1. E 1. n 0.2 tAlpha 1.e-3
+IsoLE 2 d 1. E 1. n 0.2 tAlpha 1.e-3 castingtime 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 3 1 2 3 values 3 0. 0. 0. set 2
+BoundaryCondition 2 loadTimeFunction 1 dofs 3 1 2 3 values 3 0. 0. 0. set 4
+usrdeftempfield 3 loadTimeFunction 1 size 1 t1(txyz) "10*t+x" set 3
+usrdeftempfield 4 size 2 t1(txyz) "20" t2(txyz) "1"
+ConstantFunction 1 f(t) 1.
+Set 1 elementranges {(1 4)}
+Set 2 nodes 4 1 2 3 4
+Set 3 elementranges {(1 3)}
+Set 4 nodes 4 5 6 7 8
+#%BEGIN_CHECK% tolerance 1.e-12
+#ELEMENT tStep 1 number 1 gp 1 keyword 1 component 1 value -1.05e-2
+#ELEMENT tStep 1 number 2 gp 1 keyword 1 component 1 value -1.25e-2
+#ELEMENT tStep 1 number 3 gp 1 keyword 1 component 1 value -1.05e-2
+#ELEMENT tStep 3 number 1 gp 1 keyword 1 component 1 value -3.05e-2
+#ELEMENT tStep 3 number 2 gp 1 keyword 1 component 1 value -3.25e-2
+#ELEMENT tStep 3 number 3 gp 1 keyword 1 component 1 value -3.05e-2
+#ELEMENT tStep 3 number 4 gp 1 keyword 1 component 1 value -2.0e-2
+#%END_CHECK%

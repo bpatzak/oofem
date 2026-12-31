@@ -1,0 +1,35 @@
+usrdeftempfield02.out
+usrdeftempfield switched by isimposedtimefunction, given through a set and through bodyloads.
+# Two bars of unit length, area and Young's modulus, tAlpha 1e-3, fixed at both ends, so the stress is -tAlpha*T.
+# The field 10*t is assigned to element 1 through the set of load 2 and to element 2 by its bodyloads (load 3); both
+# are switched off at t = 1 and on from t = 2 by isimposedtimefunction 2: S = 0, -0.02, -0.03 at the steps 1, 2, 3.
+# The switch was ignored for the bodyloads (only the loads of a set were checked, by the element).
+StaticStructural nsteps 3 deltat 1. nmodules 1
+errorcheck
+domain 3d
+OutputManager tstep_all dofman_all element_all
+ndofman 4 nelem 2 ncrosssect 1 nmat 1 nbc 3 nic 0 nltf 2 nset 3
+node 1 coords 3 0. 0. 0.
+node 2 coords 3 1. 0. 0.
+node 3 coords 3 0. 1. 0.
+node 4 coords 3 1. 1. 0.
+truss3d 1 nodes 2 1 2
+truss3d 2 nodes 2 3 4 bodyloads 1 3
+SimpleCS 1 area 1. material 1 set 1
+IsoLE 1 d 1. E 1. n 0.2 tAlpha 1.e-3
+BoundaryCondition 1 loadTimeFunction 1 dofs 3 1 2 3 values 3 0. 0. 0. set 3
+usrdeftempfield 2 size 1 t1(txyz) "10*t" set 2 isimposedtimefunction 2
+usrdeftempfield 3 size 1 t1(txyz) "10*t" isimposedtimefunction 2
+ConstantFunction 1 f(t) 1.
+PiecewiseLinFunction 2 t 4 0. 1. 1.5 3. f(t) 4 0. 0. 1. 1.
+Set 1 elementranges {(1 2)}
+Set 2 elements 1 1
+Set 3 nodes 4 1 2 3 4
+#%BEGIN_CHECK% tolerance 1.e-12
+#ELEMENT tStep 1 number 1 gp 1 keyword 1 component 1 value 0.
+#ELEMENT tStep 1 number 2 gp 1 keyword 1 component 1 value 0.
+#ELEMENT tStep 2 number 1 gp 1 keyword 1 component 1 value -2.0e-2
+#ELEMENT tStep 2 number 2 gp 1 keyword 1 component 1 value -2.0e-2
+#ELEMENT tStep 3 number 1 gp 1 keyword 1 component 1 value -3.0e-2
+#ELEMENT tStep 3 number 2 gp 1 keyword 1 component 1 value -3.0e-2
+#%END_CHECK%

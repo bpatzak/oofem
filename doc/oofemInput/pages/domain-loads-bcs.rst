@@ -290,6 +290,34 @@ components.  See the Element Library Manual for details.
    :elemparam:`loadTimeFunction{in}` :elemparam:`components{ra}`
    :optelemparam:`set{in}`
 
+UserDefinedTemperatureField
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Temperature loading given by expressions in the global coordinates ``x``,
+``y``, ``z`` and the time ``t``, with the same meaning of the components as
+in ``StructTemperatureLoad``.  The expressions are functions of time
+themselves, so :param:`loadTimeFunction` is optional and not used, and
+:param:`components` is not read.  The load is assigned to elements by
+:param:`set` or by the elements' ``bodyLoads``.
+
+.. record::
+
+   :descitem:`usrdeftempfield` :elemparam:`num{in}`
+   :elemparam:`size{in}` :elemparam:`t1(txyz){s}`
+   :optelemparam:`t2(txyz){s}` :optelemparam:`t3(txyz){s}`
+   :optelemparam:`loadTimeFunction{in}` :optelemparam:`set{in}`
+   :optelemparam:`isImposedTimeFunction{in}`
+
+**Parameters**
+
+:param:`size{in}`
+    Number of components, 1 to 3 (larger values are cut to 3).
+
+:param:`t1(txyz){s}`, :optparam:`t2(txyz){s}`, :optparam:`t3(txyz){s}`
+    Expressions of the components, as quoted strings, e.g.
+    ``t1(txyz) "10*t+x"``.  ``t2`` and ``t3`` are required when
+    :param:`size` is at least 2 and 3, respectively.
+
 StructEigenstrainLoad
 ~~~~~~~~~~~~~~~~~~~~~
 

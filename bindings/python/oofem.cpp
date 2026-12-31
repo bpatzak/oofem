@@ -2203,6 +2203,7 @@ PYBIND11_MODULE(oofempy, m) {
     m.def("DeadWeight", &deadWeight, py::return_value_policy::move);
     m.def("nodalLoad", &nodalLoad, py::return_value_policy::move);
     m.def("structTemperatureLoad", &structTemperatureLoad, py::return_value_policy::move);
+    m.def("userDefinedTemperatureField", &userDefinedTemperatureField, py::return_value_policy::move);
     m.def("structEigenstrainLoad", &structEigenstrainLoad, py::return_value_policy::move);
     m.def("isoLE", &isoLE, py::return_value_policy::move);
     m.def("idm1", &idm1, py::return_value_policy::move);
