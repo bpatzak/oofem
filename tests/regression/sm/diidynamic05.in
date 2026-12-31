@@ -1,0 +1,28 @@
+diidynamic05.out
+DIIDynamic: a bar with a prescribed displacement ramp and stiffness proportional damping, Newmark
+# A bar (E A / L = 100, lumped mass rho A L / 2 = 0.5 at each node) with node 1 moved by the ramp u = 0.5 t and node 2
+# free, damping C = delta K (delta = 0.01), Newmark (beta 0.25, gamma 0.5), dt = 0.05: for the free DOF
+# m a + c v + k u = -(k_fp u_p + c_fp v_p) with the exact derivative of the time function, v_p = 0.5, and the initial
+# acceleration a_0 = 0 (from the initial conditions, not from the equilibrium at t = 0+). The reference values are
+# those of the Newmark scheme for this equation, computed independently; the forces c_fp v_p of the prescribed velocity were skipped, as the prescribed
+# acceleration of the ramp is zero (a 4 % error here).
+DIIDynamic nsteps 4 deltat 0.05 ddtscheme 2 eta 0. delta 0.01 nmodules 1
+errorcheck
+domain 1dTruss
+OutputManager tstep_all dofman_all
+ndofman 2 nelem 1 ncrosssect 1 nmat 1 nbc 1 nic 0 nltf 1 nset 3
+node 1 coords 3 0. 0. 0.
+node 2 coords 3 1. 0. 0.
+truss1d 1 nodes 2 1 2
+SimpleCS 1 area 1.0 material 1 set 1
+IsoLE 1 d 1.0 E 100.0 n 0.2 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 1 values 1 0.5 set 2
+PiecewiseLinFunction 1 t 2 0. 1. f(t) 2 0. 1.
+Set 1 elements 1 1
+Set 2 nodes 1 1
+Set 3 nodes 1 2
+#%BEGIN_CHECK% tolerance 1.e-9
+#NODE tStep 1 number 2 dof 1 unknown d value 3.191489361702e-03
+#NODE tStep 2 number 2 dof 1 unknown d value 1.698732458126e-02
+#NODE tStep 4 number 2 dof 1 unknown d value 8.669086667756e-02
+#%END_CHECK%

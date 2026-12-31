@@ -31,13 +31,13 @@ ConstantFunction 1 f(t) 1.0
 PiecewiseLinFunction 2 t 2 0. 1. f(t) 2 0. 100.
 
 #%BEGIN_CHECK%
-#NODE tStep 1 number 9 dof 1 unknown v value 4.93479850e-01 tolerance 5e-07
-#NODE tStep 2 number 9 dof 1 unknown d value 1.95661244e-02 tolerance 2e-08
-#NODE tStep 4 number 9 dof 1 unknown d value 3.55423235e-02 tolerance 4e-08
-#NODE tStep 4 number 9 dof 1 unknown v value 2.94476327e-01 tolerance 3e-07
-#NODE tStep 4 number 9 dof 1 unknown a value -8.84501170e+00 tolerance 9e-06
-#NODE tStep 4 number 4 dof 2 unknown d value -6.28914921e-03 tolerance 6e-09
-#ELEMENT tStep 4 number 1 gp 1 keyword 1 component 1 value 4.94562976e+01 tolerance 5e-05
-#REACTION tStep 4 number 1 dof 1 value -2.51063823e+00 tolerance 3e-06
+#NODE tStep 1 number 9 dof 1 unknown v value 4.93486009e-01 tolerance 5e-07
+#NODE tStep 2 number 9 dof 1 unknown d value 1.95666018e-02 tolerance 2e-08
+#NODE tStep 4 number 9 dof 1 unknown d value 3.55484983e-02 tolerance 4e-08
+#NODE tStep 4 number 9 dof 1 unknown v value 2.94769044e-01 tolerance 3e-07
+#NODE tStep 4 number 9 dof 1 unknown a value -8.83246235e+00 tolerance 9e-06
+#NODE tStep 4 number 4 dof 2 unknown d value -6.29213393e-03 tolerance 6e-09
+#ELEMENT tStep 4 number 1 gp 1 keyword 1 component 1 value 4.95006988e+01 tolerance 5e-05
+#REACTION tStep 4 number 1 dof 1 value -2.51287625e+00 tolerance 3e-06
 #%END_CHECK%
 

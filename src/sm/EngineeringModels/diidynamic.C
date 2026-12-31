@@ -517,67 +517,77 @@ DIIDynamic :: assembleLoadVector(FloatArray &_loadVector, Domain *domain, ValueM
 void
 DIIDynamic :: assembleDirichletBcRhsVector (FloatArray& answer, Domain* d, TimeStep *tStep)
 {
-  IntArray loc, dofids;
-  int nelem = d->giveNumberOfElements();
-  FloatArray rp, charVec;
-  FloatMatrix k,m, R;
-  FloatMatrix capacity;
+    // the forces of the prescribed displacements, accelerations and velocities on the free DOFs,
+    // K u_p + M a_p + (eta M + delta K) v_p: each term on its own, as any of them may vanish while the others do not
+    // (e.g. the zero acceleration of a linear ramp), with the matrices of the element, fetched once
+    IntArray loc, dofids;
+    int nelem = d->giveNumberOfElements();
+    FloatArray rp, charVec;
+    FloatMatrix k, m, c, R;
 
-  answer.resize( this->giveNumberOfDomainEquations( d->giveNumber(), EModelDefaultEquationNumbering() ) );
-  answer.zero();
-  
-  for ( int ielem = 1; ielem <= nelem; ielem++ ) {
-    Element *element = d->giveElement(ielem);
-    
-    element->giveElementDofIDMask(dofids);
-    element->giveLocationArray(loc, EModelDefaultEquationNumbering());
-    element->computeVectorOfPrescribed(dofids, VM_Total, tStep, rp);
-    int rotFlag = element->giveRotationMatrix(R);
-    
-    if ( rp.containsOnlyZeroes() ) {
-      continue;
-    } else {
-      element->giveCharacteristicMatrix(k, TangentStiffnessMatrix, tStep);
-      charVec.beProductOf(k, rp);
-      if (rotFlag) charVec.rotatedWith(R, 't');
-      answer.assemble(charVec, loc);
-    }
+    answer.resize( this->giveNumberOfDomainEquations( d->giveNumber(), EModelDefaultEquationNumbering() ) );
+    answer.zero();
 
-    // add acceleration forces due to BCs
-    element->computeVectorOfPrescribed(dofids, VM_Acceleration, tStep, rp);
-    if ( rp.containsOnlyZeroes() ) {
-      continue;
-    } else {
-      element->giveCharacteristicMatrix(m, MassMatrix, tStep);
-      charVec.beProductOf(m, rp);
-      if (rotFlag) charVec.rotatedWith(R, 't');
-      answer.assemble(charVec, loc);
-    }
+    for ( int ielem = 1; ielem <= nelem; ielem++ ) {
+        Element *element = d->giveElement(ielem);
 
-    // add dumping forces due to BCs
-    element->computeVectorOfPrescribed(dofids, VM_Velocity, tStep, rp);
-    if ( rp.containsOnlyZeroes() ) {
-      continue;
-    } else {
-      if (!k.isNotEmpty()) element->giveCharacteristicMatrix(k, TangentStiffnessMatrix, tStep);
-      if (!m.isNotEmpty()) element->giveCharacteristicMatrix(m, MassMatrix, tStep);
-      k.times(this->delta);
-      m.times(this->eta);
-      m.add(k);
-      charVec.beProductOf(m, rp);
-      if (rotFlag) charVec.rotatedWith(R, 't');
-      answer.assemble(charVec, loc);
-    }
-    
-    
+        element->giveElementDofIDMask(dofids);
+        element->giveLocationArray(loc, EModelDefaultEquationNumbering());
+        int rotFlag = element->giveRotationMatrix(R);
+        bool haveK = false, haveM = false;
+        auto stiffness = [ & ]() -> const FloatMatrix & {
+            if ( !haveK ) {
+                element->giveCharacteristicMatrix(k, TangentStiffnessMatrix, tStep);
+                haveK = true;
+            }
+            return k;
+        };
+        auto mass = [ & ]() -> const FloatMatrix & {
+            if ( !haveM ) {
+                element->giveCharacteristicMatrix(m, MassMatrix, tStep);
+                haveM = true;
+            }
+            return m;
+        };
+        auto add = [ & ](const FloatMatrix &a) {
+            charVec.beProductOf(a, rp);
+            if ( rotFlag ) {
+                charVec.rotatedWith(R, 't');
+            }
+            answer.assemble(charVec, loc);
+        };
 
-    
-  } // end element loop
+        // stiffness forces of the prescribed displacements
+        element->computeVectorOfPrescribed(dofids, VM_Total, tStep, rp);
+        if ( !rp.containsOnlyZeroes() ) {
+            add( stiffness() );
+        }
 
+        // inertia forces of the prescribed accelerations
+        element->computeVectorOfPrescribed(dofids, VM_Acceleration, tStep, rp);
+        if ( !rp.containsOnlyZeroes() ) {
+            add( mass() );
+        }
+
+        // damping forces of the prescribed velocities
+        if ( this->eta != 0. || this->delta != 0. ) {
+            element->computeVectorOfPrescribed(dofids, VM_Velocity, tStep, rp);
+            if ( !rp.containsOnlyZeroes() ) {
+                c.clear();
+                if ( this->delta != 0. ) {
+                    c.add(this->delta, stiffness() );
+                }
+                if ( this->eta != 0. ) {
+                    c.add(this->eta, mass() );
+                }
+                add(c);
+            }
+        }
+    } // end element loop
 }
 
 
-  
+
 void
 DIIDynamic :: determineConstants(TimeStep *tStep)
 {
@@ -597,7 +607,7 @@ DIIDynamic :: determineConstants(TimeStep *tStep)
         a5  = deltaT / 2 * ( gamma / beta - 2 );
         a6  = deltaT * ( 1 - gamma );
         a7  = deltaT * gamma;
-        a8  = dt2 * ( ( 1 / 2 ) - beta );
+        a8  = dt2 * ( 0.5 - beta );
         a9  = dt2 * beta;
         a10 = 0;
         a11 = 0;

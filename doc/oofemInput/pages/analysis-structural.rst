@@ -323,7 +323,15 @@ Damping is modelled as Rayleigh damping,
 :optparam:`ddtscheme{in}`
     Integration scheme, as defined in ``src/core/timediscretizationtype.h``:
     ``0`` ``TD_ThreePointBackward`` (default), ``1`` ``TD_TwoPointBackward``,
-    ``2`` ``TD_Newmark``, ``3`` ``TD_Wilson``, ``4`` ``TD_Explicit``.
+    ``2`` ``TD_Newmark``, ``3`` ``TD_Wilson``; ``4`` (``TD_Explicit``) is
+    rejected.  Prescribed displacements, velocities and accelerations act on
+    the free DOFs through the forces
+    :math:`K_{fp} u_p + M_{fp} a_p + (\eta M_{fp} + \delta K_{fp}) v_p`,
+    which are subtracted from the load vector; :math:`v_p` and :math:`a_p`
+    are the time derivatives of the time function of the boundary condition
+    (a piecewise linear ramp has :math:`a_p = 0`, and :math:`v_p` jumps at its
+    kinks).  The Wilson scheme extrapolates these forces together with the
+    loads.
 
 :optparam:`gamma{rn}`, :optparam:`beta{rn}`
     Newmark parameters governing the stability and accuracy of the integration
