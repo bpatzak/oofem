@@ -51,6 +51,8 @@
 #include "load.h"
 #include "boundaryload.h"
 #include "mathfem.h"
+#include "contextioerr.h"
+#include "datastream.h"
 #include "classfactory.h"
 #include "connectivitytable.h"
 #include "parametermanager.h"
@@ -160,6 +162,27 @@ MITC4Shell::SPRNodalRecoveryMI_computeIPGlobalCoordinates(Coordinates &answer, E
 {
     const auto &lc = gp->giveNaturalCoordinates();
     this->computeGlobalCoordinates(answer, Vec2(lc.at(1), lc.at(2) ) );
+}
+
+
+void
+MITC4Shell::saveContext(DataStream &stream, ContextMode mode)
+{
+    StructuralElement::saveContext(stream, mode);
+    // the coefficient of the spring of drilltype 1, computed once (giveDrillCoeff)
+    if ( !stream.write(drillCoeff) ) {
+        THROW_CIOERR(CIO_IOERR);
+    }
+}
+
+
+void
+MITC4Shell::restoreContext(DataStream &stream, ContextMode mode)
+{
+    StructuralElement::restoreContext(stream, mode);
+    if ( !stream.read(drillCoeff) ) {
+        THROW_CIOERR(CIO_IOERR);
+    }
 }
 
 
@@ -434,27 +457,8 @@ MITC4Shell::computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, T
     bool drillType = this->giveStructuralCrossSection()->give(CS_DrillingType, this->giveDefaultIntegrationRulePtr()->getIntegrationPoint(0) );
     IntArray drillDofs = { 6, 12, 18, 24 };
     if ( drillType == 1 ) {
-        double relDrillCoeff = this->giveStructuralCrossSection()->give(CS_RelDrillingStiffness, this->giveDefaultIntegrationRulePtr()->getIntegrationPoint(0) );
-        if ( relDrillCoeff == 0.0 ) {
-            relDrillCoeff = 0.001; // default
-        }
-
-        int j = 1;
-        while ( answer.at(j, j) == 0 ) {
-            j++;
-        }
-        drillCoeff = answer.at(j, j);
-        // find the smallest non-zero number on the diagonal
-        for ( int i = j; i <= 24; i++ ) {
-            if ( drillCoeff > answer.at(i, i) && answer.at(i, i) != 0 ) {
-                drillCoeff = answer.at(i, i);
-            }
-        }
-
-        drillCoeff *= relDrillCoeff;
-
         FloatMatrix drillStiffness;
-        this->computeDrillingSpringStiffness(drillStiffness);
+        this->computeDrillingSpringStiffness(drillStiffness, tStep);
         answer.assemble(drillStiffness, drillDofs);
     } else {
         // the absolute penalty of drillstiffness (without it the drilling rotations have no stiffness)
@@ -499,7 +503,7 @@ MITC4Shell::giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int us
     bool drillType = this->giveStructuralCrossSection()->give(CS_DrillingType, this->giveDefaultIntegrationRulePtr()->getIntegrationPoint(0) );
     FloatMatrix drillStiffness;
     if ( drillType == 1 ) {
-        this->computeDrillingSpringStiffness(drillStiffness);
+        this->computeDrillingSpringStiffness(drillStiffness, tStep);
     } else {
         this->computeAbsoluteDrillingStiffness(drillStiffness);
     }
@@ -517,9 +521,37 @@ MITC4Shell::giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int us
 }
 
 
-void
-MITC4Shell::computeDrillingSpringStiffness(FloatMatrix &answer)
+double
+MITC4Shell::giveDrillCoeff(TimeStep *tStep)
 {
+    // reldrillstiffness (default 0.001) times the smallest nonzero diagonal term of the elastic stiffness (without the
+    // spring), computed once: the spring is then the same in every step and iteration (it followed the tangent of the
+    // last stiffness), also for the internal forces before the first stiffness (they used zero), and after a restart
+    // (stored in the context); an element without elastic stiffness (all zero) gets no spring, until it has one
+    if ( drillCoeff <= 0. ) {
+        GaussPoint *gp0 = this->giveDefaultIntegrationRulePtr()->getIntegrationPoint(0);
+        double relDrillCoeff = this->giveStructuralCrossSection()->give(CS_RelDrillingStiffness, gp0);
+        if ( relDrillCoeff == 0.0 ) {
+            relDrillCoeff = 0.001; // default
+        }
+        FloatMatrix K;
+        StructuralElement::computeStiffnessMatrix(K, ElasticStiffness, tStep);
+        double kmin = 0.;
+        for ( int i = 1; i <= K.giveNumberOfRows(); i++ ) {
+            if ( K.at(i, i) != 0. && ( kmin == 0. || K.at(i, i) < kmin ) ) {
+                kmin = K.at(i, i);
+            }
+        }
+        drillCoeff = relDrillCoeff * kmin;
+    }
+    return drillCoeff;
+}
+
+
+void
+MITC4Shell::computeDrillingSpringStiffness(FloatMatrix &answer, TimeStep *tStep)
+{
+    const double c = this->giveDrillCoeff(tStep);
     // drillCoeff on the deviations of the drilling rotations from their mean over the element, drillMeanFactor times
     // it on the mean: (drillCoeff / 2) (sum_k (gamma_k - mean)^2 + drillMeanFactor 4 mean^2). On a curved mesh with directortype 0 (the
     // directors are the normals of the elements, which differ at a node) the bending of the elements needs the
@@ -530,7 +562,7 @@ MITC4Shell::computeDrillingSpringStiffness(FloatMatrix &answer)
     answer.resize(4, 4);
     for ( int i = 1; i <= 4; ++i ) {
         for ( int j = 1; j <= 4; ++j ) {
-            answer.at(i, j) = drillCoeff * ( ( i == j ? 1. : 0. ) - 0.25 * ( 1. - drillMeanFactor ) );
+            answer.at(i, j) = c * ( ( i == j ? 1. : 0. ) - 0.25 * ( 1. - drillMeanFactor ) );
         }
     }
 }

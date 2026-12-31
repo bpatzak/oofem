@@ -696,8 +696,9 @@ summarized in :numref:`mitc4shellsummary`.
    | Unknowns                 | Six dofs (u,v,w-displacements and u,v,w rotations) are in general required in each node. The |
    |                          | element itself gives no stiffness to the rotation around the director vector (drilling       |
    |                          | rotation); the cross section adds it with drilltype 1 (a spring of reldrillstiffness,        |
-   |                          | default 0.001, times the smallest diagonal stiffness of the element, on the deviations of    |
-   |                          | the drilling rotations from their mean over the element, and 1e-3 of it on the mean) or,     |
+   |                          | default 0.001, times the smallest diagonal term of the elastic stiffness of the element,     |
+   |                          | computed once, on the deviations of the drilling rotations from their mean over the element, |
+   |                          | and 1e-3 of it on the mean) or,                                                              |
    |                          | without drilltype, with drillstiffness (k, a moment per unit area per radian, times the      |
    |                          | integral of (N - 1/4)(N - 1/4) over the element: a penalty on the drilling rotations         |
    |                          | relative to their mean over the element, as for quad1mindlinshell3d; it does not resist a    |

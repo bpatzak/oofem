@@ -439,3 +439,49 @@ TEST_CASE("MITC4Shell: the SPR recovery fits the points of the mid-surface", "[m
         }
     }
 }
+
+TEST_CASE("MITC4Shell: the internal forces of drilltype 1 before the first stiffness", "[mitc4shell]")
+{
+    // a flat element with drilltype 1 and all DOFs prescribed (rotations about z, the drilling rotations, among
+    // them): the internal forces computed before any stiffness are K u, the drilling spring included (its coefficient
+    // was set only by the stiffness, the internal forces used zero before)
+    std::ostringstream f;
+    f.precision(17);
+    f << "mitc4shell\nLinearStatic nsteps 1\ndomain 3dShell\nOutputManager\n"
+      << "ndofman 4 nelem 1 ncrosssect 1 nmat 1 nbc 4 nic 0 nltf 1 nset 5\n";
+    for ( int i = 0; i < 4; i++ ) {
+        f << "node " << i + 1 << " coords 3 " << flat [ i ] [ 0 ] << " " << flat [ i ] [ 1 ] << " " << flat [ i ] [ 2 ] << "\n";
+    }
+    f << "mitc4shell 1 nodes 4 1 2 3 4\nSimpleCS 1 thick 0.05 drilltype 1 material 1 set 1\n"
+      << "IsoLE 1 d 1. E 1000. n 0.3 tAlpha 0.\n";
+    const std::array< double, 4 >drill = { { 0.01, 0.05, -0.02, 0.03 } }; // all different from their mean
+    for ( int i = 0; i < 4; i++ ) {
+        f << "BoundaryCondition " << i + 1 << " loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 " << 0.001 * i << " 0. "
+          << -0.002 * i << " 0.003 " << 0.001 * ( i % 2 ) << " " << drill [ i ] << " set " << i + 2 << "\n";
+    }
+    f << "ConstantFunction 1 f(t) 1.0\nSet 1 elements 1 1\n";
+    for ( int i = 0; i < 4; i++ ) {
+        f << "Set " << i + 2 << " nodes 1 " << i + 1 << "\n";
+    }
+    Model m;
+    initModel(m, f.str(), "drill");
+    TimeStep *tStep = m.problem->giveNextStep();
+    Element *e = m.problem->giveDomain(1)->giveElement(1);
+
+    FloatArray fint, u, Ku;
+    e->giveCharacteristicVector(fint, InternalForcesVector, VM_Total, tStep);
+    FloatMatrix K;
+    e->giveCharacteristicMatrix(K, TangentStiffnessMatrix, tStep);
+    e->computeVectorOf(VM_Total, tStep, u);
+    Ku.beProductOf(K, u);
+    REQUIRE(fint.giveSize() == 24);
+    double fmax = 0.;
+    for ( double v : Ku ) {
+        fmax = std::max( fmax, std::fabs(v) );
+    }
+    for ( int i : { 5, 11, 17, 23 } ) { // the drilling DOFs
+        INFO("DOF " << i + 1);
+        CHECK(std::fabs(Ku [ i ]) > 1.e-6 * fmax);
+        CHECK(std::fabs(fint [ i ] - Ku [ i ]) < 1.e-10 * fmax);
+    }
+}

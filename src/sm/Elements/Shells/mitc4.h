@@ -90,6 +90,7 @@ protected:
      */
     FloatMatrixF< 3, 3 >GtoLRotationMatrix;
     int nPointsXY = 0, nPointsZ = 0, directorType = 0;
+    /// The coefficient of the spring of drilltype 1, of giveDrillCoeff (zero until computed; stored in the context).
     double drillCoeff = 0.;
 
     static ParamKey IPK_MITC4Shell_nipZ;
@@ -110,6 +111,8 @@ public:
     MaterialMode giveMaterialMode() override { return _3dDegeneratedShell; }
     void initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority) override;
     void postInitialize() override;
+    void saveContext(DataStream &stream, ContextMode mode) override;
+    void restoreContext(DataStream &stream, ContextMode mode) override;
     int computeNumberOfDofs() override { return 24; }
     int computeNumberOfGlobalDofs() override { return 24; }
     Element_Geometry_Type giveGeometryType() const override {return EGT_quad_1;}
@@ -150,12 +153,20 @@ protected:
      */
     void computeAbsoluteDrillingStiffness(FloatMatrix &answer);
     /**
-     * The spring of drilltype 1: drillCoeff (reldrillstiffness times the smallest diagonal stiffness) on the
+     * The spring of drilltype 1: drillCoeff (see giveDrillCoeff) on the
      * deviations of the drilling rotations (about the directors) from their mean over the element, and
      * drillMeanFactor drillCoeff on the mean.
      * @param answer The 4x4 matrix for the drilling DOFs (6, 12, 18, 24).
+     * @param tStep The time step, for giveDrillCoeff.
      */
-    void computeDrillingSpringStiffness(FloatMatrix &answer);
+    void computeDrillingSpringStiffness(FloatMatrix &answer, TimeStep *tStep);
+    /**
+     * The coefficient drillCoeff of the spring of drilltype 1: reldrillstiffness times the smallest nonzero diagonal
+     * term of the elastic stiffness of the element, computed at the first call where it is positive and then kept
+     * (also through the context), so that the spring is the same in every step.
+     * @param tStep The time step of the elastic stiffness (at the first call).
+     */
+    double giveDrillCoeff(TimeStep *tStep);
     /// The part of the spring of drilltype 1 on the mean drilling rotation of the element (relative to drillCoeff): small,
     /// so that the spring does not resist the rotation of a curved shell about its normal, nonzero, so that the uniform
     /// drilling rotation of a flat mesh is supported.
