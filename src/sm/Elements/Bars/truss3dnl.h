@@ -43,7 +43,8 @@ namespace oofem {
 class ParamKey;
 /**
  * This class implements a nonlinear two-node truss bar element for three-dimensional
- * analysis.
+ * analysis (total Lagrangian formulation, Green-Lagrange strain and second Piola-Kirchhoff stress).
+ * The number of integration points is read from `nip` and defaults to one (set in Truss3d).
  */
 class Truss3dnl : public Truss3d
 {

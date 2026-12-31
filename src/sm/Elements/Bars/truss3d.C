@@ -58,6 +58,10 @@ Truss3d::Truss3d(int n, Domain *aDomain) :
     NLStructuralElement(n, aDomain), ZZNodalRecoveryModelInterface(this)
 {
     numberOfDofMans = 2;
+    // One point integrates the constant strain of the two node bar exactly. Truss3d always uses
+    // one point; the default matters for Truss3dnl and Truss3dnl2, which take the number of points
+    // from `nip`.
+    numberOfGaussPoints = 1;
 }
 
 
