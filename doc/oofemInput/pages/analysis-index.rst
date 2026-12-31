@@ -355,7 +355,8 @@ them.
     staggered problem (and in an ``AdditiveManufacturingProblem``), a slave
     problem whose step does not converge gives a warning, and the analysis
     goes on, or an error with the flag of the staggered problem or of the
-    slave.
+    slave.  So does the interface iteration of a ``FluidStructureProblem``
+    that has not converged in its ``maxiter`` iterations.
 
 :optparam:`initialguess{in}`
     How the first iteration of each step is started.  ``0`` (``IG_None``)

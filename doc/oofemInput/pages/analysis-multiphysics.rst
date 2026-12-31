@@ -118,7 +118,7 @@ the next step.
    :descitem:`fluidstuctureproblem` :elemparam:`nsteps{in}`
    :elemparam:`deltaT{rn}` :elemparam:`prob1{s}` :elemparam:`prob2{s}`
    :optelemparam:`maxiter{in}` :optelemparam:`rtolv{rn}`
-   :optelemparam:`rtolp{rn}`
+   :optelemparam:`rtolp{rn}` :optelemparam:`stoponnonconvergence{}`
 
 **Parameters**
 
@@ -130,11 +130,21 @@ the next step.
     solution step, :param:`prob2` second.
 
 :optparam:`maxiter{in}`
-    Maximum number of iterations.  Default ``50``.
+    Maximum number of iterations.  Default ``50``.  An interface that has not
+    converged after them gives a warning (an error with
+    :param:`stoponnonconvergence`); ``1`` is one pass per step (weak
+    coupling), which is not checked.
 
 :optparam:`rtolv{rn}`, :optparam:`rtolp{rn}`
     Relative norms for the velocity and pressure difference between two
     successive iterations.  Defaults ``1.e-3``.
+
+:optparam:`stoponnonconvergence{}`
+    A flag; when present, an interface iteration that has not converged in
+    :param:`maxiter` iterations, or a sub-problem whose solver does not
+    converge, stops the analysis with an error.  By default it is a warning
+    and the analysis goes on with the state reached, unless the sub-problem
+    has the flag itself.
 
 .. _AdditiveManufacturingProblem:
 

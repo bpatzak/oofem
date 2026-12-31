@@ -37,7 +37,9 @@
  * Unit test of a FluidStructureProblem: the dam of the benchmark fmpfem/pfemStructureInteraction (PFEM fluid,
  * DIIDynamic structure), one step, without its errorcheck module. InteractionPFEMParticle wrote the interface
  * velocities beyond their array, and the elements of the remeshed fluid had uninitialised labels: the run ended with a
- * heap corruption.
+ * heap corruption. Its interface iteration that does not converge in maxiter iterations: the check after the loop
+ * (iterationNumber > maxiter) never held, so the step passed silently; now a warning, and an error with
+ * stoponnonconvergence. The dam needs about 25 iterations, so maxiter 2 does not converge.
  */
 #include "engngm.h"
 #include "oofemtxtdatareader.h"
@@ -132,4 +134,17 @@ End runDam(int maxiter, const std::string &flag)
 TEST_CASE("A FluidStructureProblem with the remeshed fluid and the coupled velocities", "[pfem]")
 {
     CHECK(runDam(100, "").normal);
+}
+
+TEST_CASE("The interface iteration of a FluidStructureProblem that does not converge", "[nonconvergence]")
+{
+    const auto converged = runDam(100, "");
+    REQUIRE(converged.normal);
+    auto end = runDam(2, "");
+    CHECK(end.normal);
+    CHECK(end.warnings > converged.warnings);
+    end = runDam(2, "stoponnonconvergence");
+    CHECK(end.error);
+    end = runDam(100, "stoponnonconvergence");
+    CHECK(end.normal);
 }

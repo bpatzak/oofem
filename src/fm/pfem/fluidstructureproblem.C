@@ -49,6 +49,7 @@
 #include "sm/EngineeringModels/diidynamic.h"
 #include "sm/EngineeringModels/nlineardynamic.h"
 
+#include <cstdio>
 #include <stdlib.h>
 
 #ifdef __OOFEG
@@ -140,7 +141,10 @@ FluidStructureProblem :: solveYourselfAt(TimeStep *stepN)
     bool slavesConverged = true;
     EngngModel *failedSlave = nullptr;
     std::string failure;
-    while ( ( ( velocityDifference > rtolv ) || ( pressureDifference > rtolp ) || !slavesConverged ) && iterationNumber < maxiter ) {
+    // the differences are relative to the norms of the previous iteration, which may be zero (NaN): the negated
+    // test, so that NaN counts as not converged
+    auto interfaceConverged = [ & ]() { return velocityDifference <= rtolv && pressureDifference <= rtolp; };
+    while ( ( !interfaceConverged() || !slavesConverged ) && iterationNumber < maxiter ) {
         previousInteractionParticlesPressures = currentInteractionParticlesPressures;
         previousInteractionParticlesVelocities = currentInteractionParticlesVelocities;
 
@@ -180,8 +184,16 @@ FluidStructureProblem :: solveYourselfAt(TimeStep *stepN)
 
         OOFEM_LOG_RELEVANT("%3d %le %le\n", iterationNumber++, pressureDifference, velocityDifference);
     }
-    if ( iterationNumber > maxiter ) {
-        OOFEM_ERROR("Maximal fluid-structure interface iteration count exceded");
+    // the loop ends at maxiter at the latest (the old check iterationNumber > maxiter never held, so an interface
+    // that did not converge passed silently); as a solver that does not converge: a warning, an error with
+    // stoponnonconvergence. maxiter 1 is one pass per step (weak coupling), whose differences are not relative and
+    // are not checked
+    if ( slavesConverged && maxiter > 1 && !interfaceConverged() ) {
+        char reason[ 256 ];
+        std::snprintf(reason, sizeof( reason ), "FluidStructureProblem: interface iteration not converged in %d "
+                      "iterations (relative pressure difference %e, velocity difference %e)", maxiter,
+                      pressureDifference, velocityDifference);
+        this->reportNonConvergence(stepN, reason);
     }
     if ( !slavesConverged ) {
         this->reportSlaveNonConvergence(failedSlave, stepN, failure);
