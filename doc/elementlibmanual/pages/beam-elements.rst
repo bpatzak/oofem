@@ -221,6 +221,8 @@ features are summarized in :numref:`libeam3dnlsummary`.
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/libeam3dnl2_elastica01.in>`_  |
    |                          | `sm/libeam3dnl_3d01.in                                                                       |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/libeam3dnl_3d01.in>`_         |
+   |                          | `sm/libeam3dnl_restart01.sh                                                                  |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/libeam3dnl_restart01.sh>`_    |
    +--------------------------+----------------------------------------------------------------------------------------------+
 
 Beam3d element

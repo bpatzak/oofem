@@ -152,6 +152,11 @@ public:
     integrationDomain giveIntegrationDomain() const override { return _Line; }
     MaterialMode giveMaterialMode() override { return _3dBeam; }
 
+    /// Saves the triad at the centre of the last equilibrium (tc) after the element data.
+    void saveContext(DataStream &stream, ContextMode mode) override;
+    /// Restores the triad tc written by saveContext; the temp triad is set to it.
+    void restoreContext(DataStream &stream, ContextMode mode) override;
+
 protected:
     // edge load support
     void giveEdgeDofMapping(IntArray &answer, int iEdge) const override;

@@ -1,0 +1,41 @@
+libeam3dnl_restart01.out.0
+libeam3dnl: restart from a context file
+# The libeam3dnl cantilever of libeam3dnl_3d01 (bent and twisted in 3D, 4 steps). Run by libeam3dnl_restart01.sh: a
+# full run that saves the context of every step (-c), then a run restarted from step 2 (-r 2). The triad of the
+# element (its rotational state) was not in the context: the restarted run started again from the initial triad
+# (step 4 about half the displacements). Both runs check step 4 against the reference of libeam3dnl_3d01 (node 5
+# there); the iterations of the restarted run must be those of steps 3 and 4 of the full run.
+StaticStructural nsteps 4 prescribedTimes 4 10 20 30 40 rtolf 1e-8 atolf 1e-3 maxiter 30 smtype 1 manrmsteps 1 nmodules 1
+errorcheck
+domain 3d
+OutputManager tstep_all dofman_all element_all
+ndofman 6 nelem 4 ncrosssect 1 nmat 1 nbc 3 nic 0 nltf 2 nset 4
+node 1 coords 3 0 0 0
+node 2 coords 3 0.8 0 0
+node 3 coords 3 1.6 0 0
+node 4 coords 3 2.4000000000000004 0 0
+node 5 coords 3 3.2 0 0
+node 6 coords 3 0 0 1000
+libeam3dnl 1 nodes 2 1 2 refnode 6
+libeam3dnl 2 nodes 2 2 3 refnode 6
+libeam3dnl 3 nodes 2 3 4 refnode 6
+libeam3dnl 4 nodes 2 4 5 refnode 6
+SimpleCS 1 area 0.01 Iy 8.33333333333e-06 Iz 8.33333333333e-06 Ik 1.66666666667e-05 beamShearCoeff 0.833333 material 1 set 1
+IsoLE 1 d 0 E 210e9 n 0 tAlpha 0
+BoundaryCondition 1 loadTimeFunction 2 dofs 6 1 2 3 4 5 6 values 6 0 0 0 0 0 0 set 2
+BoundaryCondition 2 loadTimeFunction 2 dofs 6 1 2 3 4 5 6 values 6 0 0 0 0 0 0 set 3
+NodalLoad 3 loadTimeFunction 1 dofs 4 2 3 4 5 components 4 -2000. 1500. 300. 200. set 4
+PiecewiseLinFunction 1 t 2 0 1000 f(t) 2 0 1000
+ConstantFunction 2 f(t) 1.0
+Set 1 allElements
+Set 2 nodes 1 1
+Set 3 nodes 1 6
+Set 4 nodes 1 5
+#%BEGIN_CHECK% tolerance 1.e-7
+#NODE tStep 4 number 5 dof 1 unknown d value -6.32531960e-02
+#NODE tStep 4 number 5 dof 2 unknown d value -4.77689637e-01
+#NODE tStep 4 number 5 dof 3 unknown d value 3.29852107e-01
+#NODE tStep 4 number 5 dof 4 unknown d value 1.85221233e-02
+#NODE tStep 4 number 5 dof 5 unknown d value -1.55157377e-01
+#NODE tStep 4 number 5 dof 6 unknown d value -2.28488194e-01
+#%END_CHECK%

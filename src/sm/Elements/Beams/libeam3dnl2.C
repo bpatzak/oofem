@@ -694,6 +694,8 @@ LIBeam3dNL2::restoreContext(DataStream &stream, ContextMode mode)
     if ( ( iores = q.restoreYourself(stream) ) != CIO_OK ) {
         THROW_CIOERR(iores);
     }
+    tempQ = q;
+    tempQCounter = 0;
 }
 
 

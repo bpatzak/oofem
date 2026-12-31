@@ -37,6 +37,7 @@
 #include "sm/Materials/structuralms.h"
 #include "node.h"
 #include "material.h"
+#include "contextioerr.h"
 #include "gausspoint.h"
 #include "gaussintegrationrule.h"
 #include "floatmatrix.h"
@@ -773,6 +774,32 @@ LIBeam3dNL::initForNewStep()
 {
     NLStructuralElement::initForNewStep();
     tempTc = tc;
+}
+
+
+void
+LIBeam3dNL::saveContext(DataStream &stream, ContextMode mode)
+{
+    NLStructuralElement::saveContext(stream, mode);
+    // the triad is the rotational state of the element, accumulated over the steps (postInitialize gives only the
+    // initial one)
+    contextIOResultType iores;
+    if ( ( iores = tc.storeYourself(stream) ) != CIO_OK ) {
+        THROW_CIOERR(iores);
+    }
+}
+
+
+void
+LIBeam3dNL::restoreContext(DataStream &stream, ContextMode mode)
+{
+    NLStructuralElement::restoreContext(stream, mode);
+    contextIOResultType iores;
+    if ( ( iores = tc.restoreYourself(stream) ) != CIO_OK ) {
+        THROW_CIOERR(iores);
+    }
+    tempTc = tc;
+    tempTcCounter = 0;
 }
 
 
