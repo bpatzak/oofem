@@ -741,8 +741,9 @@ summarized in :numref:`mitc4shellsummary`.
    |                          | \gamma_{zx}, \gamma_{xy}` are (out of plane and in plane) shear componets, :math:`\kappa_x,  |
    |                          | \kappa_y, \kappa_z, \kappa_{yz}, \kappa_{xz}, \kappa_{xy}` are curvatures. Please note, for  |
    |                          | example, the bending moment :math:`m_x` is defined as :math:`m_x=\int \sigma_x z\ dz`, so it |
-   |                          | acts along the y-axis and positive value causes tension in bottom layer (positive            |
-   |                          | z-coordinate). The shell force (:math:`s_f`), shell momentum (:math:`s_m`), shell strain     |
+   |                          | acts along the y-axis and a positive value causes tension on the side of positive local z    |
+   |                          | (the side to which the normal of the element, given by the order of its nodes, points). The  |
+   |                          | shell force (:math:`s_f`), shell momentum (:math:`s_m`), shell strain                        |
    |                          | (:math:`s_s`), and shell curvature (:math:`s_c`) tensors are evaluated at the midplane of    |
    |                          | the element (thus are constant along the thickness) while the strain (:math:`\varepsilon`),  |
    |                          | and stress (:math:`\sigma`) tensors are evaluated at each Gausspoint. The curvatures are the |
