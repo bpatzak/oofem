@@ -164,6 +164,16 @@ public:
     virtual void SPRNodalRecoveryMI_giveDofMansDeterminedByPatch(IntArray &answer, int pap) = 0;
     virtual int SPRNodalRecoveryMI_giveNumberOfIP() = 0;
     virtual SPRPatchType SPRNodalRecoveryMI_givePatchType() = 0;
+    /**
+     * The point at which the value of an integration point enters the fit of the patch: by default the global
+     * coordinates of the point (Element::computeGlobalCoordinates of its sub-patch coordinates). A shell gives the
+     * point of its mid-surface: the polynomial of the patch is in the coordinates of the mid-surface, and the points
+     * through the thickness would make it fit the variation through the thickness.
+     * @param answer The global coordinates.
+     * @param element The element of the point (the one that derives from this interface).
+     * @param gp The integration point.
+     */
+    virtual void SPRNodalRecoveryMI_computeIPGlobalCoordinates(Coordinates &answer, Element *element, GaussPoint *gp);
     //@}
 };
 

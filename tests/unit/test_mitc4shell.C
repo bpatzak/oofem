@@ -50,6 +50,9 @@
 #include "oofemtxtdatareader.h"
 #include "chartype.h"
 #include "util.h"
+#include "gausspoint.h"
+#include "integrationrule.h"
+#include "sprnodalrecoverymodel.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <algorithm>
@@ -349,4 +352,90 @@ TEST_CASE("MITC4Shell: the drilling spring of drilltype 1 acts on the deviations
     // the six rigid motions with the drilling rotations zero (the drilling rotations are not coupled to the
     // displacements): three translations, two rotations about in-plane axes, the in-plane rotation with u, v only
     CHECK(zeroModes(K) == 6);
+}
+
+namespace {
+/**
+ * Instantiates and initializes (does not solve) the model of the input deck (without its line of the output file) in
+ * m; tag names its temporary files.
+ */
+void initModel(Model &m, const std::string &deck, const std::string &tag)
+{
+    static const auto processTag = std::random_device {}();
+    const std::string base = "oofem_test_mitc4shell_" + tag + "_" + std::to_string(processTag);
+    m.in = std::filesystem::temp_directory_path() / ( base + ".in" );
+    m.out = std::filesystem::temp_directory_path() / ( base + ".out" );
+    {
+        std::ofstream file(m.in);
+        file << m.out.string() << "\n" << deck;
+    }
+    OOFEMTXTDataReader dr(m.in.string() );
+    m.problem = InstanciateProblem(dr, _processor, 0);
+    m.problem->checkProblemConsistency();
+    m.problem->init();
+}
+
+/// The input of one element "warped" with SimpleCS thick 0.05 (its directors are the global z), all DOFs fixed.
+std::string warpedDeck()
+{
+    std::ostringstream f;
+    f.precision(17);
+    f << "mitc4shell\nLinearStatic nsteps 1\ndomain 3dShell\nOutputManager\n"
+      << "ndofman 4 nelem 1 ncrosssect 1 nmat 1 nbc 1 nic 0 nltf 1 nset 2\n";
+    for ( int i = 0; i < 4; i++ ) {
+        f << "node " << i + 1 << " coords 3 " << warped [ i ] [ 0 ] << " " << warped [ i ] [ 1 ] << " " << warped [ i ] [ 2 ] << "\n";
+    }
+    f << "mitc4shell 1 nodes 4 1 2 3 4\n" << simple << " set 1\n"
+      << "IsoLE 1 d 1. E 1000. n 0.3 tAlpha 0.\n"
+      << "BoundaryCondition 1 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0. set 2\n"
+      << "ConstantFunction 1 f(t) 1.0\nSet 1 elements 1 1\nSet 2 nodes 4 1 2 3 4\n";
+    return f.str();
+}
+}
+
+TEST_CASE("MITC4Shell: computeGlobalCoordinates includes the coordinate through the thickness", "[mitc4shell]")
+{
+    // the point with the natural coordinates (r1, r2, r3) is r3 times half the thickness above the mid-surface, and
+    // computeLocalCoordinates gives (r1, r2, r3) back (computeGlobalCoordinates ignored r3)
+    Model m;
+    initModel(m, warpedDeck(), "gc");
+    Element *e = m.problem->giveDomain(1)->giveElement(1);
+
+    for ( auto [ r1, r2, r3 ] : { std::array< double, 3 > { 0., 0., 0.6 }, { 0.3, -0.4, -0.9 }, { -0.9, 0.8, 1. } } ) {
+        INFO("r1 " << r1 << ", r2 " << r2 << ", r3 " << r3);
+        Coordinates mid, x;
+        e->computeGlobalCoordinates(mid, Vec2(r1, r2) );
+        e->computeGlobalCoordinates(x, Vec3(r1, r2, r3) );
+        // the director is the global z, the thickness 0.05
+        CHECK(std::fabs(x [ 0 ] - mid [ 0 ]) < 1.e-14);
+        CHECK(std::fabs(x [ 1 ] - mid [ 1 ]) < 1.e-14);
+        CHECK(std::fabs(x [ 2 ] - mid [ 2 ] - r3 * 0.025) < 1.e-14);
+        FloatArray lc;
+        CHECK(e->computeLocalCoordinates(lc, x) );
+        CHECK(std::fabs(lc [ 0 ] - r1) < 1.e-10);
+        CHECK(std::fabs(lc [ 1 ] - r2) < 1.e-10);
+        CHECK(std::fabs(lc [ 2 ] - r3) < 1.e-10);
+    }
+}
+
+TEST_CASE("MITC4Shell: the SPR recovery fits the points of the mid-surface", "[mitc4shell]")
+{
+    // the integration points through the thickness enter the fit of the SPR patch at the point of the mid-surface
+    // below them (with their points in the thickness, the patch fitted the variation through the thickness)
+    Model m;
+    initModel(m, warpedDeck(), "spr");
+    Element *e = m.problem->giveDomain(1)->giveElement(1);
+    auto spr = dynamic_cast< SPRNodalRecoveryModelInterface * >( e->giveInterface(SPRNodalRecoveryModelInterfaceType) );
+    REQUIRE(spr);
+    for ( GaussPoint *gp : * e->giveDefaultIntegrationRulePtr() ) {
+        const auto &lc = gp->giveNaturalCoordinates();
+        INFO("point " << gp->giveNumber() );
+        REQUIRE(std::fabs(lc.at(3) ) > 0.1); // a point through the thickness
+        Coordinates fit, mid;
+        spr->SPRNodalRecoveryMI_computeIPGlobalCoordinates(fit, e, gp);
+        e->computeGlobalCoordinates(mid, Vec2(lc.at(1), lc.at(2) ) );
+        for ( int i = 0; i < 3; i++ ) {
+            CHECK(std::fabs(fit [ i ] - mid [ i ]) < 1.e-14);
+        }
+    }
 }

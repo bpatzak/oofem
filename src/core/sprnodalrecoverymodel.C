@@ -512,6 +512,13 @@ SPRNodalRecoveryModel :: initPatch(IntArray &patchElems, IntArray &dofManToDeter
 }
 
 
+void
+SPRNodalRecoveryModelInterface :: SPRNodalRecoveryMI_computeIPGlobalCoordinates(Coordinates &answer, Element *element, GaussPoint *gp)
+{
+    element->computeGlobalCoordinates( answer, gp->giveSubPatchCoordinates() );
+}
+
+
 bool
 SPRNodalRecoveryModel :: computePatch(FloatMatrix &a, FloatArray &center, FloatMatrix &axes, int &nValues, IntArray &patchElems,
                                       int &regionValSize, int &nSkipped, SPRPatchType regType, InternalStateType type,
@@ -539,7 +546,8 @@ SPRNodalRecoveryModel :: computePatch(FloatMatrix &a, FloatArray &center, FloatM
                     nSkipped++;
                     continue;
                 }
-                element->computeGlobalCoordinates( coords, gp->giveSubPatchCoordinates() );
+                static_cast< SPRNodalRecoveryModelInterface * >( element->giveInterface(SPRNodalRecoveryModelInterfaceType) )
+                ->SPRNodalRecoveryMI_computeIPGlobalCoordinates(coords, element, gp);
                 points.emplace_back(coords);
                 values.push_back(ipVal);
             } // end loop over nip

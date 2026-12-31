@@ -119,6 +119,8 @@ public:
     void SPRNodalRecoveryMI_giveDofMansDeterminedByPatch(IntArray &answer, int pap) override;
     int SPRNodalRecoveryMI_giveNumberOfIP() override;
     SPRPatchType SPRNodalRecoveryMI_givePatchType() override;
+    /// The point of the mid-surface of an integration point (the fit of the patch is in the mid-surface).
+    void SPRNodalRecoveryMI_computeIPGlobalCoordinates(Coordinates &answer, Element *element, GaussPoint *gp) override;
     void NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int node, InternalStateType type, TimeStep *tStep, IPValueFrame frame) override;
     void giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord) override;
 
@@ -209,6 +211,8 @@ private:
     void printOutputAt(FILE *file, TimeStep *tStep) override;
     /// Reports the text of printOutputAt (no structured output yet).
     void reportOutput(OutputWriter &writer, TimeStep *tStep) override { this->reportLegacyOutput(writer, tStep); }
+    /// The global coordinates of the point with the natural coordinates lcoords (r1, r2 and, optionally, r3 through the
+    /// thickness: x = sum_k h_k (X_k + r3 a_k / 2 V_k)).
     int computeGlobalCoordinates(Coordinates &answer, const FloatArray &lcoords) override;
     /**
      * The natural coordinates (r1, r2, r3) of the point coords (global): r1, r2 of its projection along the local z

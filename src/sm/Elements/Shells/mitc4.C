@@ -156,6 +156,14 @@ MITC4Shell::SPRNodalRecoveryMI_givePatchType()
 
 
 void
+MITC4Shell::SPRNodalRecoveryMI_computeIPGlobalCoordinates(Coordinates &answer, Element *element, GaussPoint *gp)
+{
+    const auto &lc = gp->giveNaturalCoordinates();
+    this->computeGlobalCoordinates(answer, Vec2(lc.at(1), lc.at(2) ) );
+}
+
+
+void
 MITC4Shell::computeGaussPoints()
 {
     if ( integrationRulesArray.size() == 0 ) {
@@ -912,12 +920,20 @@ MITC4Shell::computeLocalCoordinates(FloatArray &answer, const Coordinates &coord
 int
 MITC4Shell::computeGlobalCoordinates(Coordinates &answer, const FloatArray &lcoords)
 {
-    FloatMatrix N;
-    computeNmatrixAt(lcoords, N);
-
-    //answer.resize(3);
-    for ( int _i = 1; _i <= 3; _i++ ) {
-        answer.at(_i) = N.at(_i, _i) * this->giveNode(1)->giveCoordinate(_i) + N.at(_i, _i + 6) * this->giveNode(2)->giveCoordinate(_i) + N.at(_i, _i + 12) * this->giveNode(3)->giveCoordinate(_i) + N.at(_i, _i + 18) * this->giveNode(4)->giveCoordinate(_i);
+    // x = sum_k h_k (X_k + r3 a_k / 2 V_k), the geometry of the element (the mid-surface when lcoords has no r3); the
+    // inverse of computeLocalCoordinates (exactly for the directors along the local z, directortype 0)
+    auto h = interp_lin.evalN({ lcoords.at(1), lcoords.at(2) });
+    const double r3 = lcoords.giveSize() > 2 ? lcoords.at(3) : 0.;
+    answer = Coordinates { 0., 0., 0. };
+    for ( int k = 0; k < 4; k++ ) {
+        answer += h [ k ] * FloatArrayF< 3 >( this->giveNode(k + 1)->giveCoordinates() );
+    }
+    if ( r3 != 0. ) { // the directors and thicknesses only off the mid-surface (directortype 1 searches the neighbours)
+        auto V = this->giveDirectorVectors();
+        auto a = this->giveThickness();
+        for ( int k = 0; k < 4; k++ ) {
+            answer += ( 0.5 * r3 * a [ k ] * h [ k ] ) * V [ k ];
+        }
     }
     return true;
 }
