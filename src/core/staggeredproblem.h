@@ -218,6 +218,19 @@ public:
 
 protected:
     int instanciateSlaveProblems();
+    /**
+     * Solves the slave problem in the step. A nonlinear solver of the slave that does not converge and reports it by
+     * an exception (NRSolver) gives a warning, and the analysis goes on with the state reached, or an error with the
+     * flag stoponnonconvergence of the staggered problem or of the slave (reportSlaveNonConvergence).
+     * @param emodel The slave problem.
+     * @param tStep The step.
+     * @param report Report a failure here; false: the caller reports it (e.g. once after a loop of iterations).
+     * @param reason The reason of a failure (when not reported here), may be null.
+     * @return False when the solver of the slave did not converge.
+     */
+    bool solveSlaveAt(EngngModel *emodel, TimeStep *tStep, bool report = true, std::string *reason = nullptr);
+    /// Reports a step of the slave that did not converge: by the flag of the staggered problem or, without it, of the slave.
+    void reportSlaveNonConvergence(EngngModel *emodel, TimeStep *tStep, const std::string &reason);
 };
 } // end namespace oofem
 #endif // staggeredproblem_h

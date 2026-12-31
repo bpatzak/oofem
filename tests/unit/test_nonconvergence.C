@@ -44,6 +44,7 @@
 #include "oofemtxtdatareader.h"
 #include "util.h"
 #include "logger.h"
+#include "convergenceexception.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
@@ -146,4 +147,96 @@ TEST_CASE("A step that does not converge is an error with stoponnonconvergence",
     CHECK_FALSE(runs(nlscalm + " stoponnonconvergence", true) );
     // a step that converges is no error with the flag
     CHECK(runs("StaticStructural nsteps 8 deltat 1.0 rtolf 1e-6 atolf 1e-3 maxiter 30 manrmsteps 1 nmodules 0 stoponnonconvergence") );
+}
+
+namespace {
+/// How a staggered run ended: normally (and whether the second slave was solved), by an error, or by the
+/// ConvergenceException of the first slave escaping.
+struct StaggeredEnd {
+    bool normal = false, error = false, escaped = false, secondSolved = false;
+};
+
+/**
+ * Runs a staggered problem whose first slave is the cantilever of runs (StaticStructural with NRSolver, too few
+ * iterations) and whose second slave is the same cantilever under a small moment (it converges), with the given flags
+ * of the staggered problem and of the first slave.
+ */
+StaggeredEnd runStaggered(const std::string &masterFlag, const std::string &slaveFlag)
+{
+    const double M = 2. * M_PI * 210e9 * 8.33333333333e-06 / 3.2;
+    static const auto processTag = std::random_device {}();
+    static int count = 0;
+    const std::string base = "oofem_test_nonconvergence_st_" + std::to_string(processTag) + "_" + std::to_string(++count);
+    const auto dir = std::filesystem::temp_directory_path();
+    const auto master = dir / ( base + ".in" ), slave = dir / ( base + "_slave.in" ), slave2 = dir / ( base + "_slave2.in" );
+    const auto masterOut = dir / ( base + ".out" ), slaveOut = dir / ( base + "_slave.out" ), slave2Out = dir / ( base + "_slave2.out" );
+    // the slaves: the cantilever with the end moment (too few iterations, and its flag) and with a small one
+    auto writeSlave = [ & ](const std::filesystem::path &file, const std::filesystem::path &out, int maxiter,
+                            double moment, const std::string &flag) {
+        std::ofstream f(file);
+        f.precision(17);
+        f << out.string() << "\nslave\nStaticStructural nsteps 1 deltat 1.0 rtolf 1e-10 maxiter " << maxiter
+          << " manrmsteps 1 nmodules 0 " << flag << "\ndomain 2dBeam\nOutputManager tstep_all dofman_all\n"
+          << "ndofman 5 nelem 4 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 2 nset 3\n";
+        for ( int i = 0; i < 5; i++ ) {
+            f << "node " << i + 1 << " coords 3 " << 0.8 * i << " 0. 0.\n";
+        }
+        for ( int i = 0; i < 4; i++ ) {
+            f << "libeam2dNL " << i + 1 << " nodes 2 " << i + 1 << " " << i + 2 << " nlgeo 1\n";
+        }
+        f << "SimpleCS 1 area 0.01 Iy 8.33333333333e-06 beamShearCoeff 0.833333 material 1 set 1\n"
+          << "IsoLE 1 d 0. E 210e9 n 0. tAlpha 0.\n"
+          << "BoundaryCondition 1 loadTimeFunction 2 dofs 3 1 3 5 values 3 0. 0. 0. set 2\n"
+          << "NodalLoad 2 loadTimeFunction 1 dofs 1 5 components 1 " << moment << " set 3\n"
+          << "PiecewiseLinFunction 1 t 2 0. 1. f(t) 2 0. 1.\nConstantFunction 2 f(t) 1.0\n"
+          << "Set 1 allElements\nSet 2 nodes 1 1\nSet 3 nodes 1 5\n";
+    };
+    writeSlave(slave, slaveOut, 3, M, slaveFlag);
+    writeSlave(slave2, slave2Out, 30, 1000., "");
+    {
+        std::ofstream f(master);
+        f << masterOut.string() << "\nstaggered\nStaggeredProblem nsteps 1 deltat 1. prob1 \"" << slave.string() << "\" prob2 \""
+          << slave2.string() << "\" " << masterFlag << "\n";
+    }
+    StaggeredEnd end;
+    try {
+        OOFEMTXTDataReader dr(master.string() );
+        auto problem = InstanciateProblem(dr, _processor, 0);
+        problem->checkProblemConsistency();
+        problem->init();
+        problem->solveYourself();
+        end.normal = true;
+    } catch ( const ConvergenceException & ) {
+        end.escaped = true;
+    } catch ( const std::exception & ) {
+        end.error = true;
+    }
+    {
+        // the output of the second slave has its step (the slaves after the one that failed are solved too)
+        std::ifstream f(slave2Out);
+        std::stringstream text;
+        text << f.rdbuf();
+        end.secondSolved = text.str().find("Output for time") != std::string::npos;
+    }
+    std::error_code ec;
+    for ( const auto &p : { master, slave, slave2, masterOut, slaveOut, slave2Out } ) {
+        std::filesystem::remove(p, ec);
+    }
+    return end;
+}
+}
+
+TEST_CASE("A slave of a staggered problem that does not converge", "[nonconvergence]")
+{
+    // the exception of the slave's NRSolver escaped and ended the run; now a warning, and the second slave is solved,
+    // or an error with the flag of the staggered problem or of the slave
+    auto end = runStaggered("", "");
+    CHECK(end.normal);
+    CHECK(end.secondSolved);
+    end = runStaggered("stoponnonconvergence", "");
+    CHECK(end.error);
+    CHECK_FALSE(end.escaped);
+    end = runStaggered("", "stoponnonconvergence");
+    CHECK(end.error);
+    CHECK_FALSE(end.escaped);
 }

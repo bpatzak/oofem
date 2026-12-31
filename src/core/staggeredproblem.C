@@ -33,6 +33,7 @@
  */
 
 #include "staggeredproblem.h"
+#include "convergenceexception.h"
 #include "oofemcfg.h"
 #include "engngm.h"
 #include "timestep.h"
@@ -491,11 +492,44 @@ StaggeredProblem :: solveYourselfAt(TimeStep *tStep)
     OOFEM_LOG_RELEVANT("Solving [step number %5d, time %e]\n", tStep->giveNumber(), tStep->giveTargetTime());
 #endif
     for ( auto &emodel: emodelList ) {
-        emodel->solveYourselfAt(tStep);
+        this->solveSlaveAt(emodel.get(), tStep);
     }
 
     tStep->incrementStateCounter();
 }
+
+bool
+StaggeredProblem :: solveSlaveAt(EngngModel *emodel, TimeStep *tStep, bool report, std::string *reason)
+{
+    // the convergence decisions of NRSolver and CALM use global norms, so their exceptions come on all ranks together;
+    // an exception of one rank only (e.g. of a material) would leave the others waiting in the solver, as in
+    // EngngModel::solveYourself
+    try {
+        emodel->solveYourselfAt(tStep);
+    } catch ( const ConvergenceException &ce ) {
+        const std::string what = std::string( emodel->giveClassName() ) + ": " + ce.what();
+        if ( report ) {
+            this->reportSlaveNonConvergence(emodel, tStep, what);
+        } else if ( reason ) {
+            *reason = what;
+        }
+        return false;
+    }
+    return true;
+}
+
+
+void
+StaggeredProblem :: reportSlaveNonConvergence(EngngModel *emodel, TimeStep *tStep, const std::string &reason)
+{
+    // the flag of the staggered problem, or that of the slave
+    if ( this->stopOnNonConvergence ) {
+        this->reportNonConvergence(tStep, reason.c_str() );
+    } else {
+        emodel->reportNonConvergence(tStep, reason.c_str() );
+    }
+}
+
 
 int
 StaggeredProblem :: forceEquationNumbering()

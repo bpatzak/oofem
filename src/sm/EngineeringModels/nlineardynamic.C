@@ -36,6 +36,8 @@
 using namespace std;
 
 #include "sm/EngineeringModels/nlineardynamic.h"
+#include "convergenceexception.h"
+#include <exception>
 #include "outputwriter.h"
 #include "sm/Elements/nlstructuralelement.h"
 #include "sm/Elements/structuralelementevaluator.h"
@@ -475,10 +477,20 @@ NonLinearDynamic :: proceedStep(int di, TimeStep *tStep)
         incrementOfDisplacement.zero();
     }
 
-    ConvergedReason numMetStatus = nMethod->solve(*effectiveStiffnessMatrix, rhs, NULL,
-                                            totalDisplacement, incrementOfDisplacement, forcesVector,
-                                            internalForcesEBENorm, loadLevel, SparseNonLinearSystemNM :: rlm_total, currentIterations, tStep);
-    if ( numMetStatus != CR_CONVERGED ) {
+    // a solver that reports a failure by an exception (NRSolver): the velocities and accelerations of the state reached
+    // are computed first (they were left those of the last step, which updateYourself then stored as the previous
+    // ones), then the exception is passed on (EngngModel::solveYourself reduces the time step or reports the step)
+    ConvergedReason numMetStatus = CR_UNKNOWN;
+    std::exception_ptr nonConvergence;
+    try {
+        numMetStatus = nMethod->solve(*effectiveStiffnessMatrix, rhs, NULL,
+                                      totalDisplacement, incrementOfDisplacement, forcesVector,
+                                      internalForcesEBENorm, loadLevel, SparseNonLinearSystemNM :: rlm_total, currentIterations, tStep);
+    } catch ( const ConvergenceException & ) {
+        nonConvergence = std::current_exception();
+        numMetStatus = CR_DIVERGED_ITS;
+    }
+    if ( numMetStatus != CR_CONVERGED && !nonConvergence ) {
         OOFEM_ERROR("NRSolver failed to solve problem");
     }
     tStep->numberOfIterations = currentIterations;
@@ -493,6 +505,9 @@ NonLinearDynamic :: proceedStep(int di, TimeStep *tStep)
         - a6 *previousIncrementOfDisplacement.at(i);
     }
     totIterations += currentIterations;
+    if ( nonConvergence ) {
+        std::rethrow_exception(nonConvergence);
+    }
 }
 
 

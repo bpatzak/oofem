@@ -141,7 +141,10 @@ passes to `EngngModel::reportNonConvergence`, or returns a status other than
 `reportNonConvergence` itself (as `StaticStructural` and `NonLinearStatic` do).
 `reportNonConvergence` gives a warning, and the analysis goes on with the state
 reached, or an error with the input flag ``stoponnonconvergence``; an engineering
-model with a nonlinear solver should report such a step through it.
+model with a nonlinear solver should report such a step through it. A staggered
+problem solves its slave problems by `StaggeredProblem::solveSlaveAt`, which
+catches the exception of a slave and reports it with the flag of the staggered
+problem or, without it, of the slave.
 
 The default implementation of `updateYourself` service loops over all
 problem domains and calls corresponding update service for all DOF

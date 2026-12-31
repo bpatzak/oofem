@@ -135,12 +135,23 @@ FluidStructureProblem :: solveYourselfAt(TimeStep *stepN)
     double pressureDifference = 1.0;
 
     iterationNumber = 0;
-    while ( ( ( velocityDifference > rtolv ) || ( pressureDifference > rtolp ) ) && iterationNumber < maxiter ) {
+    // a slave whose solver did not converge in an iteration: its state (e.g. the velocities of the structure, left
+    // those of the last step) must not pass as the convergence of the coupling; reported once, after the iterations
+    bool slavesConverged = true;
+    EngngModel *failedSlave = nullptr;
+    std::string failure;
+    while ( ( ( velocityDifference > rtolv ) || ( pressureDifference > rtolp ) || !slavesConverged ) && iterationNumber < maxiter ) {
         previousInteractionParticlesPressures = currentInteractionParticlesPressures;
         previousInteractionParticlesVelocities = currentInteractionParticlesVelocities;
 
+        slavesConverged = true;
         for ( auto &emodel: emodelList ) {
-            emodel->solveYourselfAt(stepN);
+            std::string reason;
+            if ( !this->solveSlaveAt(emodel.get(), stepN, false, & reason) ) {
+                slavesConverged = false;
+                failedSlave = emodel.get();
+                failure = reason;
+            }
         }
 
         for ( int i = 1; i <= interactionParticles.giveSize(); i++ ) {
@@ -171,6 +182,9 @@ FluidStructureProblem :: solveYourselfAt(TimeStep *stepN)
     }
     if ( iterationNumber > maxiter ) {
         OOFEM_ERROR("Maximal fluid-structure interface iteration count exceded");
+    }
+    if ( !slavesConverged ) {
+        this->reportSlaveNonConvergence(failedSlave, stepN, failure);
     }
     stepN->incrementStateCounter();
 }

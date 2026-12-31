@@ -348,9 +348,13 @@ them.
     the largest number of reductions is an error anyway), and to a solver
     that returns the failure (CALM), whose steps are not reduced.  Some paths
     stop with an error whatever the flag: CALM when its step length cannot be
-    reduced further, and the engineering models ``NonLinearDynamic`` and
-    ``NlTransientTransportProblem`` for a step that does not converge.  In a
-    staggered problem the flag of each slave problem applies.
+    reduced further, ``NlTransientTransportProblem`` (with its own
+    iterations), and ``NonLinearDynamic`` with a solver that returns the
+    failure (with NRSolver it gives the warning, after it has computed the
+    velocities and accelerations of the state reached).  In a
+    staggered problem, a slave problem whose step does not converge gives a
+    warning, and the staggered analysis goes on, or an error with the flag of
+    the staggered problem or of the slave.
 
 :optparam:`initialguess{in}`
     How the first iteration of each step is started.  ``0`` (``IG_None``)
