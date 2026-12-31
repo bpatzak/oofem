@@ -352,9 +352,10 @@ them.
     iterations), and ``NonLinearDynamic`` with a solver that returns the
     failure (with NRSolver it gives the warning, after it has computed the
     velocities and accelerations of the state reached).  In a
-    staggered problem, a slave problem whose step does not converge gives a
-    warning, and the staggered analysis goes on, or an error with the flag of
-    the staggered problem or of the slave.
+    staggered problem (and in an ``AdditiveManufacturingProblem``), a slave
+    problem whose step does not converge gives a warning, and the analysis
+    goes on, or an error with the flag of the staggered problem or of the
+    slave.
 
 :optparam:`initialguess{in}`
     How the first iteration of each step is started.  ``0`` (``IG_None``)

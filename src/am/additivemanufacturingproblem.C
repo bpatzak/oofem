@@ -33,6 +33,7 @@
  */
 
 #include "additivemanufacturingproblem.h"
+#include "convergenceexception.h"
 #include "GCodeParser.h"
 #include "heavisidetimefunction.h"
 #include "calculatorfunction.h"
@@ -597,6 +598,9 @@ void AdditiveManufacturingProblem ::initializeFrom( const std::shared_ptr<InputR
 
     IR_GIVE_OPTIONAL_FIELD( ir, this->skipSM, _IFT_AdditiveManufacturingProblem_skipsm );
     IR_GIVE_OPTIONAL_FIELD( ir, this->maxPrinterCommands, _IFT_AdditiveManufacturingProblem_maxprintercommands); 
+    // EngngModel::initializeFrom is called only with deltat or prescribedtimes, so its flag is read here for all
+    // cases: a slave that does not converge is an error
+    this->stopOnNonConvergence = ir->hasField( _IFT_EngngModel_stopOnNonConvergence );
 
     PrinterOptions po;
     po.steps            = { this->stepX, this->stepY, this->stepZ };
@@ -1076,7 +1080,20 @@ void AdditiveManufacturingProblem ::solveYourselfAt( TimeStep *tStep )
 #endif
 
     for ( auto &emodel : emodelList ) {
-        emodel->solveYourselfAt( tStep );
+        // a slave whose nonlinear solver does not converge (ConvergenceException, e.g. NRSolver): a warning and the
+        // analysis goes on with the state reached, or an error with stoponnonconvergence of this problem or of the
+        // slave, as in StaggeredProblem::solveSlaveAt; the convergence decisions of NRSolver and CALM use global
+        // norms, so under MPI their exceptions come on all ranks together
+        try {
+            emodel->solveYourselfAt( tStep );
+        } catch ( const ConvergenceException &ce ) {
+            const std::string what = std::string( emodel->giveClassName() ) + ": " + ce.what();
+            if ( this->stopOnNonConvergence ) {
+                this->reportNonConvergence( tStep, what.c_str() );
+            } else {
+                emodel->reportNonConvergence( tStep, what.c_str() );
+            }
+        }
     }
 
     tStep->incrementStateCounter();

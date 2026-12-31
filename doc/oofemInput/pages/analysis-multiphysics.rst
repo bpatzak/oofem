@@ -72,6 +72,12 @@ sub-problem — see :ref:`exportfields`.
 :optparam:`stepMultiplier{rn}`
     Multiplies all times by this constant.  Default ``1``.
 
+:optparam:`stoponnonconvergence{}`
+    A flag; when present, a sub-problem whose nonlinear solver does not
+    converge stops the analysis with an error.  By default it is a warning and
+    the analysis goes on with the state reached, unless the sub-problem has the
+    flag itself.
+
 .. _fluidstructureproblem:
 
 FluidStructure problem
@@ -183,6 +189,7 @@ See the ``tests/am`` directory for example input files.
    :optelemparam:`heatbedtemperature{rn}`
    :optelemparam:`heattransferfilmcoefficient{rn}`
    :optelemparam:`depositedmaterialheatpower{rn}`
+   :optelemparam:`stoponnonconvergence{}`
 
 **Parameters**
 

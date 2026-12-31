@@ -773,3 +773,25 @@ if (USE_SM)
         oofem_unit_test_labels(lanes_axi_${variant}_tests sm)
     endforeach ()
 endif ()
+
+if (USE_AM)
+    add_executable(test_amnonconvergence test_amnonconvergence.C)
+    target_link_libraries(test_amnonconvergence PRIVATE Catch2::Catch2WithMain liboofem)
+    if (WIN32)
+        add_custom_command(
+            TARGET test_amnonconvergence
+            POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:liboofem>
+                $<TARGET_FILE_DIR:test_amnonconvergence>
+            COMMENT "Copying oofem.dll to test directory to fix Exit code 0xc0000135"
+        )
+    endif()
+    catch_discover_tests(test_amnonconvergence
+        TEST_LIST amnonconvergence_unit_tests
+        PROPERTIES
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
+            LABELS "unit"
+    )
+    oofem_unit_test_labels(amnonconvergence_unit_tests am)
+endif ()
