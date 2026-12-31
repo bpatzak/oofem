@@ -250,89 +250,168 @@ LIBeam3dNL::computeXdVector(FloatArray &answer, TimeStep *tStep)
 }
 
 
+namespace {
+/// The skew matrix S(v) of the cross product, S(v) a = v x a.
+FloatMatrixF< 3, 3 >skewMatrix(const FloatArrayF< 3 > &v)
+{
+    FloatMatrixF< 3, 3 >S;
+    S(0, 1) = -v [ 2 ];
+    S(0, 2) = v [ 1 ];
+    S(1, 0) = v [ 2 ];
+    S(1, 2) = -v [ 0 ];
+    S(2, 0) = -v [ 1 ];
+    S(2, 1) = v [ 0 ];
+    return S;
+}
+
+/// Writes the 3x3 block b at the rows 3 r and columns 3 c (0-based block indices) of a.
+template< std::size_t N, std::size_t M >
+void setBlock(FloatMatrixF< N, M > &a, int r, int c, const FloatMatrixF< 3, 3 > &b)
+{
+    for ( int i = 0; i < 3; i++ ) {
+        for ( int j = 0; j < 3; j++ ) {
+            a(3 * r + i, 3 * c + j) = b(i, j);
+        }
+    }
+}
+}
+
+
+FloatMatrixF< 3, 3 >
+LIBeam3dNL::computeLeftJacobian(const FloatArrayF< 3 > &psi)
+{
+    // J_l = I + (1 - cos t) / t^2 S + (t - sin t) / t^3 S^2, t = |psi| (series for a small t)
+    const double t = norm(psi);
+    double a, b;
+    if ( t < 1.e-3 ) {
+        a = 0.5 - t * t / 24.;
+        b = 1. / 6. - t * t / 120.;
+    } else {
+        const double sh = std::sin(0.5 * t);
+        a = 2. * sh * sh / ( t * t ); // (1 - cos t) / t^2, without the cancellation of 1 - cos t
+        b = ( t - std::sin(t) ) / ( t * t * t );
+    }
+    auto S = skewMatrix(psi);
+    return eye< 3 >() + a * S + b * dot(S, S);
+}
+
+
+FloatMatrixF< 3, 3 >
+LIBeam3dNL::computeRightJacobianDerivative(const FloatArrayF< 3 > &psi, const FloatArrayF< 3 > &a)
+{
+    // J_r a = a - alpha psi x a + beta (psi (psi . a) - a t^2), alpha = (1 - cos t) / t^2, beta = (t - sin t) / t^3:
+    // d/dpsi = alpha S(a) - (psi x a) alpha'/t psi^T + beta ((psi . a) I + psi a^T - 2 a psi^T)
+    //          + (psi (psi . a) - a t^2) beta'/t psi^T
+    const double t = norm(psi);
+    double alpha, beta, dalpha, dbeta; // dalpha = alpha'(t) / t, dbeta = beta'(t) / t
+    if ( t < 1.e-3 ) {
+        alpha = 0.5 - t * t / 24.;
+        beta = 1. / 6. - t * t / 120.;
+        dalpha = -1. / 12. + t * t / 180.;
+        dbeta = -1. / 60. + t * t / 1260.;
+    } else {
+        const double sn = std::sin(t), sh = std::sin(0.5 * t), t2 = t * t;
+        const double omc = 2. * sh * sh; // 1 - cos t, without the cancellation
+        alpha = omc / t2;
+        beta = ( t - sn ) / ( t2 * t );
+        dalpha = ( t * sn - 2. * omc ) / ( t2 * t2 );
+        dbeta = omc / ( t2 * t2 ) - 3. * ( t - sn ) / ( t2 * t2 * t );
+    }
+    const double pa = dot(psi, a);
+    auto psixa = cross(psi, a);
+    auto C = alpha * skewMatrix(a) - dalpha * dyad(psixa, psi) +
+             beta * ( pa * eye< 3 >() + dyad(psi, a) - 2. * dyad(a, psi) ) +
+             dbeta * dyad(pa * psi - ( t * t ) * a, psi);
+    return C;
+}
+
+
+FloatMatrixF< 12, 12 >
+LIBeam3dNL::computeConsistentTangent(const FloatArrayF< 3 > &xd, const FloatMatrixF< 3, 3 > &T, const FloatMatrixF< 3, 3 > &Tn,
+                                     const FloatArrayF< 3 > &psi, const FloatArrayF< 3 > &psip, double l0,
+                                     const FloatArrayF< 6 > &stress, const FloatMatrixF< 6, 6 > &D, bool exactCurvature)
+{
+    // the derivatives of the chord, of the rotation of the centre and of psi' with respect to (u1, r1, u2, r2)
+    const auto I = eye< 3 >();
+    FloatMatrixF< 3, 12 >Gx, Gpsi, Gpsip;
+    setBlock(Gx, 0, 0, -1. * I);
+    setBlock(Gx, 0, 2, I);
+    setBlock(Gpsi, 0, 1, 0.5 * I);
+    setBlock(Gpsi, 0, 3, 0.5 * I);
+    setBlock(Gpsip, 0, 1, ( -1. / l0 ) * I);
+    setBlock(Gpsip, 0, 3, ( 1. / l0 ) * I);
+    // the triad rotates by d(phi) = J_l(psi) d(psi): dT = S(d phi) T
+    auto Gphi = dot(computeLeftJacobian(psi), Gpsi);
+
+    // the strains: d(eps) = T^T (d xd + xd x d(phi)) / l0, d(kappa) = Tn^T (J_r d(psi') + dJ_r/dpsi psi' d(psi))
+    auto Bn = ( 1. / l0 ) * Tdot(T, Gx + dot(skewMatrix(xd), Gphi) );
+    FloatMatrixF< 3, 12 >Bk;
+    if ( exactCurvature ) {
+        auto Jr = computeLeftJacobian(-1. * psi);
+        Bk = Tdot(Tn, dot(Jr, Gpsip) + dot(computeRightJacobianDerivative(psi, psip), Gpsi) );
+    } else {
+        Bk = Tdot(Tn, Gpsip);
+    }
+    FloatMatrixF< 6, 12 >B;
+    for ( int j = 0; j < 12; j++ ) {
+        for ( int i = 0; i < 3; i++ ) {
+            B(i, j) = Bn(i, j);
+            B(i + 3, j) = Bk(i, j);
+        }
+    }
+    auto dS = dot(D, B); // d(n_l, m_l)
+
+    // n = T n_l, m = T m_l: dn = T dn_l + d(phi) x n = T dn_l - S(n) d(phi)
+    FloatArrayF< 3 >nl = { stress [ 0 ], stress [ 1 ], stress [ 2 ] }, ml = { stress [ 3 ], stress [ 4 ], stress [ 5 ] };
+    auto n = dot(T, nl), m = dot(T, ml);
+    FloatMatrixF< 3, 12 >dnl, dml;
+    for ( int j = 0; j < 12; j++ ) {
+        for ( int i = 0; i < 3; i++ ) {
+            dnl(i, j) = dS(i, j);
+            dml(i, j) = dS(i + 3, j);
+        }
+    }
+    auto dn = dot(T, dnl) - dot(skewMatrix(n), Gphi);
+    auto dm = dot(T, dml) - dot(skewMatrix(m), Gphi);
+
+    // f = (-n, -xd x n / 2 - m, n, -xd x n / 2 + m); d(xd x n) = -S(n) d(xd) + S(xd) dn
+    auto dxn = dot(skewMatrix(n), Gx) * -1. + dot(skewMatrix(xd), dn);
+    FloatMatrixF< 12, 12 >K;
+    for ( int j = 0; j < 12; j++ ) {
+        for ( int i = 0; i < 3; i++ ) {
+            K(i, j) = -dn(i, j);
+            K(i + 3, j) = -0.5 * dxn(i, j) - dm(i, j);
+            K(i + 6, j) = dn(i, j);
+            K(i + 9, j) = -0.5 * dxn(i, j) + dm(i, j);
+        }
+    }
+    return K;
+}
+
+
 void
 LIBeam3dNL::computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep)
 {
-    double s1, s2;
-    FloatMatrix d, x, xt(12, 6), dxt, sn, sm, sxd, y;
-    FloatArray n(3), m(3), xd(3), stress, strain;
+    // the consistent tangent of the internal forces (the former tangent had the geometric terms of the rotation of the
+    // triad twice, and the material part used the current triad for the curvatures, measured in the triad of the
+    // last equilibrium): Newton-Raphson converged only linearly
     GaussPoint *gp = this->giveDefaultIntegrationRulePtr()->getIntegrationPoint(0);
+    this->updateTempTriad(tStep);
 
-    answer.clear();
-
-    // linear part
-
-    this->updateTempTriad(tStep); // update temp triad
-    this->computeXMtrx(x, tStep);
-    xt.zero();
-    for ( int i = 1; i <= 12; i++ ) {
-        for ( int j = 1; j <= 3; j++ ) {
-            for ( int k = 1; k <= 3; k++ ) {
-                // compute x*Tbar, taking into account sparsity of Tbar
-                xt.at(i, j)   += x.at(i, k) * tempTc.at(k, j);
-                xt.at(i, j + 3) += x.at(i, k + 3) * tempTc.at(k, j);
-            }
-        }
-    }
-
-    this->computeConstitutiveMatrixAt(d, rMode, gp, tStep);
-    dxt.beProductTOf(d, xt);
-    answer.beProductOf(xt, dxt);
-    answer.times(1. / this->l0);
-
-    // geometric stiffness ks = ks1+ks2
-    // ks1
+    FloatArray xd, strain, stress, u;
+    FloatMatrix d;
+    this->computeXdVector(xd, tStep);
     this->computeStrainVector(strain, gp, tStep);
     this->computeStressVector(stress, strain, gp, tStep);
-
-    for ( int i = 1; i <= 3; i++ ) {
-        s1 = s2 = 0.0;
-        for ( int j = 1; j <= 3; j++ ) {
-            s1 += tempTc.at(i, j) * stress.at(j);
-            s2 += tempTc.at(i, j) * stress.at(j + 3);
-        }
-
-        n.at(i)   = s1;
-        m.at(i)   = s2;
+    this->computeConstitutiveMatrixAt(d, rMode, gp, tStep);
+    this->computeVectorOf(VM_Incremental, tStep, u);
+    FloatArrayF< 3 >psi, psip;
+    for ( int i = 0; i < 3; i++ ) {
+        psi [ i ] = 0.5 * ( u [ 3 + i ] + u [ 9 + i ] );
+        psip [ i ] = ( u [ 9 + i ] - u [ 3 + i ] ) / this->l0;
     }
-
-    this->computeSMtrx(sn, n);
-    this->computeSMtrx(sm, m);
-
-    for ( int i = 1; i <= 3; i++ ) {
-        for ( int j = 1; j <= 3; j++ ) {
-            answer.at(i, j + 3)   += sn.at(i, j);
-            answer.at(i, j + 9)   += sn.at(i, j);
-            answer.at(i + 3, j + 3) += sm.at(i, j);
-            answer.at(i + 3, j + 9) += sm.at(i, j);
-
-            answer.at(i + 6, j + 3) -= sn.at(i, j);
-            answer.at(i + 6, j + 9) -= sn.at(i, j);
-            answer.at(i + 9, j + 3) -= sm.at(i, j);
-            answer.at(i + 9, j + 9) -= sm.at(i, j);
-        }
-    }
-
-    // ks2
-    this->computeXdVector(xd, tStep);
-    this->computeSMtrx(sxd, xd);
-
-    y.beProductOf(sxd, sn);
-    y.times(0.5);
-
-    for ( int i = 1; i <= 3; i++ ) {
-        for ( int j = 1; j <= 3; j++ ) {
-            answer.at(i + 3, j)     -= sn.at(i, j);
-            answer.at(i + 3, j + 3) += y.at(i, j);
-            answer.at(i + 3, j + 6) += sn.at(i, j);
-            answer.at(i + 3, j + 9) += y.at(i, j);
-
-            answer.at(i + 9, j)     -= sn.at(i, j);
-            answer.at(i + 9, j + 3) += y.at(i, j);
-            answer.at(i + 9, j + 6) += sn.at(i, j);
-            answer.at(i + 9, j + 9) += y.at(i, j);
-        }
-    }
+    answer = computeConsistentTangent(FloatArrayF< 3 >(xd), FloatMatrixF< 3, 3 >(tempTc), FloatMatrixF< 3, 3 >(tc), psi, psip,
+                                      this->l0, FloatArrayF< 6 >(stress), FloatMatrixF< 6, 6 >(d), false);
 }
 
 
@@ -370,7 +449,6 @@ LIBeam3dNL::postInitialize()
     FloatMatrix lcs;
     this->giveLocalCoordinateSystem(lcs);
     this->tc.beTranspositionOf(lcs);
-    this->nlGeometry = 0; // element always nonlinear, this is to force ouput in strains and stresses in GP (see structuralms.C)
 
 }
 

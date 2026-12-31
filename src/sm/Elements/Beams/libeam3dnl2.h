@@ -51,7 +51,10 @@ class ParamKey;
  * Geometric nonlinearities are taken into account.
  * Based on Element due to Simo and Vu-Quoc, description taken from
  * Crisfield monograph.
- * Similar to Libeam3dNL, but rotational update is done using quaternions.
+ * Similar to Libeam3dNL, but rotational update is done using quaternions, and the curvature is updated exactly for
+ * the incremental rotations interpolated linearly (J. C. Simo, L. Vu-Quoc, Comput. Methods Appl. Mech. Engrg. 58,
+ * 79-116, 1986): kappa = kappa_n + Tn^T J_r(psi) psi' (LIBeam3dNL: kappa_n + Tn^T psi', first order in the step).
+ * The tangent (LIBeam3dNL::computeConsistentTangent) is nonsymmetric in 3D.
  */
 class LIBeam3dNL2 : public NLStructuralElement
 {
@@ -100,6 +103,11 @@ public:
 
     void computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep) override;
     void giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord = 0) override;
+    /// The element is always nonlinear (whatever nlgeo): its statuses hold its strains and forces, not F and P.
+    bool usesDeformationGradient() const override { return false; }
+    /// Updates the statuses to the strains and forces of the element (StructuralElement::updateInternalState with the
+    /// strains of computeStrainVector; NLStructuralElement would evaluate the deformation gradient with nlgeo 1).
+    void updateInternalState(TimeStep *tStep) override { StructuralElement::updateInternalState(tStep); }
 
     integrationDomain giveIntegrationDomain() const override { return _Line; }
     MaterialMode giveMaterialMode() override { return _3dBeam; }
@@ -150,13 +158,6 @@ protected:
      * @param vec Source vector.
      */
     void computeSMtrx(FloatMatrix &answer, FloatArray &vec);
-    /**
-     * Evaluates the rotation matrix for large rotations according to Rodrigues formula for given
-     * pseudovector psi.
-     * @param answer Result.
-     * @param psi Pseudovector.
-     */
-    void computeRotMtrx(FloatMatrix &answer, FloatArray &psi);
     /**
      * Computes X matrix at given solution state.
      * @param answer Returned X matrix.

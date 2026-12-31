@@ -36,6 +36,8 @@
 #define libeam3dnl_h
 
 #include "sm/Elements/nlstructuralelement.h"
+#include "floatarrayf.h"
+#include "floatmatrixf.h"
 #include "nodalaveragingrecoverymodel.h"
 
 
@@ -52,7 +54,10 @@ class ParamKey;
  * Mindlin theory beam element, with reduced integration.
  * Geometric nonlinearities are taken into account.
  * Based on Element due to Simo and Vu-Quoc, description taken from
- * Crisfield monograph.
+ * Crisfield monograph (M. A. Crisfield, Non-linear finite element analysis of solids and structures, vol. 2, Wiley
+ * 1997): the triad at the centre is updated by the rotation of the mean of the increments of the nodal rotations, the
+ * curvature by kappa_n + Tn^T psi' (first order in the step; LIBeam3dNL2 updates it exactly). The consistent tangent
+ * (computeConsistentTangent) is nonsymmetric in 3D: a nonsymmetric sparse matrix is needed (e.g. smtype 1).
  */
 class LIBeam3dNL : public NLStructuralElement, public NodalAveragingRecoveryModelInterface
 {
@@ -109,6 +114,40 @@ public:
 
     void computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep) override;
     void giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord = 0) override;
+    /// The element is always nonlinear (whatever nlgeo): its statuses hold its strains and forces, not F and P.
+    bool usesDeformationGradient() const override { return false; }
+    /// Updates the statuses to the strains and forces of the element (StructuralElement::updateInternalState with the
+    /// strains of computeStrainVector; NLStructuralElement would evaluate the deformation gradient with nlgeo 1).
+    void updateInternalState(TimeStep *tStep) override { StructuralElement::updateInternalState(tStep); }
+
+    /// The left Jacobian J_l of the rotation exp(S(psi)): d exp(S(psi)) = S(J_l d(psi)) exp(S(psi)); the right one is
+    /// J_r(psi) = J_l(-psi).
+    static FloatMatrixF< 3, 3 >computeLeftJacobian(const FloatArrayF< 3 > &psi);
+    /// The derivative d(J_r(psi) a) / d(psi) of the right Jacobian times a vector a.
+    static FloatMatrixF< 3, 3 >computeRightJacobianDerivative(const FloatArrayF< 3 > &psi, const FloatArrayF< 3 > &a);
+    /**
+     * The consistent tangent stiffness of the element of Simo and Vu-Quoc in the form of Crisfield (LIBeam3dNL,
+     * LIBeam3dNL2): the derivative of the internal forces f = (-n, -xd x n / 2 - m, n, -xd x n / 2 + m) (n = T n_l,
+     * m = T m_l the forces and moments in global axes) with respect to the nodal displacements and rotations, where
+     * the triad at the centre is T = exp(S(psi)) Tn (psi the mean of the increments of the nodal rotations, Tn the
+     * triad of the last equilibrium), the strains eps = T^T xd / l0 - e1 and the curvatures
+     * kappa = kappa_n + Tn^T J_r(psi) psi' (exactCurvature, Simo and Vu-Quoc) or kappa_n + Tn^T psi' (first order),
+     * psi' = (increment of the rotation of node 2 - that of node 1) / l0.
+     * @param xd The current chord x2 - x1.
+     * @param T The current triad at the centre (columns the local axes).
+     * @param Tn The triad at the centre of the last equilibrium.
+     * @param psi The rotation of the centre in the step.
+     * @param psip The derivative psi' of the incremental rotations along the element.
+     * @param l0 The initial length.
+     * @param stress The forces and moments in local axes (n_l, m_l).
+     * @param D The tangent of the cross section (6x6, local).
+     * @param exactCurvature The update of the curvature (see above).
+     * @return The 12x12 tangent (global DOFs u1, r1, u2, r2).
+     */
+    static FloatMatrixF< 12, 12 >computeConsistentTangent(const FloatArrayF< 3 > &xd, const FloatMatrixF< 3, 3 > &T,
+                                                           const FloatMatrixF< 3, 3 > &Tn, const FloatArrayF< 3 > &psi,
+                                                           const FloatArrayF< 3 > &psip, double l0, const FloatArrayF< 6 > &stress,
+                                                           const FloatMatrixF< 6, 6 > &D, bool exactCurvature);
 
     integrationDomain giveIntegrationDomain() const override { return _Line; }
     MaterialMode giveMaterialMode() override { return _3dBeam; }

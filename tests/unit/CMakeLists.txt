@@ -122,6 +122,24 @@ if (USE_SM)
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
+    add_executable(test_libeam3dnl test_libeam3dnl.C)
+    target_link_libraries(test_libeam3dnl PRIVATE Catch2::Catch2WithMain liboofem)
+    if (WIN32)
+        add_custom_command(
+            TARGET test_libeam3dnl
+            POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:liboofem>
+                $<TARGET_FILE_DIR:test_libeam3dnl>
+            COMMENT "Copying oofem.dll to test directory to fix Exit code 0xc0000135"
+        )
+    endif()
+    catch_discover_tests(test_libeam3dnl
+        TEST_LIST libeam3dnl_unit_tests
+        PROPERTIES
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
+            LABELS "unit"
+    )
 
     add_executable(test_trshell11mass test_trshell11mass.C)
     target_link_libraries(test_trshell11mass PRIVATE Catch2::Catch2WithMain liboofem)

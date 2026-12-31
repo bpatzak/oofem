@@ -1,7 +1,11 @@
 References
 ==========
 
+.. [Crisfield1997] M. A. Crisfield, “Non-linear finite element analysis of solids and structures, volume 2: advanced topics”, Wiley, 1997.
+
 .. [Crisfield1991] M. A. Crisfield, “Non-linear finite element analysis of solids and structures, volume 1: essentials”, Wiley, 1991.
+
+.. [SimoVuQuoc1986] J. C. Simo and L. Vu-Quoc, “A three-dimensional finite-strain rod model. Part II: Computational aspects”, Computer Methods in Applied Mechanics and Engineering 58, 79-116, 1986.
 
 .. [BatheDvorkin1985] K. J. Bathe and E. N. Dvorkin, “A four-node plate bending element based on Mindlin/Reissner plate theory and a mixed interpolation”, International Journal for Numerical Methods in Engineering 21, 367-383, 1985.
 

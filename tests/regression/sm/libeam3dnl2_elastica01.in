@@ -1,0 +1,49 @@
+libeam3dnl2_elastica01.out
+libeam3dnl2: a cantilever under an axial end load beyond buckling (NAFEMS NL6, post-buckling elastica)
+# A cantilever of length 3.2 (E = 210e9, A = 0.01, I = 8.333e-6, EI = 1.75e6) along x, clamped at node 1, with the
+# compressive end load P along x and the lateral perturbation Q = P / 100 at node 2, in 8 load steps (finer near the
+# buckling load, through which larger steps do not converge) up to P L^2 / EI = 3.19 (the cantilever Euler load is
+# pi^2 / 4 = 2.47); 4 elements, planar (the DOFs out of the x-y plane fixed). The elastica with Q gives the tip at
+# u_x / L = -0.4466, u_y / L = 0.7227, phi / pi = 0.4476 (with the opposite sign here, as Q acts along -y). The
+# former tangent of the element was not consistent: Newton-Raphson converged only linearly and diverged at about
+# 0.45 P_Euler. With 4 elements the tip is at -0.409, -0.708, -0.435. In a plane problem the exact update of the curvature
+# of libeam3dnl2 equals the first order one of libeam3dnl (the rotations are about one axis), see sm/libeam3dnl_3d01.
+StaticStructural nsteps 8 prescribedTimes 8 1. 2. 2.3 2.5 2.7 2.9 3.05 3.19 rtolf 1e-8 atolf 1e-3 maxiter 30 manrmsteps 1 nmodules 1
+errorcheck
+domain 3d
+OutputManager tstep_all dofman_all element_all
+ndofman 6 nelem 4 ncrosssect 1 nmat 1 nbc 4 nic 0 nltf 2 nset 5
+node 1 coords 3 0 0 0
+node 2 coords 3 3.2 0 0
+node 3 coords 3 0 0 1000
+node 4 coords 3 0.8 0 0
+node 5 coords 3 1.6 0 0
+node 6 coords 3 2.4000000000000004 0 0
+libeam3dnl2 1 nodes 2 1 4 refnode 3
+libeam3dnl2 2 nodes 2 4 5 refnode 3
+libeam3dnl2 3 nodes 2 5 6 refnode 3
+libeam3dnl2 4 nodes 2 6 2 refnode 3
+SimpleCS 1 area 0.01 Iy 8.33333333333e-06 Iz 8.33333333333e-06 Ik 1.66666666667e-05 beamShearCoeff 0.833333 material 1 set 1
+IsoLE 1 d 0 E 210e9 n 0 tAlpha 0
+BoundaryCondition 1 loadTimeFunction 2 dofs 3 1 2 6 values 3 0 0 0 set 2
+BoundaryCondition 2 loadTimeFunction 2 dofs 3 3 4 5 values 3 0 0 0 set 3
+BoundaryCondition 3 loadTimeFunction 2 dofs 6 1 2 3 4 5 6 values 6 0 0 0 0 0 0 set 4
+NodalLoad 4 loadTimeFunction 1 dofs 2 1 2 components 2 -170898.4375 -1708.984375 set 5
+PiecewiseLinFunction 1 t 2 0 1000 f(t) 2 0 1000
+ConstantFunction 2 f(t) 1.0
+Set 1 allElements
+Set 2 nodes 1 1
+Set 3 nodes 5 1 4 5 6 2
+Set 4 nodes 1 3
+Set 5 nodes 1 2
+#%BEGIN_CHECK% tolerance 1.e-6
+#NODE tStep 4 number 2 dof 1 unknown d value -1.20387978e-01
+#NODE tStep 4 number 2 dof 2 unknown d value -7.84291137e-01
+#NODE tStep 4 number 2 dof 6 unknown d value -3.95468168e-01
+#NODE tStep 8 number 2 dof 1 unknown d value -1.31019491e+00
+#NODE tStep 8 number 2 dof 2 unknown d value -2.26517542e+00
+#NODE tStep 8 number 2 dof 6 unknown d value -1.36673964e+00
+#NODE tStep 8 number 5 dof 1 unknown d value -2.51925289e-01
+#NODE tStep 8 number 5 dof 2 unknown d value -7.67528671e-01
+#NODE tStep 8 number 5 dof 6 unknown d value -9.85873367e-01
+#%END_CHECK%

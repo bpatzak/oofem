@@ -33,6 +33,7 @@
  */
 
 #include "sm/Elements/Beams/libeam3dnl2.h"
+#include "sm/Elements/Beams/libeam3dnl.h"
 #include "sm/CrossSections/structuralcrosssection.h"
 #include "sm/Materials/structuralms.h"
 #include "node.h"
@@ -84,36 +85,6 @@ LIBeam3dNL2::computeSMtrx(FloatMatrix &answer, FloatArray &vec)
     answer.at(2, 3) = -vec.at(1);
     answer.at(3, 1) = -vec.at(2);
     answer.at(3, 2) =  vec.at(1);
-}
-
-
-void
-LIBeam3dNL2::computeRotMtrx(FloatMatrix &answer, FloatArray &psi)
-{
-    FloatMatrix S(3, 3), SS(3, 3);
-    double psiSize;
-
-    if ( psi.giveSize() != 3 ) {
-        OOFEM_ERROR("psi param size mismatch");
-    }
-
-    answer.resize(3, 3);
-    answer.zero();
-
-    psiSize = psi.computeNorm();
-    answer.at(1, 1) = answer.at(2, 2) = answer.at(3, 3) = 1.;
-
-    if ( psiSize <= 1.e-40 ) {
-        return;
-    }
-
-    this->computeSMtrx(S, psi);
-    SS.beProductOf(S, S);
-    S.times(sin(psiSize) / psiSize);
-    SS.times( ( 1. - cos(psiSize) ) / ( psiSize * psiSize ) );
-
-    answer.add(S);
-    answer.add(SS);
 }
 
 
@@ -337,87 +308,27 @@ LIBeam3dNL2::computeXdVector(FloatArray &answer, TimeStep *tStep)
 void
 LIBeam3dNL2::computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep)
 {
-    double s1, s2;
-    FloatMatrix d, x, xt(12, 6), dxt, sn, sm, sxd, y, tempTc;
-    FloatArray n(3), m(3), xd(3), stress, strain;
+    // the consistent tangent of the internal forces, with the exact update of the curvature (LIBeam3dNL: the former
+    // tangent had the geometric terms of the rotation of the triad twice)
     GaussPoint *gp = this->giveDefaultIntegrationRulePtr()->getIntegrationPoint(0);
-
-    answer.clear();
-
-    // linear part
-
     this->updateTempQuaternion(tStep);
-    this->computeRotMtrxFromQuaternion(tempTc, this->tempQ);
-    this->computeXMtrx(x, tStep);
-    xt.zero();
-    for ( int i = 1; i <= 12; i++ ) {
-        for ( int j = 1; j <= 3; j++ ) {
-            for ( int k = 1; k <= 3; k++ ) {
-                // compute x*Tbar, taking into account sparsity of Tbar
-                xt.at(i, j)   += x.at(i, k) * tempTc.at(k, j);
-                xt.at(i, j + 3) += x.at(i, k + 3) * tempTc.at(k, j);
-            }
-        }
-    }
+    FloatMatrix T, Tn, d;
+    this->computeRotMtrxFromQuaternion(T, this->tempQ);
+    this->computeRotMtrxFromQuaternion(Tn, this->q);
 
-    this->computeConstitutiveMatrixAt(d, rMode, gp, tStep);
-    dxt.beProductTOf(d, xt);
-    answer.beProductOf(xt, dxt);
-    answer.times(1. / this->l0);
-
-    // geometric stiffness ks = ks1+ks2
-    // ks1
+    FloatArray xd, strain, stress, u;
+    this->computeXdVector(xd, tStep);
     this->computeStrainVector(strain, gp, tStep);
     this->computeStressVector(stress, strain, gp, tStep);
-
-    for ( int i = 1; i <= 3; i++ ) {
-        s1 = s2 = 0.0;
-        for ( int j = 1; j <= 3; j++ ) {
-            s1 += tempTc.at(i, j) * stress.at(j);
-            s2 += tempTc.at(i, j) * stress.at(j + 3);
-        }
-
-        n.at(i)   = s1;
-        m.at(i)   = s2;
+    this->computeConstitutiveMatrixAt(d, rMode, gp, tStep);
+    this->computeVectorOf(VM_Incremental, tStep, u);
+    FloatArrayF< 3 >psi, psip;
+    for ( int i = 0; i < 3; i++ ) {
+        psi [ i ] = 0.5 * ( u [ 3 + i ] + u [ 9 + i ] );
+        psip [ i ] = ( u [ 9 + i ] - u [ 3 + i ] ) / this->l0;
     }
-
-    this->computeSMtrx(sn, n);
-    this->computeSMtrx(sm, m);
-
-    for ( int i = 1; i <= 3; i++ ) {
-        for ( int j = 1; j <= 3; j++ ) {
-            answer.at(i, j + 3)   += sn.at(i, j);
-            answer.at(i, j + 9)   += sn.at(i, j);
-            answer.at(i + 3, j + 3) += sm.at(i, j);
-            answer.at(i + 3, j + 9) += sm.at(i, j);
-
-            answer.at(i + 6, j + 3) -= sn.at(i, j);
-            answer.at(i + 6, j + 9) -= sn.at(i, j);
-            answer.at(i + 9, j + 3) -= sm.at(i, j);
-            answer.at(i + 9, j + 9) -= sm.at(i, j);
-        }
-    }
-
-    // ks2
-    this->computeXdVector(xd, tStep);
-    this->computeSMtrx(sxd, xd);
-
-    y.beProductOf(sxd, sn);
-    y.times(0.5);
-
-    for ( int i = 1; i <= 3; i++ ) {
-        for ( int j = 1; j <= 3; j++ ) {
-            answer.at(i + 3, j)     -= sn.at(i, j);
-            answer.at(i + 3, j + 3)   += y.at(i, j);
-            answer.at(i + 3, j + 6)   += sn.at(i, j);
-            answer.at(i + 3, j + 9)   += y.at(i, j);
-
-            answer.at(i + 9, j)     -= sn.at(i, j);
-            answer.at(i + 9, j + 3)   += y.at(i, j);
-            answer.at(i + 9, j + 6)   += sn.at(i, j);
-            answer.at(i + 9, j + 9)   += y.at(i, j);
-        }
-    }
+    answer = LIBeam3dNL::computeConsistentTangent(FloatArrayF< 3 >(xd), FloatMatrixF< 3, 3 >(T), FloatMatrixF< 3, 3 >(Tn), psi,
+                                                  psip, this->l0, FloatArrayF< 6 >(stress), FloatMatrixF< 6, 6 >(d), true);
 }
 
 
@@ -477,7 +388,6 @@ LIBeam3dNL2::postInitialize()
     tc.beTranspositionOf(lcs);
 
     this->computeQuaternionFromRotMtrx(q, tc);
-    this->nlGeometry = 0; // element always nonlinear, this is to force ouput in strains and stresses in GP (see structuralms.C)
 }
 
 double
@@ -734,95 +644,21 @@ void
 LIBeam3dNL2::computeTempCurv(FloatArray &answer, TimeStep *tStep)
 {
     GaussPoint *gp = this->giveDefaultIntegrationRulePtr()->getIntegrationPoint(0);
-    FloatArray ui(3), ac(3), PrevEpsilon;
+    FloatArray ui, PrevEpsilon;
 
-    answer.resize(3);
-
-    /*
-     * // update curvature at midpoint
-     * // first, compute Tmid
-     * // ask increments
-     * this -> computeVectorOf(UnknownMode_Incremental,tStep, ui) ;
-     * ac.at(1) = 0.5*(ui.at(10) - ui.at(4));
-     * ac.at(2) = 0.5*(ui.at(11) - ui.at(5));
-     * ac.at(3) = 0.5*(ui.at(12) - ui.at(6));
-     * this->computeSMtrx (sc, ac);
-     * sc.times (1./2.);
-     * // compute I+sc
-     * sc.at(1,1) += 1.0;
-     * sc.at(2,2) += 1.0;
-     * sc.at(3,3) += 1.0;
-     *
-     * this->computeRotMtrxFromQuaternion(tc, this->q);
-     * tmid.beProductOf (sc, tc);
-     *
-     * // update curvature at centre
-     * ac.at(1) = (ui.at(10) - ui.at(4));
-     * ac.at(2) = (ui.at(11) - ui.at(5));
-     * ac.at(3) = (ui.at(12) - ui.at(6));
-     *
-     * answer.beTProductOf (tmid, ac);
-     * answer.times (1/this->l0);
-     * // ask for previous kappa
-     * PrevEpsilon = ((StructuralMaterialStatus*) mat->giveStatus(gp)) -> giveStrainVector ();
-     * if (PrevEpsilon.giveSize()) {
-     * answer.at(1) += PrevEpsilon.at(4);
-     * answer.at(2) += PrevEpsilon.at(5);
-     * answer.at(3) += PrevEpsilon.at(6);
-     * }
-     */
-    // update curvature
-    // exact procedure due to Simo & Vu Quoc
-    FloatMatrix dR, Rn, Ro;
-    FloatArray om, omp, acp(3), kapgn1(3);
-    double acSize, coeff;
-
+    // the exact update of Simo and Vu-Quoc for the incremental rotations psi(s) interpolated linearly: at the
+    // centre, kappa = kappa_n + Tn^T J_r(psi) psi' (psi the mean of the nodal increments, psi' their difference over
+    // l0, J_r the right Jacobian of exp(S(psi)), Tn the triad of the last equilibrium); the former code took half of
+    // the difference of the increments for psi, and the square of its size for the size
+    FloatMatrix Tn;
     this->computeVectorOf(VM_Incremental, tStep, ui);
-
-    ac.at(1) = 0.5 * ( ui.at(10) - ui.at(4) );
-    ac.at(2) = 0.5 * ( ui.at(11) - ui.at(5) );
-    ac.at(3) = 0.5 * ( ui.at(12) - ui.at(6) );
-
-    this->computeRotMtrx(dR, ac);
-    this->computeRotMtrxFromQuaternion(Ro, this->q);
-    Rn.beProductOf(dR, Ro);
-
-    acSize = ac.computeSquaredNorm();
-
-    if ( acSize > 1.e-30 ) {
-        FloatMatrix h(3, 3);
-        ac.normalize();
-        om = ac;
-        om.times(2. * tan(acSize / 2.) );
-
-        coeff = ( 1. - ( acSize / sin(acSize) ) );
-        for ( int i = 1; i <= 3; i++ ) {
-            for ( int j = 1; j <= 3; j++ ) {
-                h.at(i, j) = coeff * ac.at(i) * ac.at(j);
-            }
-        }
-
-        for ( int i = 1; i <= 3; i++ ) {
-            h.at(i, i) = 1. - h.at(i, i);
-        }
-
-        // compute dPsi/ds
-        acp.at(1) = ( ui.at(10) - ui.at(4) ) / this->l0;
-        acp.at(2) = ( ui.at(11) - ui.at(5) ) / this->l0;
-        acp.at(3) = ( ui.at(12) - ui.at(6) ) / this->l0;
-
-        omp.beProductOf(h, acp);
-        omp.times(2. * tan(acSize / 2.) / acSize);
-
-        kapgn1.beVectorProductOf(om, omp);
-        kapgn1.times(1. / 2.);
-        kapgn1.add(omp);
-
-        coeff = 1. / ( 1. + 0.25 * om.computeSquaredNorm() );
-        kapgn1.times(coeff);
-
-        answer.beTProductOf(Rn, kapgn1);
+    this->computeRotMtrxFromQuaternion(Tn, this->q);
+    FloatArrayF< 3 >psi, psip;
+    for ( int i = 0; i < 3; i++ ) {
+        psi [ i ] = 0.5 * ( ui [ 3 + i ] + ui [ 9 + i ] );
+        psip [ i ] = ( ui [ 9 + i ] - ui [ 3 + i ] ) / this->l0;
     }
+    answer = Tdot(FloatMatrixF< 3, 3 >(Tn), dot(LIBeam3dNL::computeLeftJacobian(-1. * psi), psip) );
 
     // ask for previous kappa
     StructuralMaterialStatus *matStat = static_cast< StructuralMaterialStatus * >( gp->giveMaterialStatus() );

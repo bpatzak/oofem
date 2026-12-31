@@ -69,7 +69,7 @@ Set 5 nodes 1 18
 #NODE tStep 2 number 9 dof 3 unknown d value 1.41580209e-03
 #REACTION tStep 2 number 1 dof 1 value 1.2384e-03
 ##
-#NODE tStep 50 number 17 dof 1 unknown d value -1.00263300e-01
-#NODE tStep 50 number 9 dof 3 unknown d value 6.17443606e-01
-#REACTION tStep 50 number 1 dof 1 value 1.73592501e-02
+#NODE tStep 50 number 17 dof 1 unknown d value -1.01669519e-01
+#NODE tStep 50 number 9 dof 3 unknown d value 6.21864155e-01
+#REACTION tStep 50 number 1 dof 1 value 1.73637715e-02
 #%END_CHECK%

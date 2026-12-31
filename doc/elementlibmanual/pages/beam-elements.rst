@@ -161,6 +161,68 @@ x-z plane, linear with :param:`nlgeo` 0, corotational for large rotations with
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/libeam2dnl_corot02.in>`_      |
    +--------------------------+----------------------------------------------------------------------------------------------+
 
+LIBeam3dNL and LIBeam3dNL2 elements
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Linear isoparametric 3D beam elements (Timoshenko hypothesis, reduced integration) for
+large displacements and rotations. They differ in the update of the curvature. The element
+features are summarized in :numref:`libeam3dnlsummary`.
+
+.. table:: libeam3dnl and libeam3dnl2 element summary
+   :name: libeam3dnlsummary
+   :widths: 26 94
+
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Keyword                  | libeam3dnl, libeam3dnl2                                                                      |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Description              | 3D beam element (linear isoparametric, Timoshenko) for large displacements and rotations, of |
+   |                          | Simo and Vu-Quoc [SimoVuQuoc1986]_ in the form of Crisfield [Crisfield1997]_                 |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Specific parameters      | :elemparam:`refnode{in}`                                                                     |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Parameters               | :param:`refnode`: the reference node, which with the element defines the local axes: x along |
+   |                          | the element, z = x times the vector from node 1 to the reference node, y = z times x.        |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Unknowns                 | Six dofs (u, v, w-displacements and u, v, w-rotations) are required in each node.            |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Approximation            | Linear approximation of the displacements and of the increments of the rotations.            |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Integration              | One point (reduced) Gauss integration.                                                       |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Features                 | The element is always geometrically nonlinear (whatever nlgeo). The triad at the centre is   |
+   |                          | updated in each step by the rotation exp(S(psi)) of the mean psi of the increments of the    |
+   |                          | nodal rotations (libeam3dnl2 stores it as a quaternion); the curvatures are updated by Tn^T  |
+   |                          | psi' (libeam3dnl, first order in the step) or by Tn^T J_r(psi) psi' (libeam3dnl2, exact for  |
+   |                          | the incremental rotations interpolated linearly, Simo and Vu-Quoc), psi' the difference of   |
+   |                          | the increments over the length, Tn the triad of the last equilibrium, J_r the right Jacobian |
+   |                          | of exp(S(psi)). The tangent stiffness is the consistent derivative of the internal forces;   |
+   |                          | it is nonsymmetric in 3D (symmetric for motions in a plane), so a 3D analysis needs a        |
+   |                          | nonsymmetric sparse matrix (e.g. smtype 1), as a symmetric one keeps only a part of it and   |
+   |                          | Newton-Raphson does not converge. The strains and forces of the integration point (output,   |
+   |                          | IST_BeamStrainCurvatureTensor, IST_BeamForceMomentTensor) are in the local axes of the       |
+   |                          | current triad.                                                                               |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | CS properties            | Area, inertia moments along y and z (:param:`iy`, :param:`iz`), torsion constant             |
+   |                          | (:param:`ik`) and the shear coefficient (:param:`beamshearcoeff`) should be specified.       |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Loads                    | Body loads and edge loads (in the initial directions, dead loads) are supported.             |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Nlgeo                    | Always nonlinear.                                                                            |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Status                   | Experimental                                                                                 |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Tests/Examples           | `sm/libeam3dnl.in                                                                            |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/libeam3dnl.in>`_              |
+   |                          | `sm/Buckling01.in                                                                            |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/Buckling01.in>`_              |
+   |                          | `sm/libeam3dnl_elastica01.in                                                                 |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/libeam3dnl_elastica01.in>`_   |
+   |                          | `sm/libeam3dnl2_elastica01.in                                                                |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/libeam3dnl2_elastica01.in>`_  |
+   |                          | `sm/libeam3dnl_3d01.in                                                                       |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/libeam3dnl_3d01.in>`_         |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+
 Beam3d element
 ~~~~~~~~~~~~~~
 

@@ -1,0 +1,70 @@
+libeam3dnl_3d01.out
+libeam3dnl and libeam3dnl2: a cantilever bent and twisted in 3D (lateral forces and moments about two axes)
+# Two identical cantilevers of length 3.2 (E = 210e9, A = 0.01, I = 8.333e-6, Ik = 1.667e-5), clamped at nodes 1 and
+# 6, of 4 libeam3dnl (nodes 1-5) and of 4 libeam3dnl2 (nodes 6-10) elements, with the end loads Fy = -2000 t,
+# Fz = 1500 t, Mx = 300 t, My = 200 t in 4 steps to t = 40 (tip rotations about 1 rad, in 3D). The two elements differ
+# in the update of the curvature (libeam3dnl first order in the step, libeam3dnl2 exact for the incremental rotations
+# interpolated linearly), so their results differ here, unlike in a plane problem. The consistent tangent is
+# nonsymmetric in 3D: the unsymmetric skyline (smtype 1) keeps it (full Newton-Raphson converges in 3-4 iterations a
+# step); a symmetric storage would drop its lower part.
+StaticStructural nsteps 4 prescribedTimes 4 10 20 30 40 rtolf 1e-8 atolf 1e-3 maxiter 30 smtype 1 manrmsteps 1 nmodules 1
+errorcheck
+domain 3d
+OutputManager tstep_all dofman_all element_all
+ndofman 11 nelem 8 ncrosssect 1 nmat 1 nbc 3 nic 0 nltf 2 nset 4
+node 1 coords 3 0 0 0
+node 2 coords 3 0.8 0 0
+node 3 coords 3 1.6 0 0
+node 4 coords 3 2.4000000000000004 0 0
+node 5 coords 3 3.2 0 0
+node 6 coords 3 0 2 0
+node 7 coords 3 0.8 2 0
+node 8 coords 3 1.6 2 0
+node 9 coords 3 2.4000000000000004 2 0
+node 10 coords 3 3.2 2 0
+node 11 coords 3 0 0 1000
+libeam3dnl 1 nodes 2 1 2 refnode 11
+libeam3dnl 2 nodes 2 2 3 refnode 11
+libeam3dnl 3 nodes 2 3 4 refnode 11
+libeam3dnl 4 nodes 2 4 5 refnode 11
+libeam3dnl2 5 nodes 2 6 7 refnode 11
+libeam3dnl2 6 nodes 2 7 8 refnode 11
+libeam3dnl2 7 nodes 2 8 9 refnode 11
+libeam3dnl2 8 nodes 2 9 10 refnode 11
+SimpleCS 1 area 0.01 Iy 8.33333333333e-06 Iz 8.33333333333e-06 Ik 1.66666666667e-05 beamShearCoeff 0.833333 material 1 set 1
+IsoLE 1 d 0 E 210e9 n 0 tAlpha 0
+BoundaryCondition 1 loadTimeFunction 2 dofs 6 1 2 3 4 5 6 values 6 0 0 0 0 0 0 set 2
+BoundaryCondition 2 loadTimeFunction 2 dofs 6 1 2 3 4 5 6 values 6 0 0 0 0 0 0 set 3
+NodalLoad 3 loadTimeFunction 1 dofs 4 2 3 4 5 components 4 -2000. 1500. 300. 200. set 4
+PiecewiseLinFunction 1 t 2 0 1000 f(t) 2 0 1000
+ConstantFunction 2 f(t) 1.0
+Set 1 allElements
+Set 2 nodes 2 1 6
+Set 3 nodes 1 11
+Set 4 nodes 2 5 10
+#%BEGIN_CHECK% tolerance 1.e-7
+#NODE tStep 2 number 5 dof 1 unknown d value -1.65089036e-02
+#NODE tStep 2 number 5 dof 2 unknown d value -2.44440721e-01
+#NODE tStep 2 number 5 dof 3 unknown d value 1.70136697e-01
+#NODE tStep 2 number 5 dof 4 unknown d value 1.01246511e-02
+#NODE tStep 2 number 5 dof 5 unknown d value -7.95390751e-02
+#NODE tStep 2 number 5 dof 6 unknown d value -1.16426421e-01
+#NODE tStep 2 number 10 dof 1 unknown d value -1.65084548e-02
+#NODE tStep 2 number 10 dof 2 unknown d value -2.44387303e-01
+#NODE tStep 2 number 10 dof 3 unknown d value 1.70208281e-01
+#NODE tStep 2 number 10 dof 4 unknown d value 1.02058526e-02
+#NODE tStep 2 number 10 dof 5 unknown d value -7.96334634e-02
+#NODE tStep 2 number 10 dof 6 unknown d value -1.16355596e-01
+#NODE tStep 4 number 5 dof 1 unknown d value -6.32531960e-02
+#NODE tStep 4 number 5 dof 2 unknown d value -4.77689637e-01
+#NODE tStep 4 number 5 dof 3 unknown d value 3.29852107e-01
+#NODE tStep 4 number 5 dof 4 unknown d value 1.85221233e-02
+#NODE tStep 4 number 5 dof 5 unknown d value -1.55157377e-01
+#NODE tStep 4 number 5 dof 6 unknown d value -2.28488194e-01
+#NODE tStep 4 number 10 dof 1 unknown d value -6.32516080e-02
+#NODE tStep 4 number 10 dof 2 unknown d value -4.77598658e-01
+#NODE tStep 4 number 10 dof 3 unknown d value 3.29975013e-01
+#NODE tStep 4 number 10 dof 4 unknown d value 1.87029831e-02
+#NODE tStep 4 number 10 dof 5 unknown d value -1.55335203e-01
+#NODE tStep 4 number 10 dof 6 unknown d value -2.28355454e-01
+#%END_CHECK%
