@@ -223,6 +223,10 @@ protected:
 
     /// Root selection type
     RootSelectionType rootselectiontype;
+    /// The hint on the choice of the root (rootselectiontype 1 for a snap-back) was reported in the log.
+    bool rootSelectionHintReported = false;
+    /// Logs, once, when the iterations fail with the default choice of the root, that rootselectiontype 1 may pass a snap-back.
+    void reportRootSelectionHint();
     /// previous increment of dX, needed by root selection type 1
     FloatArray old_dX;
 

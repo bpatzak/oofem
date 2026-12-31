@@ -133,6 +133,16 @@ and solves the problem using the suitable numerical method. The implementation s
 (see section \ref{Engngmodelexample} for an example).
 After finishing the solution for the given solution step, `updateYourself` service is called to update the state of all components. Finally `terminate` service is called.
 
+A nonlinear solver that does not converge either throws a `ConvergenceException`
+(e.g. `NRSolver`), which `solveYourself` catches and, unless the time step
+reduction strategy of the meta step restarts the step with a smaller increment,
+passes to `EngngModel::reportNonConvergence`, or returns a status other than
+`CR_CONVERGED` (e.g. `CylindricalALM`), which `solveYourselfAt` passes to
+`reportNonConvergence` itself (as `StaticStructural` and `NonLinearStatic` do).
+`reportNonConvergence` gives a warning, and the analysis goes on with the state
+reached, or an error with the input flag ``stoponnonconvergence``; an engineering
+model with a nonlinear solver should report such a step through it.
+
 The default implementation of `updateYourself` service loops over all
 problem domains and calls corresponding update service for all DOF
 managers and elements:

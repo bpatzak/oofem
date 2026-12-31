@@ -462,6 +462,7 @@ EngngModel :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
 #endif
 
     suppressOutput = ir->hasField(_IFT_EngngModel_suppressOutput);
+    stopOnNonConvergence = ir->hasField(_IFT_EngngModel_stopOnNonConvergence);
 
     if ( suppressOutput ) {
         //printf("Suppressing output.\n");
@@ -694,6 +695,18 @@ EngngModel::initializeYourself (TimeStep *tStep)
 }
 
 void
+EngngModel :: reportNonConvergence(TimeStep *tStep, const char *reason)
+{
+    if ( stopOnNonConvergence ) {
+        OOFEM_ERROR("solution step %d did not converge: %s (stoponnonconvergence)", tStep->giveNumber(), reason);
+    } else {
+        OOFEM_WARNING("solution step %d did not converge: %s; the analysis goes on with the state reached "
+                      "(stoponnonconvergence makes this an error)", tStep->giveNumber(), reason);
+    }
+}
+
+
+void
 EngngModel :: solveYourself()
 {
     int smstep = 1;
@@ -774,9 +787,9 @@ EngngModel :: solveYourself()
                         if ( nReductions > activeMStep->giveNumberOfMaxTimeStepReductions() ) {
                             OOFEM_ERROR( "Maximum number of time step reductions has been reached." );
                         }
-                    } else { // else: do nothing, i.e., continue with the analysis
+                    } else { // else: go on with the analysis with the state reached (an error with stoponnonconvergence)
                         repeat = false;
-                        OOFEM_WARNING("%s", ce.what());
+                        this->reportNonConvergence( this->giveCurrentStep(), ce.what() );
                     }
                 }
             }

@@ -529,7 +529,9 @@ represents the time at which equilibrium was found.
    :optelemparam:`lsearchmaxeta{rn}` :optelemparam:`lsearchtol{rn}`
    :optelemparam:`nccdg{in}` :optelemparam:`ccdg1{ia}` ``...``
    :optelemparam:`ccdgN{ia}` :optelemparam:`rtolf{rn}`
-   :optelemparam:`rtold{rn}` :optelemparam:`initialGuess{in}`
+   :optelemparam:`rtold{rn}` :optelemparam:`atolf{rn}`
+   :optelemparam:`atold{rn}` :optelemparam:`forcescaledofs{ia}`
+   :optelemparam:`forcescale{ra}` :optelemparam:`initialGuess{in}`
    :optelemparam:`ewforcing{in}` :optelemparam:`ewetamax{rn}`
    :optelemparam:`ewgamma{rn}` :optelemparam:`ewalpha{rn}`
 
@@ -537,7 +539,11 @@ represents the time at which equilibrium was found.
 
 :param:`maxiter{in}`
     Maximum number of iterations allowed to reach equilibrium.  If equilibrium
-    is not reached, the step length — corresponding to time — is reduced.
+    is not reached, the step length — corresponding to time — is reduced when a
+    time step reduction strategy is set (and the analysis stops when the
+    largest number of reductions is reached); otherwise the step gives a
+    warning and the analysis goes on with the state reached (an error with
+    :param:`stoponnonconvergence`, see :ref:`common-analysis-parameters`).
 
 :optparam:`minsteplength{rn}`
     Minimum step length allowed.
@@ -547,8 +553,13 @@ represents the time at which equilibrium was found.
     solution.
 
 :optparam:`manrmsteps{in}`
-    When nonzero, the modified Newton-Raphson scheme is used, with the
-    stiffness updated after :param:`manrmsteps` steps.
+    The tangent stiffness is updated every :param:`manrmsteps` iterations;
+    ``1`` gives the full Newton-Raphson method.  **By default (without**
+    :param:`manrmsteps` **) the modified Newton-Raphson method is used: the
+    tangent of the start of each step is kept for all its iterations.**  It is
+    cheap per iteration, but converges slowly, or not at all, on strongly
+    nonlinear problems (large rotations, softening); use ``manrmsteps 1``
+    there.  The variant is reported in the log at the first step.
 
 :optparam:`ddm{ia}`
     Degrees of freedom whose displacements are controlled.  With *N* such DOFs,
@@ -606,6 +617,27 @@ represents the time at which equilibrium was found.
     real values; when convergence criteria DOF groups are used, they must be
     real arrays of size :param:`nccdg`, each value giving the relative
     criterion for one DOF group.
+
+:optparam:`atolf{rn}`, :optparam:`atold{rn}`
+    Absolute convergence criteria for the unbalanced forces and for the
+    iterative displacement change (norms of a DOF group); a group has
+    converged when it meets its relative or its absolute criterion.
+
+:optparam:`forcescaledofs{ia}`, :optparam:`forcescale{ra}`
+    Characteristic forces of DOF types: for the DOF type
+    :param:`forcescaledofs` (i), the number of its equations times the square
+    of :param:`forcescale` (i) is added to the squared reference norm of its
+    group in the relative force criterion.
+
+The force error of a DOF group is its residual relative to the norm of its
+external forces and of the element internal forces of its DOF types (absolute
+only when both vanish).  A group without external load whose internal forces
+vanish at equilibrium as well (e.g. the displacements of a beam bent by a pure
+moment) keeps a finite ratio of two small numbers and does not converge in the
+relative criterion; give :param:`atolf` or a characteristic force
+(:param:`forcescale`) for it.  When a step fails with only such groups
+unconverged (their residuals small against the forces of the other groups),
+a hint is written to the log.
 
 :optparam:`initialGuess{in}`
     Default ``0``, for which the first iteration of each step starts from the
@@ -674,6 +706,7 @@ meta-step; this is necessary for restart and adaptivity to work.
    :optelemparam:`rtolf{rn}` :optelemparam:`rtold{rn}`
    :optelemparam:`pert{ia}` :optelemparam:`pertw{ra}`
    :optelemparam:`rpa{rn}` :optelemparam:`rseed{in}`
+   :optelemparam:`rootselectiontype{in}`
 
 **Parameters**
 
@@ -718,8 +751,9 @@ meta-step; this is necessary for restart and adaptivity to work.
 
 :optparam:`manrmsteps{in}`
     Forces the use of the accelerated Newton-Raphson method, where the
-    stiffness is updated after :param:`manrmsteps` steps.  By default the
-    modified NR method is used, with no stiffness update.
+    stiffness is updated every :param:`manrmsteps` iterations (``1``: full
+    Newton-Raphson).  By default the modified NR method is used, with no
+    stiffness update within the step.
 
 :optparam:`hpcmode{in}`
     ALM mode.  ``0`` (default) full ALM with a quadratic constraint on all
@@ -772,6 +806,18 @@ meta-step; this is necessary for restart and adaptivity to work.
 
 :optparam:`rseed{in}`
     Seed for the random generator producing the random perturbations.
+
+:optparam:`rootselectiontype{in}`
+    The choice between the two roots of the quadratic arc-length constraint
+    (:param:`hpcmode` ``0`` and ``1``): ``0`` (default) the root whose
+    increment makes the smaller angle with the last one (cosine criterion);
+    ``1`` the dot product criterion with the previous increment (which also
+    takes the sign of the predictor from the previous increment instead of
+    the reference load).  At a
+    snap-back of the equilibrium path the default may alternate between the
+    roots so that the iterations do not converge, where ``1`` passes (e.g. the
+    Lee frame); a hint is written to the log when the iterations fail with the
+    default.
 
 Standard syntax
 ~~~~~~~~~~~~~~~

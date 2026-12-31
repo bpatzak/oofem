@@ -115,6 +115,16 @@ protected:
     nrsolver_ModeType NR_Mode, NR_OldMode;
     int NR_ModeTick;
     int MANRMSteps;
+    /// The variant of Newton-Raphson (modified by default) was reported in the log.
+    bool variantReported = false;
+    /// The hint on the force errors of the DOF groups without load was reported in the log.
+    bool unloadedGroupsHintReported = false;
+    /// The DOF groups whose force error did not converge in the last check.
+    IntArray unconvergedForceGroups;
+    /// Whether they all had no external load and a residual small against the force level of the problem.
+    bool unconvergedGroupsUnloaded = false;
+    /// Logs, once, that the step failed with only DOF groups without external load unconverged in force, and the remedies.
+    void reportUnloadedGroupsHint();
 
     /// linear system solver
     std :: unique_ptr< SparseLinearSystemNM >linSolver;

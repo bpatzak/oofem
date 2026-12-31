@@ -97,6 +97,7 @@
 #define _IFT_EngngModel_smtype "smtype"
 
 #define _IFT_EngngModel_suppressOutput "suppress_output" // Suppress writing to .out file
+#define _IFT_EngngModel_stopOnNonConvergence "stoponnonconvergence" ///< A solution step whose nonlinear solver does not converge (and is not restarted by a time step reduction strategy) is an error instead of a warning
 
 #define _IFT_EngngModel_batched "batched" ///< Batched element path: 0 off, 1 all elements it supports (the default), 2 elements of batchsets
 #define _IFT_EngngModel_batchSets "batchsets" ///< Sets of the elements of the batched path (batched 2)
@@ -363,6 +364,9 @@ protected:
 
     /// Flag for suppressing output to file.
     bool suppressOutput;
+    /// A solution step whose nonlinear solver does not converge stops the analysis with an error (by default a
+    /// warning, and the analysis goes on with the state reached).
+    bool stopOnNonConvergence = false;
 
     std::string simulationDescription;
 
@@ -395,6 +399,13 @@ public:
     const std :: string &giveDescription() const { return simulationDescription; }
     const time_t &giveStartTime() { return startTime; }
     bool giveSuppressOutput() const { return suppressOutput; }
+    /**
+     * Reports a solution step whose nonlinear solver did not converge: a warning, and the analysis goes on with the
+     * state reached (the default), or an error with the flag stoponnonconvergence.
+     * @param tStep The step.
+     * @param reason The reason (the message of the solver).
+     */
+    void reportNonConvergence(TimeStep *tStep, const char *reason);
 
     /** Service for accessing ErrorEstimator corresponding to particular domain */
     virtual ErrorEstimator *giveDomainErrorEstimator(int n) { return defaultErrEstimator.get(); }

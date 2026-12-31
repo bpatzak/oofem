@@ -591,7 +591,12 @@ NonLinearStatic :: proceedStep(int di, TimeStep *tStep)
                                       totalDisplacement, incrementOfDisplacement, internalForces,
                                       internalForcesEBENorm, loadLevel, refLoadInputMode, currentIterations, tStep);
     }
-    OOFEM_LOG_RELEVANT("Equilibrium reached at load level = %f in %d iterations\n", cumulatedLoadLevel + loadLevel, currentIterations);
+    if ( numMetStatus == CR_CONVERGED ) {
+        OOFEM_LOG_RELEVANT("Equilibrium reached at load level = %f in %d iterations\n", cumulatedLoadLevel + loadLevel, currentIterations);
+    } else {
+        // it said "Equilibrium reached" also here
+        this->reportNonConvergence(tStep, "equilibrium not reached");
+    }
     prevStepLength =  currentStepLength;
     tStep->numberOfIterations = currentIterations;
     tStep->convergedReason = numMetStatus;

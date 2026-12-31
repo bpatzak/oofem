@@ -398,7 +398,7 @@ void StaticStructural :: solveYourselfAt(TimeStep *tStep)
                                             tStep);
     }
     if (status != CR_CONVERGED) {
-      OOFEM_WARNING("No success in solving problem at step %d", tStep->giveNumber());
+        this->reportNonConvergence(tStep, "no success in solving the problem");
     }
     tStep->numberOfIterations = currentIterations;
     tStep->convergedReason = status;

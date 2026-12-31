@@ -336,6 +336,22 @@ them.
     The text output can still be produced by an ``output`` module declared
     explicitly in the list of export modules.
 
+:optparam:`stoponnonconvergence`
+    A flag; when present, a solution step whose nonlinear solver does not
+    converge stops the analysis with an error.  By default such a step gives a
+    warning and the analysis goes on with the state reached, which is
+    intended: a few steps that do not quite converge are often acceptable,
+    and the warnings are counted in the final summary of the run.  The flag
+    applies to a solver that reports the failure by an exception (NRSolver)
+    when the meta step has no time step reduction strategy (with one, the step
+    is restarted with a smaller increment, and a step that still fails after
+    the largest number of reductions is an error anyway), and to a solver
+    that returns the failure (CALM), whose steps are not reduced.  Some paths
+    stop with an error whatever the flag: CALM when its step length cannot be
+    reduced further, and the engineering models ``NonLinearDynamic`` and
+    ``NlTransientTransportProblem`` for a step that does not converge.  In a
+    staggered problem the flag of each slave problem applies.
+
 :optparam:`initialguess{in}`
     How the first iteration of each step is started.  ``0`` (``IG_None``)
     continues from the previously converged state; ``1`` (``IG_Tangent``)

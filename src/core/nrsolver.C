@@ -263,6 +263,19 @@ NRSolver :: solve(SparseMtrx &k, FloatArray &R, FloatArray *R0,
     bool converged, errorOutOfRangeFlag;
     ParallelContext *parallel_context = engngModel->giveParallelContext( this->domain->giveNumber() );
 
+    // the variant of the method, once: modified Newton-Raphson (the default) keeps the matrix of the start of the
+    // step, which may converge slowly or diverge on strongly nonlinear problems
+    if ( !variantReported && engngModel->giveProblemScale() == macroScale ) {
+        variantReported = true;
+        if ( NR_Mode == nrsolverModifiedNRM ) {
+            OOFEM_LOG_INFO("NRSolver: modified Newton-Raphson, the matrix of the start of each step (manrmsteps 1: full Newton-Raphson)\n");
+        } else if ( NR_Mode == nrsolverAccelNRM && MANRMSteps == 1 ) {
+            OOFEM_LOG_INFO("NRSolver: full Newton-Raphson, the matrix updated in every iteration\n");
+        } else if ( NR_Mode == nrsolverAccelNRM ) {
+            OOFEM_LOG_INFO("NRSolver: Newton-Raphson with the matrix updated every %d iterations\n", MANRMSteps);
+        }
+    }
+
     if ( engngModel->giveProblemScale() == macroScale ) {
         OOFEM_LOG_INFO("NRSolver: Iteration");
         if ( rtolf.at(1) > 0.0 ) {
@@ -363,6 +376,7 @@ NRSolver :: solve(SparseMtrx &k, FloatArray &R, FloatArray *R0,
         if ( status == CR_DIVERGED_TOL ) {
             throw ConvergenceException( "Divergence reached after iterations" );
         } else if ( status == CR_DIVERGED_ITS ) {
+            this->reportUnloadedGroupsHint();
             throw ConvergenceException( "Maximum number of iterations reached without convergence" );
         } else if ( status == CR_CONVERGED ) {
             break;
@@ -772,6 +786,26 @@ NRSolver :: printState(FILE *outputStream)
 }
 
 
+void
+NRSolver :: reportUnloadedGroupsHint()
+{
+    if ( unloadedGroupsHintReported || unconvergedForceGroups.isEmpty() || !unconvergedGroupsUnloaded ||
+         engngModel->giveProblemScale() != macroScale ) {
+        return;
+    }
+    unloadedGroupsHintReported = true;
+    std::string groups;
+    for ( int dg : unconvergedForceGroups ) {
+        groups += " " + DofIDItemToString( ( DofIDItem ) dg );
+    }
+    OOFEM_LOG_INFO("NRSolver: the force errors of the DOF groups%s did not converge; these groups have no external "
+                   "load, so their errors are relative to their internal forces, which may vanish at equilibrium as "
+                   "well (the ratio then stays finite), or absolute where those vanish (marked *, then at the level of "
+                   "round-off): give an absolute tolerance (atolf) or a characteristic force (forcescale, "
+                   "forcescaledofs)\n", groups.c_str() );
+}
+
+
 bool
 NRSolver :: checkConvergence(FloatArray &RT, FloatArray &F, FloatArray &rhs,  FloatArray &ddX, FloatArray &X,
                              double RRT, const FloatArray &internalForcesEBENorm,
@@ -939,6 +973,18 @@ NRSolver :: checkConvergence(FloatArray &RT, FloatArray &F, FloatArray &rhs,  Fl
         // loop over dof groups and check convergence individually
         bool converged_force = true;
         bool converged_disp = true;
+        unconvergedForceGroups.clear();
+        unconvergedGroupsUnloaded = true;
+        // the force level of the problem: the largest reference of the groups in use (for the hint on the groups
+        // without load, see reportUnloadedGroupsHint)
+        double refMax = 0.;
+        int nGroupsInUse = 0;
+        for ( int dg = 1; dg <= nccdg; dg++ ) {
+            if ( idsInUse.at(dg) ) {
+                nGroupsInUse++;
+                refMax = std::max( refMax, dg_totalLoadLevel.at(dg) + internalForcesEBENorm.at(dg) );
+            }
+        }
         for ( int dg = 1; dg <= nccdg; dg++ ) {
             double current_force_err_abs = 0.0;
             double current_disp_err_abs = 0.0;
@@ -982,6 +1028,18 @@ NRSolver :: checkConvergence(FloatArray &RT, FloatArray &F, FloatArray &rhs,  Fl
                 // Check convergence for force
                 if ( !( (rtolf.at(1) > 0.0 && forceErr <= rtolf.at(1)) || (atolf.at(1) > 0.0 && current_force_err_abs <= atolf.at(1)) ) ) {
                     converged_force = false;
+                    // a group without external load: its error is relative to its internal forces, which may vanish
+                    // at equilibrium too, so that the ratio stays finite (see reportUnloadedGroupsHint); only when
+                    // its residual is small against the force level of the problem (with other groups in use, no
+                    // absolute tolerance and no characteristic force given): otherwise it has genuinely not
+                    // converged (e.g. a problem controlled by prescribed displacements, without any load)
+                    unconvergedForceGroups.followedBy(dg);
+                    const bool stalled = dg_totalLoadLevel.at(dg) == 0.0 && nGroupsInUse > 1 && atolf.at(1) <= 0.0 &&
+                                         dg_forceScale.find(dg) == dg_forceScale.end() &&
+                                         dg_forceErr.at(dg) <= rtolf.at(1) * rtolf.at(1) * refMax;
+                    if ( !stalled ) {
+                        unconvergedGroupsUnloaded = false;
+                    }
                 }
 
                 // Special handling for first iteration

@@ -337,6 +337,7 @@ restart:
                 goto restart;
             } else {
                 status = CR_DIVERGED_ITS;
+                this->reportRootSelectionHint();
                 OOFEM_ERROR("can't continue further");
             }
         }
@@ -417,6 +418,7 @@ restart:
                 goto restart;
             } else {
                 status = CR_DIVERGED_ITS;
+                this->reportRootSelectionHint();
                 OOFEM_WARNING("Convergence not reached after %d iterations", nsmax);
                 // exit(1);
                 break;
@@ -473,7 +475,11 @@ restart:
 
     OOFEM_LOG_INFO("CALMLS:       Adjusted step length: %-15e\n", deltaL);
 
-    status = CR_CONVERGED;
+    // a step that did not converge (the iterations and restarts exhausted, see above) is reported as such, the state
+    // reached is kept (it was reported as converged)
+    if ( status != CR_DIVERGED_ITS ) {
+        status = CR_CONVERGED;
+    }
     solved = 1;
     ReachedLambda = Lambda;
     old_dX = dX;
@@ -889,6 +895,21 @@ CylindricalALM :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
 	rootselectiontype = RST_Dot;
       }	  
     }
+}
+
+
+void
+CylindricalALM :: reportRootSelectionHint()
+{
+    // the default choice of the root of the quadratic constraint (rootselectiontype 0, the cosine criterion) may flip
+    // back and forth at a snap-back, so that the iterations do not converge
+    if ( rootSelectionHintReported || rootselectiontype != RST_Cos ||
+         !( calm_Control == calm_hpc_off || calm_Control == calm_hpc_on ) ) {
+        return;
+    }
+    rootSelectionHintReported = true;
+    OOFEM_LOG_INFO("CALMLS: if the equilibrium path has a snap-back, rootselectiontype 1 (the dot product criterion) "
+                   "may pass it, where the default 0 (the cosine criterion) may alternate between the roots\n");
 }
 
 
