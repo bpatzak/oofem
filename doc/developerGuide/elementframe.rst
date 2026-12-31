@@ -478,6 +478,20 @@ The other elements refuse ``matcs`` at the input. A material orientation at
 large deformations (``nlgeo``) is refused, as the first Piola-Kirchhoff
 stress is not rotated.
 
+Large rotations without the deformation gradient
+------------------------------------------------
+With ``nlgeo 1`` an `NLStructuralElement` normally works with the deformation
+gradient F and the first Piola-Kirchhoff stress P, and the statuses of its
+integration points (`StructuralMaterialStatus`) store and print F and P. An
+element with its own kinematics of large rotations and small strains, such as
+the corotational beam `LIBeam2dNL`, computes the strains and stresses of its
+corotated frame instead: it overrides
+`NLStructuralElement::usesDeformationGradient` to return false (the default
+is ``nlGeometry == 1``), so that the statuses keep and print its strains and
+stresses, and it overrides `giveInternalForcesVector`,
+`computeStiffnessMatrix`, `computeStrainVector` and `updateInternalState`
+for ``nlgeo 1`` (the defaults would evaluate the deformation gradient).
+
 Frames of integration point values
 ----------------------------------
 `Element::giveIPValue` gives an integration point value in the frame of the

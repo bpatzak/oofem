@@ -107,6 +107,60 @@ end forces are printed. The element features are summarized in Table
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/rigarm02.in>`_ (and 7 more)   |
    +--------------------------+----------------------------------------------------------------------------------------------+
 
+LIBeam2dNL element
+~~~~~~~~~~~~~~~~~~
+
+Linear isoparametric 2D beam element (Timoshenko hypothesis, reduced integration) in the
+x-z plane, linear with :param:`nlgeo` 0, corotational for large rotations with
+:param:`nlgeo` 1. The element features are summarized in :numref:`libeam2dnlsummary`.
+
+.. table:: libeam2dNL element summary
+   :name: libeam2dnlsummary
+   :widths: 26 94
+
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Keyword                  | libeam2dNL                                                                                   |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Description              | 2D beam element (linear isoparametric, Timoshenko), with large rotations (nlgeo 1)           |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Specific parameters      | :optelemparam:`nlgeo{in}`                                                                    |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Parameters               | :param:`nlgeo`: 0 (default) the element is linear; 1 the element is corotational             |
+   |                          | [Crisfield1991]_: the linear element in axes that follow the chord of the element, with the  |
+   |                          | deformations :math:`u_l = l - L_0` (the elongation of the chord) and :math:`\theta_{l1},     |
+   |                          | \theta_{l2}` (the rotations of the nodes relative to the chord), so that rigid rotations of  |
+   |                          | any size are exact (the strains must stay small, and the rotations relative to the chord     |
+   |                          | below :math:`\pi`: the mesh must follow the curvature). The reference is the configuration   |
+   |                          | where the element became active (its initial displacements). The internal forces and the     |
+   |                          | consistent tangent stiffness follow from those of the linear element.                        |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Unknowns                 | Three dofs (u-displacement, w-displacement, y-rotation) are required in each node.           |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Approximation            | Linear approximation of the displacements and the rotation.                                  |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Integration              | One point (reduced) Gauss integration.                                                       |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Features                 | Layered cross section support. With nlgeo 1 the strains and forces of the integration points |
+   |                          | (output, IST_BeamStrainCurvatureTensor and IST_BeamForceMomentTensor) are those of the       |
+   |                          | element in the corotated axes: elongation, curvature and shear strain; normal force, bending |
+   |                          | moment and shear force.                                                                      |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | CS properties            | Area, inertia moment along y-axis (:param:`iy`) and the shear coefficient                    |
+   |                          | (:param:`beamshearcoeff`) should be specified.                                               |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Loads                    | Body loads, constant and linear edge loads (in the initial directions, dead loads) are       |
+   |                          | supported.                                                                                   |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Nlgeo                    | 0, 1.                                                                                        |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Status                   | Experimental. The corotational formulation (nlgeo 1) is verified with elastic materials.     |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Tests/Examples           | `sm/libeam2dnl_corot01.in                                                                    |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/libeam2dnl_corot01.in>`_      |
+   |                          | `sm/libeam2dnl_corot02.in                                                                    |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/libeam2dnl_corot02.in>`_      |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+
 Beam3d element
 ~~~~~~~~~~~~~~
 

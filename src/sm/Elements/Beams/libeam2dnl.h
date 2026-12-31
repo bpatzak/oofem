@@ -37,6 +37,7 @@
 
 #include "sm/Elements/nlstructuralelement.h"
 #include "sm/CrossSections/layeredcrosssection.h"
+#include "floatarrayf.h"
 
 #define _IFT_LIBeam2dNL_Name "libeam2dNL"
 
@@ -44,12 +45,27 @@ namespace oofem {
 /**
  * This class implements a 2-dimensional Linear Isoparametric
  * Mindlin theory beam element, with reduced integration.
- * Geometric nonlinearities are taken into account.
+ * With nlgeo 1 the element is corotational (M. A. Crisfield, Non-linear finite element analysis of solids and
+ * structures, vol. 1, Wiley 1991, chapter 7): the linear element in axes that follow the chord of the element, with
+ * the deformations u_l = l - L0 (the elongation of the chord) and r_l1, r_l2 (the rotations of the nodes relative to
+ * the chord), so that rigid rotations of any size are exact and the strains are small; the internal forces and the
+ * consistent tangent follow from those of the linear element. With nlgeo 0 the element is linear.
  */
 class LIBeam2dNL : public NLStructuralElement, public LayeredCrossSectionInterface
 {
 protected:
     double pitch, length;
+
+    /// The current chord of the element (nlgeo 1): its length ln, the vectors r = dl/dp and z = l d(beta)/dp (global
+    /// DOFs u1, w1, r_v1, u2, w2, r_v2), and the local displacements (0, 0, r_l1, u_l, 0, r_l2) of the linear element.
+    struct CorotationalState {
+        double ln = 0.;
+        FloatArrayF< 6 >r, z, pl;
+    };
+    /// The current chord and the local deformations of the element at tStep.
+    CorotationalState computeCorotationalState(TimeStep *tStep);
+    /// The 3x6 matrix Bc of d(u_l, r_l1, r_l2) = Bc dp (global DOFs).
+    void computeCorotationalB(FloatMatrix &answer, const CorotationalState &st);
 
 public:
     LIBeam2dNL(int n, Domain *d);
@@ -60,6 +76,16 @@ public:
     { computeLumpedMassMatrix(answer, tStep); }
     bool computeGtoLRotationMatrix(FloatMatrix &answer) override;
     void computeInitialStressMatrix(FloatMatrix &answer, TimeStep *tStep) override;
+    /// The tangent stiffness; corotational with nlgeo 1 (in the element axes of the DOFs).
+    void computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep) override;
+    /// The internal forces; corotational with nlgeo 1 (in the element axes of the DOFs).
+    void giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord = 0) override;
+    /// The strains eps, kappa, gamma of the linear element in the corotated axes with nlgeo 1.
+    void computeStrainVector(FloatArray &answer, GaussPoint *gp, TimeStep *tStep) override;
+    /// Updates the statuses of the integration points to the current state (corotational with nlgeo 1).
+    void updateInternalState(TimeStep *tStep) override;
+    /// The statuses hold the strains and forces of the corotated element (nlgeo 1), not F and P.
+    bool usesDeformationGradient() const override { return false; }
 
     int computeGlobalCoordinates(Coordinates &answer, const FloatArray &lcoords) override;
 

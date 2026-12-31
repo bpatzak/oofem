@@ -44,6 +44,7 @@
 #include "floatarray.h"
 #include "mathfem.h"
 #include "classfactory.h"
+#include "floatarrayf.h"
 
 #ifdef __OOFEG
  #include "oofeggraphiccontext.h"
@@ -276,6 +277,184 @@ LIBeam2dNL::computeInitialStressMatrix(FloatMatrix &answer, TimeStep *tStep)
                 }
             }
         }
+    }
+}
+
+
+LIBeam2dNL::CorotationalState
+LIBeam2dNL::computeCorotationalState(TimeStep *tStep)
+{
+    // the displacements of the element in global axes (computeVectorOf gives them in the element axes)
+    FloatArray u, uLocal, u0(6);
+    FloatMatrix R;
+    this->computeVectorOf(VM_Total, tStep, uLocal);
+    this->computeGtoLRotationMatrix(R);
+    u.beTProductOf(R, uLocal);
+    // the reference configuration: the initial one, or the one where the element became active (initial
+    // displacements), possibly rotated by much (a rigid motion of the nodes before is then no deformation)
+    if ( initialDisplacements ) {
+        u0.beTProductOf(R, * initialDisplacements);
+    }
+
+    CorotationalState st;
+    const auto &X1 = this->giveNode(1)->giveCoordinates();
+    const auto &X2 = this->giveNode(2)->giveCoordinates();
+    // the reference and the current chords, in the x-z plane (the DOFs u, w, r_v of a node: 1, 2, 3)
+    const double dx0 = X2.at(1) - X1.at(1) + u0.at(4) - u0.at(1);
+    const double dz0 = X2.at(3) - X1.at(3) + u0.at(5) - u0.at(2);
+    const double dx = X2.at(1) - X1.at(1) + u.at(4) - u.at(1);
+    const double dz = X2.at(3) - X1.at(3) + u.at(5) - u.at(2);
+    const double l0 = std::sqrt(dx0 * dx0 + dz0 * dz0);
+    st.ln = std::sqrt(dx * dx + dz * dz);
+    if ( st.ln <= 1.e-12 * this->computeLength() ) {
+        OOFEM_ERROR("element %d: the chord of the element collapsed", this->giveNumber() );
+    }
+    const double c = dx / st.ln, s = dz / st.ln;
+    st.r = { -c, -s, 0., c, s, 0. };
+    st.z = { s, -c, 0., -s, c, 0. };
+    // the rotation of the chord from its reference direction, beta - beta0 (beta from x towards z); a rotation r_v of
+    // a node about y turns z towards x, so a rigid rotation r_v = psi turns the chord by beta - beta0 = -psi, and the
+    // rotations of the nodes relative to the chord are r_v - r_v0 + (beta - beta0)
+    const double c0 = dx0 / l0, s0 = dz0 / l0;
+    const double sinD = s * c0 - c * s0, cosD = c * c0 + s * s0;
+    // relative to the chord, the rotations are small: computed from their sine and cosine, so that the total rotations
+    // of the nodes (any number of turns) and the chord angle (wrapped to (-pi, pi]) combine for any rotation (an
+    // element bent by more than pi relative to its chord is beyond this, and beyond small strains)
+    auto relative = [ sinD, cosD ](double rot) {
+        return std::atan2(std::sin(rot) * cosD + std::cos(rot) * sinD, std::cos(rot) * cosD - std::sin(rot) * sinD);
+    };
+    st.pl = { 0., 0., relative( u.at(3) - u0.at(3) ), st.ln - l0, 0., relative( u.at(6) - u0.at(6) ) };
+    return st;
+}
+
+
+void
+LIBeam2dNL::computeCorotationalB(FloatMatrix &answer, const CorotationalState &st)
+{
+    // d(u_l, r_l1, r_l2) = Bc dp: du_l = r . dp, dr_li = dr_vi + d(beta) with d(beta) = z . dp / l
+    answer.resize(3, 6);
+    for ( int j = 1; j <= 6; j++ ) {
+        answer.at(1, j) = st.r [ j - 1 ];
+        answer.at(2, j) = st.z [ j - 1 ] / st.ln;
+        answer.at(3, j) = st.z [ j - 1 ] / st.ln;
+    }
+    answer.at(2, 3) += 1.;
+    answer.at(3, 6) += 1.;
+}
+
+
+void
+LIBeam2dNL::computeStrainVector(FloatArray &answer, GaussPoint *gp, TimeStep *tStep)
+{
+    if ( nlGeometry == 0 ) {
+        NLStructuralElement::computeStrainVector(answer, gp, tStep);
+        return;
+    }
+    // the strains of the linear element in the corotated axes (length L0), of the local displacements
+    // (0, 0, r_l1, u_l, 0, r_l2)
+    FloatMatrix B;
+    this->computeBmatrixAt(gp, B);
+    auto st = this->computeCorotationalState(tStep);
+    answer.beProductOf(B, FloatArray(st.pl) );
+}
+
+
+void
+LIBeam2dNL::giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord)
+{
+    if ( nlGeometry == 0 ) {
+        NLStructuralElement::giveInternalForcesVector(answer, tStep, useUpdatedGpRecord);
+        return;
+    }
+    // the forces of the linear element in the corotated axes, conjugate to (u_l, r_l1, r_l2), then f = Bc^T f_l in
+    // global axes (Crisfield, Non-linear finite element analysis of solids and structures 1, chapter 7)
+    auto st = this->computeCorotationalState(tStep);
+    FloatArray fl(6), strain, stress;
+    FloatMatrix B;
+    for ( GaussPoint *gp : * this->giveDefaultIntegrationRulePtr() ) {
+        this->computeBmatrixAt(gp, B);
+        if ( useUpdatedGpRecord ) {
+            stress = static_cast< StructuralMaterialStatus * >( this->giveCrossSection()->giveMaterial(gp)->giveStatus(gp) )->giveStressVector();
+        } else {
+            strain.beProductOf(B, FloatArray(st.pl) );
+            this->computeStressVector(stress, strain, gp, tStep);
+        }
+        if ( stress.giveSize() ) {
+            fl.plusProduct(B, stress, this->computeVolumeAround(gp) );
+        }
+    }
+    FloatArray fc = Vec3(fl.at(4), fl.at(3), fl.at(6) ), fg;
+    FloatMatrix Bc, R;
+    this->computeCorotationalB(Bc, st);
+    fg.beTProductOf(Bc, fc);
+    // to the element axes of the DOFs (the framework rotates the vector back)
+    this->computeGtoLRotationMatrix(R);
+    answer.beProductOf(R, fg);
+}
+
+
+void
+LIBeam2dNL::computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep)
+{
+    if ( nlGeometry == 0 ) {
+        NLStructuralElement::computeStiffnessMatrix(answer, rMode, tStep);
+        return;
+    }
+    // K = Bc^T Kl Bc + N / l z z^T - (M1 + M2) / l^2 (r z^T + z r^T), the derivative of f = Bc^T (N, M1, M2) (the
+    // last two terms from the derivatives of r and z / l with the chord); Kl the tangent of the linear element in the
+    // corotated axes, for (u_l, r_l1, r_l2)
+    auto st = this->computeCorotationalState(tStep);
+    FloatMatrix B, D, DB, Kl(6, 6);
+    FloatArray fl(6);
+    for ( GaussPoint *gp : * this->giveDefaultIntegrationRulePtr() ) {
+        this->computeBmatrixAt(gp, B);
+        this->computeConstitutiveMatrixAt(D, rMode, gp, tStep);
+        DB.beProductOf(D, B);
+        const double dV = this->computeVolumeAround(gp);
+        Kl.plusProductUnsym(B, DB, dV);
+        // the forces of the current state (of the last internal forces)
+        const auto &stress = static_cast< StructuralMaterialStatus * >( this->giveCrossSection()->giveMaterial(gp)->giveStatus(gp) )->giveTempStressVector();
+        if ( stress.giveSize() ) {
+            fl.plusProduct(B, stress, dV);
+        }
+    }
+    const IntArray idx = { 4, 3, 6 }; // u_l, r_l1, r_l2 among the local DOFs
+    FloatMatrix Kc(3, 3), Bc, KcBc, Kg;
+    for ( int i = 1; i <= 3; i++ ) {
+        for ( int j = 1; j <= 3; j++ ) {
+            Kc.at(i, j) = Kl.at(idx.at(i), idx.at(j) );
+        }
+    }
+    this->computeCorotationalB(Bc, st);
+    KcBc.beProductOf(Kc, Bc);
+    Kg.beTProductOf(Bc, KcBc);
+    const double N = fl.at(4), M = fl.at(3) + fl.at(6);
+    for ( int i = 1; i <= 6; i++ ) {
+        for ( int j = 1; j <= 6; j++ ) {
+            const double ri = st.r [ i - 1 ], rj = st.r [ j - 1 ], zi = st.z [ i - 1 ], zj = st.z [ j - 1 ];
+            Kg.at(i, j) += N / st.ln * zi * zj - M / ( st.ln * st.ln ) * ( ri * zj + zi * rj );
+        }
+    }
+    // to the element axes of the DOFs
+    FloatMatrix R, RK;
+    this->computeGtoLRotationMatrix(R);
+    RK.beProductOf(R, Kg);
+    answer.beProductTOf(RK, R);
+}
+
+
+void
+LIBeam2dNL::updateInternalState(TimeStep *tStep)
+{
+    if ( nlGeometry == 0 ) {
+        NLStructuralElement::updateInternalState(tStep);
+        return;
+    }
+    // the statuses of the integration points: the stresses of the corotational strains
+    FloatArray strain, stress;
+    for ( GaussPoint *gp : * this->giveDefaultIntegrationRulePtr() ) {
+        this->computeStrainVector(strain, gp, tStep);
+        this->computeStressVector(stress, strain, gp, tStep);
     }
 }
 

@@ -1,0 +1,47 @@
+libeam2dnl_corot02.out
+LIBeam2dNL with nlgeo 1 (corotational): an element activated after a large rotation of its nodes
+# Two elements along x (nodes at x = 0, 1, 2), all DOFs prescribed to a rigid rotation about the origin (about y, by 1.2
+# in step 1 and by 2.5 in step 2) except the rotation of the middle node 2; element 2 (nodes 2, 3) is inactive in step 1
+# (activityltf), so its displacements at the end of step 1 are its initial displacements. A rigid motion from there
+# loads no element: the free rotation of node 2 is 2.5 in step 2 and the reactions of node 3 are zero. The element took
+# the initial displacements as if from the initial configuration (X + u - u0 with the initial chord), so a rotation of
+# its nodes before its activation, followed by a further rotation, strained it (the tolerance 1e-4 of the reactions is
+# round-off against EA / L = 2.1e9).
+StaticStructural nsteps 2 deltat 1.0 rtolf 1e-10 atolf 1e-6 maxiter 20 manrmsteps 1 nmodules 1
+errorcheck
+domain 2dBeam
+OutputManager tstep_all dofman_all element_all
+ndofman 3 nelem 2 ncrosssect 1 nmat 1 nbc 6 nic 0 nltf 6 nset 4
+node 1 coords 3 0 0 0
+node 2 coords 3 1 0 0
+node 3 coords 3 2 0 0
+libeam2dNL 1 nodes 2 1 2 nlgeo 1
+libeam2dNL 2 nodes 2 2 3 nlgeo 1 activityltf 6
+SimpleCS 1 area 0.01 Iy 8.e-6 beamShearCoeff 0.833333 material 1 set 1
+IsoLE 1 d 0 E 210e9 n 0.3 tAlpha 0
+BoundaryCondition 1 loadTimeFunction 1 dofs 3 1 3 5 values 3 0 0 1 set 2
+BoundaryCondition 2 loadTimeFunction 2 dofs 1 1 values 1 1 set 3
+BoundaryCondition 3 loadTimeFunction 3 dofs 1 3 values 1 1 set 3
+BoundaryCondition 4 loadTimeFunction 4 dofs 1 1 values 1 1 set 4
+BoundaryCondition 5 loadTimeFunction 5 dofs 1 3 values 1 1 set 4
+BoundaryCondition 6 loadTimeFunction 1 dofs 1 5 values 1 1 set 4
+PiecewiseLinFunction 1 t 3 0 1 2 f(t) 3 0 1.2 2.5
+PiecewiseLinFunction 2 t 3 0 1 2 f(t) 3 0 -0.6376422455233264 -1.8011436155469336
+PiecewiseLinFunction 3 t 3 0 1 2 f(t) 3 0 -0.9320390859672263 -0.5984721441039565
+PiecewiseLinFunction 4 t 3 0 1 2 f(t) 3 0 -1.2752844910466528 -3.602287231093867
+PiecewiseLinFunction 5 t 3 0 1 2 f(t) 3 0 -1.8640781719344526 -1.196944288207913
+PiecewiseLinFunction 6 t 3 0 1 2 f(t) 3 0 0 1
+Set 1 allElements
+Set 2 nodes 1 1
+Set 3 nodes 1 2
+Set 4 nodes 1 3
+#%BEGIN_CHECK% tolerance 1.e-4
+#NODE tStep 1 number 2 dof 5 unknown d value 1.2
+#NODE tStep 2 number 2 dof 5 unknown d value 2.5
+#REACTION tStep 2 number 3 dof 1 value 0.
+#REACTION tStep 2 number 1 dof 1 value 0.
+#REACTION tStep 2 number 3 dof 3 value 0.
+#REACTION tStep 2 number 1 dof 3 value 0.
+#REACTION tStep 2 number 3 dof 5 value 0.
+#REACTION tStep 2 number 1 dof 5 value 0.
+#%END_CHECK%

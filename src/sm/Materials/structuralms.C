@@ -59,7 +59,7 @@ StructuralMaterialStatus :: StructuralMaterialStatus(GaussPoint *g) :
         return;
     }
     if ( NLStructuralElement * el = dynamic_cast< NLStructuralElement * >( gp->giveElement() ) ) {
-      if ( el->giveGeometryMode() == 1  ) { // if large def, initialize F and P
+      if ( el->usesDeformationGradient() ) { // if large def, initialize F and P
 	PVector.resize(9);
 	FVector.resize(9);
 	FVector.at(1) = FVector.at(2) = FVector.at(3) = 1.;
@@ -80,12 +80,12 @@ void StructuralMaterialStatus :: printOutputAt(FILE *File, TimeStep *tStep) cons
     MaterialStatus :: printOutputAt(File, tStep);
     // The status can sit on a point of an element that is no NLStructuralElement at all: an mpm
     // cell is one, and it reaches a structural material through a term rather than through
-    // StructuralElement. giveGeometryMode() is not virtual, so a static_cast here reads
-    // nlGeometry at an offset past the end of such an object -- undefined, and on MSVC an
-    // access violation. Ask for the large-deformation mode the same way the constructor does,
-    // and treat anything that does not carry one as small deformation.
+    // StructuralElement, so a static_cast here would read past the end of such an object --
+    // undefined, and on MSVC an access violation. Ask the element whether its statuses hold F and P
+    // (usesDeformationGradient) the same way the constructor does, and treat anything that is no
+    // NLStructuralElement as small deformation (strains and stresses).
     NLStructuralElement * el = dynamic_cast< NLStructuralElement * >( gp->giveElement() );
-    if ( el && el->giveGeometryMode() == 1) {
+    if ( el && el->usesDeformationGradient() ) {
       fprintf(File, "  F ");
       StructuralMaterial :: giveFullVectorFormF( helpVec, FVector, gp->giveMaterialMode() );
       for ( auto &var : helpVec ) {
@@ -120,7 +120,7 @@ void StructuralMaterialStatus :: reportStrainsAndStresses(OutputWriter &writer, 
     FloatArray helpVec;
     // see printOutputAt for the reason of dynamic cast
     NLStructuralElement *el = dynamic_cast< NLStructuralElement * >( gp->giveElement() );
-    if ( el && el->giveGeometryMode() == 1 ) {
+    if ( el && el->usesDeformationGradient() ) {
         StructuralMaterial :: giveFullVectorFormF( helpVec, FVector, gp->giveMaterialMode() );
         writer.field("F", helpVec);
         StructuralMaterial :: giveFullVectorForm( helpVec, PVector, gp->giveMaterialMode() );

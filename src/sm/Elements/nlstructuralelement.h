@@ -108,6 +108,13 @@ public:
      * 2 - Second Piola-Kirchhoff - Green-Lagrange strain mode with deformation gradient as input (deprecated and not supported)
      */
     int giveGeometryMode() { return nlGeometry; }
+    /**
+     * Whether the statuses of the integration points hold the deformation gradient F and the first Piola-Kirchhoff
+     * stress P (nlGeometry 1 of the formulation with the deformation gradient), rather than the strains and stresses
+     * of the small strains. An element with its own kinematics of large rotations and small strains (e.g. a
+     * corotational beam) keeps its strains and stresses and returns false.
+     */
+    virtual bool usesDeformationGradient() const { return nlGeometry == 1; }
     /// Whether the engineering model uses the updated Lagrangian formulation (AL: Cauchy stress, dC/de and the initial
     /// stress matrix at large deformations) instead of the total Lagrangian one (first Piola-Kirchhoff stress, dP/dF).
     bool isUpdatedLagrangian() const;

@@ -1,0 +1,45 @@
+libeam2dnl_corot01.out
+LIBeam2dNL with nlgeo 1 (corotational): a cantilever rolled up into a circle by an end moment (NAFEMS NL5)
+# A cantilever of length 3.2 (E = 210e9, A = 0.01, I = 8.333e-6, EI = 1.75e6), clamped at node 1, with the end moment
+# M = 2 pi EI / L at node 2 applied in 4 steps; 4 elements. A constant moment bends each element to the same
+# curvature, so the chords form a regular polygon: at M / 2 (step 2) a half of it, the tip at u = -L, at M (step 4)
+# the full polygon, the tip back at the clamp (u = -L, w = 0) with the rotation 2 pi. The element was linear with
+# nlgeo 0, and aborted with nlgeo 1 ("method not implemented", computeBHmatrixAt).
+StaticStructural nsteps 4 deltat 1.0 rtolf 1e-10 atolf 1e-4 maxiter 30 manrmsteps 1 nmodules 1
+errorcheck
+domain 2dBeam
+OutputManager tstep_all dofman_all element_all
+ndofman 5 nelem 4 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 2 nset 3
+node 1 coords 3 0.0 0 0
+node 2 coords 3 0.8 0 0
+node 3 coords 3 1.6 0 0
+node 4 coords 3 2.4000000000000004 0 0
+node 5 coords 3 3.2 0 0
+libeam2dNL 1 nodes 2 1 2 nlgeo 1
+libeam2dNL 2 nodes 2 2 3 nlgeo 1
+libeam2dNL 3 nodes 2 3 4 nlgeo 1
+libeam2dNL 4 nodes 2 4 5 nlgeo 1
+SimpleCS 1 area 0.01 Iy 8.33333333333e-06 beamShearCoeff 0.833333 material 1 set 1
+IsoLE 1 d 0 E 210e9 n 0 tAlpha 0
+BoundaryCondition 1 loadTimeFunction 2 dofs 3 1 3 5 values 3 0 0 0 set 2
+NodalLoad 2 loadTimeFunction 1 dofs 1 5 components 1 3436116.964862461 set 3
+PiecewiseLinFunction 1 t 2 0 4 f(t) 2 0 1
+ConstantFunction 2 f(t) 1.0
+Set 1 allElements
+Set 2 nodes 1 1
+Set 3 nodes 1 5
+#%BEGIN_CHECK% tolerance 1.e-8
+#NODE tStep 2 number 5 dof 1 unknown d value -3.20000000e+00
+#NODE tStep 2 number 5 dof 3 unknown d value -2.09050074e+00
+#NODE tStep 2 number 5 dof 5 unknown d value 3.14159265e+00
+#NODE tStep 4 number 5 dof 1 unknown d value -3.20000000e+00
+#NODE tStep 4 number 5 dof 3 unknown d value 5.08547720e-19
+#NODE tStep 4 number 5 dof 5 unknown d value 6.28318531e+00
+#NODE tStep 4 number 3 dof 1 unknown d value -1.60000000e+00
+#NODE tStep 4 number 3 dof 3 unknown d value -1.13137085e+00
+#NODE tStep 4 number 3 dof 5 unknown d value 3.14159265e+00
+#ELEMENT tStep 4 number 1 gp 1 keyword 8 component 2 value 1.963495408494e+00
+#ELEMENT tStep 4 number 1 gp 1 keyword 8 component 1 value 0.
+#ELEMENT tStep 4 number 4 gp 1 keyword 8 component 2 value 1.963495408494e+00
+#ELEMENT tStep 4 number 4 gp 1 keyword 8 component 1 value 0.
+#%END_CHECK%
