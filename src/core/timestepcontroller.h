@@ -119,14 +119,16 @@ public:
     
     void initializeFrom(const std::shared_ptr<InputRecord> &ir);
     /**
-     * Stores receiver state to output stream.
+     * Stores the state of the receiver that changes during the analysis: the time increments of the meta steps
+     * (reduced or adapted). Called by EngngModel::saveContext.
      * @param stream Output stream.
      * @exception ContextIOERR If error encountered.
      */
     void saveContext(DataStream &stream);
     /**
-     * Restores the receiver state previously written in stream.
+     * Restores the time increments of the meta steps written by saveContext.
      * @see saveContext member function.
+     * @exception ContextIOERR If error encountered, or if the number of meta steps differs from the input.
      */
     void restoreContext(DataStream &stream);
     /** Synchronizes controller-owned steps from the engineering-model context. */

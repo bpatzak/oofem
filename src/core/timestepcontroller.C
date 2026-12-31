@@ -63,14 +63,39 @@ TimeStepController :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
 void
 TimeStepController :: saveContext(DataStream &stream)
 {
-
+    // the time increments of the meta steps: the reduction and the adaptation of the step change them during the
+    // analysis (MetaStep::reduceTimeStep, adaptTimeStep), and the next step is taken with them; the rest of a meta
+    // step is the input
+    int n = ( int ) metaStepList.size();
+    if ( !stream.write(n) ) {
+        THROW_CIOERR(CIO_IOERR);
+    }
+    for ( auto &mStep : metaStepList ) {
+        double dt = mStep.giveDeltaT();
+        if ( !stream.write(dt) ) {
+            THROW_CIOERR(CIO_IOERR);
+        }
+    }
 }
 
 
 void
 TimeStepController :: restoreContext(DataStream &stream)
 {
-
+    int n;
+    if ( !stream.read(n) ) {
+        THROW_CIOERR(CIO_IOERR);
+    }
+    if ( n != ( int ) metaStepList.size() ) {
+        THROW_CIOERRM(CIO_BADVERSION, "the number of meta steps differs from the input (or the context file was written by an older version)");
+    }
+    for ( auto &mStep : metaStepList ) {
+        double dt;
+        if ( !stream.read(dt) ) {
+            THROW_CIOERR(CIO_IOERR);
+        }
+        mStep.setDeltaT(dt);
+    }
 }
 
 void

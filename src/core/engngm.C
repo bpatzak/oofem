@@ -2447,6 +2447,7 @@ void EngngModel :: saveContext(DataStream &stream, ContextMode mode)
     }
 
     giveCurrentStep()->saveContext(stream);
+    timeStepController->saveContext(stream);
 
     if ( !stream.write(numberOfEquations) ) {
         THROW_CIOERR(CIO_IOERR);
@@ -2513,6 +2514,7 @@ void EngngModel :: restoreContext(DataStream &stream, ContextMode mode)
     }
 
     currentStep->restoreContext(stream);
+    timeStepController->restoreContext(stream);
 
     // this->updateAttributes (currentStep);
 
@@ -2525,6 +2527,9 @@ void EngngModel :: restoreContext(DataStream &stream, ContextMode mode)
 
     previousStep = std::make_unique<TimeStep>(istep - 1, this, pmstep, currentStep->giveTargetTime ( ) - currentStep->giveTimeIncrement(),
                                 currentStep->giveTimeIncrement(), currentStep->giveSolutionStateCounter() - 1);
+    // the models that take their steps from the time step controller (StaticStructural, NonStationaryMPMSProblem:
+    // giveCurrentStep) continue from the restored steps
+    timeStepController->restoreStepState(*currentStep, *previousStep);
 
     // restore numberOfEquations and domainNeqs array
     if ( !stream.read(numberOfEquations) ) {

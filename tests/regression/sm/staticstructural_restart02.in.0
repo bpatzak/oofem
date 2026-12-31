@@ -1,0 +1,46 @@
+staticstructural_restart02.out.0
+StaticStructural: restart of an analysis with time step reduction
+# The deck of timestepreduction (Ogden material, finalt 0.1, deltat 1 reduced by ncrf 0.2 to 0.04, the last step 0.02
+# up to finalt). Run by staticstructural_restart02.sh: a full run that saves the context of every step (-c), then a
+# run restarted from step 1 (-r 1). The reduced time increment was not in the context: the restarted run went on with
+# the deltat of the input (step 2 to t = 1.04, past finalt) and reported nothing. Both runs check step 3 (values of
+# the full run); the time increments and the solver iterations of the restarted run must be those of the full run.
+###########################################
+StaticStructural finalt 0.1 treductiontype "SimpleReduction" deltat 1 rtolf 1e-8 MaxIter 6 dTmax 2 dTmin 0.01 stiffmode 0 manrmsteps 1 ncrf 0.2 nmodules 1
+errorcheck
+###########################################
+Domain 3d
+OutputManager tstep_all dofman_all element_all
+###################################################################
+ndofman 4 nelem 1 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 2 nset 3
+#########################---Nodes---###############################
+node    1   coords 2   0.0      0.0
+node    2   coords 2   1.0    	0.0
+node    3   coords 2   1.0    	1.0
+node    4   coords 2   0.0      1.0
+########################---Elements---#############################
+quad1PlaneStrain 1 nodes 4 1 2 3 4 mat 1 crossSect 1 nlgeo 1
+####################---Cross-Sections---###########################
+SimpleCS 1 thick 1.0 set 1 material 1
+#######################---Materials---#############################
+OgdenCompressibleMat 1 d 1  alpha 1 2 mu 1 20  K 10
+#######################---Boundary cond.---########################
+BoundaryCondition 1 loadTimeFunction 1 dofs 2 1 2 values 2 0 0 set 2
+BoundaryCondition 2 loadTimeFunction 2 dofs 1 2 values 1 10.0 set 3
+#######################---Time functions---########################
+ConstantFunction 1 f(t) 1.0
+PiecewiseLinFunction 2 nPoints 3 t 3 -1 0. 2000. f(t) 3 0. 1 2001.
+###########################---Sets---##############################
+Set 1 elementranges {(1 1)}
+Set 2 nodes 2 1 2
+Set 3 nodes 2 3 4
+###################################################################
+#%BEGIN_CHECK% tolerance 1.e-6
+#REACTION tStep 3 number 1 dof 1 value 9.45981765e+00
+#REACTION tStep 3 number 1 dof 2 value -7.24502391e+00
+#NODE tStep 3 number 3 dof 1 unknown d value 3.72719196e+00
+#ELEMENT tStep 3 number 1 gp 1 keyword 91 component 1 value 6.87908724e+00
+#ELEMENT tStep 3 number 1 gp 1 keyword 91 component 6 value 2.15189528e+00
+#ELEMENT tStep 3 number 1 gp 1 keyword 92 component 1 value 3.60486775e+00
+#ELEMENT tStep 3 number 1 gp 1 keyword 92 component 3 value -2.40679102e+01
+#%END_CHECK%
