@@ -475,8 +475,8 @@ LIBeam3dNL::computeLength()
 
 void
 LIBeam3dNL::computeLumpedMassMatrix(FloatMatrix &answer, TimeStep *tStep)
-// Returns the lumped mass matrix of the receiver. This expression is
-// valid in both local and global axes.
+// Returns the lumped mass matrix of the receiver in global axes: half of the mass and of the rotary inertia of the
+// element at each node.
 {
     GaussPoint *gp = integrationRulesArray [ 0 ]->getIntegrationPoint(0);
     double density = this->giveStructuralCrossSection()->give('d', gp);
@@ -486,15 +486,22 @@ LIBeam3dNL::computeLumpedMassMatrix(FloatMatrix &answer, TimeStep *tStep)
     answer.at(1, 1) = answer.at(2, 2) = answer.at(3, 3) = halfMass;
     answer.at(7, 7) = answer.at(8, 8) = answer.at(9, 9) = halfMass;
 
-    double Irr, Iy, Iz;
-    Iy   = this->giveCrossSection()->give(CS_InertiaMomentY, gp);
-    Iz   = this->giveCrossSection()->give(CS_InertiaMomentZ, gp);
-    Irr  = Iy + Iz;
-
-    halfMass   = density * this->computeLength() / 2.;
-    answer.at(4, 4) = answer.at(10, 10) = Irr * halfMass;
-    answer.at(5, 5) = answer.at(11, 11) = Iy * halfMass;
-    answer.at(6, 6) = answer.at(12, 12) = Iz * halfMass;
+    // the rotary inertia rho l / 2 (Iy + Iz, Iy, Iz) about the local axes, which the global rotations see as T J T^T
+    // (T = tc, the triad of the last equilibrium, columns the local axes); J on the global rotations as they are holds
+    // only for a beam along the global axes
+    const double Iy = this->giveCrossSection()->give(CS_InertiaMomentY, gp);
+    const double Iz = this->giveCrossSection()->give(CS_InertiaMomentZ, gp);
+    const double J[ 3 ] = { ( Iy + Iz ), Iy, Iz };
+    const double halfRotMass = density * this->computeLength() / 2.;
+    for ( int i = 1; i <= 3; i++ ) {
+        for ( int j = 1; j <= 3; j++ ) {
+            double m = 0.;
+            for ( int k = 1; k <= 3; k++ ) {
+                m += tc.at(i, k) * J [ k - 1 ] * tc.at(j, k);
+            }
+            answer.at(3 + i, 3 + j) = answer.at(9 + i, 9 + j) = halfRotMass * m;
+        }
+    }
 }
 
 

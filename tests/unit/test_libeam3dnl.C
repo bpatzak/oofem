@@ -236,3 +236,71 @@ TEST_CASE("LIBeam3dNL2: the curvature is that of the rotations exp(S(theta(s)))"
         CHECK(std::fabs(strain [ 3 + i ] - kappa [ i ]) < 1.e-8);
     }
 }
+
+namespace {
+/**
+ * The lumped mass matrix of one beam (element keyword) from (0, 0, 0) to (1.2, 0.3, 0.5), density 7800, and its local
+ * coordinate system (rows the local axes), in the initial state.
+ */
+void lumpedMass(const std::string &element, FloatMatrix &M, FloatMatrix &lcs)
+{
+    std::ostringstream s;
+    s << "libeam3dnl mass\nLinearStatic nsteps 1\ndomain 3d\nOutputManager\n"
+      << "ndofman 3 nelem 1 ncrosssect 1 nmat 1 nbc 0 nic 0 nltf 1 nset 1\n"
+      << "node 1 coords 3 0. 0. 0.\nnode 2 coords 3 1.2 0.3 0.5\nnode 3 coords 3 0. 1. 0.\n"
+      << element << " 1 nodes 2 1 2 refnode 3\n"
+      << "SimpleCS 1 area 0.01 Iy 8.e-6 Iz 5.e-6 Ik 1.e-5 beamShearCoeff 0.833333 material 1 set 1\n"
+      << "IsoLE 1 d 7800. E 210e9 n 0.3 tAlpha 0.\n"
+      << "ConstantFunction 1 f(t) 1.0\nSet 1 elements 1 1\n";
+    Model m;
+    static const auto processTag = std::random_device {}();
+    static int count = 0;
+    const std::string base = "oofem_test_libeam3dnl_mass_" + std::to_string(processTag) + "_" + std::to_string(++count);
+    m.in = std::filesystem::temp_directory_path() / ( base + ".in" );
+    m.out = std::filesystem::temp_directory_path() / ( base + ".out" );
+    {
+        std::ofstream file(m.in);
+        file << m.out.string() << "\n" << s.str();
+    }
+    OOFEMTXTDataReader dr(m.in.string() );
+    m.problem = InstanciateProblem(dr, _processor, 0);
+    m.problem->checkProblemConsistency();
+    m.problem->init();
+    TimeStep *tStep = m.problem->giveNextStep();
+    Element *e = m.problem->giveDomain(1)->giveElement(1);
+    e->giveCharacteristicMatrix(M, LumpedMassMatrix, tStep);
+    e->giveLocalCoordinateSystem(lcs);
+}
+}
+
+TEST_CASE("The rotational mass of libeam3dnl and libeam3dnl2 in global axes", "[libeam3dnl]")
+{
+    // half of the element: the translational mass rho A l / 2 at each node, and the rotary inertia rho l / 2 times
+    // (Iy + Iz, Iy, Iz) about the local axes, which the global rotations see as T J T^T (T the triad, columns the
+    // local axes). libeam3dnl put J on the global rotations as they were (right for a beam along the global axes
+    // only), libeam3dnl2 had no rotary inertia
+    const double l = std::sqrt(1.2 * 1.2 + 0.3 * 0.3 + 0.5 * 0.5), rho = 7800.;
+    const double mt = rho * 0.01 * l / 2., mr = rho * l / 2.;
+    const FloatArrayF< 3 > J = { 8.e-6 + 5.e-6, 8.e-6, 5.e-6 };
+    for ( const std::string element : { "libeam3dnl", "libeam3dnl2" } ) {
+        CAPTURE(element);
+        FloatMatrix M, lcs;
+        lumpedMass(element, M, lcs);
+        REQUIRE(M.giveNumberOfRows() == 12);
+        for ( int node = 0; node < 2; node++ ) {
+            const int t = 6 * node, r = 6 * node + 3;
+            for ( int i = 1; i <= 3; i++ ) {
+                for ( int j = 1; j <= 3; j++ ) {
+                    double expected = 0.;
+                    for ( int k = 1; k <= 3; k++ ) {
+                        expected += lcs.at(k, i) * J.at(k) * lcs.at(k, j);
+                    }
+                    CHECK(std::fabs(M.at(r + i, r + j) - mr * expected) <= 1.e-12 * mr * J.at(1) );
+                    CHECK(std::fabs(M.at(t + i, t + j) - ( i == j ? mt : 0. ) ) <= 1.e-14 * mt);
+                    // no coupling of translations and rotations
+                    CHECK(M.at(t + i, r + j) == 0.);
+                }
+            }
+        }
+    }
+}

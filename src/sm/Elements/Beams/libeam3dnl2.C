@@ -118,6 +118,9 @@ LIBeam3dNL2::updateTempQuaternion(TimeStep *tStep)
             tempQ.at(2) = q.at(4) * q2.at(2) + q2.at(4) * q.at(2) - ( q.at(3) * q2.at(1) - q.at(1) * q2.at(3) );
             tempQ.at(3) = q.at(4) * q2.at(3) + q2.at(4) * q.at(3) - ( q.at(1) * q2.at(2) - q.at(2) * q2.at(1) );
             tempQ.at(4) = q.at(4) * q2.at(4) - ( q.at(1) * q2.at(1) + q.at(2) * q2.at(2) + q.at(3) * q2.at(3) );
+            // the product of unit quaternions is a unit one up to rounding, which accumulates over the steps; the
+            // rotation matrix of computeRotMtrxFromQuaternion is orthogonal only for a unit quaternion
+            tempQ.times(1. / tempQ.computeNorm() );
         } else {
             tempQ = q;
         }
@@ -412,8 +415,8 @@ LIBeam3dNL2::computeLength()
 
 void
 LIBeam3dNL2::computeLumpedMassMatrix(FloatMatrix &answer, TimeStep *tStep)
-// Returns the lumped mass matrix of the receiver. This expression is
-// valid in both local and global axes.
+// Returns the lumped mass matrix of the receiver in global axes: half of the mass and of the rotary inertia of the
+// element at each node.
 {
     GaussPoint *gp = integrationRulesArray [ 0 ]->getIntegrationPoint(0);
     double density = this->giveStructuralCrossSection()->give('d', gp);
@@ -422,6 +425,24 @@ LIBeam3dNL2::computeLumpedMassMatrix(FloatMatrix &answer, TimeStep *tStep)
     answer.zero();
     answer.at(1, 1) = answer.at(2, 2) = answer.at(3, 3) = halfMass;
     answer.at(7, 7) = answer.at(8, 8) = answer.at(9, 9) = halfMass;
+
+    // the rotary inertia rho l / 2 (Iy + Iz, Iy, Iz) about the local axes, which the global rotations see as T J T^T
+    // (T the triad of the last equilibrium, from the quaternion q, columns the local axes)
+    FloatMatrix T;
+    this->computeRotMtrxFromQuaternion(T, this->q);
+    const double Iy = this->giveCrossSection()->give(CS_InertiaMomentY, gp);
+    const double Iz = this->giveCrossSection()->give(CS_InertiaMomentZ, gp);
+    const double J[ 3 ] = { ( Iy + Iz ), Iy, Iz };
+    const double halfRotMass = density * this->computeLength() / 2.;
+    for ( int i = 1; i <= 3; i++ ) {
+        for ( int j = 1; j <= 3; j++ ) {
+            double m = 0.;
+            for ( int k = 1; k <= 3; k++ ) {
+                m += T.at(i, k) * J [ k - 1 ] * T.at(j, k);
+            }
+            answer.at(3 + i, 3 + j) = answer.at(9 + i, 9 + j) = halfRotMass * m;
+        }
+    }
 }
 
 

@@ -200,7 +200,10 @@ features are summarized in :numref:`libeam3dnlsummary`.
    |                          | nonsymmetric sparse matrix (e.g. smtype 1), as a symmetric one keeps only a part of it and   |
    |                          | Newton-Raphson does not converge. The strains and forces of the integration point (output,   |
    |                          | IST_BeamStrainCurvatureTensor, IST_BeamForceMomentTensor) are in the local axes of the       |
-   |                          | current triad.                                                                               |
+   |                          | current triad. The mass matrix is lumped: half of the mass rho A l and of the rotary inertia |
+   |                          | rho l (Iy + Iz, Iy, Iz) about the local axes at each node, the inertia in the global axes    |
+   |                          | through the triad of the last equilibrium (a 3x3 block for the rotations of a node; the      |
+   |                          | explicit solvers nldeidynamic and deidynamic use only its diagonal).                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | CS properties            | Area, inertia moments along y and z (:param:`iy`, :param:`iz`), torsion constant             |
    |                          | (:param:`ik`) and the shear coefficient (:param:`beamshearcoeff`) should be specified.       |
