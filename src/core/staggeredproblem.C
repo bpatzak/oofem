@@ -154,6 +154,10 @@ StaggeredProblem :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
     }
 
 
+    // EngngModel::initializeFrom is called only with deltat or prescribedtimes, so its flag is read here for all
+    // cases: a slave (or the coupling of FluidStructureProblem) that does not converge is an error
+    this->stopOnNonConvergence = ir->hasField(_IFT_EngngModel_stopOnNonConvergence);
+
     IR_GIVE_OPTIONAL_FIELD(ir, stepMultiplier, _IFT_StaggeredProblem_stepmultiplier);
     if ( stepMultiplier < 0 ) {
         throw ValueInputException(ir, _IFT_StaggeredProblem_stepmultiplier, "stepMultiplier must be > 0");

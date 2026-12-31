@@ -240,3 +240,71 @@ TEST_CASE("A slave of a staggered problem that does not converge", "[nonconverge
     CHECK(end.error);
     CHECK_FALSE(end.escaped);
 }
+
+namespace {
+/**
+ * Runs a staggered problem whose time steps are those of its first slave (timeDefinedByProb 1; EngngModel's
+ * initializeFrom is not called then, and its stoponnonconvergence was ignored) and whose slaves are the cantilever of
+ * runs with too few iterations and under a small moment; true when it ends normally, false when it stops with an
+ * error of the non-convergence report.
+ */
+bool runsStaggeredTimeDefinedByProb(const std::string &masterFlag)
+{
+    const double M = 2. * M_PI * 210e9 * 8.33333333333e-06 / 3.2;
+    static const auto processTag = std::random_device {}();
+    static int count = 0;
+    const std::string base = "oofem_test_nonconvergence_tp_" + std::to_string(processTag) + "_" + std::to_string(++count);
+    const auto dir = std::filesystem::temp_directory_path();
+    const auto master = dir / ( base + ".in" ), slave = dir / ( base + "_slave.in" ), slave2 = dir / ( base + "_slave2.in" );
+    const auto masterOut = dir / ( base + ".out" ), slaveOut = dir / ( base + "_slave.out" ), slave2Out = dir / ( base + "_slave2.out" );
+    auto writeSlave = [ & ](const std::filesystem::path &file, const std::filesystem::path &out, int maxiter, double moment) {
+        std::ofstream f(file);
+        f.precision(17);
+        f << out.string() << "\nslave\nStaticStructural nsteps 1 deltat 1.0 rtolf 1e-10 maxiter " << maxiter
+          << " manrmsteps 1 nmodules 0\ndomain 2dBeam\nOutputManager\n"
+          << "ndofman 5 nelem 4 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 2 nset 3\n";
+        for ( int i = 0; i < 5; i++ ) {
+            f << "node " << i + 1 << " coords 3 " << 0.8 * i << " 0. 0.\n";
+        }
+        for ( int i = 0; i < 4; i++ ) {
+            f << "libeam2dNL " << i + 1 << " nodes 2 " << i + 1 << " " << i + 2 << " nlgeo 1\n";
+        }
+        f << "SimpleCS 1 area 0.01 Iy 8.33333333333e-06 beamShearCoeff 0.833333 material 1 set 1\n"
+          << "IsoLE 1 d 0. E 210e9 n 0. tAlpha 0.\n"
+          << "BoundaryCondition 1 loadTimeFunction 2 dofs 3 1 3 5 values 3 0. 0. 0. set 2\n"
+          << "NodalLoad 2 loadTimeFunction 1 dofs 1 5 components 1 " << moment << " set 3\n"
+          << "PiecewiseLinFunction 1 t 2 0. 1. f(t) 2 0. 1.\nConstantFunction 2 f(t) 1.0\n"
+          << "Set 1 allElements\nSet 2 nodes 1 1\nSet 3 nodes 1 5\n";
+    };
+    writeSlave(slave, slaveOut, 3, M);
+    writeSlave(slave2, slave2Out, 30, 1000.);
+    {
+        std::ofstream f(master);
+        f << masterOut.string() << "\nstaggered\nStaggeredProblem nsteps 1 timeDefinedByProb 1 prob1 \"" << slave.string()
+          << "\" prob2 \"" << slave2.string() << "\" " << masterFlag << "\n";
+    }
+    bool normal = false;
+    try {
+        OOFEMTXTDataReader dr(master.string() );
+        auto problem = InstanciateProblem(dr, _processor, 0);
+        problem->checkProblemConsistency();
+        problem->init();
+        problem->solveYourself();
+        normal = true;
+    } catch ( const RuntimeException &e ) {
+        // only the error of the non-convergence report counts as the expected end
+        CHECK(std::string( e.what() ).find("stoponnonconvergence") != std::string::npos);
+    }
+    std::error_code ec;
+    for ( const auto &p : { master, slave, slave2, masterOut, slaveOut, slave2Out } ) {
+        std::filesystem::remove(p, ec);
+    }
+    return normal;
+}
+}
+
+TEST_CASE("stoponnonconvergence of a staggered problem with the time steps of a slave", "[nonconvergence]")
+{
+    CHECK(runsStaggeredTimeDefinedByProb("") );
+    CHECK_FALSE(runsStaggeredTimeDefinedByProb("stoponnonconvergence") );
+}
