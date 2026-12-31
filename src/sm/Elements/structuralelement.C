@@ -507,8 +507,10 @@ void StructuralElement :: computeBoundaryEdgeLoadVector(FloatArray &answer, Boun
     }
 
     FloatMatrix n, T;
-    FloatArray force;
+    FloatArray force, n_vec;
     Coordinates globalIPcoords;
+    const bool interpolation2d = fei->giveNsd(this->giveGeometryType() ) == 2;
+    const IntArray eNodes = interpolation2d ? this->giveBoundaryEdgeNodes(boundary) : IntArray();
 
     std :: unique_ptr< IntegrationRule >iRule(this->giveBoundaryEdgeIntegrationRule(load->giveApproxOrder(), boundary) );
 
@@ -518,7 +520,23 @@ void StructuralElement :: computeBoundaryEdgeLoadVector(FloatArray &answer, Boun
         if ( load->giveFormulationType() == Load :: FT_Entity ) {
             load->computeValueAt(force, tStep, lcoords, mode);
         } else {
-            fei->boundaryEdgeLocal2Global(globalIPcoords, boundary, lcoords, FEIElementGeometryWrapper(this) );
+            if ( interpolation2d ) {
+                fei->boundaryEdgeEvalN(n_vec, boundary, lcoords, FEIElementGeometryWrapper(this) );
+            }
+            if ( interpolation2d && n_vec.giveSize() == eNodes.giveSize() ) {
+                // the edge mapping of a 2D interpolation is in its x, y only (a shell out of the global x-y plane, or
+                // a warped one, lost the rest), and the line interpolations of 2D bars and beams have none (the point
+                // was the origin): the point in 3D from the coordinates of the edge nodes (isoparametric)
+                globalIPcoords = Coordinates { 0., 0., 0. };
+                for ( int i = 1; i <= eNodes.giveSize(); i++ ) {
+                    const auto &x = this->giveNode( eNodes.at(i) )->giveCoordinates();
+                    for ( int j = 1; j <= std::min(3, x.giveSize() ); j++ ) {
+                        globalIPcoords.at(j) += n_vec.at(i) * x.at(j);
+                    }
+                }
+            } else {
+                fei->boundaryEdgeLocal2Global(globalIPcoords, boundary, lcoords, FEIElementGeometryWrapper(this) );
+            }
             load->computeValueAt(force, tStep, globalIPcoords, mode);
         }
 

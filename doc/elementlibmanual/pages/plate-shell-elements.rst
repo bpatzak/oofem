@@ -765,6 +765,8 @@ summarized in :numref:`mitc4shellsummary`.
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/mitc4_curvature01.in>`_       |
    |                          | `sm/mitc4_curved03.in                                                                        |
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/mitc4_curved03.in>`_          |
+   |                          | `sm/mitc4_edgeload02.in                                                                      |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/mitc4_edgeload02.in>`_        |
    +--------------------------+----------------------------------------------------------------------------------------------+
 
 Sub-soil Elements
