@@ -30,12 +30,12 @@ NodalLoad 2 loadTimeFunction 1 dofs 2 1 2 components 2 1. 0.5 set 3
 ConstantFunction 1 f(t) 1.0
 
 #%BEGIN_CHECK%
-#NODE tStep 2 number 9 dof 1 unknown d value 3.04881254e-02 tolerance 3e-08
-#NODE tStep 4 number 9 dof 1 unknown d value 6.87400890e-02 tolerance 7e-08
-#NODE tStep 4 number 9 dof 1 unknown v value 6.81610924e-01 tolerance 7e-07
-#NODE tStep 4 number 9 dof 1 unknown a value 1.73720553e+01 tolerance 2e-05
+#NODE tStep 2 number 9 dof 1 unknown d value 3.04880793e-02 tolerance 3e-08
+#NODE tStep 4 number 9 dof 1 unknown d value 6.87397554e-02 tolerance 7e-08
+#NODE tStep 4 number 9 dof 1 unknown v value 6.81609597e-01 tolerance 7e-07
+#NODE tStep 4 number 9 dof 1 unknown a value 1.73732800e+01 tolerance 2e-05
 #NODE tStep 4 number 10 dof 2 unknown d value 4.97719557e-02 tolerance 5e-08
-#ELEMENT tStep 4 number 1 gp 1 keyword 1 component 1 value 1.32590077e-01 tolerance 1e-07
-#REACTION tStep 4 number 1 dof 1 value -3.87225973e-02 tolerance 4e-08
+#ELEMENT tStep 4 number 1 gp 1 keyword 1 component 1 value 1.32600232e-01 tolerance 1e-07
+#REACTION tStep 4 number 1 dof 1 value -3.87228539e-02 tolerance 4e-08
 #%END_CHECK%
 

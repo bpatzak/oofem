@@ -1,0 +1,30 @@
+diidynamic04.out
+DIIDynamic: a spring-mass system with stiffness proportional damping, three-point backward Euler
+# A massless bar (k = EA / L = 100) with a point mass m = 1 at node 2 (lumpedmass), free vibration from u0 = 0.01,
+# v0 = 0, a0 = -k u0 / m, damping C = delta K (delta = 0.01), dt = 0.05: the first step two-point backward
+# (v = (u1 - u) / dt, a = (u1 - u) / dt^2 - v / dt), then three-point (v = (3 u1 - 4 u + u_prev) / (2 dt),
+# a = 2 / dt^2 (u1 - u) - 2 / dt v). The reference values are those of these formulas for m a + c v + k u = 0,
+# computed independently; the damping delta K lacked the term of u_prev in the right-hand side (DIIDynamic used the
+# coefficient a6, zero for this scheme, instead of a11), a 5 % error here.
+DIIDynamic nsteps 5 deltat 0.05 ddtscheme 0 eta 0.0 delta 0.01 nmodules 1
+errorcheck
+domain 1dTruss
+OutputManager tstep_all dofman_all
+ndofman 2 nelem 2 ncrosssect 1 nmat 1 nbc 1 nic 1 nltf 1 nset 3
+node 1 coords 3 0. 0. 0.
+node 2 coords 3 1. 0. 0.
+truss1d 1 nodes 2 1 2
+lumpedmass 2 nodes 1 2 dofs 1 1 components 1 1.0
+SimpleCS 1 area 1. material 1 set 1
+IsoLE 1 d 0. E 100.0 n 0.2 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 1 values 1 0. set 2
+InitialCondition 1 conditions 3 u 0.01 v 0. a -1.0 dofs 1 1 set 3
+ConstantFunction 1 f(t) 1.0
+Set 1 elements 2 1 2
+Set 2 nodes 1 1
+Set 3 nodes 1 2
+#%BEGIN_CHECK% tolerance 1.e-10
+#NODE tStep 1 number 2 dof 1 unknown d value 8.076923076923e-03
+#NODE tStep 2 number 2 dof 1 unknown d value 5.533498759305e-03
+#NODE tStep 5 number 2 dof 1 unknown d value -3.445824262119e-03
+#%END_CHECK%

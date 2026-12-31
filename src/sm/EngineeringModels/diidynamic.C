@@ -317,11 +317,13 @@ void DIIDynamic :: solveYourselfAt(TimeStep *tStep)
     help.zero();
 
     if ( delta != 0 ) {
+        // the damping delta K times the known part of the velocity,
+        // v = a1 (u - u_n) - (a4 v_n + a5 a_n + a11 (u_n - u_{n-1})), as in the mass proportional term above
         for ( int i = 1; i <= neq; i++ ) {
             help.at(i) = delta * ( a1 * previousDisplacementVector.at(i)
                                   + a4 * previousVelocityVector.at(i)
                                   + a5 * previousAccelerationVector.at(i)
-                                  + a6 * previousIncrementOfDisplacement.at(i) );
+                                  + a11 * previousIncrementOfDisplacement.at(i) );
         }
         dampingStiffnessMatrix->times(help, rhs2);
 
