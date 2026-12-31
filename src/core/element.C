@@ -98,6 +98,11 @@ Element :: Element(int n, Domain *aDomain) :
     material           = 0;
     numberOfDofMans    = 0;
     activityTimeFunction = 0;
+    // set also for the elements made in the code (e.g. by the remeshing of PFEM), which initializeFrom does not see:
+    // the label is the number (the input reader sets it to the number of the record), as in DofManager
+    globalNumber       = n;
+    numberOfGaussPoints = 0;
+    parallel_mode      = Element_local;
 }
 
 

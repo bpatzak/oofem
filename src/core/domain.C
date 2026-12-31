@@ -444,8 +444,22 @@ Domain::giveContactSurface(int n)
 
 
 
-void Domain :: resizeDofManagers(int _newSize) { dofManagerList.resize(_newSize); }
-void Domain :: resizeElements(int _newSize) { elementList.resize(_newSize); }
+// the labels of the removed components leave the maps of the labels (a domain remeshed to fewer elements, as in PFEM,
+// would otherwise map them to places beyond the list)
+void Domain :: resizeDofManagers(int _newSize)
+{
+    dofManagerList.resize(_newSize);
+    for ( auto it = dofmanGlobal2LocalMap.begin(); it != dofmanGlobal2LocalMap.end(); ) {
+        it = it->second > _newSize ? dofmanGlobal2LocalMap.erase(it) : std::next(it);
+    }
+}
+void Domain :: resizeElements(int _newSize)
+{
+    elementList.resize(_newSize);
+    for ( auto it = elementGlobal2LocalMap.begin(); it != elementGlobal2LocalMap.end(); ) {
+        it = it->second > _newSize ? elementGlobal2LocalMap.erase(it) : std::next(it);
+    }
+}
 void Domain :: resizeCrossSectionModels(int _newSize) { crossSectionList.resize(_newSize); }
 void Domain :: resizeMaterials(int _newSize) { materialList.resize(_newSize); }
 void Domain :: resizeNonlocalBarriers(int _newSize) { nonlocalBarrierList.resize(_newSize); }

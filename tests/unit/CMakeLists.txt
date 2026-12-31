@@ -774,6 +774,30 @@ if (USE_SM)
     endforeach ()
 endif ()
 
+
+# Elements made in the code (label, parallel mode) and the map of the element labels of Domain (core; truss1d of sm)
+if (USE_SM)
+    add_executable(test_domainelements test_domainelements.C)
+    target_link_libraries(test_domainelements PRIVATE Catch2::Catch2WithMain liboofem)
+    if (WIN32)
+        add_custom_command(
+            TARGET test_domainelements
+            POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:liboofem>
+                $<TARGET_FILE_DIR:test_domainelements>
+            COMMENT "Copying oofem.dll to test directory to fix Exit code 0xc0000135"
+        )
+    endif()
+    catch_discover_tests(test_domainelements
+        TEST_LIST domainelements_unit_tests
+        PROPERTIES
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
+            LABELS "unit"
+    )
+    oofem_unit_test_labels(domainelements_unit_tests core)
+endif ()
+
 if (USE_AM)
     add_executable(test_amnonconvergence test_amnonconvergence.C)
     target_link_libraries(test_amnonconvergence PRIVATE Catch2::Catch2WithMain liboofem)
@@ -794,4 +818,28 @@ if (USE_AM)
             LABELS "unit"
     )
     oofem_unit_test_labels(amnonconvergence_unit_tests am)
+endif ()
+
+if (USE_PFEM AND USE_FM AND USE_SM)
+    add_executable(test_fsinonconvergence test_fsinonconvergence.C)
+    target_link_libraries(test_fsinonconvergence PRIVATE Catch2::Catch2WithMain liboofem)
+    # the test reads the input files of the benchmark fmpfem/pfemStructureInteraction
+    target_compile_definitions(test_fsinonconvergence PRIVATE OOFEM_TEST_SOURCE_DIR="${oofem_SOURCE_DIR}")
+    if (WIN32)
+        add_custom_command(
+            TARGET test_fsinonconvergence
+            POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:liboofem>
+                $<TARGET_FILE_DIR:test_fsinonconvergence>
+            COMMENT "Copying oofem.dll to test directory to fix Exit code 0xc0000135"
+        )
+    endif()
+    catch_discover_tests(test_fsinonconvergence
+        TEST_LIST fsinonconvergence_unit_tests
+        PROPERTIES
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
+            LABELS "unit"
+    )
+    oofem_unit_test_labels(fsinonconvergence_unit_tests fm fmpfem)
 endif ()

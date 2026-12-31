@@ -88,26 +88,20 @@ InteractionPFEMParticle :: givePrescribedUnknownVector(FloatArray &answer, const
 {
     answer.resize( dofIDArry.giveSize() );
 
-
-    FloatArray velocities;
+    // the velocity of the coupled structural node (V_u, V_v, V_w from the velocities of its D_u, D_v, D_w) from the
+    // second iteration of the coupling on; before it, and outside a FluidStructureProblem, the prescribed values
+    // (the answer was indexed by the dof ID, 7 and 8, beyond its size: a heap corruption)
     FluidStructureProblem *fsiProblem = this->giveFluidStructureMasterProblem();
-    if (fsiProblem) {
-        StructuralEngngModel *structuralProblem = this->giveStructuralProblem();
-        if ( structuralProblem ) {
-            int j = 1;
-            if (fsiProblem->giveIterationNumber() < 1) {  
-                for (int dofid: dofIDArry ) {
-                    answer.at(j++) = this->giveDofWithID( dofid )->giveBcValue(mode, stepN);
-                }
-            } else {
-                DofManager *dman = structuralProblem->giveDomain(1)->giveDofManager(coupledNode);
-                //dman->giveUnknownVectorOfType(velocities, VelocityVector, VM_Velocity, stepN);
-                //dman->giveUnknownVector(velocities, dofIDArry, VM_Velocity, stepN);
-                dman->giveCompleteUnknownVector(velocities, VM_Velocity, stepN);
-                for ( int dofid: dofIDArry) {
-                    answer.at(dofid) = velocities.at( dofid );
-                }
-            }
+    StructuralEngngModel *structuralProblem = fsiProblem ? this->giveStructuralProblem() : nullptr;
+    DofManager *dman = structuralProblem && fsiProblem->giveIterationNumber() >= 1 ?
+                       structuralProblem->giveDomain(1)->giveDofManager(coupledNode) : nullptr;
+    int j = 1;
+    for ( int dofid: dofIDArry ) {
+        DofIDItem sid = dofid == V_u ? D_u : dofid == V_v ? D_v : dofid == V_w ? D_w : Undef;
+        if ( dman && sid != Undef ) {
+            answer.at(j++) = dman->giveDofWithID(sid)->giveUnknown(VM_Velocity, stepN);
+        } else {
+            answer.at(j++) = this->giveDofWithID(dofid)->giveBcValue(mode, stepN);
         }
     }
 

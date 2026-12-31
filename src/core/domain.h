@@ -491,9 +491,9 @@ public:
      * @name Advanced domain manipulation methods.
      */
     //@{
-    /// Resizes the internal data structure to accommodate space for _newSize dofManagers.
+    /// Resizes the internal data structure to accommodate space for _newSize dofManagers; the labels of the removed ones are forgotten.
     void resizeDofManagers(int _newSize);
-    /// Resizes the internal data structure to accommodate space for _newSize elements.
+    /// Resizes the internal data structure to accommodate space for _newSize elements; the labels of the removed ones are forgotten.
     void resizeElements(int _newSize);
     /// Resizes the internal data structure to accommodate space for _newSize cross section models.
     void resizeCrossSectionModels(int _newSize);
