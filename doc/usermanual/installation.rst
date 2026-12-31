@@ -210,7 +210,9 @@ directory:
 .. code-block:: bash
 
     $ ctest -j4                # run all tests
-    $ ctest -L sm              # only the structural mechanics tests
+    $ ctest -L sm              # the structural mechanics tests (see below)
+    $ ctest -L unit            # only the unit tests
+    $ ctest -L unit -L sm      # only the unit tests of the sm module
     $ ctest -R beam2d_1        # only tests matching a name
     $ ctest --output-on-failure # show the solver output of failing tests
 
@@ -221,8 +223,15 @@ number of cores, N / 2 tests run at a time and the cores are not
 oversubscribed.
 
 All tests are expected to pass; a failure usually indicates a misconfigured
-third party library. The available labels are ``sm``, ``tm``, ``fm``, ``tmsm``,
-``tmfm``, ``mpm``, ``benchmark`` and ``workflow``.
+third party library. The labels of the regression tests are the modules and
+their couplings (``sm``, ``tm``, ``fm``, ``fmpfem``, ``tmsm``, ``tmfm``,
+``mpm``, ``lm``, ``am``), ``benchmark``, ``workflow`` and ``perf`` (with
+``BUILD_PERF_BENCH``); the modules not configured have no tests. The unit
+tests (Catch2, ``tests/unit``) carry the label ``unit`` and the label of the
+module they test: ``core``, ``sm``, ``tm``, ``mpm`` or ``am``. A label given to
+``-L`` is a regular expression matched anywhere in the labels, so ``-L sm`` also
+selects ``tmsm``; ``-L '^sm$'`` selects the label ``sm`` only, and several
+``-L`` options select the tests that match all of them.
 
 Installation from source - Windows
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

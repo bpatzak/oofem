@@ -1,3 +1,24 @@
+# Labels of the unit tests: "unit" (ctest -L unit runs them all) and the module of the code tested (core, sm, tm, mpm,
+# am), so that ctest -L unit -L sm runs the sm unit tests and ctest -L '^sm$' the sm regression and unit tests.
+#   test_list  the TEST_LIST variable of catch_discover_tests
+#   ARGN       the module label(s)
+# catch_discover_tests hands PROPERTIES through several command lines, which split a list of labels such as
+# "unit;sm" (only "unit" is kept); the labels are therefore set after the discovery, from its TEST_LIST.
+# Call it after catch_discover_tests: the include files run in the order they were added. It replaces the labels (tags
+# given to ctest by ADD_TAGS_AS_LABELS would be lost). Keep LABELS "unit" in the PROPERTIES of catch_discover_tests too:
+# the loop walks a CMake list, and a test name with [, ] or ; would break it, leaving the tests after it with "unit" only.
+function(oofem_unit_test_labels test_list)
+    if (NOT ARGN)
+        message(FATAL_ERROR "oofem_unit_test_labels(${test_list}): the module label is missing")
+    endif ()
+    set(_file "${CMAKE_CURRENT_BINARY_DIR}/${test_list}_labels.cmake")
+    file(WRITE "${_file}"
+        "foreach(_t IN LISTS ${test_list})\n"
+        "    set_tests_properties(\"\${_t}\" PROPERTIES LABELS \"unit;${ARGN}\")\n"
+        "endforeach()\n")
+    set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES "${_file}")
+endfunction()
+
 include(CTest)
 include(Catch)
 
@@ -23,7 +44,7 @@ if (USE_SM)
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
-    set_tests_properties(${concretedpm2_planestress_unit_tests} PROPERTIES LABELS "unit" )
+    oofem_unit_test_labels(concretedpm2_planestress_unit_tests sm)
 
     add_executable(test_misesmatcore test_misesmatcore.C)
     target_link_libraries(test_misesmatcore PRIVATE Catch2::Catch2WithMain liboofem)
@@ -43,7 +64,7 @@ if (USE_SM)
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
-    set_tests_properties(${misesmatcore_unit_tests} PROPERTIES LABELS "unit" )
+    oofem_unit_test_labels(misesmatcore_unit_tests sm)
 endif ()
 
 add_executable(test_floatmatrix_solve test_floatmatrix_solve.C)
@@ -64,7 +85,7 @@ catch_discover_tests(test_floatmatrix_solve
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
         LABELS "unit"
 )
-set_tests_properties(${floatmatrix_solve_unit_tests} PROPERTIES LABELS "unit" )
+oofem_unit_test_labels(floatmatrix_solve_unit_tests core)
 
 if (USE_SM)
     add_executable(test_quad1mindlin test_quad1mindlin.C)
@@ -85,6 +106,7 @@ if (USE_SM)
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
+    oofem_unit_test_labels(quad1mindlin_unit_tests sm)
     add_executable(test_mitc4shell test_mitc4shell.C)
     target_link_libraries(test_mitc4shell PRIVATE Catch2::Catch2WithMain liboofem)
     if (WIN32)
@@ -103,7 +125,7 @@ if (USE_SM)
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
-    set_tests_properties(${quad1mindlin_unit_tests} PROPERTIES LABELS "unit" )
+    oofem_unit_test_labels(mitc4shell_unit_tests sm)
     add_executable(test_libeam2dnl test_libeam2dnl.C)
     target_link_libraries(test_libeam2dnl PRIVATE Catch2::Catch2WithMain liboofem)
     if (WIN32)
@@ -122,6 +144,7 @@ if (USE_SM)
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
+    oofem_unit_test_labels(libeam2dnl_unit_tests sm)
     add_executable(test_libeam3dnl test_libeam3dnl.C)
     target_link_libraries(test_libeam3dnl PRIVATE Catch2::Catch2WithMain liboofem)
     if (WIN32)
@@ -140,6 +163,7 @@ if (USE_SM)
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
+    oofem_unit_test_labels(libeam3dnl_unit_tests sm)
     add_executable(test_nonconvergence test_nonconvergence.C)
     target_link_libraries(test_nonconvergence PRIVATE Catch2::Catch2WithMain liboofem)
     if (WIN32)
@@ -158,6 +182,7 @@ if (USE_SM)
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
+    oofem_unit_test_labels(nonconvergence_unit_tests sm)
 
     add_executable(test_trshell11mass test_trshell11mass.C)
     target_link_libraries(test_trshell11mass PRIVATE Catch2::Catch2WithMain liboofem)
@@ -177,7 +202,7 @@ if (USE_SM)
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
-    set_tests_properties(${trshell11mass_unit_tests} PROPERTIES LABELS "unit" )
+    oofem_unit_test_labels(trshell11mass_unit_tests sm)
 
     add_executable(test_surfaceload test_surfaceload.C)
     target_link_libraries(test_surfaceload PRIVATE Catch2::Catch2WithMain liboofem)
@@ -197,7 +222,7 @@ if (USE_SM)
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
-    set_tests_properties(${surfaceload_unit_tests} PROPERTIES LABELS "unit" )
+    oofem_unit_test_labels(surfaceload_unit_tests sm)
 endif()
 
 add_executable(test_floatmatrix_jaco test_floatmatrix_jaco.C)
@@ -218,7 +243,7 @@ catch_discover_tests(test_floatmatrix_jaco
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
         LABELS "unit"
 )
-set_tests_properties(${floatmatrix_jaco_unit_tests} PROPERTIES LABELS "unit" )
+oofem_unit_test_labels(floatmatrix_jaco_unit_tests core)
 
 if (USE_MPM)
     message(STATUS "Building unit test for MPM evaluator")
@@ -246,15 +271,12 @@ if (USE_MPM)
 
     # 3. Discover tests
     catch_discover_tests(test_mpmevaluator
-        TEST_LIST unit_tests
+        TEST_LIST mpmevaluator_unit_tests
         PROPERTIES
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
-
-    message (STATUS "Identified unit tests for ${test_mpmevaluator}: ${unit_tests}")
-    # Now apply labels explicitly to all discovered tests 
-    set_tests_properties(${unit_tests} PROPERTIES LABELS "unit" )
+    oofem_unit_test_labels(mpmevaluator_unit_tests mpm)
 endif()
 
 # Geometry services of continuum interpolations (evaldNdx, jacobian)
@@ -278,6 +300,7 @@ catch_discover_tests(test_feinterpol
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
         LABELS "unit"
 )
+oofem_unit_test_labels(feinterpol_tests core)
 
 # Output writers (structured output of output modules)
 add_executable(test_outputwriter test_outputwriter.C)
@@ -293,10 +316,12 @@ if (WIN32 AND USE_SHARED_LIB)
     )
 endif()
 catch_discover_tests(test_outputwriter
+    TEST_LIST outputwriter_tests
     PROPERTIES
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
         LABELS "unit"
 )
+oofem_unit_test_labels(outputwriter_tests core)
 
 # ActiveDof: master dof managers of dofs tied by an active boundary condition
 add_executable(test_activedof test_activedof.C)
@@ -317,6 +342,7 @@ catch_discover_tests(test_activedof
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
         LABELS "unit"
 )
+oofem_unit_test_labels(activedof_tests core)
 
 # BCTracker: element records rebuilt after reset
 add_executable(test_bctracker test_bctracker.C)
@@ -337,6 +363,7 @@ catch_discover_tests(test_bctracker
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
         LABELS "unit"
 )
+oofem_unit_test_labels(bctracker_tests core)
 
 # Parsing of arrays and matrices in text and XML input records
 add_executable(test_inputrecord test_inputrecord.C)
@@ -359,6 +386,7 @@ catch_discover_tests(test_inputrecord
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
         LABELS "unit"
 )
+oofem_unit_test_labels(inputrecord_tests core)
 
 # SPR recovery (stype 2) on the 8- and 9-node quadrilaterals (SPRQuadraticQuadInterface)
 if (USE_SM)
@@ -382,6 +410,7 @@ if (USE_SM)
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
+    oofem_unit_test_labels(sprrecovery_tests sm)
 endif()
 
 # Nodal averaging (stype 0) of elements without its interface: the linear fit of their integration point values
@@ -406,6 +435,7 @@ if (USE_SM)
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
+    oofem_unit_test_labels(nodalaveraging_tests sm)
 endif()
 
 # Zienkiewicz-Zhu nodal recovery on quadratic elements (lumped HRZ and consistent projection)
@@ -430,6 +460,7 @@ if (USE_SM)
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
+    oofem_unit_test_labels(zzrecovery_tests sm)
 endif()
 
 # Output file name read by the text input reader
@@ -453,6 +484,7 @@ catch_discover_tests(test_txtdatareader
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
         LABELS "unit"
 )
+oofem_unit_test_labels(txtdatareader_tests core)
 
 # Batched transport elements: the source tangent of NLTransientTransportProblem (tm module)
 if (USE_TM)
@@ -476,6 +508,7 @@ if (USE_TM)
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
+    oofem_unit_test_labels(transportbatch_tests tm)
 endif()
 
 # Errors in OpenMP parallel regions reach the caller (ParallelErrorGuard; tm module for the problems)
@@ -500,6 +533,7 @@ if (USE_TM)
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
+    oofem_unit_test_labels(parallelerrors_tests tm)
 endif()
 
 # Internal source of hisoheat with the hydration model (tm module)
@@ -524,6 +558,7 @@ if (USE_TM)
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
+    oofem_unit_test_labels(hydratingisoheatmat_tests tm)
 endif()
 
 # Update of the material statuses of NLStructuralElement at large deformations (sm module)
@@ -548,6 +583,7 @@ if (USE_SM)
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
+    oofem_unit_test_labels(nlstructuralelement_tests sm)
 endif()
 
 # Node blocks of the block diagonal preconditioner of the IML solver
@@ -572,6 +608,7 @@ if (USE_IML)
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
             LABELS "unit"
     )
+    oofem_unit_test_labels(blockdiagpre_tests core)
 endif ()
 
 # Kinematics of element families with Lanes<4> against double (the batched and the object oriented paths), with the
@@ -605,6 +642,7 @@ if (USE_SM)
                 ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
                 LABELS "unit"
         )
+        oofem_unit_test_labels(lanes_${variant}_tests sm)
     endforeach ()
 endif ()
 
@@ -637,6 +675,7 @@ if (USE_SM)
                 ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
                 LABELS "unit"
         )
+        oofem_unit_test_labels(solid3dfinite_${variant}_tests sm)
     endforeach ()
 endif ()
 
@@ -669,6 +708,7 @@ if (USE_SM)
                 ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
                 LABELS "unit"
         )
+        oofem_unit_test_labels(solid2dfinite_${variant}_tests sm)
     endforeach ()
 endif ()
 
@@ -699,6 +739,7 @@ if (USE_SM)
                 ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
                 LABELS "unit"
         )
+        oofem_unit_test_labels(lanes2d_${variant}_tests sm)
     endforeach ()
 endif ()
 
@@ -729,5 +770,6 @@ if (USE_SM)
                 ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
                 LABELS "unit"
         )
+        oofem_unit_test_labels(lanes_axi_${variant}_tests sm)
     endforeach ()
 endif ()

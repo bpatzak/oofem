@@ -7,3 +7,7 @@ Test-suite guidelines:
 Larger benchmark problems may be added to the benchmark folder, but these should not be expected to be executed regurlarly be developers.
 These benchmarks don't need to be very large. They can be simple showcase example that should be included with the OOFEM distribution.
 If a benchmark problems ever finds a problem that the test-suite misses, a smaller version of the benchmark problem should be added to the test suite.
+
+Unit tests (Catch2) live in tests/unit and are registered explicitly in tests/unit/CMakeLists.txt: after
+catch_discover_tests(... TEST_LIST <list> ...), call oofem_unit_test_labels(<list> <module>), which gives the tests the
+labels "unit" and <module> (core, sm, tm, mpm, am): ctest -L unit runs all unit tests, ctest -L unit -L sm those of sm.
