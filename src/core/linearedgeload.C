@@ -88,10 +88,14 @@ LinearEdgeLoad :: computeNArray(FloatArray &answer, const FloatArray &coords) co
 
         dir.subtract(startCoords);
 
-        if ( ( ksi < -1.0 ) ||  ( ksi > 1.0 ) ) {
+        // a point off the segment sc-ec gets no load (the shape functions were set to zero and then overwritten by
+        // those of ksi below, which extrapolated the load beyond the segment); a point at an end with rounding error
+        // is still on it
+        if ( ( ksi < -1.0 - 1.e-10 ) ||  ( ksi > 1.0 + 1.e-10 ) ) {
             OOFEM_WARNING("point out of receiver, skipped");
             answer.resize(2);
             answer.zero();
+            return;
         }
 
         for ( int i = 1; i <= dir.giveSize(); i++ ) {
@@ -99,6 +103,7 @@ LinearEdgeLoad :: computeNArray(FloatArray &answer, const FloatArray &coords) co
                 OOFEM_WARNING("point out of receiver, skipped");
                 answer.resize(2);
                 answer.zero();
+                return;
             }
         }
     } else {
