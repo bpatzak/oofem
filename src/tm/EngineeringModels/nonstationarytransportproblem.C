@@ -122,8 +122,7 @@ void setLoadMatrix(FloatMatrix &mat, Element &element, BoundaryLoad *load, int b
 {
     mat.clear();
     auto &telem = static_cast< TransportElement & >( element );
-    // the set loop of EngngModel::assemble does not ask for the activity of the element, the vector loops do
-    // (EngngModel::assembleVectorFromBC): an element switched off gives no load, as with the loads of its record
+    // an element switched off gives no load, as with the loads of its record (EngngModel::assemble skips it too)
     if ( telem.hasBCInRecord(load, boundary) || !element.isActivated(tStep) ||
          !element.giveDomain()->giveEngngModel()->isElementActivated(& element) ) {
         return;

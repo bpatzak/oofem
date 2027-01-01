@@ -1,0 +1,41 @@
+setload_inactive01.out
+TransientTransport: a convection set load on an inactive element
+# Two brick1ht stacked, T = 100 prescribed on the bottom face and on the top face; the upper element is inactive
+# (activityltf 0) and a convection load (a = 10 to T = 20) given by a set acts on its bottom face, shared with the
+# active lower element. The set loops of EngngModel::assemble added the convection matrix of the inactive element to
+# the tangent (the residual skipped it): Newton did not converge in maxiter 2 from the initial 50 (a linear problem,
+# one iteration with the right tangent). With the element skipped the field is 100 everywhere.
+TransientTransport nsteps 1 deltat 1.e12 alpha 1.0 rtolf 1e-10 maxiter 2 manrmsteps 1 nmodules 1
+errorcheck
+domain HeatTransfer
+OutputManager tstep_all dofman_all
+ndofman 12 nelem 2 ncrosssect 1 nmat 1 nbc 2 nic 1 nltf 2 nset 4
+node 1 coords 3 0 0 0
+node 2 coords 3 1 0 0
+node 3 coords 3 1 1 0
+node 4 coords 3 0 1 0
+node 5 coords 3 0 0 1
+node 6 coords 3 1 0 1
+node 7 coords 3 1 1 1
+node 8 coords 3 0 1 1
+node 9 coords 3 0 0 2
+node 10 coords 3 1 0 2
+node 11 coords 3 1 1 2
+node 12 coords 3 0 1 2
+brick1ht 1 nodes 8 5 6 7 8 1 2 3 4
+brick1ht 2 nodes 8 9 10 11 12 5 6 7 8 activityltf 2
+SimpleTransportCS 1 mat 1 set 1
+IsoHeat 1 d 7850. k 55.6 c 460.
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 10 values 1 100 set 2
+ConstantSurfaceLoad 2 loadTimeFunction 1 components 1 20. properties 1 a 10. loadtype 3 set 4
+InitialCondition 1 Conditions 1 u 50. dofs 1 10 set 3
+ConstantFunction 1 f(t) 1.0
+ConstantFunction 2 f(t) 0.0
+Set 1 allElements
+Set 2 nodes 8 1 2 3 4 9 10 11 12
+Set 3 allNodes
+Set 4 elementboundaries 2 2 2
+#%BEGIN_CHECK% tolerance 1e-5
+#NODE tStep 1 number 5 dof 10 unknown d value 100.
+#NODE tStep 1 number 7 dof 10 unknown d value 100.
+#%END_CHECK%

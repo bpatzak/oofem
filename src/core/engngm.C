@@ -1387,10 +1387,17 @@ void EngngModel :: assemble(SparseMtrx &answer, TimeStep *tStep, const MatrixAss
                 EdgeLoad *eLoad;
                 Set *set = domain->giveSet( bc->giveSetNumber() );
 
+                // the elements the element loop skips (remote mirrors, inactive) carry no set loads either
+                auto skip = [ & ](Element *e) {
+                    return e->giveParallelMode() == Element_remote || !e->isActivated(tStep) || !this->isElementActivated(e);
+                };
                 if ( ( bodyLoad = dynamic_cast< BodyLoad * >(load) ) ) { // Body load:
                     const IntArray &elements = set->giveElementList();
                     for ( auto ielem : elements ) {
                         auto element = domain->giveElement(ielem);
+                        if ( skip(element) ) {
+                            continue;
+                        }
                         mat.clear();
                         ma.matrixFromLoad(mat, *element, bodyLoad, tStep);
 
@@ -1411,6 +1418,9 @@ void EngngModel :: assemble(SparseMtrx &answer, TimeStep *tStep, const MatrixAss
                     for ( int ibnd = 1; ibnd <= surfaces.giveSize() / 2; ++ibnd ) {
                         auto element = domain->giveElement( surfaces.at(ibnd * 2 - 1) );
                         int boundary = surfaces.at(ibnd * 2);
+                        if ( skip(element) ) {
+                            continue;
+                        }
                         mat.clear();
                         ma.matrixFromSurfaceLoad(mat, *element, sLoad, boundary, tStep);
 
@@ -1433,6 +1443,9 @@ void EngngModel :: assemble(SparseMtrx &answer, TimeStep *tStep, const MatrixAss
                     for ( int ibnd = 1; ibnd <= edges.giveSize() / 2; ++ibnd ) {
                         auto element = domain->giveElement( edges.at(ibnd * 2 - 1) );
                         int boundary = edges.at(ibnd * 2);
+                        if ( skip(element) ) {
+                            continue;
+                        }
                         mat.clear();
                         ma.matrixFromEdgeLoad(mat, *element, eLoad, boundary, tStep);
 
@@ -1753,7 +1766,7 @@ void EngngModel :: assembleVectorFromBC(FloatArray &answer, TimeStep *tStep,
                     const IntArray &elements = set->giveElementList();
                     for ( int ielem = 1; ielem <= elements.giveSize(); ++ielem ) {
                         Element *element = domain->giveElement( elements.at(ielem) );
-                        if ( element->isActivated(tStep) && this->isElementActivated(element) ) {
+                        if ( element->giveParallelMode() != Element_remote && element->isActivated(tStep) && this->isElementActivated(element) ) {
                             charVec.clear();
                             va.vectorFromLoad(charVec, *element, bodyLoad, tStep, mode);
 
@@ -1782,7 +1795,7 @@ void EngngModel :: assembleVectorFromBC(FloatArray &answer, TimeStep *tStep,
                     const IntArray &boundaries = set->giveBoundaryList();
                     for ( int ibnd = 1; ibnd <= boundaries.giveSize() / 2; ++ibnd ) {
                         Element *element = domain->giveElement( boundaries.at(ibnd * 2 - 1) );
-                        if ( element->isActivated(tStep) && this->isElementActivated(element) ) {
+                        if ( element->giveParallelMode() != Element_remote && element->isActivated(tStep) && this->isElementActivated(element) ) {
 
                             int boundary = boundaries.at(ibnd * 2);
                             charVec.clear();
@@ -1817,7 +1830,7 @@ void EngngModel :: assembleVectorFromBC(FloatArray &answer, TimeStep *tStep,
                     const IntArray edgeBoundaries = set->giveEdgeLoadList();
                     for ( int ibnd = 1; ibnd <= edgeBoundaries.giveSize() / 2; ++ibnd ) {
                         Element *element = domain->giveElement( edgeBoundaries.at(ibnd * 2 - 1) );
-                        if ( element->isActivated(tStep) && this->isElementActivated(element) ) {
+                        if ( element->giveParallelMode() != Element_remote && element->isActivated(tStep) && this->isElementActivated(element) ) {
                             int boundary = edgeBoundaries.at(ibnd * 2);
                             charVec.clear();
                             va.vectorFromEdgeLoad(charVec, *element, bLoad, boundary, tStep, mode);
