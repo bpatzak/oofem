@@ -403,6 +403,8 @@ std :: string DynamicInputRecord :: giveLocation() const { return "<DynamicInput
 std :: string DynamicInputRecord :: giveRecordInTXTFormat() const
 {
     std :: ostringstream rec;
+    // the values as they are read back (the default of the stream, 6 significant digits, rounded the doubles)
+    rec.precision(17);
     rec << this->recordKeyword;
     // Some records aren't numbered, here we assume that if no number is set (default 0) then it's not printed.
     // Though, technically, some things *could* be numbered arbitrarily (even negative), this is never actually done in practice.
@@ -419,7 +421,11 @@ std :: string DynamicInputRecord :: giveRecordInTXTFormat() const
     forRecord(intRecord);
     forRecord(doubleRecord);
     forRecord(boolRecord);
-    forRecord(stringRecord);
+    // strings in double quotes, as the text reader takes them (one token, spaces included); a string that contains a
+    // double quote or a line break cannot be written this way
+    for ( const auto &x: stringRecord ) {
+        rec << " " << x.first << " \"" << x.second << "\"";
+    }
     forRecord(floatArrayRecord);
     forRecord(intArrayRecord);
     forRecord(matrixRecord);
@@ -432,7 +438,7 @@ std :: string DynamicInputRecord :: giveRecordInTXTFormat() const
         const std :: vector< std :: string > &list = x.second;
         rec << " " << list.size();
         for ( const auto &y: list ) {
-            rec << " " << y;
+            rec << " \"" << y << "\"";
         }
     }
 

@@ -61,6 +61,8 @@ public:
     const char *giveClassName() const override { return "Truss3dnl"; }
 
     void initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority) override;
+    /// Writes the record of the element, with its initial stretch (initstretch) when it is not the default 1.
+    void giveInputRecord(DynamicInputRecord &input) override;
     void computeStiffnessMatrix(FloatMatrix &answer, MatResponseMode rMode, TimeStep *tStep) override;
     void giveInternalForcesVector(FloatArray &answer, TimeStep *tStep, int useUpdatedGpRecord = 0) override;
 

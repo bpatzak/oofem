@@ -32,6 +32,7 @@
  *  Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
  */
 
+#include "dynamicinputrecord.h"
 #include "sm/Elements/Bars/truss2d.h"
 #include "sm/CrossSections/structuralcrosssection.h"
 #include "node.h"
@@ -289,8 +290,17 @@ void
 Truss2d::initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority)
 {
     NLStructuralElement::initializeFrom(ir, priority);
-    ParameterManager &ppm = this->giveDomain()->dofmanPPM;
+    ParameterManager &ppm = this->giveDomain()->elementPPM;
     PM_UPDATE_PARAMETER(cs_mode, ppm, ir, this->number, IPK_Truss2d_cs, priority) ;
+}
+
+void
+Truss2d::giveInputRecord(DynamicInputRecord &input)
+{
+    NLStructuralElement::giveInputRecord(input);
+    if ( cs_mode != 0 ) {
+        input.setField(cs_mode, IPK_Truss2d_cs.getNameCStr() );
+    }
 }
 
 void

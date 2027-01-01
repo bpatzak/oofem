@@ -32,6 +32,7 @@
  *  Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
  */
 
+#include "dynamicinputrecord.h"
 #include "../sm/Elements/Bars/truss3dnl.h"
 #include "../sm/CrossSections/structuralcrosssection.h"
 #include "../sm/Materials/structuralms.h"
@@ -63,8 +64,18 @@ void
 Truss3dnl :: initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority)
 {
   Truss3d :: initializeFrom(ir, priority);
-  ParameterManager &ppm = this->giveDomain()->dofmanPPM;
+  ParameterManager &ppm = this->giveDomain()->elementPPM;
   PM_UPDATE_PARAMETER(initialStretch, ppm, ir, this->number, IPK_Truss3dnl_initialStretch, priority) ;
+}
+
+
+void
+Truss3dnl :: giveInputRecord(DynamicInputRecord &input)
+{
+    Truss3d :: giveInputRecord(input);
+    if ( initialStretch != 1. ) {
+        input.setField(initialStretch, IPK_Truss3dnl_initialStretch.getNameCStr() );
+    }
 }
 
   
