@@ -525,9 +525,13 @@ public:
     void py_setSet(int i, Set *obj);
     ///@}
 
-    /// Sets i-th component. The component will be further managed and maintained by domain object.
+    /**
+     * Sets i-th component. The component will be further managed and maintained by domain object.
+     * The label of the new component is filed for place i; the label of the replaced component is
+     * forgotten if it still points at place i.
+     */
     void setDofManager(int i, std::unique_ptr<DofManager> obj);
-    /// Sets i-th component. The component will be further managed and maintained by domain object.
+    /// Sets i-th component; labels are filed and forgotten as in setDofManager.
     void setElement(int i, std::unique_ptr<Element> obj);
     /// Sets i-th component. The component will be further managed and maintained by domain object.
     void setCrossSection(int i, std::unique_ptr<CrossSection> obj);

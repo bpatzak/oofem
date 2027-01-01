@@ -92,3 +92,25 @@ TEST_CASE("The labels of the dof managers removed by resizeDofManagers are forgo
     CHECK(domain.giveDofManPlaceInArray(2) == 2);
     CHECK_THROWS_AS(domain.giveDofManPlaceInArray(3), RuntimeException);
 }
+
+TEST_CASE("The label of a component replaced by one of another label is forgotten", "[domain]")
+{
+    // setElement and setDofManager filed the label of the new component and kept the one of the component it replaced,
+    // which then led to a place that holds another component
+    DummyEngngModel model(1);
+    Domain domain(1, 0, & model);
+    domain.resizeElements(2);
+    domain.resizeDofManagers(2);
+    for ( int i = 1; i <= 2; i++ ) {
+        domain.setElement(i, classFactory.createElement("truss1d", i, & domain) );
+        domain.setDofManager(i, classFactory.createDofManager("node", i, & domain) );
+    }
+    // place 2: an element and a node labelled 5 (made with the number 5, their label)
+    domain.setElement(2, classFactory.createElement("truss1d", 5, & domain) );
+    domain.setDofManager(2, classFactory.createDofManager("node", 5, & domain) );
+    CHECK(domain.giveElementPlaceInArray(5) == 2);
+    CHECK(domain.giveDofManPlaceInArray(5) == 2);
+    CHECK_THROWS_AS(domain.giveElementPlaceInArray(2), RuntimeException);
+    CHECK_THROWS_AS(domain.giveDofManPlaceInArray(2), RuntimeException);
+    CHECK(domain.giveElementPlaceInArray(1) == 1);
+}

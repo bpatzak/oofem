@@ -469,8 +469,34 @@ void Domain :: resizeFunctions(int _newSize) { functionList.resize(_newSize); }
 void Domain :: resizeSets(int _newSize) { setList.resize(_newSize); }
 void Domain :: resizeContactSurfaces(int _newSize) { contactSurfaceList.resize(_newSize); }
 
-void Domain :: py_setDofManager(int i, DofManager *obj) { dofManagerList[i-1].reset(obj); dofmanGlobal2LocalMap[obj->giveGlobalNumber()] = i;}
-void Domain :: py_setElement(int i, Element *obj) { elementList[i-1].reset(obj); elementGlobal2LocalMap[obj->giveGlobalNumber()] = i;}
+namespace {
+/// Removes the label of the component replaced at place i (old, may be null) from the map of the labels, if the label
+/// still leads to that place: a new component with another label left it behind, pointing at a place that now holds
+/// a different component.
+template< class T >
+void forgetLabel(std::unordered_map< int, int > &map, const T *old, int i)
+{
+    if ( old ) {
+        auto it = map.find(old->giveGlobalNumber() );
+        if ( it != map.end() && it->second == i ) {
+            map.erase(it);
+        }
+    }
+}
+}
+
+void Domain :: py_setDofManager(int i, DofManager *obj)
+{
+    forgetLabel(dofmanGlobal2LocalMap, dofManagerList[i-1].get(), i);
+    dofManagerList[i-1].reset(obj);
+    dofmanGlobal2LocalMap[obj->giveGlobalNumber()] = i;
+}
+void Domain :: py_setElement(int i, Element *obj)
+{
+    forgetLabel(elementGlobal2LocalMap, elementList[i-1].get(), i);
+    elementList[i-1].reset(obj);
+    elementGlobal2LocalMap[obj->giveGlobalNumber()] = i;
+}
 void Domain :: py_setCrossSection(int i, CrossSection *obj) { crossSectionList[i-1].reset(obj); }
 void Domain :: py_setMaterial(int i, Material *obj) { materialList[i-1].reset(obj); }
 void Domain :: py_setNonlocalBarrier(int i, NonlocalBarrier *obj) { nonlocalBarrierList[i-1].reset(obj); }
@@ -479,8 +505,18 @@ void Domain :: py_setInitialCondition(int i, InitialCondition *obj) { icList[i-1
 void Domain :: py_setFunction(int i, Function *obj) { functionList[i-1].reset(obj); }
 void Domain :: py_setSet(int i, Set *obj) { setList[i-1].reset(obj); }
 
-void Domain :: setDofManager(int i, std::unique_ptr<DofManager> obj) { dofmanGlobal2LocalMap[obj->giveGlobalNumber()] = i; dofManagerList[i-1] = std::move(obj); }
-void Domain :: setElement(int i, std::unique_ptr<Element> obj) { elementGlobal2LocalMap[obj->giveGlobalNumber()] = i; elementList[i-1] = std::move(obj); }
+void Domain :: setDofManager(int i, std::unique_ptr<DofManager> obj)
+{
+    forgetLabel(dofmanGlobal2LocalMap, dofManagerList[i-1].get(), i);
+    dofmanGlobal2LocalMap[obj->giveGlobalNumber()] = i;
+    dofManagerList[i-1] = std::move(obj);
+}
+void Domain :: setElement(int i, std::unique_ptr<Element> obj)
+{
+    forgetLabel(elementGlobal2LocalMap, elementList[i-1].get(), i);
+    elementGlobal2LocalMap[obj->giveGlobalNumber()] = i;
+    elementList[i-1] = std::move(obj);
+}
 void Domain :: setCrossSection(int i, std::unique_ptr<CrossSection> obj) { crossSectionList[i-1] = std::move(obj); }
 void Domain :: setMaterial(int i, std::unique_ptr<Material> obj) { materialList[i-1] = std::move(obj); }
 void Domain :: setNonlocalBarrier(int i, std::unique_ptr<NonlocalBarrier> obj) { nonlocalBarrierList[i-1] = std::move(obj); }
