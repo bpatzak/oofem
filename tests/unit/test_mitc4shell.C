@@ -485,3 +485,133 @@ TEST_CASE("MITC4Shell: the internal forces of drilltype 1 before the first stiff
         CHECK(std::fabs(fint [ i ] - Ku [ i ]) < 1.e-10 * fmax);
     }
 }
+
+TEST_CASE("MITC4Shell: computeLocalCoordinates inverts computeGlobalCoordinates with tilted directors", "[mitc4shell]")
+{
+    // the elements with directors not along the local z axis (directortype 2): a point off the mid-surface, x(r1, r2,
+    // r3) = sum_k h_k (X_k + r3 a_k / 2 V_k), back to (r1, r2, r3) (the projection along z was approximate there)
+    for ( const auto &c : cases ) {
+        if ( c.option.empty() ) {
+            continue;
+        }
+        INFO(c.name);
+        std::ostringstream f;
+        f.precision(17);
+        f << "mitc4shell\nLinearStatic nsteps 1\ndomain 3dShell\nOutputManager\n"
+          << "ndofman 4 nelem 1 ncrosssect 1 nmat 1 nbc 1 nic 0 nltf 1 nset 2\n";
+        for ( int i = 0; i < 4; i++ ) {
+            f << "node " << i + 1 << " coords 3 " << c.xyz [ i ] [ 0 ] << " " << c.xyz [ i ] [ 1 ] << " " << c.xyz [ i ] [ 2 ] << "\n";
+        }
+        f << "mitc4shell 1 nodes 4 1 2 3 4 " << c.option << "\n" << c.cs << " set 1\n"
+          << "IsoLE 1 d 1. E 1000. n 0.3 tAlpha 0.\n"
+          << "BoundaryCondition 1 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0. set 2\n"
+          << "ConstantFunction 1 f(t) 1.0\nSet 1 elements 1 1\nSet 2 nodes 4 1 2 3 4\n";
+        Model m;
+        initModel(m, f.str(), "tilt");
+        Element *e = m.problem->giveDomain(1)->giveElement(1);
+        for ( auto [ r1, r2, r3 ] : { std::array< double, 3 > { 0., 0., 0.9 }, { 0.3, -0.4, -0.7 }, { -0.9, 0.8, 1. },
+                                      { 0.6, 0.5, -1. } } ) {
+            INFO("r1 " << r1 << ", r2 " << r2 << ", r3 " << r3);
+            Coordinates x;
+            e->computeGlobalCoordinates(x, Vec3(r1, r2, r3) );
+            FloatArray lc;
+            CHECK(e->computeLocalCoordinates(lc, x) );
+            REQUIRE(lc.giveSize() == 3);
+            CHECK(std::fabs(lc [ 0 ] - r1) < 1.e-10);
+            CHECK(std::fabs(lc [ 1 ] - r2) < 1.e-10);
+            CHECK(std::fabs(lc [ 2 ] - r3) < 1.e-10);
+        }
+    }
+}
+
+TEST_CASE("MITC4Shell: computeLocalCoordinates with tilted directors finds only the points of the element", "[mitc4shell]")
+{
+    // the piece of the sphere with radial directors and a large thickness (0.8 and 1.5 on the radius 2): where the
+    // geometry x(r) of the element folds over, the Newton iterations did not converge, and their last iterate, inside
+    // [-1, 1]^3 by chance, reported points up to 3.3 away as in the element; a point reported in the element must be
+    // the point of its natural coordinates
+    for ( double t : { 0.8, 1.5 } ) {
+        INFO("thickness " << t);
+        std::ostringstream f;
+        f.precision(17);
+        f << "mitc4shell\nLinearStatic nsteps 1\ndomain 3dShell\nOutputManager\n"
+          << "ndofman 4 nelem 1 ncrosssect 1 nmat 1 nbc 1 nic 0 nltf 1 nset 2\n";
+        for ( int i = 0; i < 4; i++ ) {
+            f << "node " << i + 1 << " coords 3 " << spherical [ i ] [ 0 ] << " " << spherical [ i ] [ 1 ] << " " << spherical [ i ] [ 2 ] << "\n";
+        }
+        f << "mitc4shell 1 nodes 4 1 2 3 4 directortype 2\n"
+          << "VariableCS 1 thick " << t << " directorX $x1$ directorY $x2$ directorZ $x3$ material 1 set 1\n"
+          << "IsoLE 1 d 1. E 1000. n 0.3 tAlpha 0.\n"
+          << "BoundaryCondition 1 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0. set 2\n"
+          << "ConstantFunction 1 f(t) 1.0\nSet 1 elements 1 1\nSet 2 nodes 4 1 2 3 4\n";
+        Model m;
+        initModel(m, f.str(), "far");
+        Element *e = m.problem->giveDomain(1)->giveElement(1);
+        // points that the unchecked iterations reported in the element, then random ones
+        std::vector< Coordinates >points = { { 2.6000347372225256, -0.14443429537725327, -1.2671570626478377 },
+                                             { 2.4863427412276486, -0.22828378170792307, -1.5275833250509927 },
+                                             { 2.5722736639673975, 0.12768450497791806, -1.7128973546157025 },
+                                             { 3.037186252493572, -0.45927426718291997, -2.4705577673882804 } };
+        std::mt19937 gen(12345);
+        std::uniform_real_distribution< double >u(-3., 3.);
+        for ( int i = 0; i < 4000; i++ ) {
+            points.push_back({ 1. + u(gen), 0.5 + u(gen), 0.5 + u(gen) });
+        }
+        int inside = 0, wrong = 0;
+        for ( const auto &x : points ) {
+            FloatArray lc;
+            if ( e->computeLocalCoordinates(lc, x) ) {
+                inside++;
+                Coordinates xr;
+                e->computeGlobalCoordinates(xr, lc);
+                if ( distance(xr, x) > 1.e-8 ) {
+                    wrong++;
+                }
+            }
+        }
+        CHECK(inside > 0);
+        CHECK(wrong == 0);
+    }
+}
+
+TEST_CASE("MITC4Shell: computeLocalCoordinates inverts computeGlobalCoordinates with averaged directors", "[mitc4shell]")
+{
+    // four elements on a cylinder of radius 2 with the nodal averages of their normals as directors (directortype 1):
+    // the directors of the middle nodes are tilted against the normals of the elements
+    std::ostringstream f;
+    f.precision(17);
+    f << "mitc4shell\nLinearStatic nsteps 1\ndomain 3dShell\nOutputManager\n"
+      << "ndofman 9 nelem 4 ncrosssect 1 nmat 1 nbc 1 nic 0 nltf 1 nset 2\n";
+    for ( int j = 0; j < 3; j++ ) {
+        for ( int i = 0; i < 3; i++ ) {
+            const double phi = 0.3 * i;
+            f << "node " << 3 * j + i + 1 << " coords 3 " << 2. * std::sin(phi) << " " << 0.5 * j << " " << 2. * std::cos(phi) << "\n";
+        }
+    }
+    for ( int j = 0; j < 2; j++ ) {
+        for ( int i = 0; i < 2; i++ ) {
+            const int n = 3 * j + i + 1;
+            f << "mitc4shell " << 2 * j + i + 1 << " nodes 4 " << n + 4 << " " << n + 3 << " " << n << " " << n + 1
+              << " directortype 1\n";
+        }
+    }
+    f << "SimpleCS 1 thick 0.2 material 1 set 1\nIsoLE 1 d 1. E 1000. n 0.3 tAlpha 0.\n"
+      << "BoundaryCondition 1 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0. set 2\n"
+      << "ConstantFunction 1 f(t) 1.0\nSet 1 allElements\nSet 2 nodes 1 1\n";
+    Model m;
+    initModel(m, f.str(), "avg");
+    for ( int el = 1; el <= 4; el++ ) {
+        Element *e = m.problem->giveDomain(1)->giveElement(el);
+        for ( auto [ r1, r2, r3 ] : { std::array< double, 3 > { 0., 0., 0.9 }, { 0.7, -0.6, -0.8 }, { -0.9, 0.9, 1. } } ) {
+            INFO("element " << el << ", r1 " << r1 << ", r2 " << r2 << ", r3 " << r3);
+            Coordinates x;
+            e->computeGlobalCoordinates(x, Vec3(r1, r2, r3) );
+            FloatArray lc;
+            CHECK(e->computeLocalCoordinates(lc, x) );
+            REQUIRE(lc.giveSize() == 3);
+            CHECK(std::fabs(lc [ 0 ] - r1) < 1.e-10);
+            CHECK(std::fabs(lc [ 1 ] - r2) < 1.e-10);
+            CHECK(std::fabs(lc [ 2 ] - r3) < 1.e-10);
+        }
+    }
+}

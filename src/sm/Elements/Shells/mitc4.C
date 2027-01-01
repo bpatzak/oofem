@@ -56,6 +56,9 @@
 #include "classfactory.h"
 #include "connectivitytable.h"
 #include "parametermanager.h"
+
+#include <cmath>
+#include <limits>
 #include "paramkey.h"
 
 
@@ -931,7 +934,8 @@ MITC4Shell::computeLocalCoordinates(FloatArray &answer, const Coordinates &coord
 // the mid-surface, r3 = 2 d / a with d its distance from the mid-surface along z and a the thickness there (both from
 // the nodes, also out of the element plane when the element is warped). True when the point lies in the element and
 // within the thickness. Exact for the directors along the local z axis (directortype 0); with tilted directors the
-// coordinates of points off the mid-surface are approximate.
+// projection starts Newton iterations that invert computeGlobalCoordinates, and a point for which they do not
+// converge is reported as outside.
 {
     auto x = this->giveLocalCoordinates(coords);
     auto c = this->giveNodeCoordinates();
@@ -949,8 +953,60 @@ MITC4Shell::computeLocalCoordinates(FloatArray &answer, const Coordinates &coord
     if ( thick <= 0. ) {
         OOFEM_ERROR("element %d: no positive thickness of the cross section", this->giveNumber() );
     }
-    const double r3 = 2. * ( x [ 2 ] - zmid ) / thick;
+    double r3 = 2. * ( x [ 2 ] - zmid ) / thick;
     answer = Vec3(llc [ 0 ], llc [ 1 ], r3);
+
+    if ( directorType != 0 ) {
+        // tilted directors: the projection along z is only a start; Newton iterations on the geometry of the element,
+        // x(r) = sum_k h_k(r1, r2) (X_k + r3 a_k / 2 V_k) = coords (the inverse of computeGlobalCoordinates)
+        auto V = this->giveDirectorVectors();
+        std::array< FloatArrayF< 3 >, 4 >X;
+        double size = 0., xmax = 0.;
+        for ( int k = 0; k < 4; k++ ) {
+            X [ k ] = FloatArrayF< 3 >( this->giveNode(k + 1)->giveCoordinates() );
+            xmax = std::max(xmax, norm(X [ k ]) );
+        }
+        for ( int k = 0; k < 4; k++ ) {
+            size = std::max(size, norm(X [ k ] - X [ ( k + 2 ) % 4 ]) );
+        }
+        // the residual cannot get below the rounding of the coordinates (far from the origin, small elements)
+        const double tol = 1.e-13 * size + 8. * std::numeric_limits< double >::epsilon() * xmax;
+        const FloatArrayF< 3 >target(coords);
+        FloatArrayF< 3 >r = { llc [ 0 ], llc [ 1 ], r3 };
+        bool converged = false;
+        for ( int iter = 0; iter < 20; iter++ ) {
+            auto hk = interp_lin.evalN({ r [ 0 ], r [ 1 ] });
+            auto dh = interp_lin.evaldNdxi({ r [ 0 ], r [ 1 ] });
+            FloatArrayF< 3 >res = -target;
+            FloatMatrixF< 3, 3 >J;
+            for ( int k = 0; k < 4; k++ ) {
+                auto p = X [ k ] + ( 0.5 * r [ 2 ] * a [ k ] ) * V [ k ];
+                res += hk [ k ] * p;
+                for ( int i = 0; i < 3; i++ ) {
+                    J(i, 0) += dh(0, k) * p [ i ];
+                    J(i, 1) += dh(1, k) * p [ i ];
+                    J(i, 2) += 0.5 * hk [ k ] * a [ k ] * V [ k ] [ i ];
+                }
+            }
+            if ( norm(res) <= tol ) {
+                converged = true;
+                break;
+            }
+            // no exception (the callers may run in parallel regions): a singular Jacobian ends the iterations
+            auto [ ok, dr ] = solve_check(J, res);
+            if ( !ok ) {
+                break;
+            }
+            r -= dr;
+        }
+        answer = Vec3(r [ 0 ], r [ 1 ], r [ 2 ]);
+        if ( !converged || !std::isfinite(r [ 0 ] + r [ 1 ] + r [ 2 ]) ) {
+            // far from the element (the geometry x(r) folds over for large |r3| of a curved element)
+            return false;
+        }
+        inplane = std::fabs(r [ 0 ]) <= 1. + 1.e-6 && std::fabs(r [ 1 ]) <= 1. + 1.e-6;
+        r3 = r [ 2 ];
+    }
 
     return inplane && std::fabs(r3) <= 1. + 1.e-6; // the tolerance of FEI2dQuadLin::global2local
 }
@@ -961,7 +1017,7 @@ int
 MITC4Shell::computeGlobalCoordinates(Coordinates &answer, const FloatArray &lcoords)
 {
     // x = sum_k h_k (X_k + r3 a_k / 2 V_k), the geometry of the element (the mid-surface when lcoords has no r3); the
-    // inverse of computeLocalCoordinates (exactly for the directors along the local z, directortype 0)
+    // inverse of computeLocalCoordinates
     auto h = interp_lin.evalN({ lcoords.at(1), lcoords.at(2) });
     const double r3 = lcoords.giveSize() > 2 ? lcoords.at(3) : 0.;
     answer = Coordinates { 0., 0., 0. };
