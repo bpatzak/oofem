@@ -831,9 +831,18 @@ MITC4Shell::giveMidplaneIPValue(int gpXY, InternalStateType type, TimeStep *tSte
     if ( type == IST_ShellMomentTensor || type == IST_ShellForceTensor ) {
         FloatArrayF< 6 >mLocal;
 
+        // the thickness of the geometry of the element (the nodal thicknesses interpolated on the mid-surface, which
+        // scale the through-thickness coordinate r3*a_k/2 in computeGlobalCoordinates and computeJacobian), at the
+        // mid-surface point shared by the integration points through the thickness
+        auto a = this->giveThickness();
+        auto gp0 = integrationRulesArray [ 0 ]->getIntegrationPoint(nPointsZ * gpXY);
+        auto h = interp_lin.evalN({ gp0->giveNaturalCoordinate(1), gp0->giveNaturalCoordinate(2) });
+        double thickness = 0.;
+        for ( int k = 0; k < 4; k++ ) {
+            thickness += h [ k ] * a [ k ];
+        }
         for ( int i = 0; i < nPointsZ; i++ ) {
             auto gp = integrationRulesArray [ 0 ]->getIntegrationPoint(nPointsZ * gpXY + i);
-            double thickness = this->giveCrossSection()->give(CS_Thickness, gp->giveGlobalCoordinates(), this, false);
             double J = thickness / 2.0;
             double z;
             if (  type == IST_ShellMomentTensor ) {
