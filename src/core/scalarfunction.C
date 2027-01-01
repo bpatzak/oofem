@@ -108,6 +108,9 @@ ScalarFunction :: eval(const std :: map< std :: string, FunctionArgument > &valD
         return this->dValue;
     } else if ( this->dvType == DV_SimpleExpressionType ) {
         std :: ostringstream buff;
+        // the arguments at full precision (e.g. a difference quotient of the expression needs more than the 6
+        // significant digits of the default)
+        buff.precision(17);
         Parser p;
         int err;
         // process valDict and call internal parser
