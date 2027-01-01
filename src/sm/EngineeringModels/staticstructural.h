@@ -73,6 +73,13 @@ protected:
     std :: unique_ptr< DofDistributedPrimaryField >field;
 
     SparseMtrxType sparseMtrxType;
+    /// The attributes of the analysis record, the defaults of the meta steps that do not give them:
+    SparseMtrxType sparseMtrxTypeOfRecord = SMT_Skyline; ///< smtype
+    LinSystSolverType linSolverTypeOfRecord = ST_Direct; ///< lstype
+    std :: string solverTypeOfRecord = "nrsolver"; ///< solvertype
+    MatResponseMode stiffModeOfRecord = TangentStiffness; ///< stiffmode
+    InitialGuess initialGuessTypeOfRecord = IG_Tangent; ///< initialguess
+    bool recomputeStepAfterPropagationOfRecord = false; ///< recomputeaftercrackprop
     /// Linear solver of the nonlinear solver (lstype, read from the same record), needed to tell element cut support.
     LinSystSolverType linSolverType;
 

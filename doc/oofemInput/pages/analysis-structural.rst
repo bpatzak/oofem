@@ -72,6 +72,10 @@ cut through elements (remote dof managers, see :ref:`parallel-dofmanagers`).
     Sparse matrix storage scheme.  Default ``0``, the symmetric skyline.  See
     :ref:`sparselinsolver`.
 
+With meta steps, a meta-step record that does not give :param:`smtype`,
+``lstype``, :param:`solvertype`, :param:`stiffmode`, :param:`initialguess` or
+:param:`recomputeaftercrackprop` takes the value of the analysis record.
+
 :optparam:`sparselinsolverparams{...}`
     Attributes of the sparse linear solver; see :ref:`sparselinsolver`.
 

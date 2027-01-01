@@ -114,10 +114,10 @@ StaticStructural :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
 
     int val = SMT_Skyline;
     IR_GIVE_OPTIONAL_FIELD(ir, val, _IFT_EngngModel_smtype);
-    sparseMtrxType = ( SparseMtrxType ) val;
+    sparseMtrxType = sparseMtrxTypeOfRecord = ( SparseMtrxType ) val;
     val = ST_Direct;
     IR_GIVE_OPTIONAL_FIELD(ir, val, _IFT_EngngModel_lstype);
-    linSolverType = ( LinSystSolverType ) val;
+    linSolverType = linSolverTypeOfRecord = ( LinSystSolverType ) val;
 
     prescribedTimes.clear();
     IR_GIVE_OPTIONAL_FIELD(ir, prescribedTimes, _IFT_StaticStructural_prescribedTimes);
@@ -130,17 +130,19 @@ StaticStructural :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
 
     this->solverType = "nrsolver";
     IR_GIVE_OPTIONAL_FIELD(ir, solverType, _IFT_StaticStructural_solvertype);
+    solverTypeOfRecord = solverType;
     nMethod = nullptr;
 
     int tmp = TangentStiffness; // Default TangentStiffness
     IR_GIVE_OPTIONAL_FIELD(ir, tmp, _IFT_StaticStructural_stiffmode);
-    this->stiffMode = (MatResponseMode)tmp;
+    this->stiffMode = stiffModeOfRecord = (MatResponseMode)tmp;
 
     int _val = IG_Tangent;
     IR_GIVE_OPTIONAL_FIELD(ir, _val, _IFT_EngngModel_initialGuess);
-    this->initialGuessType = ( InitialGuess ) _val;
+    this->initialGuessType = initialGuessTypeOfRecord = ( InitialGuess ) _val;
 
-    mRecomputeStepAfterPropagation = ir->hasField(_IFT_StaticStructural_recomputeaftercrackpropagation);
+    mRecomputeStepAfterPropagation = recomputeStepAfterPropagationOfRecord =
+        ir->hasField(_IFT_StaticStructural_recomputeaftercrackpropagation);
 
 #ifdef __MPI_PARALLEL_MODE
     ///@todo Where is the best place to create these?
@@ -170,31 +172,33 @@ StaticStructural :: updateAttributes(MetaStep *mStep)
     MetaStep *mStep1 = this->giveMetaStep( mStep->giveNumber() ); //this line ensures correct input file in staggered problem
     auto &ir = mStep1->giveAttributesRecord();
 
-    int val = SMT_Skyline;
+    // the attributes a meta step does not give are those of the analysis record
+    int val = sparseMtrxTypeOfRecord;
     IR_GIVE_OPTIONAL_FIELD(ir, val, _IFT_EngngModel_smtype);
     sparseMtrxType = ( SparseMtrxType ) val;
-    val = ST_Direct;
+    val = linSolverTypeOfRecord;
     IR_GIVE_OPTIONAL_FIELD(ir, val, _IFT_EngngModel_lstype);
     linSolverType = ( LinSystSolverType ) val;
 
     prescribedTimes.clear();
 
-    std :: string s = "nrsolver";
+    std :: string s = solverTypeOfRecord;
     IR_GIVE_OPTIONAL_FIELD(ir, s, _IFT_StaticStructural_solvertype);
     if ( s.compare(this->solverType) ) {
         this->solverType = s;
         nMethod = nullptr;
     }
 
-    int tmp = TangentStiffness; // Default TangentStiffness
+    int tmp = stiffModeOfRecord;
     IR_GIVE_OPTIONAL_FIELD(ir, tmp, _IFT_StaticStructural_stiffmode);
     this->stiffMode = (MatResponseMode)tmp;
 
-    int _val = IG_Tangent;
+    int _val = initialGuessTypeOfRecord;
     IR_GIVE_OPTIONAL_FIELD(ir, _val, _IFT_EngngModel_initialGuess);
     this->initialGuessType = ( InitialGuess ) _val;
 
-    mRecomputeStepAfterPropagation = ir->hasField(_IFT_StaticStructural_recomputeaftercrackpropagation);
+    mRecomputeStepAfterPropagation = recomputeStepAfterPropagationOfRecord ||
+                                     ir->hasField(_IFT_StaticStructural_recomputeaftercrackpropagation);
 
     // a metastep may change the solver or the matrix, without new equation numbers (where support is checked)
     if ( this->isParallel() && !this->supportsRemoteDofManagers() ) {
