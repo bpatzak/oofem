@@ -71,7 +71,7 @@ public:
     const char *giveInputRecordName() const override { return _IFT_QBrick1_ht_Name; }
     const char *giveClassName() const override { return "QBrick1_ht"; }
 
-    int computeNumberOfDofs() override { return ( emode == HeatTransferEM ) ? 20 : 40; }
+    int computeNumberOfDofs() override { return ( emode == HeatMass1TransferEM ) ? 40 : 20; } ///< 20 nodes, one or two unknowns each
     void initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority) override;
     MaterialMode giveMaterialMode() override { return _3dHeat; }
     Element_Geometry_Type giveGeometryType() const override {return EGT_hexa_2;}

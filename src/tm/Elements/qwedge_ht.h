@@ -106,7 +106,7 @@ public:
 
     const char *giveInputRecordName() const override { return _IFT_QWedge_hmt_Name; }
     const char *giveClassName() const override { return "QWedge_hmt"; }
-    int computeNumberOfDofs() override { return 24; }
+    int computeNumberOfDofs() override { return 30; } ///< 15 nodes, two unknowns each
     MaterialMode giveMaterialMode() override { return _3dHeMo; }
 };
 

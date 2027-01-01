@@ -70,7 +70,7 @@ public:
     Element_Geometry_Type giveGeometryType() const override {return EGT_quad_2;}
 
 
-    int computeNumberOfDofs() override { return 4; }
+    int computeNumberOfDofs() override { return 8; } ///< 8 nodes, one unknown each
     void initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority) override;
     MaterialMode giveMaterialMode() override { return _2dHeat; }
     double giveThicknessAt(const FloatArray &gcoords) override;
@@ -98,7 +98,7 @@ public:
 
     const char *giveInputRecordName() const override { return _IFT_QQuad1_hmt_Name; }
     const char *giveClassName() const override { return "QQuad1_hmt"; }
-    int computeNumberOfDofs() override { return 8; }
+    int computeNumberOfDofs() override { return 16; } ///< 8 nodes, two unknowns each
     MaterialMode giveMaterialMode() override { return _2dHeMo; }
 };
 
@@ -112,7 +112,7 @@ public:
 
     const char *giveInputRecordName() const override { return _IFT_QQuad1_mt_Name; }
     const char *giveClassName() const override { return "QQuad1_mt"; }
-    int computeNumberOfDofs() override { return 4; }
+    int computeNumberOfDofs() override { return 8; } ///< 8 nodes, one unknown each
     MaterialMode giveMaterialMode() override { return _2dHeat; }
 };
 } // end namespace oofem

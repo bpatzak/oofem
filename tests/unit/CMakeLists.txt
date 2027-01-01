@@ -842,6 +842,29 @@ catch_discover_tests(test_piecewiselinfunction
 )
 oofem_unit_test_labels(piecewiselinfunction_unit_tests core)
 
+# Transport elements: computeNumberOfDofs (tm module)
+if (USE_TM)
+    add_executable(test_transportdofs test_transportdofs.C)
+    target_link_libraries(test_transportdofs PRIVATE Catch2::Catch2WithMain liboofem)
+    if (WIN32)
+        add_custom_command(
+            TARGET test_transportdofs
+            POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:liboofem>
+                $<TARGET_FILE_DIR:test_transportdofs>
+            COMMENT "Copying oofem.dll to test directory to fix Exit code 0xc0000135"
+        )
+    endif()
+    catch_discover_tests(test_transportdofs
+        TEST_LIST transportdofs_unit_tests
+        PROPERTIES
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
+            LABELS "unit"
+    )
+    oofem_unit_test_labels(transportdofs_unit_tests tm)
+endif ()
+
 if (USE_AM)
     add_executable(test_amnonconvergence test_amnonconvergence.C)
     target_link_libraries(test_amnonconvergence PRIVATE Catch2::Catch2WithMain liboofem)
