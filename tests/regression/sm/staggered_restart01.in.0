@@ -1,0 +1,7 @@
+staggered_restart01.out.0
+StaggeredProblem with timedefinedbyprob: restart from a context file
+# The staggered model of tmsm/nonstat_nonlin_01 (the time steps of the transport problem, timedefinedbyprob 1). Run
+# by staggered_restart01.sh: a full run that saves the context of every step (-c), then a run restarted from step 2
+# (-r 2), which crashed: the restore of the staggered problem asked for the current step of its slave before the
+# slave was restored. The sub-problems check step 3 (their references of nonstat_nonlin_01) in both runs.
+StaggeredProblem nsteps 3 timedefinedbyprob 1 prob1 "staggered_restart01.in.0.tm" prob2 "staggered_restart01.in.0.sm"

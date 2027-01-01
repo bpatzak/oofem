@@ -1,0 +1,9 @@
+staggered_restart02.out.0
+StaggeredProblem with the time-defining problem listed last: restart from a context file
+# The staggered model of staggered_restart01 with the problems in the other order: the mechanical problem first
+# (it gets the temperature of an earlier step), the time steps of the transport problem, listed second
+# (timedefinedbyprob 2). Run by staggered_restart02.sh: a full run that saves the context of every step (-c), then a run
+# restarted from step 2 (-r 2), which crashed: the slaves, restored after the staggered problem, asked it for the
+# current step, which it took from the transport problem, not yet restored. Both runs check step 3 (the values of the
+# full run: the displacements of the temperature of step 1).
+StaggeredProblem nsteps 3 timedefinedbyprob 2 prob1 "staggered_restart02.in.0.sm" prob2 "staggered_restart02.in.0.tm"

@@ -209,8 +209,10 @@ StaggeredProblem :: updateAttributes(MetaStep *mStep)
     EngngModel :: updateAttributes(mStep);
 
     // update attributes of slaves
-    for ( auto &emodel: emodelList ) {
-        emodel->updateAttributes(mStep);
+    if ( !this->restoringOwnContext ) {
+        for ( auto &emodel: emodelList ) {
+            emodel->updateAttributes(mStep);
+        }
     }
 
     if ( !timeDefinedByProb ) {
@@ -314,7 +316,7 @@ StaggeredProblem :: giveDiscreteTime(int iStep)
 TimeStep *
 StaggeredProblem :: giveCurrentStep(bool force)
 {
-    if ( timeDefinedByProb ) {
+    if ( timeDefinedByProb && !this->restoringContext ) {
         return emodelList [ timeDefinedByProb - 1 ].get()->giveCurrentStep(true);
     } else {
         return EngngModel :: giveCurrentStep();
@@ -324,7 +326,7 @@ StaggeredProblem :: giveCurrentStep(bool force)
 TimeStep *
 StaggeredProblem :: givePreviousStep(bool force)
 {
-    if ( timeDefinedByProb ) {
+    if ( timeDefinedByProb && !this->restoringContext ) {
         return emodelList [ timeDefinedByProb - 1 ].get()->givePreviousStep(true);
     } else {
         return EngngModel :: givePreviousStep();
@@ -602,7 +604,18 @@ StaggeredProblem :: saveContext(DataStream &stream, ContextMode mode)
 void
 StaggeredProblem :: restoreContext(DataStream &stream, ContextMode mode)
 {
-    EngngModel :: restoreContext(stream, mode);
+    // the slaves are restored after the receiver (the order of saveContext): they update their domain links and
+    // attributes themselves then
+    struct Flag {
+        bool &f;
+        Flag(bool &flag) : f(flag) { f = true; }
+        ~Flag() { f = false; }
+    };
+    Flag restoring(this->restoringContext);
+    {
+        Flag own(this->restoringOwnContext);
+        EngngModel :: restoreContext(stream, mode);
+    }
     for ( auto &emodel: this->emodelList ) {
         emodel->restoreContext(stream, mode);
     }
@@ -648,6 +661,9 @@ StaggeredProblem :: checkProblemConsistency()
 void
 StaggeredProblem :: updateDomainLinks()
 {
+    if ( this->restoringOwnContext ) {
+        return;
+    }
     for ( auto &emodel: emodelList ) {
         emodel->updateDomainLinks();
     }

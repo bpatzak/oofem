@@ -114,6 +114,12 @@ protected:
 
     /// Optional parameter which specify problems to define load time functions
     int timeDefinedByProb;
+    /// True while restoreContext restores the receiver itself, before its slaves: updateDomainLinks and updateAttributes
+    /// do not pass on to the slaves then (each slave does it in its own restoreContext, after it is restored).
+    bool restoringOwnContext = false;
+    /// True during all of restoreContext: giveCurrentStep and givePreviousStep give the restored steps of the receiver
+    /// (the steps saveContext wrote, those of the problem with timeDefinedByProb), which may not be restored yet.
+    bool restoringContext = false;
 
     /// List of slave models to which this model is coupled
     IntArray coupledModels;

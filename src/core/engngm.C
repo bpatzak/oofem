@@ -2571,14 +2571,18 @@ void EngngModel :: restoreContext(DataStream &stream, ContextMode mode)
         domain->restoreContext(stream, mode);
     }
 
+    // the meta step of the step just restored: giveCurrentMetaStep asks the virtual giveCurrentStep, which for a
+    // StaggeredProblem with timeDefinedByProb is the step of a slave, not yet restored here
+    MetaStep *mStep = this->giveMetaStep( currentStep->giveMetaStepNumber() );
+
     // restore nMethod
-    NumericalMethod *nmethod = this->giveNumericalMethod( this->giveCurrentMetaStep() );
+    NumericalMethod *nmethod = this->giveNumericalMethod(mStep);
     if ( nmethod ) {
         nmethod->restoreContext(stream, mode);
     }
 
     this->updateDomainLinks();
-    this->updateAttributes( this->giveCurrentMetaStep() );
+    this->updateAttributes(mStep);
     this->initStepIncrements();
 }
 
