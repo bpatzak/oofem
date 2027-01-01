@@ -73,6 +73,16 @@ ParamKey MITC4Shell::IPK_MITC4Shell_directorType("directortype");
 
 FEI2dQuadLin MITC4Shell::interp_lin(1, 2);
 
+namespace {
+/// The natural coordinates (r1, r2) of the nodes of the element (the node order of FEI2dQuadLin).
+const FloatArray &giveNodeNaturalCoordinates(int k)
+{
+    static const FloatArray c[ 4 ] = { FloatArray::fromIniList({ 1., 1. }), FloatArray::fromIniList({ -1., 1. }),
+                                       FloatArray::fromIniList({ -1., -1. }), FloatArray::fromIniList({ 1., -1. }) };
+    return c [ k ];
+}
+}
+
 MITC4Shell::MITC4Shell(int n, Domain *aDomain) :
     StructuralElement(n, aDomain), ZZNodalRecoveryModelInterface(this),
     SPRNodalRecoveryModelInterface(), SpatialLocalizerInterface(this),
@@ -229,13 +239,14 @@ MITC4Shell::giveDirectorVectors()
         }
         return directors;
     } else if ( directorType == 2 ) {          // specified at crosssection
+        // asked at the natural coordinates of the nodes, as the thickness (see giveThickness)
         std::array< FloatArrayF< 3 >, 4 >V;
         for ( int i = 0; i < 4; ++i ) {
-            const auto &c = this->giveNode(i + 1)->giveCoordinates();
+            const auto &c = giveNodeNaturalCoordinates(i);
             FloatArrayF< 3 >v = {
-                this->giveCrossSection()->give(CS_DirectorVectorX, c, this, false),
-                this->giveCrossSection()->give(CS_DirectorVectorY, c, this, false),
-                this->giveCrossSection()->give(CS_DirectorVectorZ, c, this, false),
+                this->giveCrossSection()->give(CS_DirectorVectorX, c, this, true),
+                this->giveCrossSection()->give(CS_DirectorVectorY, c, this, true),
+                this->giveCrossSection()->give(CS_DirectorVectorZ, c, this, true),
             };
             V [ i ] = normalize(v);
         }
@@ -622,16 +633,15 @@ MITC4Shell::computeBmatrixAt(GaussPoint *gp, FloatMatrix &answer, int li, int ui
 std::array< double, 4 >
 MITC4Shell::giveThickness()
 {
-    const auto &c1 = this->giveNode(1)->giveCoordinates();
-    const auto &c2 = this->giveNode(2)->giveCoordinates();
-    const auto &c3 = this->giveNode(3)->giveCoordinates();
-    const auto &c4 = this->giveNode(4)->giveCoordinates();
-
+    // asked at the natural coordinates of the nodes on the mid-surface (local): a cross section that needs global
+    // coordinates gets them from computeGlobalCoordinates, which without r3 needs no thickness (the nodal coordinates
+    // exactly); with global coordinates, one that needs local ones would ask computeLocalCoordinates, which needs the
+    // thickness (recursion)
     return {
-        this->giveCrossSection()->give(CS_Thickness, c1, this, false),
-        this->giveCrossSection()->give(CS_Thickness, c2, this, false),
-        this->giveCrossSection()->give(CS_Thickness, c3, this, false),
-        this->giveCrossSection()->give(CS_Thickness, c4, this, false),
+        this->giveCrossSection()->give(CS_Thickness, giveNodeNaturalCoordinates(0), this, true),
+        this->giveCrossSection()->give(CS_Thickness, giveNodeNaturalCoordinates(1), this, true),
+        this->giveCrossSection()->give(CS_Thickness, giveNodeNaturalCoordinates(2), this, true),
+        this->giveCrossSection()->give(CS_Thickness, giveNodeNaturalCoordinates(3), this, true),
     };
 }
 
@@ -930,8 +940,6 @@ MITC4Shell::computeLocalCoordinates(FloatArray &answer, const Coordinates &coord
     bool inplane = interp_lin.global2local(llc, x, FEIVertexListGeometryWrapper(lc, interp_lin.giveGeometryType() ) ) > 0;
 
     auto h = interp_lin.evalN({ llc [ 0 ], llc [ 1 ] });
-    // the thickness at the nodes in global coordinates (a cross section that asked for the local coordinates of a point
-    // would call this function again)
     auto a = this->giveThickness();
     double zmid = 0., thick = 0.;
     for ( int k = 0; k < 4; k++ ) {
