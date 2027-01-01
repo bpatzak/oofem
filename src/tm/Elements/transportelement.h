@@ -243,6 +243,19 @@ public:
 
 protected:
     /**
+     * The convection coefficient a of a convection load at the value u of the unknown: its property 'a', times its
+     * propertymultexpr of the variables u and t (the intrinsic time of tStep) if it has one.
+     * @param dadu If given, receives da/du (a central difference of the expression; 0 without one).
+     */
+    double giveConvectionCoefficient(BoundaryLoad *load, double u, TimeStep *tStep, double *dadu = nullptr);
+    /**
+     * The ambient value of a convection load at a point of a boundary, as the residual takes it (an ambient temperature
+     * field if there is one, else the load at the point; VM_TotalIntrinsic).
+     * @param lcoords Natural coordinates of the point on the boundary.
+     * @param gcoords Global coordinates of the point.
+     */
+    double giveConvectionAmbient(BoundaryLoad *load, const FloatArray &lcoords, const FloatArray &gcoords, TimeStep *tStep);
+    /**
      * Capacity terms C v of an element with one unknown per node (HeatTransferEM, Mass1TransferEM), summed over the
      * integration points as N^T (c N.v) dV without the capacity matrix (equal to the product with the matrix up to
      * rounding; Debug builds check it).

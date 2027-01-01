@@ -921,16 +921,10 @@ TransportElement :: computeBoundarySurfaceLoadVector(FloatArray &answer, Boundar
         } else if ( load->giveType() == ConvectionBC ) {
             field.beProductOf(N, unknowns);
             val.subtract(field);
-            double a;
-            if ( load->propertyMultExpr.isDefined() ) {
-                if ( unknownsPerNode != 1 ) {
-                    OOFEM_ERROR("Not implemented for >=2 coupled fields");
-                }
-                a = load->giveProperty('a', tStep, { { "u", field.at(1) } });
-            } else {
-                a = load->giveProperty('a', tStep);
+            if ( load->propertyMultExpr.isDefined() && unknownsPerNode != 1 ) {
+                OOFEM_ERROR("Not implemented for >=2 coupled fields");
             }
-            val.times( -1.0 * a );
+            val.times( -1.0 * this->giveConvectionCoefficient(load, field.at(1), tStep) );
         } else if ( load->giveType() == RadiationBC ) {
             //actual Temperature in C in field
             field.beProductOf(N, unknowns); field.add(load->giveTemperOffset()); field.power(4);
@@ -967,6 +961,45 @@ void addRadiationTangent(FloatMatrix &answer, const FloatArray &n, const FloatMa
     }
     answer.plusProductSymmUpper(N, dN, dA);
 }
+}
+
+
+double
+TransportElement :: giveConvectionCoefficient(BoundaryLoad *load, double u, TimeStep *tStep, double *dadu)
+{
+    // every residual and tangent evaluates the expression with the same variables
+    const double t = tStep->giveIntrinsicTime();
+    const double a = load->giveProperty('a', tStep, { { "u", u }, { "t", t } });
+    if ( dadu ) {
+        *dadu = 0.;
+        if ( load->propertyMultExpr.isDefined() ) {
+            // the expression is arbitrary: a central difference for the tangent
+            const double h = 1.e-6 * std::max(1., std::fabs(u) );
+            *dadu = ( load->giveProperty('a', tStep, { { "u", u + h }, { "t", t } }) -
+                      load->giveProperty('a', tStep, { { "u", u - h }, { "t", t } }) ) / ( 2. * h );
+            if ( !std::isfinite(*dadu) ) {
+                // not defined on one side (e.g. sqrt(u) at 0): the tangent without the term
+                *dadu = 0.;
+            }
+        }
+    }
+    return a;
+}
+
+
+double
+TransportElement :: giveConvectionAmbient(BoundaryLoad *load, const FloatArray &lcoords, const FloatArray &gcoords, TimeStep *tStep)
+{
+    FloatArray val;
+    FieldPtr tf = domain->giveEngngModel()->giveContext()->giveFieldManager()->giveField(FT_TemperatureAmbient);
+    if ( tf ) {
+        tf->evaluateAt(val, gcoords, VM_TotalIntrinsic, tStep);
+    } else if ( load->giveFormulationType() == Load :: FT_Entity ) {
+        load->computeValueAt(val, tStep, lcoords, VM_TotalIntrinsic);
+    } else {
+        load->computeValueAt(val, tStep, gcoords, VM_TotalIntrinsic);
+    }
+    return val.at(1);
 }
 
 
@@ -1014,12 +1047,15 @@ TransportElement :: computeTangentFromSurfaceLoad(FloatMatrix &answer, BoundaryL
         if ( radiation ) {
             addRadiationTangent(answer, n, N, unknowns, esigma, load->giveTemperOffset(), dA);
         } else {
+            // d/du of a(u) (u - T_amb): a + da/du (u - T_amb)
             double a;
-            if ( load->propertyMultExpr.isDefined() ) {
-                double value = n.dotProduct(unknowns);
-                a = load->giveProperty('a', tStep, { { "u", value } });
-            } else {
+            if ( !load->propertyMultExpr.isDefined() ) {
                 a = load->giveProperty('a', tStep);
+            } else {
+                const double u = n.dotProduct(unknowns);
+                double dadu;
+                a = this->giveConvectionCoefficient(load, u, tStep, & dadu);
+                a += dadu * ( u - this->giveConvectionAmbient(load, lcoords, gcoords, tStep) );
             }
             answer.plusProductSymmUpper(N, N, a * dA);
         }
@@ -1039,6 +1075,7 @@ TransportElement :: computeTangentFromEdgeLoad(FloatMatrix &answer, BoundaryLoad
     }
 
     FloatArray n, unknowns;
+    Coordinates gcoords;
     FloatMatrix N;
     int unknownsPerNode = this->emode == HeatMass1TransferEM ? 2 : 1;
 
@@ -1066,16 +1103,19 @@ TransportElement :: computeTangentFromEdgeLoad(FloatMatrix &answer, BoundaryLoad
         if ( radiation ) {
             addRadiationTangent(answer, n, N, unknowns, esigma, load->giveTemperOffset(), dV);
         } else {
+            // d/du of a(u) (u - T_amb): a + da/du (u - T_amb)
             double a;
-            if ( load->propertyMultExpr.isDefined() ) {
+            if ( !load->propertyMultExpr.isDefined() ) {
+                a = load->giveProperty('a', tStep);
+            } else {
                 if ( unknownsPerNode != 1 ) {
                     OOFEM_ERROR("Not implemented for >=2 coupled fields");
                 }
-                FloatArray field;
-                field.beProductOf(N, unknowns);
-                a = load->giveProperty('a', tStep, { { "u", field.at(1) } });
-            } else {
-                a = load->giveProperty('a', tStep);
+                const double u = n.dotProduct(unknowns);
+                double dadu;
+                a = this->giveConvectionCoefficient(load, u, tStep, & dadu);
+                interp->boundaryLocal2Global( gcoords, boundary, lcoords, FEIElementGeometryWrapper(this) );
+                a += dadu * ( u - this->giveConvectionAmbient(load, lcoords, gcoords, tStep) );
             }
             answer.plusProductSymmUpper(N, N, a * dV);
         }
@@ -1182,17 +1222,10 @@ TransportElement :: computeBoundaryEdgeLoadVector(FloatArray &answer, BoundaryLo
         } else if ( load->giveType() == ConvectionBC ) {
             field.beProductOf(N, unknowns);
             val.subtract(field);
-            double a;
-            
-            if ( load->propertyMultExpr.isDefined() ) {
-                if ( unknownsPerNode != 1 ) {
-                    OOFEM_ERROR("Not implemented for >=2 coupled fields");
-                }
-                a = load->giveProperty('a', tStep, { { "u", field.at(1) }, {"t", tStep->giveIntrinsicTime()} } );
-            } else {
-                a = load->giveProperty('a', tStep);
+            if ( load->propertyMultExpr.isDefined() && unknownsPerNode != 1 ) {
+                OOFEM_ERROR("Not implemented for >=2 coupled fields");
             }
-            val.times( -1.0 * a );
+            val.times( -1.0 * this->giveConvectionCoefficient(load, field.at(1), tStep) );
         } else if ( load->giveType() == RadiationBC  ) {
             //actual Temperature in C in field
             field.beProductOf(N, unknowns); field.add(load->giveTemperOffset()); field.power(4);
@@ -1347,7 +1380,7 @@ TransportElement :: computeEdgeBCSubVectorAt(FloatArray &answer, Load *load, int
                     this->giveEdgeDofMapping(mask, iEdge);
                     this->computeBoundaryVectorOf(mask, dofid, VM_TotalIntrinsic, tStep, unknowns);
                     double value = n.dotProduct(unknowns);
-                    coeff = edgeLoad->giveProperty('a', tStep, { { "u", value } });
+                    coeff = this->giveConvectionCoefficient(edgeLoad, value, tStep);
                 } else {
                     coeff = edgeLoad->giveProperty('a', tStep);
                 }
@@ -1424,7 +1457,7 @@ TransportElement :: computeSurfaceBCSubVectorAt(FloatArray &answer, Load *load,
                     this->giveSurfaceDofMapping(mask, iSurf);
                     this->computeBoundaryVectorOf(mask, dofid, VM_TotalIntrinsic, tStep, unknowns);
                     double value = n.dotProduct(unknowns);
-                    coeff = surfLoad->giveProperty('a', tStep, { { "u", value } });
+                    coeff = this->giveConvectionCoefficient(surfLoad, value, tStep);
                 } else {
                     coeff = surfLoad->giveProperty('a', tStep);
                 }
@@ -1526,7 +1559,7 @@ TransportElement :: computeBCSubMtrxOfLoad(FloatMatrix &answer, GeneralBoundaryC
                         this->giveEdgeDofMapping(mask, id);
                         this->computeBoundaryVectorOf(mask, dofid, VM_TotalIntrinsic, tStep, unknowns);
                         double value = n.dotProduct(unknowns);//unknown in IP
-                        a = edgeLoad->giveProperty('a', tStep, { { "u", value }, {"t", tStep->giveIntrinsicTime()} } );
+                        a = this->giveConvectionCoefficient(edgeLoad, value, tStep);
                     } else {
                         a = edgeLoad->giveProperty('a', tStep);
                     }
@@ -1566,7 +1599,7 @@ TransportElement :: computeBCSubMtrxOfLoad(FloatMatrix &answer, GeneralBoundaryC
                         this->giveSurfaceDofMapping(mask, id);
                         this->computeBoundaryVectorOf(mask, dofid, VM_TotalIntrinsic, tStep, unknowns);
                         double value = n.dotProduct(unknowns);//unknown in IP
-                        a = surfLoad->giveProperty('a', tStep, { { "u", value }, {"t", tStep->giveIntrinsicTime()} } );
+                        a = this->giveConvectionCoefficient(surfLoad, value, tStep);
                     } else {
                         a = surfLoad->giveProperty('a', tStep);
                     }

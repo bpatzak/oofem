@@ -426,6 +426,14 @@ Shared parameters
     time function evaluated at the given time.  Where no time function is
     provided for a property, a unit constant function is assumed.
 
+:optparam:`propertymultexpr{expr}`
+    An expression multiplying the properties (e.g. a convection coefficient
+    depending on the temperature).  Transport loads evaluate it with the
+    variables ``u``, the unknown at the point, and ``t``, the intrinsic time of
+    the step; the tangent of a convection load given by a set includes the
+    derivative of the coefficient with respect to ``u`` (that of a load in the
+    element record does not, so Newton converges more slowly there).
+
 :optparam:`temperOffset{rn}`
     Temperature offset used by the radiative boundary condition; set it to 0 to
     compute in Kelvin rather than degrees Celsius.
@@ -446,6 +454,7 @@ A constant edge load or boundary condition.
    :elemparam:`components{ra}` :optelemparam:`set{in}`
    :optelemparam:`dofexcludemask{ia}` :optelemparam:`csType{in}`
    :optelemparam:`properties{dc}` :optelemparam:`propertytf{dc}`
+   :optelemparam:`propertymultexpr{expr}`
    :optelemparam:`temperOffset{rn}`
 
 ConstantSurfaceLoad
@@ -460,6 +469,7 @@ A constant surface load or boundary condition.
    :elemparam:`components{ra}` :optelemparam:`set{in}` :optelemparam:`dofs{ia}`
    :optelemparam:`dofexcludemask{ia}` :optelemparam:`csType{in}`
    :optelemparam:`properties{dc}` :optelemparam:`propertytf{dc}`
+   :optelemparam:`propertymultexpr{expr}`
    :optelemparam:`temperOffset{rn}` :optelemparam:`loadoffset{rn}`
 
 **Additional parameter**
