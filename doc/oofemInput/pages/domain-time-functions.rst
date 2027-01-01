@@ -68,7 +68,8 @@ Piecewise linear function
 A piecewise linear function.  The time values in :param:`t` must be sorted
 along the time scale, and the corresponding function values are in
 :param:`f(t)`.  The value for a time not present in :param:`t` is computed by
-linear interpolation.
+linear interpolation.  Before the first time the value at the first time is
+used, after the last time the value at the last time, both with a warning.
 
 .. record::
 

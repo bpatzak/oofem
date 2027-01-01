@@ -66,7 +66,7 @@ double PiecewiseLinFunction :: evaluateAtTime(double time)
         } else if ( this->dates.at(i) > time ) {
             if ( i == 1 ) {
                 OOFEM_WARNING("computational time %f is out of given time %f, using closest value", time, dates.at(i) );
-                return this->dates.at(i);
+                return this->values.at(i); // the value at the first date
             }
 
             xa = this->dates.at(i - 1);
