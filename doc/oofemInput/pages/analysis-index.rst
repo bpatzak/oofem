@@ -258,7 +258,8 @@ case its own section says so.
 
 :optparam:`prescribedtimes{ra}`
     Explicit array of solution times.  The number of solution steps is then the
-    size of this array.
+    size of this array (unless :param:`nsteps` is given).  In a meta-step
+    record, the times of the steps of that meta step.
 
 :optparam:`dtfunction{in}`
     Number of a time function (see :ref:`TimeFunctionsRecords`) that returns

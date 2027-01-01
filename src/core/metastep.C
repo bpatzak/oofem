@@ -82,6 +82,11 @@ MetaStep :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
       IR_GIVE_FIELD(ir, this->dtFunction, _IFT_MetaStep_dtFunction);
     } else if ( ir->hasField(_IFT_MetaStep_prescribedTimes) ) {
       IR_GIVE_OPTIONAL_FIELD(ir, prescribedTimes, _IFT_MetaStep_prescribedTimes);
+      // the times of the steps of this meta step: their number, unless nsteps gives it (the first step of the next meta
+      // step follows from it, setStepBounds)
+      if ( !ir->hasField(_IFT_MetaStep_nsteps) ) {
+        numberOfSteps = prescribedTimes.giveSize();
+      }
     } 
     
     this->attributes = ir;
@@ -141,7 +146,13 @@ MetaStep :: giveDeltaT(int n, std::unique_ptr<TimeStep> &previousStep)
     }
 
     if ( this->prescribedTimes.giveSize() > 0 ) {
-      return this->prescribedTimes.at(previousStep->giveNumber() + 1) - previousStep->giveTargetTime();
+      // the times of this meta step, indexed from its first step
+      const int k = this->giveStepRelativeNumber(previousStep->giveNumber() + 1);
+      if ( k < 1 || k > this->prescribedTimes.giveSize() ) {
+        OOFEM_ERROR("meta step %d: step %d beyond its %d prescribed times", this->number, previousStep->giveNumber() + 1,
+                    this->prescribedTimes.giveSize() );
+      }
+      return this->prescribedTimes.at(k) - previousStep->giveTargetTime();
     }    
 
     return deltaT;
