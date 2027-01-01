@@ -90,6 +90,8 @@ public:
 
 private:
     StructuralEngngModel *giveStructuralProblem();
+    /// The coupled node of the structural problem (coupledNode is its label), or null without a structural problem.
+    DofManager *giveCoupledStructuralNode();
     FluidStructureProblem *giveFluidStructureMasterProblem();
 };
 } // end namespace oofem

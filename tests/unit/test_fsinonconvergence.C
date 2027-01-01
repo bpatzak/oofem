@@ -47,11 +47,18 @@
 #include "logger.h"
 #include "error.h"
 #include "convergenceexception.h"
+#include "domain.h"
+#include "dofmanager.h"
+#include "dof.h"
+#include "timestep.h"
+#include "staggeredproblem.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <random>
+#include <regex>
 #include <sstream>
 #include <string>
 #include <system_error>
@@ -147,4 +154,92 @@ TEST_CASE("The interface iteration of a FluidStructureProblem that does not conv
     CHECK(end.error);
     end = runDam(100, "stoponnonconvergence");
     CHECK(end.normal);
+}
+
+namespace {
+/// Rewrites a copied sub-problem (copyWithoutModules) line by line.
+void rewrite(const std::filesystem::path &file, std::string (*f)(const std::string &) )
+{
+    std::ifstream in(file);
+    std::ostringstream out;
+    std::string line;
+    while ( std::getline(in, line) ) {
+        out << f(line) << "\n";
+    }
+    in.close();
+    std::ofstream(file) << out.str();
+}
+
+/// The label n of a structural node written as n + 100.
+std::string shifted(int n) { return std::to_string(n + 100); }
+
+/**
+ * The horizontal displacement of the structural node at place 22 (the top of the dam) after one step, with the labels
+ * of the structural nodes as in the benchmark or shifted by 100 (in the structural problem and in coupledNode of the
+ * interaction particles).
+ */
+double damTop(bool relabel)
+{
+    static const auto processTag = std::random_device {}();
+    static int count = 0;
+    const auto dir = std::filesystem::temp_directory_path() / ( "oofem_test_fsilabels_" + std::to_string(processTag) + "_" + std::to_string(++count) );
+    std::filesystem::create_directories(dir);
+    copyWithoutModules("pfemStructureInteraction.in.pfem", dir);
+    copyWithoutModules("pfemStructureInteraction.in.sm", dir);
+    if ( relabel ) {
+        rewrite(dir / "pfemStructureInteraction.in.sm", [](const std::string &l) {
+            std::smatch m;
+            if ( std::regex_match(l, m, std::regex(R"(node (\d+)( .*))") ) ) {
+                return "node " + shifted(std::stoi(m [ 1 ]) ) + m [ 2 ].str();
+            }
+            if ( std::regex_match(l, m, std::regex(R"((quad1planestrain \d+ nodes 4) (\d+) (\d+) (\d+) (\d+)( .*))") ) ) {
+                return m [ 1 ].str() + " " + shifted(std::stoi(m [ 2 ]) ) + " " + shifted(std::stoi(m [ 3 ]) ) + " " +
+                       shifted(std::stoi(m [ 4 ]) ) + " " + shifted(std::stoi(m [ 5 ]) ) + m [ 6 ].str();
+            }
+            return l;
+        });
+        rewrite(dir / "pfemStructureInteraction.in.pfem", [](const std::string &l) {
+            std::smatch m;
+            if ( std::regex_match(l, m, std::regex(R"((.* coupledNode) (\d+)(.*))") ) ) {
+                return m [ 1 ].str() + " " + shifted(std::stoi(m [ 2 ]) ) + m [ 3 ].str();
+            }
+            return l;
+        });
+    }
+    {
+        std::ofstream f(dir / "dam.in");
+        f << "dam.out\ndam\nFluidStuctureProblem nsteps 1 deltaT 1.e-2 prob1 \"pfemStructureInteraction.in.pfem\" "
+          << "prob2 \"pfemStructureInteraction.in.sm\" maxiter 100 rtolv 1.e-5 rtolp 1.e-5\n";
+    }
+    // the working directory is restored and the directory removed also when the run ends by an exception
+    struct Scope {
+        std::filesystem::path cwd, dir;
+        ~Scope()
+        {
+            std::filesystem::current_path(cwd);
+            std::error_code ec;
+            std::filesystem::remove_all(dir, ec);
+        }
+    } scope { std::filesystem::current_path(), dir };
+    std::filesystem::current_path(dir);
+    OOFEMTXTDataReader dr("dam.in");
+    auto problem = InstanciateProblem(dr, _processor, 0);
+    problem->checkProblemConsistency();
+    problem->init();
+    problem->solveYourself();
+    auto *fsi = dynamic_cast< StaggeredProblem * >( problem.get() );
+    REQUIRE(fsi);
+    EngngModel *sm = fsi->giveSlaveProblem(2);
+    return sm->giveDomain(1)->giveDofManager(22)->giveDofWithID(D_u)->giveUnknown(VM_Total, sm->giveCurrentStep() );
+}
+}
+
+TEST_CASE("FluidStructureProblem: the coupled node is the label of the structural node", "[pfem]")
+{
+    // coupledNode of the interaction particles was used as the place of the structural node; with labels other than
+    // the places the particles followed other nodes or none
+    const double u = damTop(false);
+    CHECK(u != 0.);
+    // the same up to rounding (the order of the equations follows the labels)
+    CHECK(std::fabs(damTop(true) - u) <= 1.e-10 * std::fabs(u) );
 }

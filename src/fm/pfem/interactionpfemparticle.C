@@ -93,8 +93,7 @@ InteractionPFEMParticle :: givePrescribedUnknownVector(FloatArray &answer, const
     // (the answer was indexed by the dof ID, 7 and 8, beyond its size: a heap corruption)
     FluidStructureProblem *fsiProblem = this->giveFluidStructureMasterProblem();
     StructuralEngngModel *structuralProblem = fsiProblem ? this->giveStructuralProblem() : nullptr;
-    DofManager *dman = structuralProblem && fsiProblem->giveIterationNumber() >= 1 ?
-                       structuralProblem->giveDomain(1)->giveDofManager(coupledNode) : nullptr;
+    DofManager *dman = structuralProblem && fsiProblem->giveIterationNumber() >= 1 ? this->giveCoupledStructuralNode() : nullptr;
     int j = 1;
     for ( int dofid: dofIDArry ) {
         DofIDItem sid = dofid == V_u ? D_u : dofid == V_v ? D_v : dofid == V_w ? D_w : Undef;
@@ -115,11 +114,25 @@ InteractionPFEMParticle :: givePrescribedUnknownVector(FloatArray &answer, const
 void
 InteractionPFEMParticle::giveCoupledVelocities(FloatArray &answer, TimeStep *stepN)
 {
-    StructuralEngngModel* structuralProblem = this->giveStructuralProblem();
-    if ( structuralProblem ) {
-        DofManager *dman = structuralProblem->giveDomain(1)->giveDofManager(coupledNode);
-        dman->giveCompleteUnknownVector(answer, VM_Velocity, stepN);
+    // the velocities of the D_u and D_v dofs of the coupled node (the first two entries of its complete vector were
+    // taken, right only when they come first)
+    if ( DofManager *dman = this->giveCoupledStructuralNode() ) {
+        answer = FloatArray::fromIniList({ dman->giveDofWithID(D_u)->giveUnknown(VM_Velocity, stepN),
+                                           dman->giveDofWithID(D_v)->giveUnknown(VM_Velocity, stepN) });
     }
+}
+
+
+DofManager *
+InteractionPFEMParticle::giveCoupledStructuralNode()
+{
+    // coupledNode is the label of the node in the input of the structural problem (it was used as its place)
+    StructuralEngngModel *structuralProblem = this->giveStructuralProblem();
+    if ( !structuralProblem ) {
+        return nullptr;
+    }
+    Domain *d = structuralProblem->giveDomain(1);
+    return d->giveDofManager( d->giveDofManPlaceInArray(coupledNode) );
 }
 
 #ifdef __OOFEG

@@ -555,7 +555,9 @@ A special particle used in the PFEM part of the fluid-structure problem (see
 **Parameters**
 
 :param:`coupledNode{in}`
-    Number of the structural node to which this particle is attached.
+    Number (label) of the structural node to which this particle is attached,
+    as given in the input of the structural problem; it need not be the node's
+    position in the list of nodes.
 
 :param:`bc{ia}`
     Must prescribe an ``InteractionBoundaryCondition`` (see
