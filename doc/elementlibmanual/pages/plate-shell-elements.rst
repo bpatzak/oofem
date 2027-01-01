@@ -750,6 +750,10 @@ summarized in :numref:`mitc4shellsummary`.
    |                          | derivatives of the in-plane strains along the local z (the strains of the top surface minus  |
    |                          | those of the bottom one, over their distance along z; :math:`\kappa_{xy}` of the engineering |
    |                          | shear strain), at the point of the mid-surface of the integration point.                     |
+   |                          | The forces and moments are integrated through the thickness normal to the element (the nodal |
+   |                          | thicknesses times the component of the directors along the local z, interpolated at the      |
+   |                          | in-plane integration point; with tilted directors it is less than the thickness along the    |
+   |                          | director), over all layers of a layered cross section.                                       |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Nlgeo                    | 0.                                                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+

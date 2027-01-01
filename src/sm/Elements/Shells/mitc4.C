@@ -897,14 +897,18 @@ MITC4Shell::giveMidplaneIPValue(int gpXY, InternalStateType type, TimeStep *tSte
     if ( type == IST_ShellMomentTensor || type == IST_ShellForceTensor ) {
         FloatArrayF< 6 >mLocal;
 
-        // the thickness of the geometry of the element (the nodal thicknesses interpolated on the mid-surface, which
-        // scale the through-thickness coordinate r3*a_k/2 in computeGlobalCoordinates and computeJacobian), at the
-        // mid-surface point shared by the points through the thickness
+        // the thickness normal to the element, sum h_k a_k V_z,k: the geometry x = sum h_k (X_k + r3 a_k / 2 V_k) puts
+        // the point r3 at the local z = r3 / 2 sum h_k a_k V_z,k (as in det J of computeVolumeAround and in the
+        // curvatures below), at the mid-surface point shared by the points through the thickness
         auto geo = this->giveShellGeometry();
         auto h = interp_lin.evalN({ points [ 0 ]->giveNaturalCoordinate(1), points [ 0 ]->giveNaturalCoordinate(2) });
         double thickness = 0.;
         for ( int k = 0; k < 4; k++ ) {
-            thickness += h [ k ] * geo.a [ k ];
+            thickness += h [ k ] * geo.a [ k ] * geo.V [ k ] [ 2 ];
+        }
+        // a director against the local z (inconsistent directors) would flip the signs of the resultants
+        if ( thickness <= 1.e-12 * geo.a [ 0 ] ) {
+            OOFEM_ERROR("element %d: the directors are in the plane of the element or point against its normal", this->giveLabel() );
         }
         // the weights of the rule are products of the in-plane and the through-thickness weights; the latter sum to 2
         // (the length of r3 in [-1, 1], also over the layers), which gives the in-plane weight

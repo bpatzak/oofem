@@ -695,8 +695,11 @@ std::vector< std::pair< FloatArray, FloatArray > >stretchResultants(const std::s
     return answer;
 }
 
-/// Checks the forces N_xx, N_yy = 0.3 N_xx and the moment M_xx at all points (the other components vanish).
-void checkStretch(const std::vector< std::pair< FloatArray, FloatArray > > &r, double nxx, double mxx)
+/**
+ * Checks the forces N_xx, N_yy = 0.3 N_xx and the moment M_xx at all points (the other components vanish, except the
+ * transverse shear forces when shear is true).
+ */
+void checkStretch(const std::vector< std::pair< FloatArray, FloatArray > > &r, double nxx, double mxx, bool shear = false)
 {
     REQUIRE(!r.empty() );
     for ( const auto &[ force, moment ] : r ) {
@@ -707,7 +710,9 @@ void checkStretch(const std::vector< std::pair< FloatArray, FloatArray > > &r, d
         CHECK(std::fabs(moment.at(1) - mxx) <= 1.e-10 * nxx * 0.05);
         CHECK(std::fabs(moment.at(2) - 0.3 * mxx) <= 1.e-10 * nxx * 0.05);
         for ( int i : { 3, 4, 5, 6 } ) {
-            CHECK(std::fabs(force.at(i) ) <= 1.e-10 * nxx);
+            if ( !shear || i == 3 || i == 6 ) {
+                CHECK(std::fabs(force.at(i) ) <= 1.e-10 * nxx);
+            }
             CHECK(std::fabs(moment.at(i) ) <= 1.e-10 * nxx * 0.05);
         }
     }
@@ -737,4 +742,14 @@ TEST_CASE("MITC4Shell: the forces and moments of a membrane stretch of a layered
         checkStretch(stretchResultants(nip, "LayeredCS 1 nLayers 2 LayerMaterials 2 1 2 Thicks 2 0.02 0.03 Widths 2 1. 1. nintegrationpoints 2",
                                        "layered"), nxx, mxx);
     }
+}
+
+TEST_CASE("MITC4Shell: the forces of a membrane stretch with a tilted director", "[mitc4shell]")
+{
+    // the geometry x = sum h_k (X_k + r3 a_k / 2 V_k) has the thickness a V_z normal to the element (as in det J and the
+    // stiffness), so N_xx = E a V_z eps_x / (1 - nu^2); the resultants used the thickness a along the director. The
+    // fibres along the tilted director do not rotate, so the stretch also gives transverse shear forces
+    const double vz = 1. / std::sqrt(0.2 * 0.2 + 0.1 * 0.1 + 1.);
+    const double nxx = 1000. * 0.05 * vz * 0.001 / 0.91;
+    checkStretch(stretchResultants("directortype 2", tilted, "tilted"), nxx, 0., true);
 }

@@ -240,7 +240,7 @@ private:
     std::array< FloatArrayF< 3 >, 3 >computeLocalBaseVectors();
 
     /**
-     * The shell forces, moments (per unit length), mid-surface
+     * The shell forces, moments (per unit length, integrated over the thickness normal to the element), mid-surface
      * strains or curvatures at the in-plane integration point gpXY (0-based), in the global axes.
      */
     FloatArray giveMidplaneIPValue(int gpXY, InternalStateType type, TimeStep *tStep);
