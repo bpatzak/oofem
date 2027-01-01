@@ -92,7 +92,9 @@ LinearEdgeLoad :: computeNArray(FloatArray &answer, const FloatArray &coords) co
         // those of ksi below, which extrapolated the load beyond the segment); a point at an end with rounding error
         // is still on it
         if ( ( ksi < -1.0 - 1.e-10 ) ||  ( ksi > 1.0 + 1.e-10 ) ) {
-            OOFEM_WARNING("point out of receiver, skipped");
+            if ( !this->offSegmentWarned.exchange(true) ) {
+                OOFEM_WARNING("load %d: a point off the segment sc-ec gets no load (reported once)", this->giveNumber() );
+            }
             answer.resize(2);
             answer.zero();
             return;
@@ -100,7 +102,9 @@ LinearEdgeLoad :: computeNArray(FloatArray &answer, const FloatArray &coords) co
 
         for ( int i = 1; i <= dir.giveSize(); i++ ) {
             if ( fabs( startCoords.at(i) + dir.at(i) * eta - coords.at(i) ) > 1.e-6 ) {
-                OOFEM_WARNING("point out of receiver, skipped");
+                if ( !this->offSegmentWarned.exchange(true) ) {
+                    OOFEM_WARNING("load %d: a point off the segment sc-ec gets no load (reported once)", this->giveNumber() );
+                }
                 answer.resize(2);
                 answer.zero();
                 return;

@@ -42,6 +42,7 @@
 #include "floatarray.h"
 #include "oofemtxtdatareader.h"
 #include "util.h"
+#include "logger.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
@@ -90,6 +91,15 @@ TEST_CASE("LinearEdgeLoad in global coordinates gives no load off its segment", 
         load->computeValueAt(value, tStep, FloatArray::fromIniList( { 1.5, 0.5, 0. } ), VM_Total);
         CHECK(value.at(1) == 0.);
         CHECK(value.at(2) == 0.);
+        // more points off the segment: no more warnings (one was given above; it came at every evaluation, i.e. at
+        // every integration point of every assembly)
+        int w0, e0, w1, e1;
+        oofem_logger.getNumberOfWarningsAndErrors(w0, e0);
+        for ( int i = 0; i < 3; i++ ) {
+            load->computeValueAt(value, tStep, FloatArray::fromIniList( { 3., 0., 0. } ), VM_Total);
+        }
+        oofem_logger.getNumberOfWarningsAndErrors(w1, e1);
+        CHECK(w1 == w0);
     }
     std::error_code ec;
     std::filesystem::remove(in, ec);

@@ -38,6 +38,8 @@
 #include "boundaryload.h"
 #include "floatarray.h"
 
+#include <atomic>
+
 ///@name Input fields for LinearEdgeLoad
 //@{
 #define _IFT_LinearEdgeLoad_Name "linearedgeload"
@@ -71,6 +73,9 @@ protected:
     /// Coordinates of start and end point
     FloatArray startCoords, endCoords;
     FormulationType formulation;
+    /// Whether the warning about a point off the segment sc-ec was given: once per load (the load is evaluated at every
+    /// integration point in every assembly, also in parallel).
+    mutable std::atomic< bool > offSegmentWarned { false };
 
 public:
     LinearEdgeLoad(int i, Domain * d) : EdgeLoad(i, d) { }

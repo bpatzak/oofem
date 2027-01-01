@@ -517,7 +517,8 @@ for ``ConstantEdgeLoad``.
     Start and end coordinates used by the global formulation: the load
     varies linearly from the first values of :param:`components` at
     :param:`sc` to the second ones at :param:`ec`.  A point of the edge off
-    the segment between them gets no load, with a warning.  The load is
+    the segment between them gets no load, with a warning (given once per
+    load).  The load is
     evaluated at the integration points of the edge, so the loaded edges
     should lie within the segment: a load that ends partway along an edge is
     integrated only approximately.
