@@ -60,6 +60,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <random>
 #include <regex>
 #include <sstream>
@@ -245,6 +246,87 @@ TEST_CASE("FluidStructureProblem: the coupled node is the label of the structura
     CHECK(u != 0.);
     // the same up to rounding (the order of the equations follows the labels)
     CHECK(std::fabs(damTop(true) - u) <= 1.e-10 * std::fabs(u) );
+}
+
+namespace {
+/// Rewrites a copied sub-problem line by line (as rewrite, with a function that may capture).
+void rewriteWith(const std::filesystem::path &file, const std::function< std::string(const std::string &) > &f)
+{
+    std::ifstream in(file);
+    std::ostringstream out;
+    std::string line;
+    while ( std::getline(in, line) ) {
+        out << f(line) << "\n";
+    }
+    in.close();
+    std::ofstream(file) << out.str();
+}
+
+/**
+ * The horizontal displacement of the structural node at place 22 (the top of the dam) after one step, with the labels
+ * of the PFEM particles shifted by shift (in the fluid problem and in coupledparticles of the interaction loads of the
+ * structural problem).
+ */
+double damTopParticlesShifted(int shift)
+{
+    static const auto processTag = std::random_device {}();
+    static int count = 0;
+    const auto dir = std::filesystem::temp_directory_path() / ( "oofem_test_fsiparticles_" + std::to_string(processTag) + "_" + std::to_string(++count) );
+    std::filesystem::create_directories(dir);
+    copyWithoutModules("pfemStructureInteraction.in.pfem", dir);
+    copyWithoutModules("pfemStructureInteraction.in.sm", dir);
+    rewriteWith(dir / "pfemStructureInteraction.in.pfem", [ shift ](const std::string &l) {
+        std::smatch m;
+        if ( std::regex_match(l, m, std::regex(R"(((Interaction)?PFEMParticle) (\d+)( .*))") ) ) {
+            return m [ 1 ].str() + " " + std::to_string(std::stoi(m [ 3 ]) + shift) + m [ 4 ].str();
+        }
+        return l;
+    });
+    rewriteWith(dir / "pfemStructureInteraction.in.sm", [ shift ](const std::string &l) {
+        std::smatch m;
+        if ( std::regex_match(l, m, std::regex(R"((.* coupledparticles 2) (\d+) (\d+)(.*))") ) ) {
+            return m [ 1 ].str() + " " + std::to_string(std::stoi(m [ 2 ]) + shift) + " " +
+                   std::to_string(std::stoi(m [ 3 ]) + shift) + m [ 4 ].str();
+        }
+        return l;
+    });
+    {
+        std::ofstream f(dir / "dam.in");
+        f << "dam.out\ndam\nFluidStuctureProblem nsteps 1 deltaT 1.e-2 prob1 \"pfemStructureInteraction.in.pfem\" "
+          << "prob2 \"pfemStructureInteraction.in.sm\" maxiter 100 rtolv 1.e-5 rtolp 1.e-5\n";
+    }
+    // the working directory is restored and the directory removed also when the run ends by an exception
+    struct Scope {
+        std::filesystem::path cwd, dir;
+        ~Scope()
+        {
+            std::filesystem::current_path(cwd);
+            std::error_code ec;
+            std::filesystem::remove_all(dir, ec);
+        }
+    } scope { std::filesystem::current_path(), dir };
+    std::filesystem::current_path(dir);
+    OOFEMTXTDataReader dr("dam.in");
+    auto problem = InstanciateProblem(dr, _processor, 0);
+    problem->checkProblemConsistency();
+    problem->init();
+    problem->solveYourself();
+    auto *fsi = dynamic_cast< StaggeredProblem * >( problem.get() );
+    REQUIRE(fsi);
+    EngngModel *sm = fsi->giveSlaveProblem(2);
+    return sm->giveDomain(1)->giveDofManager(22)->giveDofWithID(D_u)->giveUnknown(VM_Total, sm->giveCurrentStep() );
+}
+}
+
+TEST_CASE("FluidStructureProblem: the coupled particles of an interaction load are labels", "[pfem]")
+{
+    // coupledparticles of InteractionLoad were used as the places of the particles in the fluid problem; with labels
+    // other than the places the loads read the pressure of other particles or none. Shifted by 1, the coupled particle
+    // 232 has the label that the first corner node of the triangulation (place 232) took, and lost its entry
+    const double u = damTop(false);
+    CHECK(u != 0.);
+    CHECK(std::fabs(damTopParticlesShifted(1000) - u) <= 1.e-10 * std::fabs(u) );
+    CHECK(std::fabs(damTopParticlesShifted(1) - u) <= 1.e-10 * std::fabs(u) );
 }
 
 TEST_CASE("InteractionLoad: its record gives the coupled particles", "[pfem]")

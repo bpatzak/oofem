@@ -41,6 +41,8 @@
 #include "fluidstructureproblem.h"
 #include "pfem.h"
 #include "function.h"
+#include "domain.h"
+#include "dofmanager.h"
 
 namespace oofem {
 REGISTER_BoundaryCondition(InteractionLoad);
@@ -83,10 +85,13 @@ InteractionLoad :: computeValueAt(FloatArray &answer, TimeStep *tStep, const Flo
         for ( int i = 1; i <= fsiProblem->giveNumberOfSlaveProblems(); i++ ) {
             PFEM *pfem = dynamic_cast< PFEM * >( fsiProblem->giveSlaveProblem(i) );
             if ( pfem ) {
+                // coupledParticles are the labels of the particles in the input of the fluid problem (they were used
+                // as their places)
+                Domain *fluidDomain = pfem->giveDomain(1);
                 for ( int j = 1; j <= coupledParticles.giveSize(); j++ ) {
-                    DofManager *dman = pfem->giveDomain(1)->giveDofManager( coupledParticles.at(j) );
+                    DofManager *dman = fluidDomain->giveDofManager( fluidDomain->giveDofManPlaceInArray( coupledParticles.at(j) ) );
                     Dof *pressureDof = dman->giveDofWithID(P_f);
-                    double pressureValue = pfem->giveUnknownComponent(VM_Total, tStep, pfem->giveDomain(1), pressureDof);
+                    double pressureValue = pfem->giveUnknownComponent(VM_Total, tStep, fluidDomain, pressureDof);
                     pressureValue = pressureValue > 0 ? pressureValue : 0.0;
                     for ( int k = 1; k <= nDofs; k++ ) {
                         pressureArray.at(nDofs * ( j - 1 ) + k) *= pressureValue;

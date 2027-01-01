@@ -505,6 +505,17 @@ void DelaunayTriangulator :: buildInitialBBXMesh(InsertTriangleBasedOnCircumcirc
     coords.at(1) -= BBX.giveSize() + 2.0 * diff;
     topLeftNode->setCoordinates(coords);
 
+    // the corner nodes sit at the places nnode+1..nnode+4 (removed after the triangulation), with labels above those of
+    // the particles: their own places as labels filed over a particle of that label, whose label was then lost
+    int maxLabel = 0;
+    for ( int i = 1; i <= nnode; i++ ) {
+        maxLabel = max( maxLabel, domain->giveDofManager(i)->giveLabel() );
+    }
+    bottomLeftNode->setGlobalNumber(maxLabel + 1);
+    bottomRightNode->setGlobalNumber(maxLabel + 2);
+    topRightNode->setGlobalNumber(maxLabel + 3);
+    topLeftNode->setGlobalNumber(maxLabel + 4);
+
     domain->resizeDofManagers(nnode + 4);
     domain->setDofManager(nnode + 1, std::move(bottomLeftNode));
     domain->setDofManager(nnode + 2, std::move(bottomRightNode));

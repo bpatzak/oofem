@@ -174,7 +174,9 @@ AuxVelocityNumberingScheme :: giveDofEquationNumber(Dof *dof) const
 {
     DofIDItem type = dof->giveDofID();
     int c;
-    int n = dof->giveDofManager()->giveGlobalNumber();
+    // the place of the particle in the domain (neq counts the places); its label, used before, overran the equations
+    // when the labels were not 1..n
+    int n = dof->giveDofManager()->giveNumber();
 
     if ( type == V_u ) {
         c = 1;

@@ -593,8 +593,12 @@ normal to the edge.
 **Parameters**
 
 :param:`coupledparticles{ia}`
-    The PFEM particles from the fluid part of the problem that supply the fluid
-    pressure.
+    Numbers (labels) of the two PFEM particles from the fluid part of the
+    problem that supply the fluid pressure: the pressure of the first particle
+    scales the first ``ndofs`` values of ``components``, that of the second
+    particle the second ones. They are the labels given in the input of the
+    fluid problem and need not be the particles' positions in the list of
+    nodes.
 
 Constraints and couplings
 -------------------------
