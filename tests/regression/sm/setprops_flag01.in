@@ -1,0 +1,36 @@
+setprops_flag01.out
+Flags of the element record kept when the elemprops of a set are read
+# Two identical cantilevers of one quad1mindlin (length 4, width 1, thickness 0.05, clamped at x = 0, a force of 1 at
+# the free corners), both with fullintegration in the element record; element A has its cross section in its record,
+# element B from the elemprops of a set. The set properties are read after the element records with a lower
+# priority, and PM_CHECK_FLAG_AND_REPORT reset every flag they did not give: element B lost fullintegration (the MITC4
+# shear: 2997 instead of 1.996, the locking of the full integration). Both must deflect the same.
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 2dMindlinPlate
+OutputManager tstep_all dofman_all
+ndofman 8 nelem 2 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 1 nset 4
+node 1 coords 3 0. 0. 0.
+node 2 coords 3 4. 0. 0.
+node 3 coords 3 4. 1. 0.
+node 4 coords 3 0. 1. 0.
+node 5 coords 3 0. 10. 0.
+node 6 coords 3 4. 10. 0.
+node 7 coords 3 4. 11. 0.
+node 8 coords 3 0. 11. 0.
+quad1mindlin 1 nodes 4 1 2 3 4 fullintegration crosssect 1
+quad1mindlin 2 nodes 4 5 6 7 8 fullintegration
+SimpleCS 1 thick 0.05 material 1
+IsoLE 1 d 1. E 1000. n 0.3 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 3 3 4 5 values 3 0 0 0 set 2
+NodalLoad 2 loadTimeFunction 1 dofs 3 3 4 5 components 3 1. 0 0 set 3
+ConstantFunction 1 f(t) 1.0
+Set 1 elements 1 2 elemprops "crosssect 1"
+Set 2 nodes 4 1 4 5 8
+Set 3 nodes 4 2 3 6 7
+Set 4 allElements
+#%BEGIN_CHECK% tolerance 1e-7
+#NODE tStep 1 number 2 dof 3 unknown d value 1.99599860e+00
+#NODE tStep 1 number 6 dof 3 unknown d value 1.99599860e+00
+#NODE tStep 1 number 7 dof 3 unknown d value 1.99599860e+00
+#%END_CHECK%

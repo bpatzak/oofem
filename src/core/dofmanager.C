@@ -334,7 +334,7 @@ int DofManager :: giveNumberOfPrimaryMasterDofs(const IntArray &dofIDArray) cons
 void
 DofManager :: initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority)
 {
-    bool boundaryFlag, sharedFlag, remoteFlag, nullFlag;
+    bool boundaryFlag = false, sharedFlag = false, remoteFlag = false, nullFlag = false;
     ParameterManager &ppm =  this->giveDomain()->dofmanPPM;
     PM_UPDATE_PARAMETER(loadArray, ppm, ir, this->number, IPK_DofManager_load, priority) ;
 
@@ -350,14 +350,14 @@ DofManager :: initializeFrom(const std::shared_ptr<InputRecord> &ir, int priorit
     PM_CHECK_FLAG_AND_REPORT(ppm, ir, this->number, IPK_DofManager_sharedflag, priority, sharedFlag) ;
     PM_CHECK_FLAG_AND_REPORT(ppm, ir, this->number, IPK_DofManager_remoteflag, priority, remoteFlag) ;
     PM_CHECK_FLAG_AND_REPORT(ppm, ir, this->number, IPK_DofManager_nullflag, priority, nullFlag) ;
+    // only a record that gives a mode changes it (local from the constructor): a record of a lower priority without
+    // it, e.g. the dofmanprops of a set, keeps the mode of the node record
     if ( sharedFlag ) {
         parallel_mode = DofManager_shared;
     } else if ( remoteFlag ) {
         parallel_mode = DofManager_remote;
     } else if ( nullFlag ) {
         parallel_mode = DofManager_null;
-    } else {
-        parallel_mode = DofManager_local;
     }
     PM_UPDATE_TEMP_PARAMETER(IntArray, ppm, ir, this->number, IPK_DofManager_mastermask, priority) ;
   

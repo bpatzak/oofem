@@ -907,12 +907,12 @@ Element :: initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority)
         elemLocalCS.at(3, 3) = ( elemLocalCS.at(1, 1) * elemLocalCS.at(2, 2) - elemLocalCS.at(2, 1) * elemLocalCS.at(1, 2) );
     }
 
+    // only a record that gives the flag changes the mode (local from the constructor): a record of a lower priority
+    // without it, e.g. the elemprops of a set, keeps the mode of the element record
     bool flag = false;
     PM_CHECK_FLAG_AND_REPORT(ppm, ir, this->number, IPK_Element_remote, priority, flag) ;
     if (flag) {
         parallel_mode = Element_remote;
-    } else {
-        parallel_mode = Element_local;
     }
     
 }

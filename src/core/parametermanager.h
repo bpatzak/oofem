@@ -73,6 +73,8 @@ namespace oofem {
         } \
     }
 
+/// Updates _val like PM_UPDATE_PARAMETER and sets _flag to whether it was updated by this record (true or false,
+/// unlike PM_CHECK_FLAG_AND_REPORT, whose flag is the value itself and is only set).
 #define PM_UPDATE_PARAMETER_AND_REPORT(_val, _pm, _ir, _componentnum, _paramkey, _prio, _flag) \
     { \
         std::size_t _indx=_paramkey.getIndex(); \
@@ -98,6 +100,9 @@ namespace oofem {
         } \
     }
 
+/// Sets _flag to true when the record gives the keyword of the flag at a priority not lower than the one it was set
+/// with; otherwise leaves _flag as it is (a record of a lower priority without the keyword, e.g. the elemprops of a set
+/// read after the element record, keeps the flag, as parameters keep their values). _flag must be initialized.
 #define PM_CHECK_FLAG_AND_REPORT(_pm, _ir, _componentnum, _paramkey, _prio, _flag) \
     { \
         std::size_t _indx=_paramkey.getIndex(); \
@@ -105,8 +110,6 @@ namespace oofem {
         if ((_prio >= _pm.getPriority(_componentnum, _indx)) && (_ir->hasField(_kwd))) { \
             _pm.setPriority(_componentnum, _indx, _prio); \
             _flag=true; \
-        } else { \
-            _flag=false; \
         } \
     }
 
