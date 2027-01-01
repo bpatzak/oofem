@@ -130,10 +130,8 @@ QQuad1_ht :: computeEdgeVolumeAround(GaussPoint *gp, int iEdge)
     Coordinates gc;
     this->interpolation.edgeLocal2global( gc, iEdge, gp->giveNaturalCoordinates(),
                                          FEIElementGeometryWrapper(this) );
-    // temporary gauss point on element (not edge) to evaluate thickness
-    GaussPoint _gp( NULL, 1, gc, 1.0, gp->giveMaterialMode() );
-    double thick = this->giveCrossSection()->give(CS_Thickness, & _gp); // 't'
-    return result *thick *gp->giveWeight();
+    // the thickness at the point of the edge (global coordinates)
+    return result * this->giveThicknessAt(gc) * gp->giveWeight();
 }
 
 Interface *

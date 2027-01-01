@@ -129,9 +129,10 @@ double
 Tr1_ht :: computeEdgeVolumeAround(GaussPoint *gp, int iEdge)
 {
     double determinant = fabs( this->interp.edgeGiveTransformationJacobian( iEdge, gp->giveNaturalCoordinates(), FEIElementGeometryWrapper(this) ) );
-    FloatArray gc;
-    double thick = this->giveCrossSection()->give(CS_Thickness, gp->giveNaturalCoordinates(), NULL); // 't'
-    return determinant * thick * gp->giveWeight();
+    // the thickness at the point of the edge (global coordinates)
+    Coordinates gc;
+    this->interp.edgeLocal2global( gc, iEdge, gp->giveNaturalCoordinates(), FEIElementGeometryWrapper(this) );
+    return determinant * this->giveThicknessAt(gc) * gp->giveWeight();
 }
 
 
