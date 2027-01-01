@@ -57,6 +57,7 @@ InteractionLoad :: initializeFrom(const std::shared_ptr<InputRecord> &ir)
 void InteractionLoad :: giveInputRecord(DynamicInputRecord &input)
 {
     LinearEdgeLoad :: giveInputRecord(input);
+    input.setField(coupledParticles, _IFT_InteractionLoad_CoupledParticles);
 }
 
 void

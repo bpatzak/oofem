@@ -42,7 +42,7 @@
 ///@name Input fields for LinearEdgeLoad
 //@{
 #define _IFT_InteractionLoad_Name "interactionload"
-#define _IFT_InteractionLoad_CoupledParticles "coupledparticles"
+#define _IFT_InteractionLoad_CoupledParticles "coupledparticles" ///< The labels of the two PFEM particles whose pressures scale the two sets of components
 //#define _IFT_LinearEdgeLoad_formulation "formulation"
 //#define _IFT_LinearEdgeLoad_startcoord "sc"
 //#define _IFT_LinearEdgeLoad_endcoord "ec"
@@ -63,6 +63,7 @@ protected:
     /// Coordinates of start and end point
     //FloatArray startCoords, endCoords;
     //FormulationType formulation;
+    /// The labels of the PFEM particles whose pressures scale the two sets of components (in the input of the fluid problem).
     IntArray coupledParticles;
 
 public:

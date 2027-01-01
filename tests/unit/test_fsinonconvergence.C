@@ -52,6 +52,9 @@
 #include "dof.h"
 #include "timestep.h"
 #include "staggeredproblem.h"
+#include "pfem/interactionload.h"
+#include "dynamicinputrecord.h"
+#include "oofemtxtinputrecord.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
@@ -242,4 +245,21 @@ TEST_CASE("FluidStructureProblem: the coupled node is the label of the structura
     CHECK(u != 0.);
     // the same up to rounding (the order of the equations follows the labels)
     CHECK(std::fabs(damTop(true) - u) <= 1.e-10 * std::fabs(u) );
+}
+
+TEST_CASE("InteractionLoad: its record gives the coupled particles", "[pfem]")
+{
+    // giveInputRecord did not write coupledparticles, so the record did not read back
+    auto ir = std::make_shared< OOFEMTXTInputRecord >(1, "interactionload 1 loadtimefunction 1 components 4 1. 0. 1. 0. "
+                                                          "loadtype 3 ndofs 2 coupledparticles 2 1042 1021");
+    InteractionLoad load(1, nullptr);
+    load.initializeFrom(ir);
+    DynamicInputRecord dyn;
+    load.giveInputRecord(dyn);
+    auto back = std::make_shared< OOFEMTXTInputRecord >(1, dyn.giveRecordInTXTFormat() );
+    IntArray particles;
+    back->giveField(particles, _IFT_InteractionLoad_CoupledParticles);
+    REQUIRE(particles.giveSize() == 2);
+    CHECK(particles.at(1) == 1042);
+    CHECK(particles.at(2) == 1021);
 }
