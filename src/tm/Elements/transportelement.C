@@ -873,6 +873,11 @@ TransportElement :: computeBoundarySurfaceLoadVector(FloatArray &answer, Boundar
         return;
     }
 
+    // a load switched off by its isimposedtimefunction (the edge residual and the tangents check it too)
+    if ( !load->isImposed(tStep) ) {
+        return;
+    }
+
     FloatArray val, n, unknowns, field;
     Coordinates gcoords;
     FloatMatrix N;

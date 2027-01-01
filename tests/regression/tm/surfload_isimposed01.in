@@ -1,0 +1,36 @@
+surfload_isimposed01.out
+TransientTransport with a convection surface load in the element record switched off by its isimposedtimefunction
+# One brick1ht, T = 100 prescribed on the face z = 0, convection (a = 10 to 20) on a face given in the element record
+# (boundaryloads), imposed in step 1 and switched off in step 2 by its isimposedtimefunction (the steps are long, so
+# the field is stationary). The residual of the record surface loads (TransportElement::computeBoundarySurfaceLoadVector)
+# ignored the switch (the tangent checked it): step 2 went on cooling the face. Without the convection the field is
+# 100 everywhere. Step 1: the 1D value (k T0 / L + a T_inf) / (k / L + a) = 87.8049 on the cooled face.
+TransientTransport nsteps 2 deltat 1.e12 alpha 1.0 rtolf 1e-10 maxiter 10 manrmsteps 1 nmodules 1
+errorcheck
+domain HeatTransfer
+OutputManager tstep_all dofman_all
+ndofman 8 nelem 1 ncrosssect 1 nmat 1 nbc 2 nic 1 nltf 2 nset 2
+node 1 coords 3 0 0 0
+node 2 coords 3 1 0 0
+node 3 coords 3 1 1 0
+node 4 coords 3 0 1 0
+node 5 coords 3 0 0 1
+node 6 coords 3 1 0 1
+node 7 coords 3 1 1 1
+node 8 coords 3 0 1 1
+brick1ht 1 nodes 8 5 6 7 8 1 2 3 4 boundaryloads 2 2 1
+SimpleTransportCS 1 mat 1 set 1
+IsoHeat 1 d 7850. k 55.6 c 460.
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 10 values 1 100 set 2
+ConstantSurfaceLoad 2 loadTimeFunction 1 components 1 20. properties 1 a 10. loadtype 3 isimposedtimefunction 2
+InitialCondition 1 Conditions 1 u 100. dofs 1 10 set 1
+ConstantFunction 1 f(t) 1.0
+PiecewiseLinFunction 2 t 3 0. 1.e12 2.e12 f(t) 3 1. 1. 0.
+Set 1 allElements
+Set 2 nodes 4 1 2 3 4
+#%BEGIN_CHECK% tolerance 1e-5
+#NODE tStep 1 number 5 dof 10 unknown d value 8.78048783e+01
+#NODE tStep 1 number 8 dof 10 unknown d value 8.78048783e+01
+#NODE tStep 2 number 5 dof 10 unknown d value 100.
+#NODE tStep 2 number 8 dof 10 unknown d value 100.
+#%END_CHECK%
