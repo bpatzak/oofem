@@ -655,3 +655,86 @@ TEST_CASE("MITC4Shell: the moments of a membrane stretch with a thickness given 
         CHECK(mom.computeNorm() <= 1.e-12 * scale);
     }
 }
+
+namespace {
+/**
+ * The forces and moments (global axes) at all integration points of the element "flat" stretched in x (u = 0.001 x,
+ * the other DOFs fixed: a uniform eps_x = 0.001, eps_y = 0), with the given option of the element and cross section
+ * record (number 1, set 1; material 1 IsoLE E 1000, material 2 IsoLE E 3000, both n 0.3).
+ */
+std::vector< std::pair< FloatArray, FloatArray > >stretchResultants(const std::string &option, const std::string &cs, const std::string &tag)
+{
+    std::ostringstream f;
+    f.precision(17);
+    f << "mitc4shell\nLinearStatic nsteps 1 nmodules 0\ndomain 3dShell\nOutputManager\n"
+      << "ndofman 4 nelem 1 ncrosssect 1 nmat 2 nbc 5 nic 0 nltf 1 nset 6\n";
+    for ( int i = 0; i < 4; i++ ) {
+        f << "node " << i + 1 << " coords 3 " << flat [ i ] [ 0 ] << " " << flat [ i ] [ 1 ] << " " << flat [ i ] [ 2 ] << "\n";
+    }
+    f << "mitc4shell 1 nodes 4 1 2 3 4 " << option << "\n" << cs << " set 1\n"
+      << "IsoLE 1 d 1. E 1000. n 0.3 tAlpha 0.\nIsoLE 2 d 1. E 3000. n 0.3 tAlpha 0.\n"
+      << "BoundaryCondition 1 loadTimeFunction 1 dofs 5 2 3 4 5 6 values 5 0. 0. 0. 0. 0. set 2\n";
+    for ( int i = 0; i < 4; i++ ) {
+        f << "BoundaryCondition " << i + 2 << " loadTimeFunction 1 dofs 1 1 values 1 " << 0.001 * flat [ i ] [ 0 ]
+          << " set " << i + 3 << "\n";
+    }
+    f << "ConstantFunction 1 f(t) 1.0\nSet 1 elements 1 1\nSet 2 nodes 4 1 2 3 4\n"
+      << "Set 3 nodes 1 1\nSet 4 nodes 1 2\nSet 5 nodes 1 3\nSet 6 nodes 1 4\n";
+    Model m;
+    initModel(m, f.str(), tag);
+    m.problem->solveYourself();
+    Element *e = m.problem->giveDomain(1)->giveElement(1);
+    TimeStep *tStep = m.problem->giveCurrentStep();
+    std::vector< std::pair< FloatArray, FloatArray > >answer;
+    for ( auto &gp : *e->giveDefaultIntegrationRulePtr() ) {
+        FloatArray force, moment;
+        e->giveIPValue(force, gp, IST_ShellForceTensor, tStep);
+        e->giveIPValue(moment, gp, IST_ShellMomentTensor, tStep);
+        answer.emplace_back(force, moment);
+    }
+    return answer;
+}
+
+/// Checks the forces N_xx, N_yy = 0.3 N_xx and the moment M_xx at all points (the other components vanish).
+void checkStretch(const std::vector< std::pair< FloatArray, FloatArray > > &r, double nxx, double mxx)
+{
+    REQUIRE(!r.empty() );
+    for ( const auto &[ force, moment ] : r ) {
+        REQUIRE(force.giveSize() == 6);
+        REQUIRE(moment.giveSize() == 6);
+        CHECK(std::fabs(force.at(1) - nxx) <= 1.e-10 * nxx);
+        CHECK(std::fabs(force.at(2) - 0.3 * nxx) <= 1.e-10 * nxx);
+        CHECK(std::fabs(moment.at(1) - mxx) <= 1.e-10 * nxx * 0.05);
+        CHECK(std::fabs(moment.at(2) - 0.3 * mxx) <= 1.e-10 * nxx * 0.05);
+        for ( int i : { 3, 4, 5, 6 } ) {
+            CHECK(std::fabs(force.at(i) ) <= 1.e-10 * nxx);
+            CHECK(std::fabs(moment.at(i) ) <= 1.e-10 * nxx * 0.05);
+        }
+    }
+}
+}
+
+TEST_CASE("MITC4Shell: the forces of a membrane stretch with 1, 4 and 9 in-plane points", "[mitc4shell]")
+{
+    // N_xx = E t eps_x / (1 - nu^2) at every point, whatever the rule: the resultants were weighted with the in-plane
+    // Gauss weight (4 with one point, 25/81 to 64/81 with nine), right only for 2 x 2 points (weights 1)
+    const double nxx = 1000. * 0.05 * 0.001 / 0.91;
+    for ( const char *nip : { "nip 1", "nip 4", "nip 9", "nip 9 nipz 3" } ) {
+        INFO(nip);
+        checkStretch(stretchResultants(nip, "SimpleCS 1 thick 0.05 material 1", "nip"), nxx, 0.);
+    }
+}
+
+TEST_CASE("MITC4Shell: the forces and moments of a membrane stretch of a layered element", "[mitc4shell]")
+{
+    // two layers, E 1000 and t 0.02 at the bottom, E 3000 and t 0.03 at the top: N_xx = sum E_i t_i eps_x / (1 - nu^2)
+    // and M_xx = sum E_i t_i z_i eps_x / (1 - nu^2) about the mid-surface (layer centroids z = -0.015 and 0.01); the
+    // resultants took only the first points of the rule, which are those of the bottom layer
+    const double nxx = ( 1000. * 0.02 + 3000. * 0.03 ) * 0.001 / 0.91;
+    const double mxx = ( 1000. * 0.02 * -0.015 + 3000. * 0.03 * 0.01 ) * 0.001 / 0.91;
+    for ( const char *nip : { "nip 1", "nip 4", "nip 9" } ) {
+        INFO(nip);
+        checkStretch(stretchResultants(nip, "LayeredCS 1 nLayers 2 LayerMaterials 2 1 2 Thicks 2 0.02 0.03 Widths 2 1. 1. nintegrationpoints 2",
+                                       "layered"), nxx, mxx);
+    }
+}

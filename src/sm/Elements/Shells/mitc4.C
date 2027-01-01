@@ -61,6 +61,10 @@
 #include <limits>
 #include "paramkey.h"
 
+#include <algorithm>
+#include <utility>
+#include <vector>
+
 
 #ifdef __OOFEG
  #include "node.h"
@@ -782,6 +786,10 @@ MITC4Shell::printOutputAt(FILE *file, TimeStep *tStep)
     fprintf(file, "element %d (%8d):\n", this->giveLabel(), number);
 
     for ( int i = 0; i < nPointsXY; i++ ) {
+        auto points = this->giveThroughThicknessPoints(i);
+        if ( points.empty() ) {
+            break; // nip gives fewer in-plane points than it says (not a square number)
+        }
         fprintf(file, "  GP %d :", i + 1);
 
         fprintf(file, "  forces     ");
@@ -804,8 +812,8 @@ MITC4Shell::printOutputAt(FILE *file, TimeStep *tStep)
             fprintf(file, " %.4e", val);
         }
 
-        for ( int j = 0; j < nPointsZ; j++ ) {
-            auto gp = integrationRulesArray [ 0 ]->getIntegrationPoint(nPointsZ * i + j);
+        for ( int j = 0; j < ( int ) points.size(); j++ ) {
+            auto gp = points [ j ];
 
             fprintf(file, "\n          GP %d.%d :", i + 1, j + 1);
 
@@ -825,24 +833,87 @@ MITC4Shell::printOutputAt(FILE *file, TimeStep *tStep)
     }
 }
 
+namespace {
+/// The in-plane natural coordinates (r1, r2) of an integration point.
+std::pair< double, double >inPlaneCoordinates(GaussPoint *gp)
+{
+    return { gp->giveNaturalCoordinate(1), gp->giveNaturalCoordinate(2) };
+}
+}
+
+
+std::vector< std::pair< double, double > >
+MITC4Shell::giveInPlaneCoordinates()
+{
+    // the points through the thickness of an in-plane point are consecutive in one layer, but a layered cross section
+    // repeats all in-plane points for each layer, with its own number of points through the layer; the in-plane
+    // coordinates of a point are computed in the same way in every layer, so they compare exactly
+    std::vector< std::pair< double, double > >answer;
+    for ( auto &gp : *integrationRulesArray [ 0 ] ) {
+        auto c = inPlaneCoordinates(gp);
+        if ( std::find(answer.begin(), answer.end(), c) == answer.end() ) {
+            answer.push_back(c);
+        }
+    }
+    return answer;
+}
+
+
+std::vector< GaussPoint * >
+MITC4Shell::giveThroughThicknessPoints(int gpXY)
+{
+    std::vector< GaussPoint * >answer;
+    auto inPlane = this->giveInPlaneCoordinates();
+    if ( gpXY >= 0 && gpXY < ( int ) inPlane.size() ) {
+        for ( auto &gp : *integrationRulesArray [ 0 ] ) {
+            if ( inPlaneCoordinates(gp) == inPlane [ gpXY ] ) {
+                answer.push_back(gp);
+            }
+        }
+    }
+    return answer;
+}
+
+
+int
+MITC4Shell::giveInPlanePointNumber(GaussPoint *gp)
+{
+    auto inPlane = this->giveInPlaneCoordinates();
+    auto it = std::find(inPlane.begin(), inPlane.end(), inPlaneCoordinates(gp) );
+    if ( it == inPlane.end() ) {
+        OOFEM_ERROR("element %d: integration point %d is not below an in-plane point of the element", this->giveLabel(), gp->giveNumber() );
+    }
+    return it - inPlane.begin();
+}
+
+
 FloatArray
 MITC4Shell::giveMidplaneIPValue(int gpXY, InternalStateType type, TimeStep *tStep)
 {
+    auto points = this->giveThroughThicknessPoints(gpXY);
+    if ( points.empty() ) {
+        OOFEM_ERROR("element %d: no in-plane integration point %d", this->giveLabel(), gpXY + 1);
+    }
     if ( type == IST_ShellMomentTensor || type == IST_ShellForceTensor ) {
         FloatArrayF< 6 >mLocal;
 
         // the thickness of the geometry of the element (the nodal thicknesses interpolated on the mid-surface, which
         // scale the through-thickness coordinate r3*a_k/2 in computeGlobalCoordinates and computeJacobian), at the
-        // mid-surface point shared by the integration points through the thickness
-        auto a = this->giveThickness();
-        auto gp0 = integrationRulesArray [ 0 ]->getIntegrationPoint(nPointsZ * gpXY);
-        auto h = interp_lin.evalN({ gp0->giveNaturalCoordinate(1), gp0->giveNaturalCoordinate(2) });
+        // mid-surface point shared by the points through the thickness
+        auto geo = this->giveShellGeometry();
+        auto h = interp_lin.evalN({ points [ 0 ]->giveNaturalCoordinate(1), points [ 0 ]->giveNaturalCoordinate(2) });
         double thickness = 0.;
         for ( int k = 0; k < 4; k++ ) {
-            thickness += h [ k ] * a [ k ];
+            thickness += h [ k ] * geo.a [ k ];
         }
-        for ( int i = 0; i < nPointsZ; i++ ) {
-            auto gp = integrationRulesArray [ 0 ]->getIntegrationPoint(nPointsZ * gpXY + i);
+        // the weights of the rule are products of the in-plane and the through-thickness weights; the latter sum to 2
+        // (the length of r3 in [-1, 1], also over the layers), which gives the in-plane weight
+        double inPlaneWeight = 0.;
+        for ( auto gp : points ) {
+            inPlaneWeight += gp->giveWeight();
+        }
+        inPlaneWeight /= 2.;
+        for ( auto gp : points ) {
             double J = thickness / 2.0;
             double z;
             if (  type == IST_ShellMomentTensor ) {
@@ -850,7 +921,7 @@ MITC4Shell::giveMidplaneIPValue(int gpXY, InternalStateType type, TimeStep *tSte
             } else { /*if (  type == IST_ShellForceTensor )*/
                 z = 1;
             }
-            double w = gp->giveWeight() * J * z;
+            double w = gp->giveWeight() / inPlaneWeight * J * z;
 
             FloatArray localStress, localStrain;
             this->computeStrainVector(localStrain, gp, tStep);
@@ -866,8 +937,7 @@ MITC4Shell::giveMidplaneIPValue(int gpXY, InternalStateType type, TimeStep *tSte
         // thickness is measured along the director), at the point of the mid-surface below the integration point; on a
         // flat element the strains vary linearly through the thickness and this is d(eps)/dz, for any directors (the
         // rotations are about the axes V1, V2 of the directors, not the local x, y)
-        auto gp = integrationRulesArray [ 0 ]->getIntegrationPoint(nPointsZ * gpXY);
-        const auto &coords = gp->giveNaturalCoordinates();
+        const auto &coords = points [ 0 ]->giveNaturalCoordinates();
         GaussIntegrationRule iRule(1, this, 1, 10);
         FloatArray dofs, epsTop, epsBottom;
         FloatMatrix B;
@@ -895,8 +965,7 @@ MITC4Shell::giveMidplaneIPValue(int gpXY, InternalStateType type, TimeStep *tSte
 
         return StructuralMaterial::transformStrainVectorTo(GtoLRotationMatrix, cLocal, false);
     } else if ( type == IST_ShellStrainTensor ) {
-        auto gp = integrationRulesArray [ 0 ]->getIntegrationPoint(nPointsZ * gpXY);
-        auto coords = gp->giveNaturalCoordinates();
+        auto coords = points [ 0 ]->giveNaturalCoordinates();
         coords.at(3) = 0.; //set to midplane
         GaussIntegrationRule iRule(1, this, 1, 10);
         GaussPoint midGP(& iRule, 1, coords, 1, this->giveMaterialMode() );
@@ -927,8 +996,7 @@ MITC4Shell::giveIPValue(FloatArray &answer, GaussPoint *gp, InternalStateType ty
         answer = to_voigt_stress_33(globTensor);
         return 1;
     } else if ( type == IST_ShellMomentTensor || type == IST_ShellForceTensor || type == IST_CurvatureTensor || type == IST_ShellStrainTensor ) {
-        int gpnXY = ( gp->giveNumber() - 1 ) / nPointsZ; // the points through the thickness of each in-plane point are consecutive
-        answer = this->giveMidplaneIPValue(gpnXY, type, tStep);
+        answer = this->giveMidplaneIPValue(this->giveInPlanePointNumber(gp), type, tStep);
 
         return 1;
     } else {

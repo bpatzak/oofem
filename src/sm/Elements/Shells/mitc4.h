@@ -42,6 +42,9 @@
 #include "spatiallocalizer.h"
 #include "load.h"
 #include "floatmatrixf.h"
+
+#include <utility>
+#include <vector>
 //#include "eleminterpmapperinterface.h"//
 
 #define _IFT_MITC4Shell_Name "mitc4shell"
@@ -236,7 +239,23 @@ private:
     double computeVolumeAround(GaussPoint *gp) override;
     std::array< FloatArrayF< 3 >, 3 >computeLocalBaseVectors();
 
+    /**
+     * The shell forces, moments (per unit length), mid-surface
+     * strains or curvatures at the in-plane integration point gpXY (0-based), in the global axes.
+     */
     FloatArray giveMidplaneIPValue(int gpXY, InternalStateType type, TimeStep *tStep);
+    /**
+     * The in-plane points of the default rule: its distinct in-plane natural coordinates (r1, r2), in the order in
+     * which they first appear (the order of the in-plane points of the rule).
+     */
+    std::vector< std::pair< double, double > >giveInPlaneCoordinates();
+    /**
+     * The integration points of the default rule through the thickness below the in-plane point gpXY (0-based, as in
+     * giveInPlaneCoordinates), in all layers; empty for no such point.
+     */
+    std::vector< GaussPoint * >giveThroughThicknessPoints(int gpXY);
+    /// The in-plane point (0-based, as in giveInPlaneCoordinates) below the integration point gp, found by its in-plane natural coordinates.
+    int giveInPlanePointNumber(GaussPoint *gp);
 
     // edge & body load
     double computeEdgeVolumeAround(GaussPoint *gp, int iEdge) override;
