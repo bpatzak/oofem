@@ -1,0 +1,29 @@
+qtruss1d01.out
+QTruss1d: a bar under a tip force and its own weight
+# One qtruss1d of length L = 2 (nodes 1, 2 at the ends, 3 in the middle), EA = 1000, clamped at x = 0, a force F = 1 at
+# x = L and a dead weight q = 1 per unit length (d = 1, area 1, g = 1): u(x) = (F x + q (L x - x^2 / 2)) / EA, exact for
+# the quadratic element (u(1) = 0.0025, u(2) = 0.004). The element reported no integration domain, so no integration
+# rule could be set up ("unknown mode (0)"), and without nip it had no number of points; now two by default.
+LinearStatic nsteps 1 nmodules 1
+errorcheck
+domain 1dtruss
+OutputManager tstep_all dofman_all element_all
+ndofman 3 nelem 1 ncrosssect 1 nmat 1 nbc 3 nic 0 nltf 1 nset 3
+node 1 coords 3 0 0 0
+node 2 coords 3 2 0 0
+node 3 coords 3 1 0 0
+qtruss1d 1 nodes 3 1 2 3
+SimpleCS 1 area 1. material 1 set 1
+IsoLE 1 d 1. E 1000. n 0.3 tAlpha 0.
+BoundaryCondition 1 loadTimeFunction 1 dofs 1 1 values 1 0 set 2
+NodalLoad 2 loadTimeFunction 1 dofs 1 1 components 1 1. set 3
+DeadWeight 3 loadTimeFunction 1 components 1 1. set 1
+ConstantFunction 1 f(t) 1.0
+Set 1 allElements
+Set 2 nodes 1 1
+Set 3 nodes 1 2
+#%BEGIN_CHECK% tolerance 1e-12
+#NODE tStep 1 number 2 dof 1 unknown d value 0.004
+#NODE tStep 1 number 3 dof 1 unknown d value 0.0025
+#REACTION tStep 1 number 1 dof 1 value -3.
+#%END_CHECK%

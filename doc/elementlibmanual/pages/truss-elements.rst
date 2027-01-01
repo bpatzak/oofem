@@ -54,6 +54,43 @@ features are summarized in :numref:`truss1dsummary`.
    |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/idm05.in>`_ (and 9 more)      |
    +--------------------------+----------------------------------------------------------------------------------------------+
 
+.. _QTruss1d:
+
+Quadratic truss 1D element
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Quadratic isoparametric truss element in 1D with three nodes (the end nodes first, then the middle node), along the
+x-axis. The element features are summarized in :numref:`qtruss1dsummary`.
+
+.. table:: qtruss1d element summary
+   :name: qtruss1dsummary
+   :widths: 26 94
+
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Keyword                  | qtruss1d                                                                                     |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Description              | 1D truss element with a quadratic approximation                                              |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Specific parameters      | :optelemparam:`nip{in}`                                                                      |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Parameters               | :param:`nip`: the number of integration points, 2 by default (exact for the stiffness)       |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Unknowns                 | Single dof (u-displacement) is required in each node                                         |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Approximation            | Quadratic approximation of displacement and geometry                                         |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Integration              | Gauss integration, 2 points by default                                                       |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | CS properties            | Area is required                                                                             |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Loads                    | Body loads are supported                                                                     |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Status                   | Experimental                                                                                 |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+   | Tests/Examples           | `sm/qtruss1d01.in                                                                            |
+   |                          | <https://github.com/oofem/oofem/blob/devel/tests/regression/sm/qtruss1d01.in>`_              |
+   +--------------------------+----------------------------------------------------------------------------------------------+
+
 .. _Truss2d:
 
 Truss 2D element

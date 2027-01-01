@@ -56,6 +56,8 @@ FEI1dQuad QTruss1d::interpolation(1);
 QTruss1d::QTruss1d(int n, Domain *aDomain) : NLStructuralElement(n, aDomain)
 {
     numberOfDofMans = 3;
+    // two points integrate the stiffness of the quadratic element exactly (without nip the element had none)
+    numberOfGaussPoints = 2;
 }
 
 void
@@ -91,8 +93,7 @@ QTruss1d::computeConstitutiveMatrix_dPdF_At(FloatMatrix &answer, MatResponseMode
 
 double
 QTruss1d::computeVolumeAround(GaussPoint *gp)
-// Returns the length of the receiver. This method is valid only if 1
-// Gauss point is used.
+// Returns the volume (length times area) belonging to the integration point.
 {
     double detJ = fabs(this->interpolation.giveTransformationJacobian(gp->giveNaturalCoordinates(), FEIElementGeometryWrapper(this) ) );
     double weight  = gp->giveWeight();

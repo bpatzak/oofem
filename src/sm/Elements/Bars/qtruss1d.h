@@ -36,11 +36,11 @@
 #define qtruss1d_h
 
 #include "sm/Elements/nlstructuralelement.h"
+#include "fei1dquad.h"
 
 #define _IFT_QTruss1d_Name "qtruss1d"
 
 namespace oofem {
-class FEI1dQuad;
 
 /**
  * This class implements a three-node truss bar element for one-dimensional
@@ -73,6 +73,10 @@ public:
     const char *giveInputRecordName() const override { return _IFT_QTruss1d_Name; }
     const char *giveClassName() const override { return "QTruss1d"; }
     Element_Geometry_Type giveGeometryType() const override {return EGT_line_2;}
+    /// A line (the integration rule could not be set up without it).
+    integrationDomain giveIntegrationDomain() const override { return _Line; }
+    /// The quadratic line interpolation (the body loads, the mass and the nodal recovery need it).
+    FEInterpolation *giveInterpolation() const override { return & interpolation; }
 
 
     MaterialMode giveMaterialMode() override { return _1dMat; }

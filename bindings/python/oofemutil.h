@@ -268,6 +268,7 @@ py::object createElementOfType(const char* type, py::args args, py::kwargs kw)
 
 // specific elements
 py::object truss1d(py::args args, py::kwargs &kw) { return createElementOfType("truss1d",args,kw); }
+py::object qtruss1d(py::args args, py::kwargs &kw) { return createElementOfType("qtruss1d",args,kw); }
 py::object truss2d(py::args args, py::kwargs &kw) { return createElementOfType("truss2d",args,kw); }
 py::object truss3d(py::args args, py::kwargs &kw) { return createElementOfType("truss3d",args,kw); }
 py::object truss3dnl(py::args args, py::kwargs &kw) { return createElementOfType("truss3dnl",args,kw); }

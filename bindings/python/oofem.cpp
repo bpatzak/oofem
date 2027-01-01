@@ -2138,6 +2138,7 @@ PYBIND11_MODULE(oofempy, m) {
     m.def("domain", &domain, py::return_value_policy::move);
     //structural elements
     m.def("truss1d", &truss1d, py::return_value_policy::move);
+    m.def("qtruss1d", &qtruss1d, py::return_value_policy::move);
     m.def("truss2d", &truss2d, py::return_value_policy::move);
     m.def("truss3d", &truss3d, py::return_value_policy::move);
     m.def("truss3dnl", &truss3dnl, py::return_value_policy::move);
