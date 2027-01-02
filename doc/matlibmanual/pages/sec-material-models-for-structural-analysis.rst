@@ -28,9 +28,11 @@ not implement itself: plane stress, uniaxial (1D), beam layer, plate layer
 (layered plates and shells) and fiber (fibered beams), and the degenerated shell
 of MITC4Shell (:math:`\sigma_z = 0`). In each iteration the strains of the
 vanishing components are corrected with the stiffness of the material. If the
-iteration does not converge within :param:`maxiter` iterations, the analysis
-stops with an error. The large-strain variants of these modes do not use the
-parameters.
+iteration does not converge within :param:`maxiter` iterations, a time step
+reduction strategy of the analysis (``treductiontype``) restarts the step with a
+smaller increment, as for a solver that does not converge; without one (and in a
+parallel analysis) the analysis stops with an error. The large-strain variants
+of these modes do not use the parameters.
 
 :optparam:`scstiffmode{in}`
     Stiffness used in the corrections: 0 the tangent (default), 1 the secant,

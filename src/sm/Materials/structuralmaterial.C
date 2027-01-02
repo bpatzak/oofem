@@ -48,11 +48,24 @@
 #include "engngm.h"
 #include "fieldmanager.h"
 #include "dynamicinputrecord.h"
+#include "convergenceexception.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <string>
 
 namespace oofem {
+namespace {
+/// A number in the scientific notation of the messages (%e).
+std::string sci(double x)
+{
+    char buf [ 32 ];
+    std::snprintf(buf, sizeof( buf ), "%e", x);
+    return buf;
+}
+}
+
 std::array< std::array< int, 3 >, 3 >StructuralMaterial::vIindex = {{
   {1, 6, 5},
   {9, 2, 4},
@@ -256,7 +269,24 @@ StructuralMaterial::giveRealStressVector_StressControl(const FloatArray &reduced
         //vE.printYourself("vE");
     }
 
-    OOFEM_ERROR("Iteration did not converge after %d iterations (maxiter)\nS.norm=%e, err=%e, relErr=%e", SCMaxiter, vS.computeNorm(), reducedvS.computeNorm(), reducedvS.computeNorm() / vS.computeNorm() );
+    this->reportStressControlFailure("the stress control did not converge in " + std::to_string(SCMaxiter) +
+                                     " iterations (maxiter): S.norm = " + sci( vS.computeNorm() ) + ", err = " +
+                                     sci( reducedvS.computeNorm() ) + ", relErr = " +
+                                     sci( reducedvS.computeNorm() / vS.computeNorm() ) );
+}
+
+
+void
+StructuralMaterial::reportStressControlFailure(const std::string &reason) const
+{
+    // the state reached cannot be evaluated again, so a step that goes on with it would fail when it is updated; in a
+    // parallel analysis an exception of one process only would leave the others waiting in the exchanges of the
+    // solver, whereas an error stops all of them (a serial micro problem of FE2 in a parallel macro problem is not
+    // seen here: its exception is passed on in one process only, as that of its own solver)
+    if ( this->giveDomain() && this->giveDomain()->giveEngngModel() && this->giveDomain()->giveEngngModel()->isParallel() ) {
+        OOFEM_ERROR("%s", reason.c_str() );
+    }
+    throw ConvergenceException(reason, false);
 }
 
 
@@ -308,9 +338,9 @@ StructuralMaterial::giveRealStressVector_ShellStressControl(const FloatArray &st
         //vE.printYourself("vE");
     }
 
-    // as giveRealStressVector_StressControl (the callers convert the answer to 6 components: an empty array was returned)
-    OOFEM_ERROR("the iteration for sigma_z = 0 did not converge in %d iterations (maxiter): |S| = %e, |sigma_z| = %e",
-                SCMaxiter, answer.computeNorm(), reducedvS.computeNorm() );
+    this->reportStressControlFailure("the iteration for sigma_z = 0 did not converge in " + std::to_string(SCMaxiter) +
+                                     " iterations (maxiter): |S| = " + sci( answer.computeNorm() ) +
+                                     ", |sigma_z| = " + sci( reducedvS.computeNorm() ) );
 }
 
 

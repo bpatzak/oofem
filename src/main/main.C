@@ -48,6 +48,7 @@
 #include "dynamicinputrecord.h"
 #include "util.h"
 #include "error.h"
+#include "convergenceexception.h"
 #include "logger.h"
 #include "contextioerr.h"
 #include "oofem_terminate.h"
@@ -111,6 +112,40 @@ static PyThreadState *oofemPythonThreadState = nullptr;
 #define LOG_ERR_TAIL   "_______________________________________________________\a\n"
 
 
+// Reports an error that ends the run: the message, the statistics, and under MPI the abort of all processes
+static void reportFatalError(const char *what)
+{
+    // one write, so that the messages of processes failing at the same time do not interleave
+    std :: string msg = std :: string(LOG_ERR_HEADER) + "\nOOFEM Error exception: " + what + "\n" + LOG_ERR_TAIL;
+    fputs(msg.c_str(), stderr);
+    fflush(stderr);
+#ifdef __GNUC__
+    print_stacktrace();
+#endif
+    oofem_logger.incrementErrorCounter();
+#ifdef __MPI_PARALLEL_MODE
+    // The error may be raised in one process only: the collective statistics would wait for the others forever.
+    // Print the numbers of this process and abort all processes.
+    int initialized = 0, finalized = 0, size = 1;
+    MPI_Initialized(& initialized);
+    MPI_Finalized(& finalized);
+    if ( initialized && !finalized ) {
+        MPI_Comm_size(MPI_COMM_WORLD, & size);
+    }
+    if ( size > 1 ) {
+        oofem_logger.printStatistics(false);
+        oofem_logger.flush(); // the log may be a buffered file (-qo), which MPI_Abort would discard
+        fflush(stdout);
+        fflush(stderr);
+        MPI_Abort(MPI_COMM_WORLD, 1);
+        std :: abort(); // MPI_Abort does not return; never fall through into the collective statistics
+    }
+#endif
+    oofem_logger.printStatistics();
+    oofem_logger.flush();
+}
+
+
 // Handler for uncaught exceptions
 void exception_handler() {
     try {
@@ -119,36 +154,11 @@ void exception_handler() {
             std::rethrow_exception(eptr);
         }
     } catch (const RuntimeException& e) {
-
-        // one write, so that the messages of processes failing at the same time do not interleave
-        std :: string msg = std :: string(LOG_ERR_HEADER) + "\nOOFEM Error exception: " + e.what() + "\n" + LOG_ERR_TAIL;
-        fputs(msg.c_str(), stderr);
-        fflush(stderr);
-    #ifdef __GNUC__
-        print_stacktrace();
-    #endif
-        oofem_logger.incrementErrorCounter();
-#ifdef __MPI_PARALLEL_MODE
-        // The error may be raised in one process only: the collective statistics would wait for the others forever.
-        // Print the numbers of this process and abort all processes.
-        int initialized = 0, finalized = 0, size = 1;
-        MPI_Initialized(& initialized);
-        MPI_Finalized(& finalized);
-        if ( initialized && !finalized ) {
-            MPI_Comm_size(MPI_COMM_WORLD, & size);
-        }
-        if ( size > 1 ) {
-            oofem_logger.printStatistics(false);
-            oofem_logger.flush(); // the log may be a buffered file (-qo), which MPI_Abort would discard
-            fflush(stdout);
-            fflush(stderr);
-            MPI_Abort(MPI_COMM_WORLD, 1);
-            std :: abort(); // MPI_Abort does not return; never fall through into the collective statistics
-        }
-#endif
-        oofem_logger.printStatistics();
-        oofem_logger.flush();
-
+        reportFatalError( e.what() );
+    } catch (const ConvergenceException& e) {
+        // a failure of a local algorithm (e.g. the stress control of a material) outside the solution of a step, where
+        // no time step reduction can take it (e.g. the stresses of LinearStatic computed in updateYourself): an error
+        reportFatalError( e.what() );
     } catch(const std::exception& e) {
         fprintf(stderr, "Caught exception: %s\n", e.what());
 #ifdef __GNUC__

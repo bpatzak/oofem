@@ -787,6 +787,11 @@ EngngModel :: solveYourself()
                         if ( nReductions > activeMStep->giveNumberOfMaxTimeStepReductions() ) {
                             OOFEM_ERROR( "Maximum number of time step reductions has been reached." );
                         }
+                    } else if ( !ce.isStateUsable() ) {
+                        // a local algorithm (e.g. the stress control of a material) failed at the state reached: it
+                        // would fail again when the state is updated, so the analysis cannot go on with it
+                        OOFEM_ERROR("%s\nThe state reached cannot be evaluated; a time step reduction strategy "
+                                    "(treductiontype) could cut the step", ce.what() );
                     } else { // else: go on with the analysis with the state reached (an error with stoponnonconvergence)
                         repeat = false;
                         this->reportNonConvergence( this->giveCurrentStep(), ce.what() );

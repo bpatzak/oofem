@@ -1087,6 +1087,11 @@ void AdditiveManufacturingProblem ::solveYourselfAt( TimeStep *tStep )
         try {
             emodel->solveYourselfAt( tStep );
         } catch ( const ConvergenceException &ce ) {
+            if ( !ce.isStateUsable() ) {
+                // a local algorithm failed at the state reached, which cannot be evaluated again; the problem does not
+                // reduce its step
+                OOFEM_ERROR("%s: %s\nThe state reached cannot be evaluated", emodel->giveClassName(), ce.what() );
+            }
             const std::string what = std::string( emodel->giveClassName() ) + ": " + ce.what();
             if ( this->stopOnNonConvergence ) {
                 this->reportNonConvergence( tStep, what.c_str() );

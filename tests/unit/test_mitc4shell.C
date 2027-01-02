@@ -929,3 +929,91 @@ TEST_CASE("MITC4Shell: a shell stress control that does not converge stops with 
     INFO(message);
     CHECK(message.find("sigma_z = 0 did not converge in 1 iterations") != std::string::npos);
 }
+
+namespace {
+/**
+ * The message of the error of a StaticStructural analysis (analysis record options) of the element of warpedDeck with
+ * all nodes rotated about x and a material allowing one iteration of the stress control (which does not converge).
+ */
+std::string stressControlFailure(const std::string &options, const std::string &tag)
+{
+    std::string deck = warpedDeck();
+    const std::string analysis = "LinearStatic nsteps 1";
+    REQUIRE(deck.find(analysis) != std::string::npos);
+    deck.replace(deck.find(analysis), analysis.size(), "StaticStructural finalt 1 deltat 1 rtolf 1.e-8 " + options);
+    const std::string bc = "values 6 0. 0. 0. 0. 0. 0.";
+    deck.replace(deck.find(bc), bc.size(), "values 6 0. 0. 0. 0.01 0. 0.");
+    const std::string mat = "IsoLE 1 d 1. E 1000. n 0.3 tAlpha 0.";
+    deck.replace(deck.find(mat), mat.size(), mat + " maxiter 1");
+    Model m;
+    initModel(m, deck, tag);
+    std::string message;
+    try {
+        m.problem->solveYourself();
+    } catch ( const RuntimeException &e ) {
+        message = e.what();
+    }
+    return message;
+}
+}
+
+TEST_CASE("MITC4Shell: a stress control that does not converge cuts the step", "[mitc4shell]")
+{
+    // the failure of the stress control is a ConvergenceException: a time step reduction strategy cuts the step (here
+    // up to its limit, the failure does not depend on the step), without one the analysis stops with an error that
+    // names the strategy (the state reached cannot be evaluated, so it cannot go on with it as after a non-converged
+    // global iteration); before, the analysis stopped at the first failure
+    auto message = stressControlFailure("treductiontype \"SimpleReduction\" dtmax 1. dtmin 1.e-3 nmaxrestarts 2", "screduce");
+    INFO(message);
+    CHECK(message.find("Maximum number of time step reductions has been reached") != std::string::npos);
+    message = stressControlFailure("", "scnoreduce");
+    INFO(message);
+    CHECK(message.find("sigma_z = 0 did not converge in 1 iterations") != std::string::npos);
+    CHECK(message.find("a time step reduction strategy") != std::string::npos);
+}
+
+TEST_CASE("MITC4Shell: a stress control that does not converge in a slave of a staggered problem is an error", "[mitc4shell]")
+{
+    // a staggered problem does not reduce its step, so the failure of a local algorithm in a slave (whose state cannot
+    // be evaluated again) is an error (the exception escaped the staggered problem)
+    static const auto processTag = std::random_device {}();
+    const auto dir = std::filesystem::temp_directory_path() / ( "oofem_test_mitc4shell_staggered_" + std::to_string(processTag) );
+    std::filesystem::create_directories(dir);
+    struct Scope {
+        std::filesystem::path dir;
+        ~Scope()
+        {
+            std::error_code ec;
+            std::filesystem::remove_all(dir, ec);
+        }
+    } scope { dir };
+    auto slave = [](bool failing) {
+        std::string deck = warpedDeck();
+        const std::string analysis = "LinearStatic nsteps 1";
+        deck.replace(deck.find(analysis), analysis.size(), "StaticStructural nsteps 1 deltat 1 rtolf 1.e-8");
+        const std::string bc = "values 6 0. 0. 0. 0. 0. 0.";
+        deck.replace(deck.find(bc), bc.size(), "values 6 0. 0. 0. 0.01 0. 0.");
+        if ( failing ) {
+            const std::string mat = "IsoLE 1 d 1. E 1000. n 0.3 tAlpha 0.";
+            deck.replace(deck.find(mat), mat.size(), mat + " maxiter 1");
+        }
+        return deck;
+    };
+    std::ofstream( dir / "slave1.in" ) << ( dir / "slave1.out" ).string() << "\n" << slave(false);
+    std::ofstream( dir / "slave2.in" ) << ( dir / "slave2.out" ).string() << "\n" << slave(true);
+    std::ofstream( dir / "master.in" ) << ( dir / "master.out" ).string() << "\nstaggered\nStaggeredProblem nsteps 1 deltat 1. prob1 \""
+                                       << ( dir / "slave1.in" ).string() << "\" prob2 \"" << ( dir / "slave2.in" ).string() << "\"\n";
+    std::string message;
+    try {
+        OOFEMTXTDataReader dr( ( dir / "master.in" ).string() );
+        auto problem = InstanciateProblem(dr, _processor, 0);
+        problem->checkProblemConsistency();
+        problem->init();
+        problem->solveYourself();
+    } catch ( const RuntimeException &e ) {
+        message = e.what();
+    }
+    INFO(message);
+    CHECK(message.find("sigma_z = 0 did not converge in 1 iterations") != std::string::npos);
+    CHECK(message.find("The state reached cannot be evaluated") != std::string::npos);
+}

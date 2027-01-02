@@ -146,6 +146,20 @@ problem solves its slave problems by `StaggeredProblem::solveSlaveAt`, which
 catches the exception of a slave and reports it with the flag of the staggered
 problem or, without it, of the slave.
 
+A local algorithm that fails, e.g. the stress control of a material
+(`StructuralMaterial::reportStressControlFailure`), throws a
+`ConvergenceException` constructed with ``stateUsable = false``: the state
+reached cannot be evaluated again, so the analysis cannot go on with it (the
+update of the step would fail in the same way). A time step reduction strategy
+restarts the step as for a solver, a line search rejects the trial, and
+`solveYourself` without a reduction strategy stops with an error, as do
+`StaggeredProblem::solveSlaveAt` and the additive manufacturing problem (they
+do not reduce their steps) and the handler of uncaught exceptions of the
+executable (a failure outside the solution of a step, e.g. in
+`updateYourself`). In a parallel analysis the material stops with an error
+instead, because an exception of one process only would leave the others
+waiting in the exchanges of the solver.
+
 The default implementation of `updateYourself` service loops over all
 problem domains and calls corresponding update service for all DOF
 managers and elements:

@@ -37,10 +37,10 @@
 namespace oofem {
 
 //specialization to material, element, etc... ??
-  ConvergenceException :: ConvergenceException(const std::string &reason)
+ConvergenceException :: ConvergenceException(const std::string &reason, bool stateUsable) :
+    stateUsable(stateUsable)
 {
-  //int gpNumber = 1;
-  this->msg = "Convergence Exception Reason: "  + reason;
+    this->msg = "Convergence Exception Reason: "  + reason;
 }
 
 const char* ConvergenceException::what() const noexcept

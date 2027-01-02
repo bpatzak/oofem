@@ -50,11 +50,19 @@ namespace oofem {
 class ConvergenceException : public std::exception
 {
     std::string msg;
+    bool stateUsable;
 
 public:
-  ConvergenceException(const std::string &reason);
-  const char* what() const noexcept override;
-
+    /**
+     * @param reason Reason of the failure (the message).
+     * @param stateUsable Whether the state reached can be evaluated again: true for a global solver that stops its
+     * iterations (the analysis may go on with the state reached), false for a local algorithm that fails at that state
+     * (e.g. the stress control of a material), where only a smaller step can help.
+     */
+    ConvergenceException(const std::string &reason, bool stateUsable = true);
+    const char* what() const noexcept override;
+    /// Whether the analysis may go on with the state reached (see the constructor).
+    bool isStateUsable() const noexcept { return stateUsable; }
 };
 
 } // end namespace oofem

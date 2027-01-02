@@ -212,6 +212,14 @@ public:
     /// Iteratively calls giveRealStressVector_3d to find the stress controlled equal to zero·
     virtual FloatArray giveRealStressVector_StressControl(const FloatArray &reducedE, const IntArray &strainControl, GaussPoint *gp, TimeStep *tStep) const;
     virtual FloatArray giveRealStressVector_ShellStressControl(const FloatArray &reducedE, const IntArray &strainControl, GaussPoint *gp, TimeStep *tStep) const;
+    /**
+     * Reports that a stress control (giveRealStressVector_StressControl, giveRealStressVector_ShellStressControl) did
+     * not converge: a ConvergenceException whose state cannot be evaluated again (a time step reduction strategy cuts
+     * the step, a line search rejects the trial; otherwise EngngModel::solveYourself stops with an error), or an error
+     * in a parallel analysis.
+     * @param reason Description of the failure.
+     */
+    [[noreturn]] void reportStressControlFailure(const std::string &reason) const;
     /// Default implementation relies on giveRealStressVector_StressControl
     virtual FloatArrayF< 3 >giveRealStressVector_PlaneStress(const FloatArrayF< 3 > &reducedE, GaussPoint *gp, TimeStep *tStep) const;
     /// Default implementation relies on giveRealStressVector_StressControl

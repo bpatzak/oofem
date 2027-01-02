@@ -513,6 +513,11 @@ StaggeredProblem :: solveSlaveAt(EngngModel *emodel, TimeStep *tStep, bool repor
     try {
         emodel->solveYourselfAt(tStep);
     } catch ( const ConvergenceException &ce ) {
+        if ( !ce.isStateUsable() ) {
+            // a local algorithm failed at the state reached, which cannot be evaluated again; a staggered problem does
+            // not reduce its step
+            OOFEM_ERROR("%s: %s\nThe state reached cannot be evaluated", emodel->giveClassName(), ce.what() );
+        }
         const std::string what = std::string( emodel->giveClassName() ) + ": " + ce.what();
         if ( report ) {
             this->reportSlaveNonConvergence(emodel, tStep, what);

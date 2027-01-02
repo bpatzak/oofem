@@ -251,6 +251,13 @@ if (USE_SM)
                   COMMAND bash -c "$<TARGET_FILE:oofem> -f errorcheck_missing_dof.in 2>&1 | grep -q 'Dof 2 of dof manager 2 not found'")
         set_tests_properties ("${test_rel_dir}/errors/errorcheck_missing_dof.in" PROPERTIES LABELS "sm")
 
+        # A stress control of a material that does not converge outside the solution of a step (the stresses of
+        # LinearStatic computed in its update) is an OOFEM error (it left a ConvergenceException uncaught)
+        add_test (NAME "${test_rel_dir}/errors/stresscontrol_linearstatic.in"
+                  WORKING_DIRECTORY ${oofem_SOURCE_DIR}/${test_rel_dir}/errors
+                  COMMAND bash -c "$<TARGET_FILE:oofem> -f stresscontrol_linearstatic.in 2>&1 | grep -q 'OOFEM Error exception: Convergence Exception Reason: the iteration for sigma_z = 0 did not converge'")
+        set_tests_properties ("${test_rel_dir}/errors/stresscontrol_linearstatic.in" PROPERTIES LABELS "sm")
+
         # An element cut partitioning whose remote dof manager differs from its original in the boundary conditions is
         # refused in all partitions (MPI, two ranks)
         if (USE_MPI_PARALLEL)

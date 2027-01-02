@@ -1,0 +1,19 @@
+stresscontrol_linearstatic.out
+Negative test: the stress control of a material (sigma_z = 0 of MITC4Shell, one iteration allowed by maxiter 1) does not converge when LinearStatic computes the stresses in its update, where no step can be reduced: an OOFEM error (it left a ConvergenceException uncaught)
+LinearStatic nsteps 1 nmodules 0
+domain 3dShell
+OutputManager tstep_all dofman_all element_all
+ndofman 4 nelem 1 ncrosssect 1 nmat 1 nbc 2 nic 0 nltf 1 nset 3
+node 1 coords 3 0. 0. 0.
+node 2 coords 3 1. 0. 0.
+node 3 coords 3 1. 1. 0.
+node 4 coords 3 0. 1. 0.
+mitc4shell 1 nodes 4 1 2 3 4
+SimpleCS 1 thick 0.05 drillstiffness 1. material 1 set 1
+IsoLE 1 d 1. E 1000. n 0.3 tAlpha 0. maxiter 1
+BoundaryCondition 1 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 values 6 0. 0. 0. 0. 0. 0. set 2
+NodalLoad 2 loadTimeFunction 1 dofs 6 1 2 3 4 5 6 Components 6 0. 0. 0. 0.01 0. 0. set 3
+ConstantFunction 1 f(t) 1.0
+Set 1 elements 1 1
+Set 2 nodes 2 1 4
+Set 3 nodes 2 2 3
