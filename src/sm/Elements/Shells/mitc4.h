@@ -113,6 +113,8 @@ public:
     integrationDomain giveIntegrationDomain() const override { return _3dDegShell; }
     MaterialMode giveMaterialMode() override { return _3dDegeneratedShell; }
     void initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority) override;
+    /// Writes nip (the in-plane points), nipz and directortype besides the fields of the structural element.
+    void giveInputRecord(DynamicInputRecord &input) override;
     void postInitialize() override;
     void saveContext(DataStream &stream, ContextMode mode) override;
     void restoreContext(DataStream &stream, ContextMode mode) override;

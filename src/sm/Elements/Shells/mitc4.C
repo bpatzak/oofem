@@ -56,6 +56,7 @@
 #include "classfactory.h"
 #include "connectivitytable.h"
 #include "parametermanager.h"
+#include "dynamicinputrecord.h"
 
 #include <cmath>
 #include <limits>
@@ -97,7 +98,9 @@ MITC4Shell::MITC4Shell(int n, Domain *aDomain) :
     nPointsZ(2)
 {
     numberOfDofMans = 4;
-    numberOfGaussPoints = nPointsXY * nPointsZ;
+    // the value of nip (the in-plane points, read by Element and written to the record), not the total number of
+    // points: that depends on nipz and, for a layered cross section, on its layers (see computeGaussPoints)
+    numberOfGaussPoints = nPointsXY;
     directorType = 0; // default
 }
 
@@ -339,6 +342,15 @@ MITC4Shell::initializeFrom(const std::shared_ptr<InputRecord> &ir, int priority)
     PM_UPDATE_PARAMETER(nPointsXY, ppm, ir, this->number, IPK_Element_nip, priority);
     PM_UPDATE_PARAMETER(nPointsZ, ppm, ir, this->number, IPK_MITC4Shell_nipZ, priority);
     PM_UPDATE_PARAMETER(directorType, ppm, ir, this->number, IPK_MITC4Shell_directorType, priority);
+}
+
+
+void
+MITC4Shell::giveInputRecord(DynamicInputRecord &input)
+{
+    StructuralElement::giveInputRecord(input); // nip (numberOfGaussPoints, the in-plane points)
+    input.setField(nPointsZ, IPK_MITC4Shell_nipZ.getNameCStr() );
+    input.setField(directorType, IPK_MITC4Shell_directorType.getNameCStr() );
 }
 
 

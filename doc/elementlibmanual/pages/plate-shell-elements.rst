@@ -691,7 +691,10 @@ summarized in :numref:`mitc4shellsummary`.
    |                          | 2). :param:`directorType`: allows to set director vectors. Director vectors can be set as    |
    |                          | normal to the plane (:param:`directorType` = 0, default), or calculated for each node as an  |
    |                          | average of neighbouring elements of same crosssection (:param:`directorType` = 1), or can be |
-   |                          | specified at crosssection (:param:`directorType` =2).                                        |
+   |                          | specified at crosssection (:param:`directorType` =2). :param:`NIP` is the square of the      |
+   |                          | number of points along each in-plane direction (1, 4, 9, ...). With a layered cross section  |
+   |                          | each layer gets max(:param:`NIPZ`, :param:`nintegrationpoints` of the cross section) points  |
+   |                          | through its thickness.                                                                       |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Unknowns                 | Six dofs (u,v,w-displacements and u,v,w rotations) are in general required in each node. The |
    |                          | element itself gives no stiffness to the rotation around the director vector (drilling       |

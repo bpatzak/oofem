@@ -53,6 +53,8 @@
 #include "gausspoint.h"
 #include "integrationrule.h"
 #include "sprnodalrecoverymodel.h"
+#include "dynamicinputrecord.h"
+#include "oofemtxtinputrecord.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <algorithm>
@@ -65,6 +67,7 @@
 #include <sstream>
 #include <string>
 #include <system_error>
+#include <tuple>
 #include <vector>
 
 using namespace oofem;
@@ -752,4 +755,37 @@ TEST_CASE("MITC4Shell: the forces of a membrane stretch with a tilted director",
     const double vz = 1. / std::sqrt(0.2 * 0.2 + 0.1 * 0.1 + 1.);
     const double nxx = 1000. * 0.05 * vz * 0.001 / 0.91;
     checkStretch(stretchResultants("directortype 2", tilted, "tilted"), nxx, 0., true);
+}
+
+namespace {
+/// The text record (giveInputRecord) of the element of warpedDeck with the given options of the element.
+std::string warpedRecord(const std::string &option, const std::string &tag)
+{
+    std::string deck = warpedDeck();
+    const std::string nodes = "mitc4shell 1 nodes 4 1 2 3 4";
+    deck.replace(deck.find(nodes), nodes.size(), nodes + " " + option);
+    Model m;
+    initModel(m, deck, tag);
+    DynamicInputRecord dyn;
+    m.problem->giveDomain(1)->giveElement(1)->giveInputRecord(dyn);
+    return dyn.giveRecordInTXTFormat();
+}
+}
+
+TEST_CASE("MITC4Shell: the record gives nip, nipz and directortype", "[mitc4shell]")
+{
+    // nip was written as nip times nipz (8 by default, which reads back as 8 in-plane points), nipz and directortype
+    // were not written
+    for ( const auto &[ option, nip, nipz, directortype ] : { std::tuple< std::string, int, int, int > { "", 4, 2, 0 },
+                                                              { "nip 9 nipz 3 directortype 1", 9, 3, 1 } } ) {
+        INFO(option);
+        auto ir = std::make_shared< OOFEMTXTInputRecord >(1, warpedRecord(option, "record") );
+        int value = -1;
+        ir->giveField(value, "nip");
+        CHECK(value == nip);
+        ir->giveField(value, "nipz");
+        CHECK(value == nipz);
+        ir->giveField(value, "directortype");
+        CHECK(value == directortype);
+    }
 }
