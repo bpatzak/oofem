@@ -1865,7 +1865,10 @@ LayeredCrossSection::giveIPValue(FloatArray &answer, GaussPoint *gp, InternalSta
 double
 LayeredCrossSection::give(int aProperty, GaussPoint *gp) const
 {
-    if ( gp->giveIntegrationRule()->giveIntegrationDomain() == _Cube || gp->giveIntegrationRule()->giveIntegrationDomain() == _Wedge ) {
+    // the property of the layer of the point for the rules with the points of the layers one layer after another
+    // (layered solids and degenerated shells), as in giveIPValue; the thickness average for the other elements
+    const auto intDomain = gp->giveIntegrationRule()->giveIntegrationDomain();
+    if ( intDomain == _Cube || intDomain == _Wedge || intDomain == _3dDegShell ) {
         // Determine which layer the gp belongs to. This code assumes that the gauss point are created consistently (through CrossSection::setupIntegrationPoints)
         int ngps = gp->giveIntegrationRule()->giveNumberOfIntegrationPoints();
         int gpnum = gp->giveNumber();

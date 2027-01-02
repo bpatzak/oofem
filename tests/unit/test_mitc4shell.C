@@ -54,6 +54,7 @@
 #include "integrationrule.h"
 #include "sprnodalrecoverymodel.h"
 #include "nodalaveragingrecoverymodel.h"
+#include "sm/CrossSections/structuralcrosssection.h"
 #include "dynamicinputrecord.h"
 #include "oofemtxtinputrecord.h"
 #include "sm/Materials/structuralms.h"
@@ -874,4 +875,32 @@ TEST_CASE("MITC4Shell: the nodal averaging of a uniform membrane stretch", "[mit
             CHECK(std::fabs(v.at(2) - 0.3 * nxx) <= 1.e-10 * nxx);
         }
     }
+}
+
+TEST_CASE("MITC4Shell: the points of a layered element take the density of their layer", "[mitc4shell]")
+{
+    // the layered cross section gave the points of the shells the thickness average of the layer densities (the
+    // same total mass, but not its distribution through the thickness)
+    std::string deck = warpedDeck();
+    const std::string cs = simple + " set 1\nIsoLE 1 d 1. E 1000. n 0.3 tAlpha 0.\n";
+    REQUIRE(deck.find(cs) != std::string::npos);
+    deck.replace(deck.find(cs), cs.size(), "LayeredCS 1 nLayers 2 LayerMaterials 2 1 2 Thicks 2 0.02 0.03 Widths 2 1. 1. "
+                 "nintegrationpoints 2 set 1\nIsoLE 1 d 1. E 1000. n 0.3 tAlpha 0.\nIsoLE 2 d 3. E 1000. n 0.3 tAlpha 0.\n");
+    const std::string counts = "ncrosssect 1 nmat 1";
+    deck.replace(deck.find(counts), counts.size(), "ncrosssect 1 nmat 2");
+    Model m;
+    initModel(m, deck, "density");
+    Element *e = m.problem->giveDomain(1)->giveElement(1);
+    auto cross = dynamic_cast< StructuralCrossSection * >( e->giveCrossSection() );
+    REQUIRE(cross);
+    int bottom = 0, top = 0;
+    for ( GaussPoint *gp : *e->giveDefaultIntegrationRulePtr() ) {
+        // the bottom layer (t 0.02) has the natural coordinates r3 in [-1, -0.2]
+        const bool inBottom = gp->giveNaturalCoordinates().at(3) < -0.2;
+        ( inBottom ? bottom : top )++;
+        INFO("point " << gp->giveNumber() );
+        CHECK(cross->give('d', gp) == ( inBottom ? 1. : 3. ) );
+    }
+    CHECK(bottom == 8);
+    CHECK(top == 8);
 }

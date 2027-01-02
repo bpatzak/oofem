@@ -694,7 +694,8 @@ summarized in :numref:`mitc4shellsummary`.
    |                          | specified at crosssection (:param:`directorType` =2). :param:`NIP` is the square of the      |
    |                          | number of points along each in-plane direction (1, 4, 9, ...). With a layered cross section  |
    |                          | each layer gets max(:param:`NIPZ`, :param:`nintegrationpoints` of the cross section) points  |
-   |                          | through its thickness.                                                                       |
+   |                          | through its thickness, and each point takes the material and the density of its layer        |
+   |                          | (stiffness, mass and body loads).                                                            |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Unknowns                 | Six dofs (u,v,w-displacements and u,v,w rotations) are in general required in each node. The |
    |                          | element itself gives no stiffness to the rotation around the director vector (drilling       |
