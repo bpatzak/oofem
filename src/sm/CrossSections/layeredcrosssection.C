@@ -1798,7 +1798,10 @@ LayeredCrossSection::checkConsistency()
 int
 LayeredCrossSection::giveIPValue(FloatArray &answer, GaussPoint *gp, InternalStateType type, TimeStep *tStep)
 {
-    if ( gp->giveIntegrationRule()->giveIntegrationDomain() == _Cube || gp->giveIntegrationRule()->giveIntegrationDomain() == _Wedge ) {
+    // the rules of the layered solids and of the degenerated shells (SetUpPointsOn3dDegShellLayers) have the points of
+    // the layers one layer after another, the same number in each layer (as giveRealStress_3dDegeneratedShell assumes)
+    const auto intDomain = gp->giveIntegrationRule()->giveIntegrationDomain();
+    if ( intDomain == _Cube || intDomain == _Wedge || intDomain == _3dDegShell ) {
         // Determine which layer the gp belongs to. This code assumes that the gauss point are created consistently (through CrossSection::setupIntegrationPoints)
         int ngps = gp->giveIntegrationRule()->giveNumberOfIntegrationPoints();
         int gpnum = gp->giveNumber();

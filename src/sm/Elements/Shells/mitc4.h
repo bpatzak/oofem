@@ -224,6 +224,8 @@ private:
     FloatArrayF< 3 >giveLocalCoordinates(const FloatArrayF< 3 > &global);
     int giveIPValue(FloatArray &answer, GaussPoint *gp, InternalStateType type, TimeStep *tStep) override;
     FloatMatrix giveCharacteristicTensor(CharTensor type, GaussPoint *gp, TimeStep *tStep);
+    /// The stress of the material status at gp (the last converged state) in the local axes of the element.
+    FloatArrayF< 6 >giveLocalStress(GaussPoint *gp, TimeStep *tStep);
     void printOutputAt(FILE *file, TimeStep *tStep) override;
     /// Reports the text of printOutputAt (no structured output yet).
     void reportOutput(OutputWriter &writer, TimeStep *tStep) override { this->reportLegacyOutput(writer, tStep); }

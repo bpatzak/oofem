@@ -770,16 +770,27 @@ MITC4Shell::computeStressVector(FloatArray &answer, const FloatArray &strain, Ga
 }
 
 
+FloatArrayF< 6 >
+MITC4Shell::giveLocalStress(GaussPoint *gp, TimeStep *tStep)
+{
+    // the stress of the material status (the last converged state), as the other elements report it: output must not
+    // evaluate the material (that writes the temporary state, and a time-dependent material would take another time
+    // increment); the cross section rotates the stress of a rotated layer to the element axes
+    FloatArray stress;
+    if ( !this->giveStructuralCrossSection()->giveIPValue(stress, gp, IST_StressTensor, tStep) || stress.giveSize() != 6 ) {
+        OOFEM_ERROR("element %d: no stress at integration point %d", this->giveLabel(), gp->giveNumber() );
+    }
+    return stress;
+}
+
+
 FloatMatrix
 MITC4Shell::giveCharacteristicTensor(CharTensor type, GaussPoint *gp, TimeStep *tStep)
 {
     auto mat = dynamic_cast< StructuralMaterial * >( this->giveStructuralCrossSection()->giveMaterial(gp) );
 
     if ( type == GlobalForceTensor ) {
-        FloatArray localStress, localStrain;
-        this->computeStrainVector(localStrain, gp, tStep);
-        this->computeStressVector(localStress, localStrain, gp, tStep);
-        auto stress = mat->transformStressVectorTo(GtoLRotationMatrix, localStress, false);
+        auto stress = mat->transformStressVectorTo(GtoLRotationMatrix, this->giveLocalStress(gp, tStep), false);
         return from_voigt_stress_6(stress);
     } else if ( type == GlobalStrainTensor ) {
         FloatArray localStrain;
@@ -939,10 +950,7 @@ MITC4Shell::giveMidplaneIPValue(int gpXY, InternalStateType type, TimeStep *tSte
             }
             double w = gp->giveWeight() / inPlaneWeight * J * z;
 
-            FloatArray localStress, localStrain;
-            this->computeStrainVector(localStrain, gp, tStep);
-            this->computeStressVector(localStress, localStrain, gp, tStep);
-            mLocal += w * FloatArrayF< 6 >(localStress);
+            mLocal += w * this->giveLocalStress(gp, tStep);
         }
 
         // local to global

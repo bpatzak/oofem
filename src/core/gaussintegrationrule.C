@@ -147,7 +147,7 @@ GaussIntegrationRule :: SetUpPointsOn3dDegShell(int nPointsXY, int nPointsZ, Mat
     this->giveLineCoordsAndWeights(nPoints_xi3, coords_xi3, weights3);
     this->gaussPoints.resize( nPoints_xi1 * nPoints_xi2 * nPoints_xi3 );
     int count = 0;
-    // the order of cycles cannot be changed due to  MITC4Shell::giveMomentsAt(...)  
+    // the points through the thickness of each in-plane point are consecutive (MITC4Shell::giveThroughThicknessPoints finds them by their in-plane coordinates)
     for ( int i = 1; i <= nPoints_xi1; i++ ) {
         for ( int j = 1; j <= nPoints_xi2; j++ ) {
             for ( int k = 1; k <= nPoints_xi3; k++ ) {
@@ -182,7 +182,7 @@ GaussIntegrationRule :: SetUpPointsOn3dDegShellLayers(int nPointsXY, int nPoints
     
     for ( int t = 1; t <= layerThickness.giveSize(); t++ ) {
         scaledThickness = layerThickness.at(t) / totalThickness;
-        // the order of cycles cannot be changed due to MITC4Shell::giveMomentsAt(...)  
+        // the layers one after another, each with all in-plane points; the layer of a point is (number - 1) / points per layer (LayeredCrossSection)
         for ( int i = 1; i <= nPoints_xi1; i++ ) {
             for ( int j = 1; j <= nPoints_xi2; j++ ) {
                 for ( int k = 1; k <= nPoints_xi3; k++ ) {

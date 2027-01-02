@@ -55,6 +55,7 @@
 #include "sprnodalrecoverymodel.h"
 #include "dynamicinputrecord.h"
 #include "oofemtxtinputrecord.h"
+#include "sm/Materials/structuralms.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <algorithm>
@@ -755,6 +756,51 @@ TEST_CASE("MITC4Shell: the forces of a membrane stretch with a tilted director",
     const double vz = 1. / std::sqrt(0.2 * 0.2 + 0.1 * 0.1 + 1.);
     const double nxx = 1000. * 0.05 * vz * 0.001 / 0.91;
     checkStretch(stretchResultants("directortype 2", tilted, "tilted"), nxx, 0., true);
+}
+
+TEST_CASE("MITC4Shell: the forces and moments of a membrane stretch of a layered element with a rotated layer", "[mitc4shell]")
+{
+    // the stretch of the layered element above with the top layer rotated by 90 degrees (isotropic layers: the same
+    // resultants); the status of a rotated layer holds its stress in the axes of the layer, and the layered cross
+    // section gave it without the rotation back for the points of the shells (it took the rule as the layer)
+    const double nxx = ( 1000. * 0.02 + 3000. * 0.03 ) * 0.001 / 0.91;
+    const double mxx = ( 1000. * 0.02 * -0.015 + 3000. * 0.03 * 0.01 ) * 0.001 / 0.91;
+    checkStretch(stretchResultants("nip 4", "LayeredCS 1 nLayers 2 LayerMaterials 2 1 2 Thicks 2 0.02 0.03 Widths 2 1. 1. "
+                                   "nintegrationpoints 2 rotations 2 0. 90.", "rotlayer"), nxx, mxx);
+}
+
+TEST_CASE("MITC4Shell: the output leaves the temporary state of the material statuses", "[mitc4shell]")
+{
+    // the stresses, forces and moments are those of the statuses; they were recomputed from the strains, which
+    // overwrote the temporary state (and added one more time increment for a creep material after the update)
+    Model m;
+    initModel(m, warpedDeck(), "tempstate");
+    TimeStep *tStep = m.problem->giveNextStep();
+    Element *e = m.problem->giveDomain(1)->giveElement(1);
+    FloatArray v;
+    for ( GaussPoint *gp : *e->giveDefaultIntegrationRulePtr() ) {
+        e->giveIPValue(v, gp, IST_StressTensor, tStep); // creates the statuses
+    }
+    const auto marker = FloatArray::fromIniList({ 1., 2., 3., 4., 5., 6. });
+    for ( GaussPoint *gp : *e->giveDefaultIntegrationRulePtr() ) {
+        auto status = dynamic_cast< StructuralMaterialStatus * >( gp->giveMaterialStatus() );
+        REQUIRE(status);
+        status->letTempStressVectorBe(marker);
+    }
+    for ( GaussPoint *gp : *e->giveDefaultIntegrationRulePtr() ) {
+        for ( auto type : { IST_StressTensor, IST_ShellForceTensor, IST_ShellMomentTensor } ) {
+            e->giveIPValue(v, gp, type, tStep);
+        }
+    }
+    for ( GaussPoint *gp : *e->giveDefaultIntegrationRulePtr() ) {
+        INFO("point " << gp->giveNumber() );
+        auto status = static_cast< StructuralMaterialStatus * >( gp->giveMaterialStatus() );
+        const auto &temp = status->giveTempStressVector();
+        REQUIRE(temp.giveSize() == 6);
+        for ( int i = 1; i <= 6; i++ ) {
+            CHECK(temp.at(i) == marker.at(i) );
+        }
+    }
 }
 
 namespace {
