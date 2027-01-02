@@ -53,6 +53,7 @@
 #include "gausspoint.h"
 #include "integrationrule.h"
 #include "sprnodalrecoverymodel.h"
+#include "nodalaveragingrecoverymodel.h"
 #include "dynamicinputrecord.h"
 #include "oofemtxtinputrecord.h"
 #include "sm/Materials/structuralms.h"
@@ -833,5 +834,44 @@ TEST_CASE("MITC4Shell: the record gives nip, nipz and directortype", "[mitc4shel
         CHECK(value == nipz);
         ir->giveField(value, "directortype");
         CHECK(value == directortype);
+    }
+}
+
+TEST_CASE("MITC4Shell: the nodal averaging of a uniform membrane stretch", "[mitc4shell]")
+{
+    // the nodal values of the least-squares plane through the values of the points are the uniform forces (the fit
+    // wrote past its array and left the first component zero; one in-plane point gave a singular fit)
+    const double nxx = 1000. * 0.05 * 0.001 / 0.91;
+    for ( const char *nip : { "nip 1", "nip 4", "nip 9" } ) {
+        INFO(nip);
+        std::ostringstream f;
+        f.precision(17);
+        f << "mitc4shell\nLinearStatic nsteps 1 nmodules 0\ndomain 3dShell\nOutputManager\n"
+          << "ndofman 4 nelem 1 ncrosssect 1 nmat 1 nbc 5 nic 0 nltf 1 nset 6\n";
+        for ( int i = 0; i < 4; i++ ) {
+            f << "node " << i + 1 << " coords 3 " << flat [ i ] [ 0 ] << " " << flat [ i ] [ 1 ] << " " << flat [ i ] [ 2 ] << "\n";
+        }
+        f << "mitc4shell 1 nodes 4 1 2 3 4 " << nip << "\nSimpleCS 1 thick 0.05 material 1 set 1\n"
+          << "IsoLE 1 d 1. E 1000. n 0.3 tAlpha 0.\n"
+          << "BoundaryCondition 1 loadTimeFunction 1 dofs 5 2 3 4 5 6 values 5 0. 0. 0. 0. 0. set 2\n";
+        for ( int i = 0; i < 4; i++ ) {
+            f << "BoundaryCondition " << i + 2 << " loadTimeFunction 1 dofs 1 1 values 1 " << 0.001 * flat [ i ] [ 0 ]
+              << " set " << i + 3 << "\n";
+        }
+        f << "ConstantFunction 1 f(t) 1.0\nSet 1 elements 1 1\nSet 2 nodes 4 1 2 3 4\n"
+          << "Set 3 nodes 1 1\nSet 4 nodes 1 2\nSet 5 nodes 1 3\nSet 6 nodes 1 4\n";
+        Model m;
+        initModel(m, f.str(), "nodalavg");
+        m.problem->solveYourself();
+        Element *e = m.problem->giveDomain(1)->giveElement(1);
+        auto na = dynamic_cast< NodalAveragingRecoveryModelInterface * >( e->giveInterface(NodalAveragingRecoveryModelInterfaceType) );
+        REQUIRE(na);
+        for ( int node = 1; node <= 4; node++ ) {
+            FloatArray v;
+            na->NodalAveragingRecoveryMI_computeNodalValue(v, node, IST_ShellForceTensor, m.problem->giveCurrentStep(), IPValueFrame::Global);
+            REQUIRE(v.giveSize() == 6);
+            CHECK(std::fabs(v.at(1) - nxx) <= 1.e-10 * nxx);
+            CHECK(std::fabs(v.at(2) - 0.3 * nxx) <= 1.e-10 * nxx);
+        }
     }
 }

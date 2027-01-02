@@ -1183,18 +1183,25 @@ MITC4Shell::NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int n
         A.at(3, 2) += v * u;
         A.at(3, 3) += v * v;
 
-        for ( int j = 1; j <= size; j++ ) {
-            double y = val.at(j);
+        for ( int j = 0; j < size; j++ ) {
+            double y = val [ j ];
             r [ j ].at(1) += y;
             r [ j ].at(2) += y * u;
             r [ j ].at(3) += y * v;
         }
     }
 
-    auto invA = inv(A);
+    // the least-squares plane a + b r1 + c r2 through the values; one in-plane point (nip 1) gives only the constant
     std::vector< FloatArrayF< 3 > >b(size);
-    for ( int i = 0; i < size; ++i ) {
-        b [ i ] = dot(invA, r [ i ]);
+    if ( this->giveInPlaneCoordinates().size() < 3 ) {
+        for ( int i = 0; i < size; ++i ) {
+            b [ i ].at(1) = r [ i ].at(1) / A.at(1, 1);
+        }
+    } else {
+        auto invA = inv(A);
+        for ( int i = 0; i < size; ++i ) {
+            b [ i ] = dot(invA, r [ i ]);
+        }
     }
 
     double x1 = 0.0, x2 = 0.0;
@@ -1220,8 +1227,8 @@ MITC4Shell::NodalAveragingRecoveryMI_computeNodalValue(FloatArray &answer, int n
     }
 
     answer.resize(size);
-    for ( int j = 1; j <= size; j++ ) {
-        answer.at(j) = b [ j ].at(1) + x1 * b [ j ].at(2) + x2 * b [ j ].at(3);
+    for ( int j = 0; j < size; j++ ) {
+        answer [ j ] = b [ j ].at(1) + x1 * b [ j ].at(2) + x2 * b [ j ].at(3);
     }
 }
 
