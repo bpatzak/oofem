@@ -153,6 +153,20 @@ public:
     /// Destructor.
     virtual ~StructuralEngngModel();
 
+    /**
+     * Updates the dof managers and evaluates and commits the states of the local elements of domain d (strains and
+     * stresses of the materials, committed to the statuses) for the solution of step tStep: used by the analyses of
+     * modes (EigenValueDynamic, LinearStability), whose outputs read the element values from the statuses. The caller
+     * gives tStep a new solution state counter for each solution (caches keyed on it, e.g. nonlocal averaging).
+     */
+    static void updateElementStatesOf(Domain *d, TimeStep *tStep);
+    /**
+     * Warns once (warned is then set) that the states of modes include the temperature and eigenstrain loads of
+     * domain d (and a registered temperature field of emodel), which the materials subtract from the strains of the
+     * mode shapes.
+     */
+    static void warnOfModeStateLoads(EngngModel *emodel, Domain *d, bool &warned);
+
     void updateYourself(TimeStep *tStep) override;
 
     int checkConsistency() override;

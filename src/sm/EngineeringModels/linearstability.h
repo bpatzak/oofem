@@ -96,7 +96,13 @@ public:
     void doStepOutput(TimeStep *tStep) override;
     void printOutputAt(FILE *file, TimeStep *tStep) override;
     //virtual void printOutputAt(FILE *file, TimeStep *tStep, const IntArray &nodeSets, const IntArray &elementSets);
+    /**
+     * Updates the dof managers and evaluates and commits the element states (strains and stresses of the materials) of
+     * the solution of step tStep: its number 0 is the linear solution, i the buckling mode i.
+     */
     void terminateLinStatic(TimeStep *tStep);
+    /// Whether the warning about temperature and eigenstrain loads in the states of the modes was given.
+    bool modeStateLoadsWarned = false;
     int requiresNewLsh() { return 0; }
     void updateYourself(TimeStep *tStep) override;
 
@@ -114,6 +120,10 @@ public:
     TimeStep *giveNextStep() override;
 
     double giveEigenValue(int eigNum) override { return eigVal.at(eigNum); }
+    /**
+     * Makes the linear solution (i = 0) or buckling mode i the current step, with the element states of that
+     * solution (see terminateLinStatic).
+     */
     void setActiveVector(int i) override;
 
     NumericalMethod *giveNumericalMethod(MetaStep *mStep) override;

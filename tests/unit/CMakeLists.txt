@@ -888,6 +888,29 @@ if (USE_SM)
     oofem_unit_test_labels(inputrecordroundtrip_unit_tests core sm)
 endif ()
 
+# The element states of the modes of EigenValueDynamic and LinearStability (sm)
+if (USE_SM)
+    add_executable(test_modestates test_modestates.C)
+    target_link_libraries(test_modestates PRIVATE Catch2::Catch2WithMain liboofem)
+    if (WIN32)
+        add_custom_command(
+            TARGET test_modestates
+            POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:liboofem>
+                $<TARGET_FILE_DIR:test_modestates>
+            COMMENT "Copying oofem.dll to test directory to fix Exit code 0xc0000135"
+        )
+    endif()
+    catch_discover_tests(test_modestates
+        TEST_LIST modestates_unit_tests
+        PROPERTIES
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:liboofem>"
+            LABELS "unit"
+    )
+    oofem_unit_test_labels(modestates_unit_tests sm)
+endif ()
+
 if (USE_AM)
     add_executable(test_amnonconvergence test_amnonconvergence.C)
     target_link_libraries(test_amnonconvergence PRIVATE Catch2::Catch2WithMain liboofem)

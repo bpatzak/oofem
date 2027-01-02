@@ -51,6 +51,11 @@
 #include "outputselection.h"
 #include "set.h"
 #include "node.h"
+#include "domain.h"
+#include "fieldmanager.h"
+#include "logger.h"
+#include "generalboundarycondition.h"
+#include "bcvaltype.h"
 
 #include <algorithm>
 
@@ -364,6 +369,42 @@ StructuralEngngModel :: printOutputAt(FILE *file, TimeStep *tStep)
 
     EngngModel :: printOutputAt(file, tStep);
     this->printReactionForces(tStep, 1, file);
+}
+
+
+void
+StructuralEngngModel :: updateElementStatesOf(Domain *d, TimeStep *tStep)
+{
+    for ( auto &dman : d->giveDofManagers() ) {
+        dman->updateYourself(tStep);
+    }
+    for ( auto &elem : d->giveElements() ) {
+        if ( elem->giveParallelMode() == Element_remote ) {
+            continue; // evaluated by its own partition
+        }
+        elem->updateInternalState(tStep);
+        elem->updateYourself(tStep);
+    }
+}
+
+
+void
+StructuralEngngModel :: warnOfModeStateLoads(EngngModel *emodel, Domain *d, bool &warned)
+{
+    if ( warned ) {
+        return;
+    }
+    bool loads = emodel->giveContext()->giveFieldManager()->isFieldRegistered(FT_Temperature);
+    for ( auto &bc : d->giveBcs() ) {
+        loads = loads || bc->giveBCValType() == TemperatureBVT || bc->giveBCValType() == EigenstrainBVT;
+    }
+    if ( loads ) {
+        // a log warning: not promoted to an error by -Werror (the modes themselves are not affected)
+        OOFEM_LOG_WARNING("%s: the stresses of the modes are evaluated by the materials, which subtract the temperature "
+                          "and eigenstrain loads (at the time given by the number of the mode) from the strains of the mode "
+                          "shapes\n", emodel->giveClassName() );
+        warned = true;
+    }
 }
 
 

@@ -181,6 +181,18 @@ EigenValueDynamic
 Eigenvalue dynamic analysis.  Only the :param:`nroot` smallest eigenvalues and
 their corresponding eigenvectors are computed.
 
+The export modules export the modes one after another (the number and the time
+of the exported step are the number of the mode). Before each mode is exported,
+the element states are evaluated at its mode shape, so the exported stresses and
+the other element values belong to that mode. The materials compute them from the
+mode shape, so they are meaningful for linear materials: a material with history
+carries it from one mode to the next, and the materials subtract the temperature
+and eigenstrain loads of the input (evaluated at the time given by the number of
+the mode) from the strains of the mode shape (a warning is given when the input
+has such loads). The buckling modes of ``LinearStability`` are exported in the
+same way, with step 0 its linear solution, whose states the elements keep
+afterwards.
+
 .. record::
 
    :descitem:`EigenValueDynamic` :elemparam:`nroot{in}`

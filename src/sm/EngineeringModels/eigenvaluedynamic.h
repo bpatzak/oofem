@@ -98,11 +98,23 @@ public:
     void restoreContext(DataStream &stream, ContextMode mode) override;
     TimeStep *giveNextStep() override;
     NumericalMethod *giveNumericalMethod(MetaStep *mStep) override;
+    /// Makes eigen mode i (1-based) the current step, with the element states of the mode (see updateModeState).
     void setActiveVector(int i) override;
 
     double giveEigenValue(int eigNum) override { return eigVal.at(eigNum); }
 
     const char *giveClassName() const override { return "EigenValueDynamic"; }
+
+protected:
+    /**
+     * Evaluates the element states (strains and stresses of the materials) at the mode shape of the step tStep
+     * (its number is the mode, set by the caller) and commits them to the material statuses, so that the element
+     * values of the outputs belong to the mode; tStep gets a new solution state counter. Meaningful for materials
+     * without history (a material with history carries it from one mode to the next).
+     */
+    void updateModeState(TimeStep *tStep);
+    /// Whether the warning about temperature and eigenstrain loads in the states of the modes was given.
+    bool modeStateLoadsWarned = false;
 };
 } // end namespace oofem
 #endif // eigenvaluedynamic_h

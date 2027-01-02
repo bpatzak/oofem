@@ -47,6 +47,10 @@
 #include "dofmanager.h"
 #include "dof.h"
 #include "domain.h"
+#include "element.h"
+#include "sm/EngineeringModels/structengngmodel.h"
+
+#include <algorithm>
 #include "unknownnumberingscheme.h"
 
 #ifdef __OOFEG
@@ -216,6 +220,11 @@ void EigenValueDynamic :: doStepOutput(TimeStep *tStep)
         // export using export modules, one eigen mode at a time
         tStep->setTime( ( double ) i ); // we use time as intrinsic eigen value index
         tStep->setNumber(i);
+        // the stresses and the other element values of the mode (the statuses are not updated otherwise), if some
+        // export module may read them
+        if ( exportModuleManager.giveNumberOfModules() > 0 ) {
+            this->updateModeState(tStep);
+        }
         exportModuleManager.doExportModulesOutput(tStep);
     }
 }
@@ -291,13 +300,20 @@ void EigenValueDynamic :: restoreContext(DataStream &stream, ContextMode mode)
 
 void EigenValueDynamic :: setActiveVector(int i)
 {
-    this->activeVector = i;
-    if ( activeVector > numberOfRequiredEigenValues ) {
-        activeVector = numberOfRequiredEigenValues;
-    }
+    // the modes are 1..nroot (the state of a mode is evaluated at once)
+    this->activeVector = std :: max( 1, std :: min(i, numberOfRequiredEigenValues) );
 
     this->giveCurrentStep()->setNumber( activeVector );
     this->giveCurrentStep()->setTime( ( double ) activeVector );
+    this->updateModeState( this->giveCurrentStep() );
+}
+
+
+void EigenValueDynamic :: updateModeState(TimeStep *tStep)
+{
+    StructuralEngngModel :: warnOfModeStateLoads(this, this->giveDomain(1), modeStateLoadsWarned);
+    tStep->incrementStateCounter();
+    StructuralEngngModel :: updateElementStatesOf(this->giveDomain(1), tStep);
 }
 
 } // end namespace oofem

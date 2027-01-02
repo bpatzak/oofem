@@ -757,8 +757,9 @@ summarized in :numref:`mitc4shellsummary`.
    |                          | thicknesses times the component of the directors along the local z, interpolated at the      |
    |                          | in-plane integration point; with tilted directors it is less than the thickness along the    |
    |                          | director), over all layers of a layered cross section. The stresses, forces and moments are  |
-   |                          | those of the material statuses: the last converged state (also in the output of substeps);   |
-   |                          | printing them does not evaluate the material again.                                          |
+   |                          | those of the material statuses: the last converged state (also in the output of substeps),   |
+   |                          | or the state of the mode in the export of the modes of EigenValueDynamic and                 |
+   |                          | LinearStability; printing them does not evaluate the material again.                         |
    +--------------------------+----------------------------------------------------------------------------------------------+
    | Nlgeo                    | 0.                                                                                           |
    +--------------------------+----------------------------------------------------------------------------------------------+

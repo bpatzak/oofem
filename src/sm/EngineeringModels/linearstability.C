@@ -44,6 +44,8 @@
 #include "verbose.h"
 #include "floatarray.h"
 #include "classfactory.h"
+
+#include <algorithm>
 #include "datastream.h"
 #include "exportmodulemanager.h"
 #include "dofmanager.h"
@@ -254,24 +256,7 @@ void LinearStability :: updateYourself(TimeStep *tStep)
 void
 LinearStability :: terminateLinStatic(TimeStep *tStep)
 {
-    Domain *domain = this->giveDomain(1);
-
-    for ( auto &dman : domain->giveDofManagers() ) {
-        dman->updateYourself(tStep);
-    }
-
-#  ifdef VERBOSE
-    VERBOSE_PRINT0("Updated nodes ", domain->giveNumberOfDofManagers())
-#  endif
-
-    for ( auto &elem : domain->giveElements() ) {
-        elem->updateInternalState(tStep);
-        elem->updateYourself(tStep);
-    }
-
-#  ifdef VERBOSE
-    VERBOSE_PRINT0("Updated Elements ", domain->giveNumberOfElements())
-#  endif
+    StructuralEngngModel :: updateElementStatesOf(this->giveDomain(1), tStep);
 
 #if 0
     // save context if required
@@ -293,18 +278,38 @@ void LinearStability :: doStepOutput(TimeStep *tStep)
     // output modules report the linear solution and all eigen modes at once
     exportModuleManager.doOutputModulesOutput(tStep);
 
-    Domain *domain = this->giveDomain(1);
     // i = 0  represents the linear solution, which is followed by the eigen vectors starting at i = 1
+    // the element states (stresses, ...) of each mode, which the statuses hold only for the linear solution, if some
+    // export module may read them; a new solution state counter for each (caches keyed on it)
+    const bool states = exportModuleManager.giveNumberOfModules() > 0 && numberOfRequiredEigenValues > 0;
+    if ( states ) {
+        StructuralEngngModel :: warnOfModeStateLoads(this, this->giveDomain(1), modeStateLoadsWarned);
+    }
     for ( int i = 0; i <= numberOfRequiredEigenValues; i++ ) {
+        if ( states && i > 0 ) {
+            tStep->incrementStateCounter();
+        }
         TimeStep step = *tStep;
         step.setTime( ( double ) i );
         step.setNumber(i);
 
-        for ( auto &dman : domain->giveDofManagers() ) {
-            dman->updateYourself(&step);
+        if ( states && i > 0 ) {
+            this->terminateLinStatic(&step);
+        } else {
+            for ( auto &dman : this->giveDomain(1)->giveDofManagers() ) {
+                dman->updateYourself(&step);
+            }
         }
-
         exportModuleManager.doExportModulesOutput(&step);
+    }
+    if ( states ) {
+        // the states of the linear solution again, for the stored context (those of materials without history: a
+        // material with history carries it from one mode to the next)
+        tStep->incrementStateCounter();
+        TimeStep step = *tStep;
+        step.setTime(0.);
+        step.setNumber(0);
+        this->terminateLinStatic(&step);
     }
 }
 
@@ -356,8 +361,16 @@ void LinearStability :: printOutputAt(FILE *file, TimeStep *tStep)
 
 void LinearStability :: setActiveVector(int activeVector)
 {
-    this->giveCurrentStep()->setTime( ( double ) activeVector );
-    this->giveCurrentStep()->setNumber( ( double ) activeVector );
+    // 0 is the linear solution, 1..nroot the modes (the state is evaluated at once)
+    activeVector = std :: max( 0, std :: min(activeVector, numberOfRequiredEigenValues) );
+    TimeStep *tStep = this->giveCurrentStep();
+    tStep->setTime( ( double ) activeVector );
+    tStep->setNumber(activeVector);
+    tStep->incrementStateCounter();
+    if ( activeVector > 0 ) {
+        StructuralEngngModel :: warnOfModeStateLoads(this, this->giveDomain(1), modeStateLoadsWarned);
+    }
+    this->terminateLinStatic(tStep);
 }
 
 
