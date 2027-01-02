@@ -41,6 +41,9 @@
 #include "engngm.h"
 #include "domain.h"
 #include "element.h"
+#include "material.h"
+#include "sm/Materials/isolinearelasticmaterial.h"
+#include "inputrecord.h"
 #include "oofemtxtdatareader.h"
 #include "floatarray.h"
 #include "util.h"
@@ -128,4 +131,59 @@ TEST_CASE("The records of truss2d and truss3dnl keep their own parameters", "[in
     double stretch = 0.;
     rec->giveField(stretch, "initstretch");
     CHECK(stretch == 1.2345678901234567);
+}
+
+TEST_CASE("The record of a structural material keeps the parameters of its stress control", "[inputrecord]")
+{
+    // maxiter was not written
+    const std::string element = "truss3d 1 nodes 2 1 2";
+    static const auto processTag = std::random_device {}();
+    const std::string base = "oofem_test_irroundtrip_mat_" + std::to_string(processTag);
+    const auto in = std::filesystem::temp_directory_path() / ( base + ".in" );
+    const auto out = std::filesystem::temp_directory_path() / ( base + ".out" );
+    {
+        std::ofstream f(in);
+        f << out.string() << "\nround trip\nLinearStatic nsteps 1 nmodules 0\ndomain 3d\nOutputManager\n"
+          << "ndofman 2 nelem 1 ncrosssect 1 nmat 1 nbc 0 nic 0 nltf 1 nset 1\n"
+          << "node 1 coords 3 0. 0. 0.\nnode 2 coords 3 1. 0. 1.\n" << element << "\n"
+          << "SimpleCS 1 area 1. material 1 set 1\n"
+          << "IsoLE 1 d 1. E 1000. n 0.3 tAlpha 0. scstiffmode 2 screltol 1.e-5 scabstol 1.e-9 maxiter 7\n"
+          << "ConstantFunction 1 f(t) 1.0\nSet 1 allElements\n";
+    }
+    std::string rec;
+    {
+        OOFEMTXTDataReader dr(in.string() );
+        auto problem = InstanciateProblem(dr, _processor, 0);
+        problem->checkProblemConsistency();
+        problem->init();
+        DynamicInputRecord dyn;
+        problem->giveDomain(1)->giveMaterial(1)->giveInputRecord(dyn);
+        rec = dyn.giveRecordInTXTFormat();
+    }
+    std::error_code ec;
+    std::filesystem::remove(in, ec);
+    std::filesystem::remove(out, ec);
+    INFO(rec);
+    auto txt = std::make_shared< OOFEMTXTInputRecord >(1, rec);
+    int stiffmode = -1, maxiter = -1;
+    double reltol = 0., abstol = 0.;
+    txt->giveField(stiffmode, "scstiffmode");
+    txt->giveField(reltol, "screltol");
+    txt->giveField(abstol, "scabstol");
+    txt->giveField(maxiter, "maxiter");
+    CHECK(stiffmode == 2);
+    CHECK(reltol == 1.e-5);
+    CHECK(abstol == 1.e-9);
+    CHECK(maxiter == 7);
+}
+
+TEST_CASE("A structural material refuses maxiter below 1", "[inputrecord]")
+{
+    // with maxiter 0 the iterations of the stress control never ran (and their error divided 0 by 0)
+    IsotropicLinearElasticMaterial mat(1, nullptr);
+    auto ir = std::make_shared< OOFEMTXTInputRecord >(1, "isole 1 d 1. e 1000. n 0.3 talpha 0. maxiter 0");
+    CHECK_THROWS_AS(mat.initializeFrom(ir), ValueInputException);
+    IsotropicLinearElasticMaterial valid(1, nullptr); // initializeFrom is meant to be called once per material
+    auto ok = std::make_shared< OOFEMTXTInputRecord >(1, "isole 1 d 1. e 1000. n 0.3 talpha 0. maxiter 1");
+    CHECK_NOTHROW(valid.initializeFrom(ok) );
 }

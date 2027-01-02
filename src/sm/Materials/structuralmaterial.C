@@ -2750,6 +2750,9 @@ StructuralMaterial::initializeFrom(const std::shared_ptr<InputRecord> &ir)
     IR_GIVE_OPTIONAL_FIELD(ir, this->SCRelTol, _IFT_StructuralMaterial_StressControl_reltol);
     IR_GIVE_OPTIONAL_FIELD(ir, this->SCAbsTol, _IFT_StructuralMaterial_StressControl_abstol);
     IR_GIVE_OPTIONAL_FIELD(ir, this->SCMaxiter, _IFT_StructuralMaterial_StressControl_maxiter);
+    if ( this->SCMaxiter < 1 ) {
+        throw ValueInputException(ir, _IFT_StructuralMaterial_StressControl_maxiter, "must be at least 1");
+    }
 }
 
 
@@ -2761,5 +2764,6 @@ StructuralMaterial::giveInputRecord(DynamicInputRecord &input)
     input.setField( ( int ) this->SCStiffMode, _IFT_StructuralMaterial_StressControl_stiffmode );
     input.setField(this->SCRelTol, _IFT_StructuralMaterial_StressControl_reltol);
     input.setField(this->SCAbsTol, _IFT_StructuralMaterial_StressControl_abstol);
+    input.setField(this->SCMaxiter, _IFT_StructuralMaterial_StressControl_maxiter);
 }
 } // end namespace oofem
