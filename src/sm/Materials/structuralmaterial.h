@@ -213,13 +213,13 @@ public:
     virtual FloatArray giveRealStressVector_StressControl(const FloatArray &reducedE, const IntArray &strainControl, GaussPoint *gp, TimeStep *tStep) const;
     virtual FloatArray giveRealStressVector_ShellStressControl(const FloatArray &reducedE, const IntArray &strainControl, GaussPoint *gp, TimeStep *tStep) const;
     /**
-     * Reports that a stress control (giveRealStressVector_StressControl, giveRealStressVector_ShellStressControl) did
-     * not converge: a ConvergenceException whose state cannot be evaluated again (a time step reduction strategy cuts
-     * the step, a line search rejects the trial; otherwise EngngModel::solveYourself stops with an error), or an error
-     * in a parallel analysis.
+     * Reports that a local algorithm of the material failed at the state given to it (a stress control that does not
+     * converge, a deformation the material cannot evaluate): a ConvergenceException whose state cannot be evaluated
+     * again (a time step reduction strategy cuts the step, a line search rejects the trial; otherwise
+     * EngngModel::solveYourself stops with an error), or an error in a parallel analysis.
      * @param reason Description of the failure.
      */
-    [[noreturn]] void reportStressControlFailure(const std::string &reason) const;
+    [[noreturn]] void reportLocalFailure(const std::string &reason) const;
     /// Default implementation relies on giveRealStressVector_StressControl
     virtual FloatArrayF< 3 >giveRealStressVector_PlaneStress(const FloatArrayF< 3 > &reducedE, GaussPoint *gp, TimeStep *tStep) const;
     /// Default implementation relies on giveRealStressVector_StressControl

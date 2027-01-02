@@ -269,15 +269,15 @@ StructuralMaterial::giveRealStressVector_StressControl(const FloatArray &reduced
         //vE.printYourself("vE");
     }
 
-    this->reportStressControlFailure("the stress control did not converge in " + std::to_string(SCMaxiter) +
-                                     " iterations (maxiter): S.norm = " + sci( vS.computeNorm() ) + ", err = " +
-                                     sci( reducedvS.computeNorm() ) + ", relErr = " +
-                                     sci( reducedvS.computeNorm() / vS.computeNorm() ) );
+    this->reportLocalFailure("the stress control did not converge in " + std::to_string(SCMaxiter) +
+                             " iterations (maxiter): S.norm = " + sci( vS.computeNorm() ) + ", err = " +
+                             sci( reducedvS.computeNorm() ) + ", relErr = " +
+                             sci( reducedvS.computeNorm() / vS.computeNorm() ) );
 }
 
 
 void
-StructuralMaterial::reportStressControlFailure(const std::string &reason) const
+StructuralMaterial::reportLocalFailure(const std::string &reason) const
 {
     // the state reached cannot be evaluated again, so a step that goes on with it would fail when it is updated; in a
     // parallel analysis an exception of one process only would leave the others waiting in the exchanges of the
@@ -338,9 +338,9 @@ StructuralMaterial::giveRealStressVector_ShellStressControl(const FloatArray &st
         //vE.printYourself("vE");
     }
 
-    this->reportStressControlFailure("the iteration for sigma_z = 0 did not converge in " + std::to_string(SCMaxiter) +
-                                     " iterations (maxiter): |S| = " + sci( answer.computeNorm() ) +
-                                     ", |sigma_z| = " + sci( reducedvS.computeNorm() ) );
+    this->reportLocalFailure("the iteration for sigma_z = 0 did not converge in " + std::to_string(SCMaxiter) +
+                             " iterations (maxiter): |S| = " + sci( answer.computeNorm() ) +
+                             ", |sigma_z| = " + sci( reducedvS.computeNorm() ) );
 }
 
 

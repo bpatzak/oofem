@@ -146,8 +146,9 @@ problem solves its slave problems by `StaggeredProblem::solveSlaveAt`, which
 catches the exception of a slave and reports it with the flag of the staggered
 problem or, without it, of the slave.
 
-A local algorithm that fails, e.g. the stress control of a material
-(`StructuralMaterial::reportStressControlFailure`), throws a
+A local algorithm that fails, e.g. the stress control of a material or a
+deformation that a hyperelastic material cannot evaluate
+(`StructuralMaterial::reportLocalFailure`), throws a
 `ConvergenceException` constructed with ``stateUsable = false``: the state
 reached cannot be evaluated again, so the analysis cannot go on with it (the
 update of the step would fail in the same way). A time step reduction strategy

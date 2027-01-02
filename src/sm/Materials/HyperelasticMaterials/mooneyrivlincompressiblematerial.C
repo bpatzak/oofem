@@ -36,15 +36,29 @@
 #include "floatmatrix.h"
 #include "floatarray.h"
 #include "classfactory.h"
-#include "convergenceexception.h"
+#include "gausspoint.h"
+#include "element.h"
 #include "contextioerr.h"
 #include "mathfem.h"
 #include <cmath>
+#include <cstdio>
+#include <string>
 
 
 
 namespace oofem {
 REGISTER_Material(MooneyRivlinCompressibleMaterial);
+
+namespace {
+/// The message of a non-positive deformation Jacobian J at gp (J in the scientific notation: it is small near an inversion).
+std::string nonPositiveJacobian(double J, GaussPoint *gp)
+{
+    char buf [ 160 ];
+    std::snprintf(buf, sizeof( buf ), "non-positive deformation Jacobian %e at integration point %d of element %d", J,
+                  gp->giveNumber(), gp->giveElement() ? gp->giveElement()->giveLabel() : 0);
+    return buf;
+}
+}
 
 MooneyRivlinCompressibleMaterial::MooneyRivlinCompressibleMaterial(int n, Domain *d) : StructuralMaterial(n, d), BaseHyperElasticMaterial()
 { }
@@ -58,7 +72,8 @@ MooneyRivlinCompressibleMaterial::giveFirstPKStressVector_3d(const FloatArrayF< 
     Tensor2_3d F(vF), P;
     const double J = F.compute_determinant();
     if (!(J > 0.0) || !std::isfinite(J)) {
-        throw ConvergenceException("Non-positive deformation Jacobian; requesting time-step reduction");
+        // the state cannot be evaluated again (the update of a step that went on with it would fail in the same way)
+        this->reportLocalFailure( nonPositiveJacobian(J, gp) );
     }
     // compute the first Piola-Kirchhoff
     P(i_3, j_3) =  C1 * this->compute_dI1_Cdev_dF(F)(i_3, j_3) + C2 * this->compute_dI2_Cdev_dF(F)(i_3, j_3) + this->compute_dVolumetricEnergy_dF(F)(i_3, j_3);
@@ -81,7 +96,8 @@ MooneyRivlinCompressibleMaterial::give3dMaterialStiffnessMatrix_dPdF(MatResponse
     Tensor2_3d F(vF);
     const double J = F.compute_determinant();
     if (!(J > 0.0) || !std::isfinite(J)) {
-        throw ConvergenceException("Non-positive deformation Jacobian; requesting time-step reduction");
+        // the state cannot be evaluated again (the update of a step that went on with it would fail in the same way)
+        this->reportLocalFailure( nonPositiveJacobian(J, gp) );
     }
     Tensor4_3d A;
     A(i_3, j_3, k_3, l_3) = C1 * this->compute_d2I1_Cdev_dF2(F)(i_3, j_3, k_3, l_3) + C2 * this->compute_d2I2_Cdev_dF2(F)(i_3, j_3, k_3, l_3) + this->compute_d2VolumetricEnergy_dF2(F)(i_3, j_3, k_3, l_3);
