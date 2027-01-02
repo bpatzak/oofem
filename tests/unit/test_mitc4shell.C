@@ -53,6 +53,7 @@
 #include "gausspoint.h"
 #include "integrationrule.h"
 #include "sprnodalrecoverymodel.h"
+#include "error.h"
 #include "nodalaveragingrecoverymodel.h"
 #include "sm/CrossSections/structuralcrosssection.h"
 #include "dynamicinputrecord.h"
@@ -903,4 +904,28 @@ TEST_CASE("MITC4Shell: the points of a layered element take the density of their
     }
     CHECK(bottom == 8);
     CHECK(top == 8);
+}
+
+TEST_CASE("MITC4Shell: a shell stress control that does not converge stops with an error", "[mitc4shell]")
+{
+    // the element of warpedDeck with all nodes rotated about x (bending strains, sigma_z != 0 in the first iterate)
+    // and the iteration for sigma_z = 0 limited to one iteration: it returned an empty array, which the cross section
+    // converted to 6 components
+    std::string deck = warpedDeck();
+    const std::string bc = "values 6 0. 0. 0. 0. 0. 0.";
+    REQUIRE(deck.find(bc) != std::string::npos);
+    deck.replace(deck.find(bc), bc.size(), "values 6 0. 0. 0. 0.01 0. 0.");
+    const std::string mat = "IsoLE 1 d 1. E 1000. n 0.3 tAlpha 0.";
+    REQUIRE(deck.find(mat) != std::string::npos);
+    deck.replace(deck.find(mat), mat.size(), mat + " maxiter 1");
+    Model m;
+    initModel(m, deck, "scmaxiter");
+    std::string message;
+    try {
+        m.problem->solveYourself();
+    } catch ( const RuntimeException &e ) {
+        message = e.what();
+    }
+    INFO(message);
+    CHECK(message.find("sigma_z = 0 did not converge in 1 iterations") != std::string::npos);
 }

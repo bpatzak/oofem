@@ -256,7 +256,7 @@ StructuralMaterial::giveRealStressVector_StressControl(const FloatArray &reduced
         //vE.printYourself("vE");
     }
 
-    OOFEM_ERROR("Iteration did not converge after 100000 iterations\nS.norm=%e, err=%e, relErr=%e", vS.computeNorm(), reducedvS.computeNorm(), reducedvS.computeNorm() / vS.computeNorm() );
+    OOFEM_ERROR("Iteration did not converge after %d iterations (maxiter)\nS.norm=%e, err=%e, relErr=%e", SCMaxiter, vS.computeNorm(), reducedvS.computeNorm(), reducedvS.computeNorm() / vS.computeNorm() );
 }
 
 
@@ -308,8 +308,9 @@ StructuralMaterial::giveRealStressVector_ShellStressControl(const FloatArray &st
         //vE.printYourself("vE");
     }
 
-    OOFEM_WARNING("Iteration did not converge");
-    return FloatArray();
+    // as giveRealStressVector_StressControl (the callers convert the answer to 6 components: an empty array was returned)
+    OOFEM_ERROR("the iteration for sigma_z = 0 did not converge in %d iterations (maxiter): |S| = %e, |sigma_z| = %e",
+                SCMaxiter, answer.computeNorm(), reducedvS.computeNorm() );
 }
 
 
